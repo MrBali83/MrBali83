@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  MrBali83 Finance - version recovery (new in v24.1).
+  A small page that does not depend on the app's own script, so it still works when an update left the app
+  unusable. It asks this app's service worker which versions are saved on this phone and lets you go back to the
+  previous one, or forward again to the newest. Accounts and transactions are never touched: they live in the
+  browser's local storage, not in the saved app files.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050403">
+<meta name="robots" content="noindex">
+<title>MrBali83 Finance</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #050403; color: #f0e4c8; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+  main { width: 100%; max-width: 420px; background: #120e08; border: 1px solid #3a2d12; border-radius: 18px; padding: 26px 22px; }
+  h1 { margin: 0 0 4px; font-size: 20px; color: #cf9f26; letter-spacing: .2px; }
+  .sub { margin: 0 0 18px; font-size: 13px; opacity: .75; }
+  .status { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+  .detail { margin: 0 0 18px; font-size: 14px; opacity: .85; min-height: 21px; }
+  button, a.btn { display: block; width: 100%; margin: 0 0 10px; padding: 14px 16px; border-radius: 12px; font-family: inherit; font-weight: 600; font-size: 16px; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; border: 1px solid #cf9f26; }
+  button.primary, a.primary { background: #cf9f26; color: #050403; }
+  button.secondary, a.secondary { background: transparent; color: #cf9f26; }
+  button[hidden], a[hidden] { display: none; }
+  button:disabled { opacity: .55; cursor: default; }
+  .note { margin: 14px 0 0; font-size: 13px; opacity: .7; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Version recovery</h1>
+  <p class="sub">MrBali83 Finance</p>
+  <p class="status" id="status" role="status" aria-live="polite">&nbsp;</p>
+  <p class="detail" id="detail"></p>
+  <button type="button" id="switchBtn" class="secondary" hidden></button>
+  <a id="openBtn" class="btn primary" href="./index.html"></a>
+  <p class="note" id="note"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TXT = {
+    en: { title: 'Version recovery', checking: 'Checking…', running: 'This phone is running {v}.', newest: 'The newest version saved here is {n}.', older: 'The previous version, {p}, is saved on this phone.',
+          back: 'Go back to {p}', forward: 'Switch to {n}', open: 'Open the app', none: 'No older version is saved on this phone, so there is nothing to go back to.',
+          unknown: 'The app is still getting ready. Close this page, open the app once and come back.', nosw: 'This browser cannot keep an older version of the app.',
+          failed: 'Could not switch. Nothing was changed.', done: 'Done. Open the app to continue with {v}.', note: 'Your accounts and transactions are not touched either way.', xferWarn: 'Careful: you saved transfers between currencies in v30. Older versions do not know them and show wrong balances on the receiving accounts until you update again. Nothing is lost.' },
+    de: { title: 'Versions-Wiederherstellung', checking: 'Prüfe…', running: 'Dieses Telefon nutzt {v}.', newest: 'Die neueste hier gespeicherte Version ist {n}.', older: 'Die vorherige Version {p} ist auf diesem Telefon gespeichert.',
+          back: 'Zurück zu {p}', forward: 'Wechseln zu {n}', open: 'App öffnen', none: 'Auf diesem Telefon ist keine ältere Version gespeichert, daher gibt es nichts, wohin man zurückgehen könnte.',
+          unknown: 'Die App macht sich noch bereit. Schließe diese Seite, öffne die App einmal und komm dann zurück.', nosw: 'Dieser Browser kann keine ältere Version der App behalten.',
+          failed: 'Wechsel nicht möglich. Es wurde nichts geändert.', done: 'Fertig. Öffne die App, um mit {v} weiterzumachen.', note: 'Deine Konten und Buchungen bleiben in jedem Fall unberührt.', xferWarn: 'Achtung: Du hast in v30 Umbuchungen zwischen Währungen gespeichert. Ältere Versionen kennen sie nicht und zeigen auf den Zielkonten falsche Kontostände, bis du wieder aktualisierst. Nichts geht verloren.' },
+    hu: { title: 'Verzió-helyreállítás', checking: 'Ellenőrzés…', running: 'Ez a telefon a(z) {v} verziót futtatja.', newest: 'Az itt mentett legújabb verzió: {n}.', older: 'Az előző verzió ({p}) el van mentve ezen a telefonon.',
+          back: 'Vissza a {p} verzióra', forward: 'Váltás a {n} verzióra', open: 'Alkalmazás megnyitása', none: 'Ezen a telefonon nincs mentve régebbi verzió, ezért nincs hová visszalépni.',
+          unknown: 'Az alkalmazás még készül. Zárd be ezt az oldalt, nyisd meg egyszer az alkalmazást, majd gyere vissza.', nosw: 'Ez a böngésző nem tud megőrizni régebbi verziót az alkalmazásból.',
+          failed: 'A váltás nem sikerült. Semmi sem változott.', done: 'Kész. Nyisd meg az alkalmazást, és folytasd a(z) {v} verzióval.', note: 'A számláid és tranzakcióid mindkét esetben érintetlenek maradnak.', xferWarn: 'Vigyázat: a v30-ban pénznemek közötti átvezetéseket mentettél. A régebbi verziók nem ismerik őket, és a fogadó számlákon hibás egyenleget mutatnak, amíg újra nem frissítesz. Semmi sem vész el.' },
+    sr: { title: 'Oporavak verzije', checking: 'Provera…', running: 'Ovaj telefon koristi {v}.', newest: 'Najnovija verzija sačuvana ovde je {n}.', older: 'Prethodna verzija, {p}, sačuvana je na ovom telefonu.',
+          back: 'Vrati se na {p}', forward: 'Pređi na {n}', open: 'Otvori aplikaciju', none: 'Na ovom telefonu nije sačuvana starija verzija, pa nema na šta da se vratite.',
+          unknown: 'Aplikacija se još priprema. Zatvorite ovu stranicu, otvorite aplikaciju jednom i vratite se.', nosw: 'Ovaj pregledač ne može da čuva stariju verziju aplikacije.',
+          failed: 'Prebacivanje nije uspelo. Ništa nije promenjeno.', done: 'Gotovo. Otvorite aplikaciju da nastavite sa {v}.', note: 'Vaši računi i transakcije ostaju netaknuti u oba slučaja.', xferWarn: 'Pažnja: u v30 ste sačuvali prenose između valuta. Starije verzije ih ne poznaju i prikazuju pogrešno stanje na računima primaoca dok ponovo ne ažurirate. Ništa se ne gubi.' },
+    es: { title: 'Recuperación de versión', checking: 'Comprobando…', running: 'Este teléfono usa {v}.', newest: 'La versión más reciente guardada aquí es {n}.', older: 'La versión anterior, {p}, está guardada en este teléfono.',
+          back: 'Volver a {p}', forward: 'Cambiar a {n}', open: 'Abrir la app', none: 'No hay ninguna versión anterior guardada en este teléfono, así que no hay a qué volver.',
+          unknown: 'La app aún se está preparando. Cierra esta página, abre la app una vez y vuelve.', nosw: 'Este navegador no puede conservar una versión anterior de la app.',
+          failed: 'No se pudo cambiar. No se modificó nada.', done: 'Listo. Abre la app para seguir con {v}.', note: 'Tus cuentas y transacciones no se tocan en ningún caso.', xferWarn: 'Atención: en v30 guardaste transferencias entre monedas. Las versiones anteriores no las conocen y muestran saldos erróneos en las cuentas de destino hasta que vuelvas a actualizar. No se pierde nada.' }
+  };
+  var lang = 'en';
+  try { lang = localStorage.getItem('mbf1_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) { lang = (navigator.language || 'en').slice(0, 2); }
+  if (!TXT[lang]) lang = 'en';
+  document.documentElement.lang = lang;
+  function tx(key, vars) {
+    var s = (TXT[lang] && TXT[lang][key]) || TXT.en[key] || key;
+    Object.keys(vars || {}).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  function hasConverted() {   // v30: transfers between currencies are saved; versions before v30 do not know them
+    try { var raw = localStorage.getItem('mrbali83_finance_v1'); return !!raw && /"toAmount"\s*:\s*[0-9]/.test(raw); } catch (e) { return false; }
+  }
+  function noteText() { return tx('note') + (hasConverted() ? ' ' + tx('xferWarn') : ''); }
+
+  function worker() {
+    if (!('serviceWorker' in navigator)) return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration().then(function (r) { return r && r.active ? r.active : null; }, function () { return null; });
+  }
+  function ask(type, ms) {
+    return worker().then(function (w) {
+      return new Promise(function (resolve) {
+        if (!w) { resolve(null); return; }
+        var done = false;
+        function finish(v) { if (!done) { done = true; resolve(v); } }
+        try {
+          var ch = new MessageChannel();
+          ch.port1.onmessage = function (e) { finish(e.data || null); };
+          setTimeout(function () { finish(null); }, ms || 4000);
+          w.postMessage({ type: type }, [ch.port2]);
+        } catch (e) { finish(null); }
+      });
+    });
+  }
+
+  var current = null;   // last state answer from the worker
+  function render(st, message) {
+    var sw = $('switchBtn');
+    sw.hidden = true; sw.disabled = false;
+    $('title').textContent = tx('title');
+    $('openBtn').textContent = tx('open');
+    $('note').textContent = noteText();
+    current = st;
+    if (!('serviceWorker' in navigator)) { $('status').textContent = tx('nosw'); $('detail').textContent = ''; return; }
+    if (!st || !st.ok) { $('status').textContent = tx('unknown'); $('detail').textContent = message || ''; return; }
+    $('status').textContent = tx('running', { v: st.running });
+    if (st.pinned) {
+      $('detail').textContent = message || tx('newest', { n: st.version });
+      sw.textContent = tx('forward', { n: st.version }); sw.dataset.action = 'mbf-forward'; sw.hidden = false;
+    } else if (st.previous) {
+      $('detail').textContent = message || tx('older', { p: st.previous });
+      sw.textContent = tx('back', { p: st.previous }); sw.dataset.action = 'mbf-rollback'; sw.hidden = false;
+    } else {
+      $('detail').textContent = message || tx('none');
+    }
+  }
+
+  $('switchBtn').addEventListener('click', function () {
+    var btn = $('switchBtn');
+    var action = btn.dataset.action;
+    btn.disabled = true;
+    ask(action, 8000).then(function (st) {
+      if (st && st.ok) { render(st, tx('done', { v: st.running })); }
+      else { render(current, tx('failed')); }
+    });
+  });
+
+  $('title').textContent = tx('title');
+  $('openBtn').textContent = tx('open');
+  $('note').textContent = noteText();
+  $('status').textContent = tx('checking');
+  ask('mbf-state', 4000).then(function (st) { render(st); });
+})();
+</script>
+</body>
+</html>
