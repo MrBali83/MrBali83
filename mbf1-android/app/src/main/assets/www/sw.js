@@ -1,4 +1,4 @@
-// v44.9 (same offline and way-back design as v24.1): offline-safe app shell, with a way back from a bad update. Completely free edition (v44.9 to v49.9): this first line is the only change in this file, it makes the browser pick up the new build. Build 3 (2026-12-03): Brent and WTI price fix.
+// v45.2 (same offline and way-back design as v24.1): offline-safe app shell, with a way back from a bad update.
 //  - Only same-origin GET requests are handled. API/function calls (/.netlify/...) and every non-GET request (for example
 //    the price POST) bypass this worker, so keys and answers never touch a cache.
 //  - Cache-first from this app's own versioned cache. A navigation (including "/?x=1" style URLs) falls back
@@ -13,7 +13,7 @@
 //    forward never touches them.
 //  - Only this app's own caches (prefix below) are ever read, kept or deleted.
 const CACHE_PREFIX = 'mrbali83-finance-';
-const VERSION = 'v44.9';
+const VERSION = 'v45.2';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const urlsToCache = ['./', './index.html', './rollback.html', './manifest.json', './icon-192.png', './icon-512.png', './assets/logo-mrbali83.webp', './assets/seal-mrbali83.webp'];
 // the pin is one small entry inside this worker's own cache: a newer worker has a different cache, so it never sees it
