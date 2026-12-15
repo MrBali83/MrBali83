@@ -169,6 +169,8 @@ class ReelsActivity : AppCompatActivity() {
                 }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (p === player) loading.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                    if (p === player && state == Player.STATE_READY && p.playWhenReady)
+                        thumb.postDelayed({ if (p === player) thumb.visibility = View.GONE }, 150)
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     if (p !== player) {
@@ -527,7 +529,8 @@ class ReelsActivity : AppCompatActivity() {
         val video = withChannel(video0)
         hideInfoNow() // title + Subscribe stay hidden until you pause
         title.text = video.title
-        thumb.load(video.thumb)
+        // Sharpest cover we have (full-size once the reel's details are loaded).
+        thumb.load(infos[video0.url]?.thumbnails?.maxByOrNull { it.height }?.url ?: video.thumb)
         thumb.visibility = View.VISIBLE
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
@@ -622,8 +625,10 @@ class ReelsActivity : AppCompatActivity() {
     private fun buildSource(info: StreamInfo): MediaSource? {
         val video = info.videoOnlyStreams
             .filter { usable(it) && it.itagItem != null && it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true }
-            .filter { it.height <= 720 } // reels are small on screen; 720p starts much faster
-            .maxByOrNull { it.height }
+            // "720p" means the short side: a vertical Short at 720p is 720x1280. Comparing the long
+            // side (height) used to pick ~400x720, which looked blurry when filling the screen.
+            .filter { minOf(it.width, it.height).let { side -> side in 1..720 } || (it.width <= 0 && it.height <= 1280) }
+            .maxByOrNull { maxOf(it.width, it.height) }
         val audio = info.audioStreams
             .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }

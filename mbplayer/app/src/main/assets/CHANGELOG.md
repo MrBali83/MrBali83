@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.9
+- Reels are sharp: vertical Shorts now play at real 720p (they were picked at about 400x720 before)
+- Sharper cover picture while a reel starts, and it hides as soon as the video is ready
+
 ## 7.8
 - Settings → What's new: read the changes in every version
 
