@@ -16,16 +16,16 @@
         android:layout_height="match_parent" />
 
     <TextView
-        android:id="@+id/quality"
+        android:id="@+id/hint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_margin="12dp"
+        android:layout_gravity="center"
         android:background="#99000000"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="6dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
         android:textColor="#FFFFFF"
-        android:textSize="14sp"
+        android:textSize="18sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 
     <ProgressBar

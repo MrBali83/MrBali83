@@ -1,16 +1,23 @@
 package com.mbplayer.app
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -40,18 +47,28 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
+import org.w3c.dom.Element
+import java.io.StringWriter
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
 import kotlin.concurrent.thread
 
 class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "url"
         private const val PREFS = "settings"
-        private const val KEY_QUALITY = "quality"
+        private const val KEY_QUALITY = "quality_height"
+        private const val SEEK_MS = 15_000L
         private val POST_BODY = byteArrayOf(0x78, 0)
     }
 
     private lateinit var player: ExoPlayer
-    private lateinit var qualityButton: TextView
+    private lateinit var playerView: PlayerView
+    private lateinit var hint: TextView
+    private var fastForwarding = false
+    private var normalSpeed = 1f
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var info: StreamInfo? = null
     private var fallback: MediaSource? = null
@@ -116,9 +133,16 @@ class PlayerActivity : AppCompatActivity() {
 
         player = PlayerHolder.get(this)
         player.addListener(errorListener)
-        findViewById<PlayerView>(R.id.playerView).player = player
-        qualityButton = findViewById(R.id.quality)
-        qualityButton.setOnClickListener { showQualityPicker() }
+        playerView = findViewById(R.id.playerView)
+        playerView.player = player
+        hint = findViewById(R.id.hint)
+        // Take over the player's gear button: Quality + Playback speed.
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }
+        playerView.setFullscreenButtonClickListener { fullscreen ->
+            requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        setUpGestures()
         updatePanel(resources.configuration)
 
         // Connecting starts the background service (media notification, background play).
@@ -166,34 +190,121 @@ class PlayerActivity : AppCompatActivity() {
         updatePanel(newConfig)
     }
 
-    /** Landscape = video only. */
+    /** Landscape = video only, full screen. */
     private fun updatePanel(config: Configuration) {
-        findViewById<View>(R.id.infoPanel).visibility =
-            if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) View.GONE else View.VISIBLE
+        val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+        findViewById<View>(R.id.infoPanel).visibility = if (landscape) View.GONE else View.VISIBLE
+        playerView.setFullscreenButtonState(landscape)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (landscape) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** Double-tap right/left = +15 s / -15 s. Hold = 2x speed until released. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setUpGestures() {
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                playerView.performClick()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val forward = e.x > playerView.width / 2f
+                val target = player.currentPosition + if (forward) SEEK_MS else -SEEK_MS
+                player.seekTo(target.coerceAtLeast(0L))
+                flash(if (forward) "+15s  ▶▶" else "◀◀  -15s")
+                return true
+            }
+
+            override fun onLongPress(e: MotionEvent) {
+                if (!player.isPlaying) return
+                normalSpeed = player.playbackParameters.speed
+                player.setPlaybackSpeed(2f)
+                fastForwarding = true
+                hint.removeCallbacks(hideHint)
+                hint.text = "2x  ▶▶"
+                hint.visibility = View.VISIBLE
+            }
+        })
+        playerView.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            if (fastForwarding && (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL)) {
+                fastForwarding = false
+                player.setPlaybackSpeed(normalSpeed)
+                hint.visibility = View.GONE
+            }
+            true
+        }
+    }
+
+    private val hideHint = Runnable { hint.visibility = View.GONE }
+
+    private fun flash(text: String) {
+        hint.text = text
+        hint.visibility = View.VISIBLE
+        hint.removeCallbacks(hideHint)
+        hint.postDelayed(hideHint, 700)
     }
 
     private val prefs get() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     /** MP4 video-only streams, best codec support first (H.264), highest first. */
     private fun videoChoices(info: StreamInfo): List<VideoStream> {
-        val mp4 = info.videoOnlyStreams.filter { usable(it) && it.format == MediaFormat.MPEG_4 }
+        val mp4 = info.videoOnlyStreams.filter { usable(it) && it.format == MediaFormat.MPEG_4 && it.itagItem != null }
         val avc = mp4.filter { it.codec?.startsWith("avc1") == true }
         return (avc.ifEmpty { mp4 }).distinctBy { it.height }.sortedByDescending { it.height }
     }
 
+    /** The player's gear button opens this menu. */
+    private fun showSettings() {
+        AlertDialog.Builder(this)
+            .setItems(arrayOf("Quality", "Playback speed")) { _, which ->
+                if (which == 0) showQualityPicker() else showSpeedPicker()
+            }
+            .show()
+    }
+
     private fun showQualityPicker() {
-        val choices = videoChoices(info ?: return)
-        if (choices.isEmpty()) return
-        val labels = choices.map { "${it.height}p" }.toTypedArray()
-        val current = choices.indexOfFirst { it.height <= prefs.getInt(KEY_QUALITY, 1080) }
+        val heights = listOf(0) + videoChoices(info ?: return).map { it.height }
+        if (heights.size == 1) {
+            toast("Only one quality available for this video")
+            return
+        }
+        val labels = heights.map { if (it == 0) "Auto" else "${it}p" }.toTypedArray()
+        val current = heights.indexOf(prefs.getInt(KEY_QUALITY, 0)).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle("Quality")
             .setSingleChoiceItems(labels, current) { dialog, which ->
-                prefs.edit().putInt(KEY_QUALITY, choices[which].height).apply()
+                prefs.edit().putInt(KEY_QUALITY, heights[which]).apply()
+                applyQuality()
                 dialog.dismiss()
-                play(player.currentPosition)
             }
             .show()
+    }
+
+    private fun showSpeedPicker() {
+        val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        val labels = speeds.map { if (it == 1f) "Normal" else "${it}x" }.toTypedArray()
+        val current = speeds.indexOfFirst { it == player.playbackParameters.speed }
+        AlertDialog.Builder(this)
+            .setTitle("Playback speed")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                player.setPlaybackSpeed(speeds[which])
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    /** Auto lets the player pick by connection speed; a fixed height pins it. Saved as default. */
+    private fun applyQuality() {
+        val h = prefs.getInt(KEY_QUALITY, 0)
+        val params = player.trackSelectionParameters.buildUpon().clearVideoSizeConstraints()
+        if (h > 0) params.setMaxVideoSize(Int.MAX_VALUE, h).setMinVideoSize(0, h)
+        else params.setMinVideoSize(0, 0)
+        player.trackSelectionParameters = params.build()
     }
 
     private fun play(position: Long) {
@@ -203,6 +314,7 @@ class PlayerActivity : AppCompatActivity() {
             toast("No playable stream found")
             return
         }
+        applyQuality()
         player.setMediaSource(source, position)
         player.playWhenReady = true
         player.prepare()
@@ -225,19 +337,35 @@ class PlayerActivity : AppCompatActivity() {
     private fun progressive(info: StreamInfo, stream: Stream): MediaSource =
         ProgressiveMediaSource.Factory(plainDataSource).createMediaSource(mediaItem(info, stream.content))
 
-    /** Plays a separate video or audio stream as DASH, so it is fetched in small chunks. */
-    private fun dash(info: StreamInfo, stream: Stream): MediaSource = runCatching {
-        val manifest = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(
-            stream.content, stream.itagItem!!, info.duration
+    /**
+     * One DASH manifest with every video quality plus the audio track, so streams are
+     * fetched in small chunks and quality can switch without reloading.
+     */
+    private fun dash(info: StreamInfo, videos: List<VideoStream>, audio: Stream): MediaSource {
+        fun manifest(stream: Stream) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
+            YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(
+                stream.content, stream.itagItem!!, info.duration
+            ).byteInputStream()
         )
-        val parsed = DashManifestParser().parse(Uri.parse(stream.content), manifest.byteInputStream())
-        DashMediaSource.Factory(dashDataSource).createMediaSource(parsed, mediaItem(info, stream.content))
-    }.getOrElse { progressive(info, stream) }
+        val doc = manifest(videos.first())
+        val videoSet = doc.getElementsByTagName("AdaptationSet").item(0) as Element
+        for (v in videos.drop(1)) {
+            val rep = manifest(v).getElementsByTagName("Representation").item(0)
+            videoSet.appendChild(doc.importNode(rep, true))
+        }
+        val audioSet = doc.importNode(manifest(audio).getElementsByTagName("AdaptationSet").item(0), true) as Element
+        audioSet.setAttribute("id", "1")
+        doc.getElementsByTagName("Period").item(0).appendChild(audioSet)
+
+        val out = StringWriter()
+        TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))
+        val parsed = DashManifestParser().parse(Uri.parse(videos.first().content), out.toString().byteInputStream())
+        return DashMediaSource.Factory(dashDataSource).createMediaSource(parsed, mediaItem(info, videos.first().content))
+    }
 
     private fun buildSource(info: StreamInfo): MediaSource? {
         // Live streams
         if (!info.hlsUrl.isNullOrEmpty() && info.videoOnlyStreams.isEmpty()) {
-            qualityButton.visibility = View.GONE
             return HlsMediaSource.Factory(plainDataSource).createMediaSource(mediaItem(info, info.hlsUrl))
         }
 
@@ -246,21 +374,21 @@ class PlayerActivity : AppCompatActivity() {
             .maxByOrNull { it.height }
             ?.let { progressive(info, it) }
 
-        val choices = videoChoices(info)
-        val wanted = prefs.getInt(KEY_QUALITY, 1080)
-        val video = choices.firstOrNull { it.height <= wanted } ?: choices.lastOrNull()
+        val videos = videoChoices(info)
         val audio = info.audioStreams
-            .filter { usable(it) && it.format == MediaFormat.M4A }
+            .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
             .maxByOrNull { it.averageBitrate }
 
-        if (video != null && audio != null) {
-            qualityButton.text = "${video.height}p"
-            qualityButton.visibility = View.VISIBLE
+        if (videos.isNotEmpty() && audio != null) {
             fallback = muxed
-            return MergingMediaSource(dash(info, video), dash(info, audio))
+            return runCatching { dash(info, videos, audio) }.getOrElse {
+                // Manifest failed: play best single quality as plain downloads.
+                val h = prefs.getInt(KEY_QUALITY, 0).let { if (it == 0) 1080 else it }
+                val v = videos.firstOrNull { it.height <= h } ?: videos.last()
+                MergingMediaSource(progressive(info, v), progressive(info, audio))
+            }
         }
-        qualityButton.visibility = View.GONE
         return muxed
     }
 
