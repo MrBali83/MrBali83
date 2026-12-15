@@ -41,6 +41,10 @@ class MainActivity : AppCompatActivity() {
 
     private val adapter = VideoAdapter(
         onClick = { item ->
+            if (item.url.contains("/shorts/")) {
+                reelsLauncher.launch(Intent(this, ReelsActivity::class.java).putExtra(ReelsActivity.EXTRA_SHORT, item.url))
+                return@VideoAdapter
+            }
             startActivity(
                 Intent(this, PlayerActivity::class.java)
                     .putExtra(PlayerActivity.EXTRA_URL, item.url)
@@ -145,8 +149,14 @@ class MainActivity : AppCompatActivity() {
 
     /** A YouTube link pasted into search opens directly: video, Short, live, channel or playlist. */
     private fun openPastedLink(text: String): Boolean {
-        val link = Regex("https?://\\S+").find(text)?.value ?: text
-        if (!link.contains("youtu")) return false
+        if (!text.contains("youtu")) return false
+        // Tolerate stray spaces in a pasted link ("youtube.com /shorts/…").
+        val link = (Regex("https?://\\S+").find(text)?.value ?: text)
+            .let { if (YoutubeLink.parse(it) == null && text.trim().count { c -> c == ' ' } <= 2) text.replace(Regex("\\s"), "") else it }
+        if (link.contains("/shorts/") && YoutubeLink.parse(link) != null) {
+            reelsLauncher.launch(Intent(this, ReelsActivity::class.java).putExtra(ReelsActivity.EXTRA_SHORT, link))
+            return true
+        }
         YoutubeLink.parse(link)?.let {
             startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, link))
             return true

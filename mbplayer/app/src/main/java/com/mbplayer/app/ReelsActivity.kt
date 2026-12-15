@@ -60,6 +60,8 @@ class ReelsActivity : AppCompatActivity() {
         private var keptIndex = -1
         private var keptAt = 0L
         private const val KEEP_MS = 20 * 60_000L
+        /** A Shorts link to show first (shared link, pasted link or tapped Short). */
+        const val EXTRA_SHORT = "short_url"
         private var warming = false
 
         /** Called from the home screen: finds the first reels before you open the tab. */
@@ -357,6 +359,32 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun loadReels() {
         val fresh = System.currentTimeMillis() - keptAt < KEEP_MS
+        val shared = intent.getStringExtra(EXTRA_SHORT)?.let { YoutubeLink.parse(it.replace(Regex("\\s"), "")) }
+        if (shared != null) {
+            // Opened from a Shorts link: that Short first, then the endless feed continues.
+            loading.visibility = View.VISIBLE
+            val url = "https://www.youtube.com/shorts/${shared.id}"
+            thread {
+                val info = runCatching { StreamInfo.getInfo(ServiceList.YouTube, url) }.getOrNull()
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    if (info != null) {
+                        infos[url] = info
+                        reels += Video(url, info.name, info.uploaderName,
+                            info.thumbnails.maxByOrNull { it.height }?.url, info.duration, uploaderUrl = info.uploaderUrl)
+                        seen += shared.id
+                        if (fresh) {
+                            reels += keptReels.drop(keptIndex + 1).filter { seen.add(idOf(it)) }
+                            infos.putAll(keptInfos)
+                        }
+                        index = 0
+                        play()
+                    } else toast("Couldn't open that Short, showing Reels")
+                    fetchMore()
+                }
+            }
+            return
+        }
         if (fresh && keptIndex + 1 < keptReels.size) {
             // Pick up where you left off (with the next reel), instantly.
             reels += keptReels

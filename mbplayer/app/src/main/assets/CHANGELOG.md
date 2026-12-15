@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.7
+- Shorts links open in Reels (shared from WhatsApp etc., pasted in search, or tapped in a list), then keep swiping for more
+- Pasted links with stray spaces still work
+
 ## 8.6
 - Reels start faster: each reel can begin at a smaller quality and step up to 720p as it loads
 - Reels look up the next 5 in advance (was 3)

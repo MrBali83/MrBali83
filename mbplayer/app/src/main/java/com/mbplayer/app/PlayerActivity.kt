@@ -342,6 +342,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
 
+        shortsLink(intent)?.let { openInReels(it); finish(); return }
         val link = linkFrom(intent)
         if (link == null) {
             // Notification tapped after the player screen was closed: nothing to show.
@@ -400,6 +401,17 @@ class PlayerActivity : AppCompatActivity() {
         loadVideo(link.startMs)
     }
 
+    /** Shorts links open in Reels (full-screen, swipe for more). */
+    private fun shortsLink(intent: Intent): String? {
+        if (intent.action == ACTION_RESUME) return null
+        return (intent.getStringExtra(EXTRA_URL) ?: intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
+            ?.takeIf { it.contains("/shorts/") && YoutubeLink.parse(it) != null }
+    }
+
+    private fun openInReels(link: String) {
+        startActivity(Intent(this, ReelsActivity::class.java).putExtra(ReelsActivity.EXTRA_SHORT, link))
+    }
+
     private fun linkFrom(intent: Intent): YoutubeLink? {
         if (intent.action == ACTION_RESUME) return null
         val raw = intent.getStringExtra(EXTRA_URL)
@@ -411,6 +423,7 @@ class PlayerActivity : AppCompatActivity() {
     /** Single player screen: new links (WhatsApp, search, notification) arrive here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        shortsLink(intent)?.let { openInReels(it); return }
         val link = linkFrom(intent) ?: return // ACTION_RESUME: just come to the front
         if (link.url == videoUrl && info != null) return
         videoUrl = link.url
