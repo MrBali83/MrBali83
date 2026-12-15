@@ -70,6 +70,9 @@
         </activity>
 
         <activity android:name=".ChannelActivity" />
+        <activity
+            android:name=".WebPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

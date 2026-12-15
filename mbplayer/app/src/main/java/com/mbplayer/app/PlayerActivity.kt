@@ -45,6 +45,8 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import com.google.common.util.concurrent.ListenableFuture
 import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
@@ -362,7 +364,19 @@ class PlayerActivity : AppCompatActivity() {
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
                     play(position)
-                }.onFailure { toast("Could not load video: ${it.message}") }
+                }.onFailure { e ->
+                    val id = YoutubeLink.parse(videoUrl)?.id
+                    if (id != null && (e is ContentNotAvailableException || e.message?.contains("UNPLAYABLE") == true) &&
+                        e !is AgeRestrictedContentException
+                    ) {
+                        // YouTube refuses this one to our player (often kids/licensed videos): use its web player.
+                        toast("Opening in web player")
+                        startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
+                        finish()
+                    } else {
+                        toast("Could not load video: ${e.message}")
+                    }
+                }
             }
         }
     }
