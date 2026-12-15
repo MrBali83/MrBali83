@@ -184,6 +184,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Swiping right out of Reels lands on Home. */
+    private val reelsLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { if (it.resultCode == RESULT_FIRST_USER) homeTab.performClick() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -196,7 +201,7 @@ class MainActivity : AppCompatActivity() {
         savedTab = findViewById(R.id.tabSaved)
         savedTab.setOnClickListener { showPlaylistPicker() }
         findViewById<TextView>(R.id.tabReels).setOnClickListener {
-            startActivity(Intent(this, ReelsActivity::class.java))
+            reelsLauncher.launch(Intent(this, ReelsActivity::class.java))
         }
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)

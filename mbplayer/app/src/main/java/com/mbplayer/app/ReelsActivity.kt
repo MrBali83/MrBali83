@@ -169,6 +169,12 @@ class ReelsActivity : AppCompatActivity() {
                     playerView.translationY = dy * 0.5f
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = event.rawX - downX
+                    if (event.actionMasked == MotionEvent.ACTION_UP && !dragging &&
+                        dx > 80 * density && dx > 1.5f * kotlin.math.abs(dy)) {
+                        goHome() // swipe right → Home
+                        return@setOnTouchListener true
+                    }
                     if (!flung && dragging && kotlin.math.abs(dy) > 60 * density) swipe(dy < 0)
                     else if (!flung) playerView.animate().translationY(0f).setDuration(120).start()
                 }
@@ -180,6 +186,13 @@ class ReelsActivity : AppCompatActivity() {
     private var swiping = false
 
     /** Quick slide out, switch reel, slide back in. */
+    @Suppress("DEPRECATION")
+    private fun goHome() {
+        setResult(RESULT_FIRST_USER)
+        finish()
+        overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right)
+    }
+
     private fun swipe(up: Boolean) {
         if (swiping) return
         if (up && index + 1 >= reels.size) { toast("That's all for now"); playerView.animate().translationY(0f).setDuration(120).start(); return }

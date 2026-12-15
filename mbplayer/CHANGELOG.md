@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.1
+- Reels: swipe right to go back to Home
+
 ## 7.0
 - ✕ Close button in the playback notification
 - Endless list of videos under the player: more load as you scroll
