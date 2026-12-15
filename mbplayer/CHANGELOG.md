@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.9
+- Reels never run out: more keep loading as you swipe (your channels, new creators and popular, shuffled)
+- Skip and 2x indicator now shows right under your finger in a round bubble
+
 ## 6.8
 - Video stays docked at the top; scroll more videos below and tap one to play it there
 - Subscribe / Subscribed now matches on every card of the same channel

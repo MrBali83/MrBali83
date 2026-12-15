@@ -85,6 +85,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var hint: TextView
+    private lateinit var ffHint: TextView
     private var fastForwarding = false
     private var normalSpeed = 1f
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -292,6 +293,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.controllerShowTimeoutMs = 1000 // controls hide after 1 s (default 5 s); title follows 1 s later
         playerView.controllerAutoShow = false // don't pop the controls up while a video loads; tap shows them
         hint = findViewById(R.id.hint)
+        ffHint = findViewById(R.id.ffHint)
         // Take over the player's gear button: Quality + Playback speed.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }
         playerView.setFullscreenButtonClickListener { fullscreen ->
@@ -581,7 +583,11 @@ class PlayerActivity : AppCompatActivity() {
                 val forward = e.x > playerView.width / 2f
                 val target = player.currentPosition + if (forward) SEEK_MS else -SEEK_MS
                 player.seekTo(target.coerceAtLeast(0L))
-                flash(if (forward) "+15s  ▶▶" else "◀◀  -15s")
+                placeHint(e)
+                ffHint.text = if (forward) "▶▶\n+15s" else "◀◀\n-15s"
+                ffHint.visibility = View.VISIBLE
+                ffHint.removeCallbacks(hideFf)
+                ffHint.postDelayed(hideFf, 700)
                 return true
             }
 
@@ -590,9 +596,10 @@ class PlayerActivity : AppCompatActivity() {
                 normalSpeed = player.playbackParameters.speed
                 player.setPlaybackSpeed(2f)
                 fastForwarding = true
-                hint.removeCallbacks(hideHint)
-                hint.text = "2x  ▶▶"
-                hint.visibility = View.VISIBLE
+                ffHint.removeCallbacks(hideFf)
+                placeHint(e)
+                ffHint.text = "▶▶\n2x"
+                ffHint.visibility = View.VISIBLE
             }
         })
         // Pull down anywhere on the video (also while loading) to shrink it into the floating window.
@@ -606,7 +613,8 @@ class PlayerActivity : AppCompatActivity() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY }
                 MotionEvent.ACTION_MOVE ->
-                    if (!fastForwarding && dy > 0 && dy > kotlin.math.abs(dx)) playerView.translationY = dy / 2
+                    if (fastForwarding) placeHint(event)
+                    else if (dy > 0 && dy > kotlin.math.abs(dx)) playerView.translationY = dy / 2
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val pulled = event.actionMasked == MotionEvent.ACTION_UP && !fastForwarding &&
                         dy > pullMin && dy > 1.5f * kotlin.math.abs(dx)
@@ -617,13 +625,20 @@ class PlayerActivity : AppCompatActivity() {
             if (fastForwarding && (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL)) {
                 fastForwarding = false
                 player.setPlaybackSpeed(normalSpeed)
-                hint.visibility = View.GONE
+                ffHint.visibility = View.GONE
             }
             true
         }
     }
 
     private val hideHint = Runnable { hint.visibility = View.GONE }
+    private val hideFf = Runnable { ffHint.visibility = View.GONE }
+
+    /** Puts the round skip/2x indicator right under the finger. */
+    private fun placeHint(e: MotionEvent) {
+        ffHint.translationX = e.x - playerView.width / 2f
+        ffHint.translationY = e.y + playerView.translationY - playerView.height / 2f
+    }
 
     private fun flash(text: String) {
         hint.text = text

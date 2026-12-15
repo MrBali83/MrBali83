@@ -194,104 +194,129 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     /** Popular Shorts first (fast) so playback starts right away; your channels' Shorts join in after. */
-    private fun loadReels() {
-        loading.visibility = View.VISIBLE
-        val subs = Library.subscriptions(this).shuffled().take(5)
-        val watched = Library.history(this).take(100).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
-        fun clean(list: List<Video>) = list.distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }
-            .filter { YoutubeLink.parse(it.url)?.id !in watched }
+    // Endless feed: each round adds popular Shorts (paged search, rotating topics), Shorts from a few
+    // of your channels (rotating through all of them) and new creators similar to what you watched.
+    private val seen = HashSet<String>()
+    private var loadingMore = false
+    private var waitingForMore = false
+    private var emptyRounds = 0
+    private val subQueue = ArrayDeque<Channel>()
+    private var searchEx: org.schabi.newpipe.extractor.search.SearchExtractor? = null
+    private var searchNext: org.schabi.newpipe.extractor.Page? = null
+    private var topic = 0
+    private val topics = listOf("#shorts", "funny #shorts", "satisfying #shorts", "amazing #shorts",
+        "music #shorts", "travel #shorts", "food #shorts", "sports #shorts", "animals #shorts", "viral #shorts")
+
+    private fun idOf(v: Video) = YoutubeLink.parse(v.url)?.id ?: v.url
+    private fun isShort(i: StreamInfoItem) = i.isShortFormContent || i.duration in 1..180
+
+    /** Next page of the popular-Shorts search; moves on to another topic when one runs out. */
+    private fun searchMore(): List<Video> {
+        val ex = searchEx
+        val next = searchNext
+        val page = if (ex != null && next != null && org.schabi.newpipe.extractor.Page.isValid(next)) {
+            ex.getPage(next)
+        } else {
+            val fresh = ServiceList.YouTube.getSearchExtractor(topics[topic++ % topics.size])
+            fresh.fetchPage()
+            searchEx = fresh
+            fresh.initialPage
+        }
+        searchNext = page.nextPage
+        return page.items.filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
+    }
+
+    private fun loadReels() = fetchMore()
+
+    private fun fetchMore() {
+        if (loadingMore || isDestroyed) return
+        loadingMore = true
+        val first = reels.isEmpty()
+        if (first) loading.visibility = View.VISIBLE
+        if (subQueue.isEmpty()) subQueue.addAll(Library.subscriptions(this).shuffled())
+        val subs = List(minOf(3, subQueue.size)) { subQueue.removeFirst() }
+        // Reels you just watched seed "similar" picks (their details are already loaded).
+        val seeds = reels.subList(maxOf(0, index - 3), minOf(reels.size, index + 1)).mapNotNull { infos[it.url] }
+        val ctx = this
+        fun fresh(v: Video) = v.uploaderUrl.isNullOrEmpty() || !Library.isSubscribed(ctx, v.uploaderUrl)
         thread {
-            val popular = runCatching {
-                val ex = ServiceList.YouTube.getSearchExtractor("#shorts")
-                ex.fetchPage()
-                ex.initialPage.items.filterIsInstance<StreamInfoItem>()
-                    .filter { it.isShortFormContent || (it.duration in 1..60) }
-                    .map { it.toVideo() }.shuffled()
-            }.getOrDefault(emptyList())
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (popular.isNotEmpty()) {
-                    reels.addAll(spread(clean(popular), emptyList()))
-                    index = 0
-                    play()
-                }
-            }
-            val pool = Executors.newFixedThreadPool(4)
-            val mine = try {
-                pool.invokeAll(subs.map { ch ->
-                    Callable {
+            // Popular first, so the very first reel starts fast.
+            val popular = runCatching { searchMore() }.getOrDefault(emptyList()).shuffled()
+            if (first && popular.isNotEmpty()) runOnUiThread { if (!isDestroyed) add(popular) }
+            val pool = Executors.newFixedThreadPool(5)
+            val mine: List<Video>
+            val discover: List<Video>
+            try {
+                val mineF = subs.map { ch ->
+                    pool.submit(Callable {
                         runCatching {
                             val info = ChannelInfo.getInfo(ServiceList.YouTube, ch.url)
                             val tab = info.tabs.firstOrNull { ChannelTabs.SHORTS in it.contentFilters }
                                 ?: return@runCatching emptyList<Video>()
                             ChannelTabInfo.getInfo(ServiceList.YouTube, tab).relatedItems
-                                .filterIsInstance<StreamInfoItem>().take(8).map { it.toVideo() }
+                                .filterIsInstance<StreamInfoItem>().shuffled().take(6).map { it.toVideo() }
                                 .map { v -> v.copy(uploaderUrl = ch.url, uploader = v.uploader ?: ch.name) }
                         }.getOrDefault(emptyList())
-                    }
-                }).flatMap { it.get() }.shuffled()
-            } finally {
-                pool.shutdown()
-            }
-            // Discovery: Shorts from creators you don't follow yet, similar to the ones you do
-            // (related to your channels' Shorts, and searches around your channels' names).
-            val ctx = this
-            fun isShort(i: StreamInfoItem) = i.isShortFormContent || i.duration in 1..60
-            fun fresh(v: Video) = v.uploaderUrl.isNullOrEmpty() || !Library.isSubscribed(ctx, v.uploaderUrl)
-            val pool2 = Executors.newFixedThreadPool(5)
-            val discover = try {
-                val related = mine.take(3).map { seed ->
-                    Callable {
-                        runCatching {
-                            StreamInfo.getInfo(ServiceList.YouTube, seed.url).relatedItems
-                                .filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
-                        }.getOrDefault(emptyList())
-                    }
+                    })
                 }
-                val searches = subs.take(2).map { ch ->
-                    Callable {
+                val searchF = subs.take(1).map { ch ->
+                    pool.submit(Callable {
                         runCatching {
                             val ex = ServiceList.YouTube.getSearchExtractor("${ch.name} #shorts")
                             ex.fetchPage()
                             ex.initialPage.items.filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
                         }.getOrDefault(emptyList())
-                    }
+                    })
                 }
-                pool2.invokeAll(related + searches).flatMap { it.get() }.filter(::fresh).shuffled().take(30)
+                mine = mineF.flatMap { it.get() }.shuffled()
+                val related = seeds.flatMap { info ->
+                    info.relatedItems.filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
+                }
+                discover = (related + searchF.flatMap { it.get() }).filter(::fresh).shuffled().take(20)
             } finally {
-                pool2.shutdown()
+                pool.shutdown()
             }
-            // Your channels and new creators, taking turns.
+            // Your channels, new creators and popular ones, taking turns.
             val blend = mutableListOf<Video>()
-            val m = mine.iterator(); val d = discover.iterator()
-            while (m.hasNext() || d.hasNext()) {
-                if (m.hasNext()) blend += m.next()
-                if (d.hasNext()) blend += d.next()
-            }
+            val lists = listOf(mine.iterator(), discover.iterator(), (if (first) emptyList() else popular).iterator())
+            while (lists.any { it.hasNext() }) lists.forEach { if (it.hasNext()) blend += it.next() }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                val known = reels.map { it.url }.toSet()
-                val add = clean(blend).filter { it.url !in known }
+                loadingMore = false
+                val added = add(blend)
                 if (reels.isEmpty()) {
+                    if (++emptyRounds < 3) { fetchMore(); return@runOnUiThread }
                     loading.visibility = View.GONE
-                    if (add.isEmpty()) {
-                        toast("No reels found. Try again later.")
-                        finish()
-                        return@runOnUiThread
-                    }
-                    reels.addAll(spread(add.shuffled(), emptyList()))
-                    index = 0
-                    play()
+                    toast("No reels found. Try again later.")
+                    finish()
                     return@runOnUiThread
                 }
-                // Reshuffle everything after the (already buffered) next reel together with the new ones.
-                val keep = minOf(index + 2, reels.size)
-                val rest = reels.subList(keep, reels.size).toList() + add
-                while (reels.size > keep) reels.removeAt(reels.size - 1)
-                reels.addAll(spread(rest.shuffled(), reels.takeLast(3)))
-                prefetchAhead()
+                emptyRounds = if (added > 0) 0 else emptyRounds + 1
+                if (reels.size - index < 8 && emptyRounds < 5) fetchMore()
+                else if (waitingForMore && emptyRounds >= 5) {
+                    waitingForMore = false
+                    emptyRounds = 0
+                    loading.visibility = View.GONE
+                    toast("No more reels right now. Swipe again in a moment.")
+                }
             }
         }
+    }
+
+    /** Adds new reels (never one already in the feed) in a varied order; returns how many were added. */
+    private fun add(list: List<Video>): Int {
+        val add = list.distinctBy(::idOf).filter { seen.add(idOf(it)) }
+        if (add.isEmpty()) return 0
+        val wasEmpty = reels.isEmpty()
+        reels.addAll(spread(add.shuffled(), reels.takeLast(3)))
+        if (wasEmpty) {
+            index = 0
+            play()
+        } else if (waitingForMore) {
+            waitingForMore = false
+            next()
+        } else prefetchAhead()
+        return add.size
     }
 
     private fun creator(v: Video) = v.uploaderUrl ?: v.uploader ?: v.url
@@ -317,8 +342,10 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     private fun next() {
+        if (reels.size - index < 8) fetchMore()
         if (index + 1 >= reels.size) {
-            toast("That's all for now")
+            waitingForMore = true
+            loading.visibility = View.VISIBLE
             return
         }
         index++
