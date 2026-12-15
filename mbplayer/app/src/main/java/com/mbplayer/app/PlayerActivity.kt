@@ -277,7 +277,8 @@ class PlayerActivity : AppCompatActivity() {
         playerView = findViewById(R.id.playerView)
         playerView.player = withRandomNext(player)
         playerView.keepScreenOn = player.isPlaying
-        playerView.controllerShowTimeoutMs = 1500 // controls hide after 1.5 s (default 5 s); title follows 1 s later
+        playerView.controllerShowTimeoutMs = 1000 // controls hide after 1 s (default 5 s); title follows 1 s later
+        playerView.controllerAutoShow = false // don't pop the controls up while a video loads; tap shows them
         hint = findViewById(R.id.hint)
         // Take over the player's gear button: Quality + Playback speed.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }

@@ -109,13 +109,17 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(this)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true) // pauses for calls etc.
         // Start after half a second of video instead of 2.5 s.
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(10_000, 30_000, 500, 1_000).build())
         .build().also { p ->
             p.repeatMode = Player.REPEAT_MODE_ONE
             p.addListener(object : Player.Listener {
+                // Spinner only while the visible reel is actually waiting for data.
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (p === player) loading.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                }
                 override fun onPlayerError(error: PlaybackException) {
                     if (p !== player) { preIndex = -1; return }
                     toast("Skipping: couldn't play this one")
@@ -207,7 +211,7 @@ class ReelsActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (popular.isNotEmpty()) {
-                    reels.addAll(clean(popular))
+                    reels.addAll(spread(clean(popular), emptyList()))
                     index = 0
                     play()
                 }
@@ -275,20 +279,41 @@ class ReelsActivity : AppCompatActivity() {
                         finish()
                         return@runOnUiThread
                     }
-                    reels.addAll(add)
+                    reels.addAll(spread(add.shuffled(), emptyList()))
                     index = 0
                     play()
                     return@runOnUiThread
                 }
-                // Mix these in after the next two: every other reel, between the popular ones.
-                var at = minOf(index + 3, reels.size)
-                for (v in add) {
-                    reels.add(at.coerceAtMost(reels.size), v)
-                    at += 2
-                }
+                // Reshuffle everything after the (already buffered) next reel together with the new ones.
+                val keep = minOf(index + 2, reels.size)
+                val rest = reels.subList(keep, reels.size).toList() + add
+                while (reels.size > keep) reels.removeAt(reels.size - 1)
+                reels.addAll(spread(rest.shuffled(), reels.takeLast(3)))
                 prefetchAhead()
             }
         }
+    }
+
+    private fun creator(v: Video) = v.uploaderUrl ?: v.uploader ?: v.url
+
+    /**
+     * Random order with variety: at most 3 reels per creator, and never the same creator
+     * within 3 reels of each other (when there's enough choice).
+     */
+    private fun spread(list: List<Video>, before: List<Video>): List<Video> {
+        val perCreator = HashMap<String, Int>()
+        val pool = list.filter { v ->
+            val n = perCreator.getOrDefault(creator(v), 0)
+            perCreator[creator(v)] = n + 1
+            n < 3
+        }.toMutableList()
+        val out = mutableListOf<Video>()
+        while (pool.isNotEmpty()) {
+            val recent = (before + out).takeLast(3).map(::creator).toSet()
+            val i = pool.indexOfFirst { creator(it) !in recent }.takeIf { it >= 0 } ?: 0
+            out += pool.removeAt(i)
+        }
+        return out
     }
 
     private fun next() {
@@ -363,7 +388,6 @@ class ReelsActivity : AppCompatActivity() {
     private fun start(info: StreamInfo) {
         val source = buildSource(info) ?: run { next(); return }
         renderSubscribe(withChannel(reels[index]))
-        loading.visibility = View.GONE
         player.setMediaSource(source)
         player.prepare()
         player.playWhenReady = true

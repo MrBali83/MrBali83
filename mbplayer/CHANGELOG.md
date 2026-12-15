@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.7
+- Reels are properly mixed: random order, your channels and new creators together, at most 3 per creator and never the same creator back to back
+- Player controls stay hidden while a video loads; tap to show them. They hide after 1 s, the title 1 s later
+- Reels pause for phone calls; loading spinner only shows while a reel is really loading
+
 ## 6.6
 - Reels are full screen, edge to edge (no black bars, no status bar)
 - Title and Subscribe stay hidden while a reel plays; tap to pause and they appear
