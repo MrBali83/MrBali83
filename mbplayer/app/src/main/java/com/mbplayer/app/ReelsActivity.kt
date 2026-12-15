@@ -56,6 +56,9 @@ class ReelsActivity : AppCompatActivity() {
     /** Second player that already buffers the next reel, so swiping starts it instantly. */
     private lateinit var pre: ExoPlayer
     private var preIndex = -1
+    /** Third player that keeps the reel you just left, so swiping back is instant too. */
+    private lateinit var back: ExoPlayer
+    private var backIndex = -1
     private val infos = HashMap<String, StreamInfo>()
     private val fetching = HashSet<String>()
     private lateinit var playerView: PlayerView
@@ -100,6 +103,7 @@ class ReelsActivity : AppCompatActivity() {
         PlayerHolder.pause()
         player = newPlayer()
         pre = newPlayer()
+        back = newPlayer()
         playerView.player = player
         playerView.useController = false
         playerView.keepScreenOn = true
@@ -121,7 +125,10 @@ class ReelsActivity : AppCompatActivity() {
                     if (p === player) loading.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 }
                 override fun onPlayerError(error: PlaybackException) {
-                    if (p !== player) { preIndex = -1; return }
+                    if (p !== player) {
+                        if (p === pre) preIndex = -1 else backIndex = -1
+                        return
+                    }
                     toast("Skipping: couldn't play this one")
                     next()
                 }
@@ -352,9 +359,13 @@ class ReelsActivity : AppCompatActivity() {
         if (preIndex == index && pre.playbackState != Player.STATE_IDLE) {
             loadToken++ // cancel any slower load still running
             val old = player
+            old.playWhenReady = false
+            val spare = back
+            spare.stop()
+            back = old // keep the reel you just left ready for a swipe back
+            backIndex = index - 1
             player = pre
-            pre = old
-            old.stop()
+            pre = spare
             preIndex = -1
             playerView.player = player
             player.playWhenReady = true
@@ -367,7 +378,24 @@ class ReelsActivity : AppCompatActivity() {
     private fun previous() {
         if (index == 0) return
         index--
-        play()
+        if (backIndex == index && back.playbackState != Player.STATE_IDLE) {
+            loadToken++
+            val old = player
+            old.playWhenReady = false
+            old.seekTo(0)
+            val spare = pre
+            spare.stop()
+            pre = old // the reel you came from is now the ready "next" one
+            preIndex = index + 1
+            player = back
+            back = spare
+            backIndex = -1
+            playerView.player = player
+            player.seekTo(0)
+            player.playWhenReady = true
+            showMeta(reels[index])
+            loading.visibility = if (player.playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+        } else play()
     }
 
     /** Fills in the real channel link once the reel's details are known (search results often lack it). */
@@ -394,6 +422,7 @@ class ReelsActivity : AppCompatActivity() {
         showMeta(video)
         player.stop()
         if (preIndex == index) preIndex = -1
+        if (backIndex == index) backIndex = -1
         val cached = infos[video.url]
         if (cached != null) {
             start(cached)
@@ -533,12 +562,14 @@ class ReelsActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         player.playWhenReady = false
+        back.playWhenReady = false
     }
 
     override fun onDestroy() {
         super.onDestroy()
         player.release()
         pre.release()
+        back.release()
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

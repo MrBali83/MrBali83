@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.0
+- ✕ Close button in the playback notification
+- Endless list of videos under the player: more load as you scroll
+- Reels: swiping back is instant (the last reel stays ready)
+
 ## 6.9
 - Reels never run out: more keep loading as you swipe (your channels, new creators and popular, shuffled)
 - Skip and 2x indicator now shows right under your finger in a round bubble

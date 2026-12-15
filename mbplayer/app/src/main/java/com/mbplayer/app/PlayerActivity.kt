@@ -73,6 +73,11 @@ class PlayerActivity : AppCompatActivity() {
         const val KEY_SPONSORBLOCK = "sponsorblock"
         private const val KEY_SUBS = "subs_lang"
         const val ACTION_RESUME = "com.mbplayer.app.RESUME"
+
+        /** ✕ in the notification: close the player screen or floating window too. */
+        fun closeFromNotification() {
+            owner?.finishAndRemoveTask()
+        }
         private const val PREFS = "settings"
         private const val KEY_QUALITY = "quality_height"
         private const val SEEK_MS = 15_000L
@@ -110,6 +115,49 @@ class PlayerActivity : AppCompatActivity() {
         loadVideo(0L)
         findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).scrollToPosition(0)
     }
+    // Endless list under the player: starts with this video's related videos, then keeps adding
+    // videos related to the ones in the list as you scroll down.
+    private val relatedList = mutableListOf<Video>()
+    private val relatedSeen = HashSet<String>()
+    private var relatedSeed = 0
+    private var relatedLoading = false
+    private var relatedToken = 0
+
+    private fun resetRelated(items: List<Video>) {
+        relatedToken++
+        relatedLoading = false
+        relatedList.clear()
+        relatedSeen.clear()
+        relatedSeed = 0
+        YoutubeLink.parse(videoUrl)?.id?.let { relatedSeen += it }
+        appendRelated(items)
+        loadMoreRelated()
+    }
+
+    private fun appendRelated(items: List<Video>) {
+        relatedList += items.filter { relatedSeen.add(YoutubeLink.parse(it.url)?.id ?: it.url) }
+        relatedAdapter.submit(relatedList.toList())
+    }
+
+    private fun loadMoreRelated() {
+        if (relatedLoading || relatedSeed >= relatedList.size) return
+        relatedLoading = true
+        val seed = relatedList[relatedSeed++]
+        val token = relatedToken
+        thread {
+            val more = runCatching {
+                StreamInfo.getInfo(ServiceList.YouTube, seed.url).relatedItems
+                    .filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+            }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed || token != relatedToken) return@runOnUiThread
+                relatedLoading = false
+                appendRelated(more)
+                if (more.isEmpty()) loadMoreRelated()
+            }
+        }
+    }
+
     /** Set when started from a playlist: Next plays the following video in it. */
     private var playlistName: String? = null
     private var retries = 0
@@ -310,6 +358,12 @@ class PlayerActivity : AppCompatActivity() {
             layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@PlayerActivity)
             adapter = relatedAdapter
             setHasFixedSize(true)
+            addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                override fun onScrolled(rv: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                    val lm = rv.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                    if (dy > 0 && lm.findLastVisibleItemPosition() >= relatedList.size - 6) loadMoreRelated()
+                }
+            })
         }
         updatePanel(resources.configuration)
         onBackPressedDispatcher.addCallback(this, backToList)
@@ -478,7 +532,7 @@ class PlayerActivity : AppCompatActivity() {
                     info = it
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
-                    relatedAdapter.submit(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
+                    resetRelated(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
                     loadSponsorSegments()
                     setUpSeekPreview(it)
                     play(position)

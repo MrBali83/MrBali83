@@ -3,6 +3,14 @@ package com.mbplayer.app
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -59,7 +67,9 @@ object PlayerHolder {
 /** Keeps playback alive in the background and shows the media notification. */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val closeCommand = SessionCommand("com.mbplayer.app.CLOSE", Bundle.EMPTY)
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         // Tapping the notification opens the player screen.
@@ -69,7 +79,38 @@ class PlaybackService : MediaSessionService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        session = MediaSession.Builder(this, PlayerHolder.get(this)).setSessionActivity(open).build()
+        // ✕ in the notification: stop and close the player.
+        val close = CommandButton.Builder(CommandButton.ICON_STOP)
+            .setDisplayName("Close")
+            .setCustomIconResId(R.drawable.ic_close)
+            .setSessionCommand(closeCommand)
+            .setSlots(CommandButton.SLOT_FORWARD, CommandButton.SLOT_OVERFLOW)
+            .build()
+        session = MediaSession.Builder(this, PlayerHolder.get(this))
+            .setSessionActivity(open)
+            .setMediaButtonPreferences(listOf(close))
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession, controller: MediaSession.ControllerInfo
+                ): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(closeCommand).build()
+                    )
+                    .build()
+
+                override fun onCustomCommand(
+                    session: MediaSession, controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand, args: Bundle
+                ): ListenableFuture<SessionResult> {
+                    if (customCommand.customAction == closeCommand.customAction) {
+                        PlayerHolder.stop()
+                        PlayerActivity.closeFromNotification()
+                        stopSelf()
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+            })
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
