@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 /** Menus as bottom sheets: swipe down (or tap outside) to close. */
@@ -53,6 +54,10 @@ object Sheet {
             })
         }
         dialog.setContentView(ScrollView(ctx).apply { addView(list) })
+        // Tablets / landscape: open fully instead of a collapsed strip showing only the title.
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.behavior.maxWidth = dp(640)
         dialog.show()
     }
 }

@@ -397,7 +397,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onDroppedVideoFrames(
             eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long
         ) {
-            if (owner !== this@PlayerActivity || audioOnly || prefs.getInt(KEY_QUALITY, 0) != 0) return
+            if (owner !== this@PlayerActivity || audioOnly || inPip || prefs.getInt(KEY_QUALITY, 0) != 0) return
             val now = android.os.SystemClock.elapsedRealtime()
             val current = player.videoSize.height.takeIf { it > 0 } ?: return
             if (now - lastDropTime < 20_000 && current > 360) {
