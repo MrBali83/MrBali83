@@ -22,6 +22,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -47,6 +48,7 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.w3c.dom.Element
 import java.io.File
@@ -108,6 +110,69 @@ class PlayerActivity : AppCompatActivity() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) retries = 0
         }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED && owner === this@PlayerActivity) playRandomNext()
+        }
+    }
+
+    private var pickingNext = false
+
+    /** Plays a random video from a subscribed channel (falls back to related videos). */
+    private fun playRandomNext() {
+        if (pickingNext) return
+        pickingNext = true
+        flash("Next video…")
+        val current = YoutubeLink.parse(videoUrl)?.id
+        val recent = Library.history(this).take(50).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
+        val subs = Library.subscriptions(this).shuffled()
+        val related = info?.relatedItems?.filterIsInstance<StreamInfoItem>().orEmpty()
+        thread {
+            fun pick(items: List<StreamInfoItem>): String? {
+                val ids = items.filter { YoutubeLink.parse(it.url)?.id != current }
+                return (ids.filter { YoutubeLink.parse(it.url)?.id !in recent }.ifEmpty { ids }).randomOrNull()?.url
+            }
+            var next: String? = null
+            for (ch in subs.take(3)) {
+                next = runCatching {
+                    val feed = ServiceList.YouTube.getFeedExtractor(ch.url)
+                    feed.fetchPage()
+                    pick(feed.initialPage.items.filterIsInstance<StreamInfoItem>())
+                }.getOrNull()
+                if (next != null) break
+            }
+            if (next == null) next = pick(related)
+            runOnUiThread {
+                pickingNext = false
+                if (isDestroyed || owner !== this) return@runOnUiThread
+                val link = next?.let { YoutubeLink.parse(it) }
+                if (link == null) {
+                    toast("No next video found")
+                    return@runOnUiThread
+                }
+                videoUrl = link.url
+                info = null
+                retries = 0
+                loadVideo(0L)
+            }
+        }
+    }
+
+    /** Lets the on-screen Next button trigger [playRandomNext]. */
+    private fun withRandomNext(base: Player): Player = object : ForwardingPlayer(base) {
+        private val extra = Player.Commands.Builder()
+            .addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).build()
+
+        override fun getAvailableCommands(): Player.Commands =
+            super.getAvailableCommands().buildUpon().addAll(extra).build()
+
+        override fun isCommandAvailable(command: Int) =
+            command in listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) ||
+                super.isCommandAvailable(command)
+
+        override fun hasNextMediaItem() = true
+        override fun seekToNext() = playRandomNext()
+        override fun seekToNextMediaItem() = playRandomNext()
     }
 
     /**
@@ -163,7 +228,7 @@ class PlayerActivity : AppCompatActivity() {
         player = PlayerHolder.get(this)
         player.addListener(errorListener)
         playerView = findViewById(R.id.playerView)
-        playerView.player = player
+        playerView.player = withRandomNext(player)
         hint = findViewById(R.id.hint)
         // Take over the player's gear button: Quality + Playback speed.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }
