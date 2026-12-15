@@ -9,6 +9,8 @@ on:
 
 jobs:
   build:
+    # Same-repo PRs are already built by the push run; building twice only hits Maven rate limits.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: https://cncvzoekquuegkclkbtg.supabase.co
