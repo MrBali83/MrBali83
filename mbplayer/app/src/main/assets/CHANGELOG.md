@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.0
+- Paste a YouTube link into search to open it directly: videos, Shorts, live streams, channels (@name) and playlists
+
 ## 7.9
 - Reels are sharp: vertical Shorts now play at real 720p (they were picked at about 400x720 before)
 - Sharper cover picture while a reel starts, and it hides as soon as the video is ready

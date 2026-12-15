@@ -131,6 +131,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** A YouTube link pasted into search opens directly: video, Short, live, channel or playlist. */
+    private fun openPastedLink(text: String): Boolean {
+        val link = Regex("https?://\\S+").find(text)?.value ?: text
+        if (!link.contains("youtu")) return false
+        YoutubeLink.parse(link)?.let {
+            startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, link))
+            return true
+        }
+        Regex("youtube\\.com/(@[^/?#]+|channel/[^/?#]+|c/[^/?#]+|user/[^/?#]+)").find(link)?.let { m ->
+            val path = m.groupValues[1]
+            startActivity(Intent(this, ChannelActivity::class.java)
+                .putExtra(ChannelActivity.EXTRA_URL, "https://www.youtube.com/$path")
+                .putExtra(ChannelActivity.EXTRA_NAME, path.substringAfterLast('/').removePrefix("@")))
+            return true
+        }
+        Regex("[?&]list=([\\w-]+)").find(link)?.let { m ->
+            val url = "https://www.youtube.com/playlist?list=${m.groupValues[1]}"
+            tab = Tab.SEARCH
+            homeTab.alpha = 0.5f; subsTab.alpha = 0.5f; historyTab.alpha = 0.5f; savedTab.alpha = 0.5f
+            load(emptyText = "This playlist is empty or private.") {
+                org.schabi.newpipe.extractor.playlist.PlaylistInfo.getInfo(ServiceList.YouTube, url)
+                    .relatedItems.filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+            }
+            return true
+        }
+        return false
+    }
+
     /** Every version's changes, from the changelog bundled in the app. */
     private fun showVersionHistory() {
         val text = runCatching { assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrDefault("")
@@ -462,6 +490,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun runSearch(query: String) {
         if (query.isEmpty()) return
+        if (openPastedLink(query)) return
         tab = Tab.SEARCH
         homeTab.alpha = 0.5f
         subsTab.alpha = 0.5f
