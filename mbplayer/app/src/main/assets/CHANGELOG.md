@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.6
+- Reels start faster: each reel can begin at a smaller quality and step up to 720p as it loads
+- Reels look up the next 5 in advance (was 3)
+
 ## 8.5
 - ⊘ Not interested and ↗ Share on every video card in the lists (Home, Subs, search, under the player)
 

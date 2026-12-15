@@ -599,7 +599,7 @@ class ReelsActivity : AppCompatActivity() {
 
     /** Looks up the next two reels in the background and pre-buffers the very next one. */
     private fun prefetchAhead() {
-        for (i in index + 1..index + 3) {
+        for (i in index + 1..index + 5) {
             val v = reels.getOrNull(i) ?: continue
             if (v.url in infos || !fetching.add(v.url)) continue
             thread {
@@ -665,35 +665,46 @@ class ReelsActivity : AppCompatActivity() {
     private fun usable(s: Stream) = s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
 
     private fun buildSource(info: StreamInfo): MediaSource? {
-        val video = info.videoOnlyStreams
+        // Several qualities up to 720p ("720p" = the short side, so 720x1280 for a Short): the player
+        // starts on a small one for a near-instant first frame, then steps up as data arrives.
+        val videos = info.videoOnlyStreams
             .filter { usable(it) && it.itagItem != null && it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true }
-            // "720p" means the short side: a vertical Short at 720p is 720x1280. Comparing the long
-            // side (height) used to pick ~400x720, which looked blurry when filling the screen.
             .filter { minOf(it.width, it.height).let { side -> side in 1..720 } || (it.width <= 0 && it.height <= 1280) }
-            .maxByOrNull { maxOf(it.width, it.height) }
+            .distinctBy { maxOf(it.width, it.height) }
+            .sortedByDescending { maxOf(it.width, it.height) }
         val audio = info.audioStreams
             .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
             .maxByOrNull { it.averageBitrate }
-        if (video != null && audio != null) runCatching { return dash(info, video, audio) }
+        if (videos.isNotEmpty() && audio != null) {
+            runCatching { return dash(info, videos, audio) }
+            runCatching { return dash(info, videos.take(1), audio) }
+        }
         val muxed = info.videoStreams.filter { usable(it) && it.format == MediaFormat.MPEG_4 }.maxByOrNull { it.height }
             ?: return null
         return ProgressiveMediaSource.Factory(source(false)).createMediaSource(MediaItem.fromUri(muxed.content))
     }
 
-    private fun dash(info: StreamInfo, video: Stream, audio: Stream): MediaSource {
+    private fun dash(info: StreamInfo, videos: List<Stream>, audio: Stream): MediaSource {
         fun manifest(s: Stream) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
             YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(s.content, s.itagItem!!, info.duration)
                 .byteInputStream()
         )
-        val doc = manifest(video)
+        val doc = manifest(videos.first())
+        val videoSet = doc.getElementsByTagName("AdaptationSet").item(0) as Element
+        // Extra qualities go into the same set, so the player can switch between them.
+        videos.drop(1).forEach { v ->
+            val rep = manifest(v).getElementsByTagName("Representation").item(0) ?: return@forEach
+            videoSet.appendChild(doc.importNode(rep, true))
+        }
         val audioSet = doc.importNode(manifest(audio).getElementsByTagName("AdaptationSet").item(0), true) as Element
         audioSet.setAttribute("id", "1")
         doc.getElementsByTagName("Period").item(0).appendChild(audioSet)
         val out = StringWriter()
         TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))
-        val parsed = DashManifestParser().parse(Uri.parse(video.content), out.toString().byteInputStream())
-        return DashMediaSource.Factory(source(true)).createMediaSource(parsed, MediaItem.fromUri(video.content))
+        val first = videos.first()
+        val parsed = DashManifestParser().parse(Uri.parse(first.content), out.toString().byteInputStream())
+        return DashMediaSource.Factory(source(true)).createMediaSource(parsed, MediaItem.fromUri(first.content))
     }
 
     private fun source(rangeParameter: Boolean): DataSource.Factory = ResolvingDataSource.Factory(
