@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.6
+- Reels play real Shorts only: regular videos are filtered out and any landscape video is skipped
+
 ## 7.5
 - Reels: hold for 2x speed, with the round indicator under your finger
 

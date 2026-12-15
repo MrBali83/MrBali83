@@ -71,7 +71,7 @@ class ReelsActivity : AppCompatActivity() {
                     val ex = ServiceList.YouTube.getSearchExtractor("#shorts")
                     ex.fetchPage()
                     val list = ex.initialPage.items.filterIsInstance<StreamInfoItem>()
-                        .filter { it.isShortFormContent || it.duration in 1..180 }.map { it.toVideo() }.shuffled()
+                        .filter { it.isShortFormContent || it.url.contains("/shorts/") }.map { it.toVideo() }.shuffled()
                     val infos = list.take(2).mapNotNull { v ->
                         runCatching { v.url to StreamInfo.getInfo(ServiceList.YouTube, v.url) }.getOrNull()
                     }
@@ -309,7 +309,14 @@ class ReelsActivity : AppCompatActivity() {
         "music #shorts", "travel #shorts", "food #shorts", "sports #shorts", "animals #shorts", "viral #shorts")
 
     private fun idOf(v: Video) = YoutubeLink.parse(v.url)?.id ?: v.url
-    private fun isShort(i: StreamInfoItem) = i.isShortFormContent || i.duration in 1..180
+    /** Real Shorts only (not regular videos that happen to be short). */
+    private fun isShort(i: StreamInfoItem) = i.isShortFormContent || i.url.contains("/shorts/")
+
+    /** Shorts are portrait; a landscape stream means a regular video slipped in. */
+    private fun isVertical(info: StreamInfo): Boolean {
+        val v = (info.videoOnlyStreams + info.videoStreams).firstOrNull { it.width > 0 && it.height > 0 } ?: return true
+        return v.height >= v.width
+    }
 
     /** Next page of the popular-Shorts search; moves on to another topic when one runs out. */
     private fun searchMore(): List<Video> {
@@ -552,6 +559,7 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     private fun start(info: StreamInfo) {
+        if (!isVertical(info)) { next(); return }
         val source = buildSource(info) ?: run { next(); return }
         renderSubscribe(withChannel(reels[index]))
         player.setMediaSource(source)
@@ -582,6 +590,7 @@ class ReelsActivity : AppCompatActivity() {
         val i = index + 1
         if (preIndex == i) return
         val info = reels.getOrNull(i)?.let { infos[it.url] } ?: return
+        if (!isVertical(info)) return
         val source = buildSource(info) ?: return
         pre.stop()
         pre.setMediaSource(source)
