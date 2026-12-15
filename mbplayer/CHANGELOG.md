@@ -3,6 +3,7 @@
 
 ## 4.2
 - Better on older Android tablets: quality menu only shows sizes and formats the device can play
+- Fixed squashed buttons and tabs on Android 7 (spacing was ignored there)
 - Build now checks every feature against Android 7 and newer
 
 ## 4.1
