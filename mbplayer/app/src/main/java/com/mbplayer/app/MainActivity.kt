@@ -200,6 +200,8 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
+            setHasFixedSize(true)
+            setItemViewCacheSize(12)
             adapter = this@MainActivity.adapter
         }
         findViewById<EditText>(R.id.search).setOnEditorActionListener { v, actionId, _ ->
@@ -271,7 +273,7 @@ class MainActivity : AppCompatActivity() {
         load(emptyText = "Nothing to show. Try again later.", onLoaded = {
             homeCache = it; homeTime = System.currentTimeMillis()
         }) {
-            val pool = Executors.newFixedThreadPool(4)
+            val pool = Executors.newFixedThreadPool(6)
             try {
                 fun related(url: String) = StreamInfo.getInfo(ServiceList.YouTube, url).relatedItems
                     .filterIsInstance<StreamInfoItem>().take(15).map { it.toVideo() }
@@ -346,7 +348,7 @@ class MainActivity : AppCompatActivity() {
         load(emptyText = "No new videos.", onLoaded = {
             feedCache = it; feedKey = subs; feedTime = System.currentTimeMillis()
         }) {
-            val pool = Executors.newFixedThreadPool(4)
+            val pool = Executors.newFixedThreadPool(6)
             try {
                 pool.invokeAll(subs.map { ch ->
                     Callable {

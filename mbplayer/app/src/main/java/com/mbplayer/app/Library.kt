@@ -21,7 +21,8 @@ fun StreamInfoItem.toVideo() = Video(
     url = url,
     title = name,
     uploader = uploaderName,
-    thumb = thumbnails.maxByOrNull { it.height }?.url,
+    // Medium thumbnail (not the 1280px one): much faster lists, still sharp at list size.
+    thumb = (thumbnails.filter { it.height in 180..480 }.minByOrNull { it.height } ?: thumbnails.maxByOrNull { it.height })?.url,
     duration = duration,
     date = runCatching { uploadDate?.instant?.toEpochMilli() }.getOrNull() ?: 0L,
     uploaderUrl = uploaderUrl,
@@ -56,7 +57,10 @@ object Library {
     private fun channelKey(url: String) =
         Regex("/channel/(UC[\\w-]{22})").find(url)?.groupValues?.get(1) ?: url.trimEnd('/').substringAfter("youtube.com").lowercase()
 
-    fun isSubscribed(ctx: Context, url: String) = channelKey(url).let { key -> subscriptions(ctx).any { channelKey(it.url) == key } }
+    fun isSubscribed(ctx: Context, url: String): Boolean {
+        val keys = subKeys ?: subscriptions(ctx).map { channelKey(it.url) }.toSet().also { subKeys = it }
+        return channelKey(url) in keys
+    }
 
     fun toggleSubscription(ctx: Context, channel: Channel): Boolean {
         val subs = subscriptions(ctx)
@@ -155,11 +159,20 @@ object Library {
         return subsArr.length() to histArr.length()
     }
 
-    private fun read(ctx: Context, key: String): List<JSONObject> {
+    // Parsed lists are kept in memory, so scrolling lists never re-reads and re-parses storage.
+    private val cache = HashMap<String, List<JSONObject>>()
+    private var subKeys: Set<String>? = null
+
+    @Synchronized
+    private fun read(ctx: Context, key: String): List<JSONObject> = cache.getOrPut(key) {
         val arr = JSONArray(prefs(ctx).getString(key, "[]"))
-        return List(arr.length()) { arr.getJSONObject(it) }
+        List(arr.length()) { arr.getJSONObject(it) }
     }
 
-    private fun write(ctx: Context, key: String, items: List<JSONObject>) =
+    @Synchronized
+    private fun write(ctx: Context, key: String, items: List<JSONObject>) {
+        cache[key] = items.toList()
+        if (key == "subs") subKeys = null
         prefs(ctx).edit().putString(key, JSONArray(items).toString()).apply()
+    }
 }

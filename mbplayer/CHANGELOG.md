@@ -1,6 +1,12 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.2
+- Faster everywhere: lists scroll smoother (subscriptions, history and playlists are kept in memory instead of re-read on every row)
+- Lighter thumbnails in lists: pictures load quicker and use less data
+- Home loads faster (more done in parallel)
+- Smoother seek-bar preview
+
 ## 6.1
 - Cleaner player: the title bar under the video fades out 1 second after the play/pause controls and comes back when you tap the video
 - Reels show "Subscribed" for channels you already follow

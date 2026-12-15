@@ -1001,6 +1001,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun setUpSeekPreview(info: StreamInfo) {
         storyboardPages.clear()
         loadingPages.clear()
+        lastPreviewFrame = -1
         // Sharpest storyboard that is still small enough to load quickly.
         storyboard = info.previewFrames
             .filter { it.urls.isNotEmpty() && it.frameWidth > 0 && it.durationPerFrame > 0 }
@@ -1036,6 +1037,11 @@ class PlayerActivity : AppCompatActivity() {
             loadPage(fs, page)
             return
         }
+        if (frame == lastPreviewFrame && preview.visibility == View.VISIBLE) {
+            positionPreview(bar, preview, position)
+            return
+        }
+        lastPreviewFrame = frame
         val rel = frame % perPage
         val left = (rel % fs.framesPerPageX) * fs.frameWidth
         val top = (rel / fs.framesPerPageX) * fs.frameHeight
@@ -1043,7 +1049,13 @@ class PlayerActivity : AppCompatActivity() {
         val h = minOf(fs.frameHeight, bitmap.height - top)
         if (w <= 0 || h <= 0) return
         preview.setImageBitmap(android.graphics.Bitmap.createBitmap(bitmap, left, top, w, h))
-        // Center over the finger, just above the seek bar.
+        positionPreview(bar, preview, position)
+    }
+
+    private var lastPreviewFrame = -1
+
+    /** Center over the finger, just above the seek bar. */
+    private fun positionPreview(bar: View, preview: ImageView, position: Long) {
         val parent = preview.parent as View
         val barLoc = IntArray(2).also { bar.getLocationInWindow(it) }
         val parentLoc = IntArray(2).also { parent.getLocationInWindow(it) }
