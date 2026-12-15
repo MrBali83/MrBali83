@@ -44,7 +44,7 @@
             android:id="@+id/tabBackup"
             style="@style/Tab"
             android:alpha="0.7"
-            android:text="Backup" />
+            android:text="Settings" />
     </LinearLayout>
 
     <FrameLayout

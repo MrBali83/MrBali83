@@ -1,6 +1,9 @@
 package com.mbplayer.app
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -57,14 +60,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-    private fun showBackupMenu() {
+    private fun showSettingsMenu() {
         AlertDialog.Builder(this)
-            .setTitle("Backup")
-            .setItems(arrayOf("Export to file", "Import from file")) { _, which ->
-                if (which == 0) exportFile.launch("mbplayer-backup.json")
-                else importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            .setTitle("Settings")
+            .setItems(arrayOf("Open YouTube links with MBplayer", "Export backup to file", "Import backup from file")) { _, which ->
+                when (which) {
+                    0 -> showLinkOpenerHelp()
+                    1 -> exportFile.launch("mbplayer-backup.json")
+                    else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                }
             }
             .show()
+    }
+
+    /** Android lets only the user pick the default app for links, so guide them there. */
+    private fun showLinkOpenerHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Open YouTube links with MBplayer")
+            .setMessage(
+                "1. Tap \"MBplayer\", then \"Add link\" and tick all YouTube links. Turn on \"Open supported links\".\n\n" +
+                    "2. If the YouTube app is installed, tap \"YouTube app\" and turn OFF \"Open supported links\"."
+            )
+            .setPositiveButton("MBplayer") { _, _ -> openByDefaultSettings(packageName) }
+            .setNeutralButton("YouTube app") { _, _ -> openByDefaultSettings("com.google.android.youtube") }
+            .show()
+    }
+
+    private fun openByDefaultSettings(pkg: String) {
+        val uri = Uri.parse("package:$pkg")
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, uri)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+        runCatching { startActivity(intent) }.onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
+                .onFailure { toast("App not found") }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +115,7 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
-        findViewById<TextView>(R.id.tabBackup).setOnClickListener { showBackupMenu() }
+        findViewById<TextView>(R.id.tabBackup).setOnClickListener { showSettingsMenu() }
         subsTab.setOnClickListener { show(Tab.SUBS) }
         historyTab.setOnClickListener { show(Tab.HISTORY) }
         historyTab.setOnLongClickListener {

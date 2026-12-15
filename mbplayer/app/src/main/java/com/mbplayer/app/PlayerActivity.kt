@@ -124,6 +124,7 @@ class PlayerActivity : AppCompatActivity() {
         setContentView(R.layout.activity_player)
 
         val url = intent.getStringExtra(EXTRA_URL)
+            ?: intent.dataString
             ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Regex("https?://\\S+").find(it)?.value }
         if (url == null) {
             toast("No video link")
