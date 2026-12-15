@@ -291,6 +291,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         setUpGestures()
         updatePanel(resources.configuration)
+        onBackPressedDispatcher.addCallback(this, backToList)
 
         // Connecting starts the background service (media notification, background play).
         controllerFuture = MediaController.Builder(
@@ -370,6 +371,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.hideController()
         if (!isInPip) leftPip = true
         inPip = isInPip
+        if (isInPip) backToList.isEnabled = true
         applyQuality() // small window: no need to decode more than 480p
         updatePanel(newConfig)
     }
@@ -385,6 +387,18 @@ class PlayerActivity : AppCompatActivity() {
      */
     private var audioOnly = false
     private var inPip = false
+
+    /**
+     * After the floating window the app list was sent to the background, so a plain Back
+     * would leave the app. Close the video and bring the list back instead.
+     */
+    private val backToList = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            finish()
+            startActivity(Intent(this@PlayerActivity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
 
     override fun onStart() {
         super.onStart()

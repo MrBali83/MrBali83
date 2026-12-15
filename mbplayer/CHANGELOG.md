@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.8
+- Fixed: after the floating window, going Back from full screen closed the app; it now returns to your list
+- Reels tab: full-screen Shorts, swipe up for next
+
 ## 5.7
 - New Reels tab: full-screen Shorts from your channels plus popular ones. Swipe up for next, down for previous, tap to pause, subscribe right from the reel
 
