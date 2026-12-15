@@ -297,9 +297,9 @@ class PlayerActivity : AppCompatActivity() {
             panel.animate().cancel()
             if (visibility == View.VISIBLE) {
                 panel.visibility = View.VISIBLE
-                panel.animate().alpha(1f).setDuration(200).start()
+                panel.animate().alpha(1f).setStartDelay(0).setDuration(200).start()
             } else {
-                panel.animate().alpha(0f).setDuration(300)
+                panel.animate().alpha(0f).setStartDelay(1000).setDuration(300)
                     .withEndAction { if (panel.visibility == View.VISIBLE) panel.visibility = View.INVISIBLE; panel.alpha = 1f }
                     .start()
             }
