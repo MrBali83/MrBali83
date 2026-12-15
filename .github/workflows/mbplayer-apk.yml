@@ -26,7 +26,7 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug lintDebug --stacktrace
       - uses: actions/upload-artifact@v6
         with:
           name: MBplayer-debug-apk

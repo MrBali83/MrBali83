@@ -513,7 +513,32 @@ class PlayerActivity : AppCompatActivity() {
         val avc = family { it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true }
         val vp9 = family { it.format == MediaFormat.WEBM && it.codec?.startsWith("vp") == true }
         val av1 = family { it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("av01") == true }
-        return listOf(avc, vp9, av1).filter { it.isNotEmpty() }
+        val all = listOf(avc, vp9, av1).filter { it.isNotEmpty() }
+        // Older tablets can't decode every codec or size: only offer what this device can play.
+        val playable = all.map { set -> set.filter { canDecode(it) } }.filter { it.isNotEmpty() }
+        return playable.ifEmpty { all }
+    }
+
+    private val decoders = HashMap<String, List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo>>()
+
+    /** True when this device has a decoder for the stream's codec at its size. */
+    private fun canDecode(s: VideoStream): Boolean {
+        val codec = s.codec ?: return true
+        val mime = when {
+            codec.startsWith("avc1") -> androidx.media3.common.MimeTypes.VIDEO_H264
+            codec.startsWith("vp9") || codec.startsWith("vp09") -> androidx.media3.common.MimeTypes.VIDEO_VP9
+            codec.startsWith("av01") -> androidx.media3.common.MimeTypes.VIDEO_AV1
+            else -> return true
+        }
+        val infos = decoders.getOrPut(mime) {
+            runCatching { androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, false, false) }
+                .getOrDefault(emptyList())
+        }
+        if (infos.isEmpty()) return mime == androidx.media3.common.MimeTypes.VIDEO_H264
+        if (s.width <= 0 || s.height <= 0) return true
+        return infos.any {
+            it.isVideoSizeAndRateSupportedV21(s.width, s.height, androidx.media3.common.Format.NO_VALUE.toDouble())
+        }
     }
 
     /** The codec set to play for a wanted height (0 = Auto, which uses H.264). */

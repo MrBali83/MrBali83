@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.2
+- Better on older Android tablets: quality menu only shows sizes and formats the device can play
+- Build now checks every feature against Android 7 and newer
+
 ## 4.1
 - Menus slide up from the bottom: swipe down to close
 - Swipe down on a video to minimize it to the floating player

@@ -11,8 +11,8 @@ android {
         applicationId = "com.mbplayer.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 18
-        versionName = "4.1"
+        versionCode = 19
+        versionName = "4.2"
     }
 
     signingConfigs {
@@ -23,6 +23,13 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+    }
+
+    // CI checks that nothing needs a newer Android than minSdk (older tablets).
+    lint {
+        checkOnly += setOf("NewApi", "InlinedApi")
+        abortOnError = true
+        checkDependencies = false
     }
 
     compileOptions {
