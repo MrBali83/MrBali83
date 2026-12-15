@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.1
+- Cleaner player: the title bar under the video fades out with the play/pause controls and comes back when you tap the video
+- Reels show "Subscribed" for channels you already follow
+
 ## 6.0
 - Reels show "Subscribed" for channels you already follow (no more double subscribing)
 - Subscriptions are matched by channel, so the same channel is never added twice

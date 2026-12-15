@@ -290,6 +290,20 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         setUpGestures()
+        // Title, channel and buttons fade out with the controls and come back on tap.
+        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
+            val panel = findViewById<View>(R.id.infoPanel)
+            if (panel.visibility == View.GONE) return@ControllerVisibilityListener
+            panel.animate().cancel()
+            if (visibility == View.VISIBLE) {
+                panel.visibility = View.VISIBLE
+                panel.animate().alpha(1f).setDuration(200).start()
+            } else {
+                panel.animate().alpha(0f).setDuration(300)
+                    .withEndAction { if (panel.visibility == View.VISIBLE) panel.visibility = View.INVISIBLE; panel.alpha = 1f }
+                    .start()
+            }
+        })
         updatePanel(resources.configuration)
         onBackPressedDispatcher.addCallback(this, backToList)
 
@@ -525,7 +539,14 @@ class PlayerActivity : AppCompatActivity() {
         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Phones: landscape = full screen. Tablets are landscape by default, so only the button does it.
         val full = if (isTablet) tabletFullscreen else landscape
-        findViewById<View>(R.id.infoPanel).visibility = if (full) View.GONE else View.VISIBLE
+        val panel = findViewById<View>(R.id.infoPanel)
+        panel.animate().cancel()
+        panel.alpha = 1f
+        panel.visibility = when {
+            full -> View.GONE
+            playerView.isControllerFullyVisible -> View.VISIBLE
+            else -> View.INVISIBLE // title bar hides together with the play/pause controls
+        }
         playerView.setFullscreenButtonState(full)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
