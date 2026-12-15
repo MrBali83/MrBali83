@@ -2,6 +2,7 @@ package com.mbplayer.app
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -118,6 +119,7 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<PlayerView>(R.id.playerView).player = player
         qualityButton = findViewById(R.id.quality)
         qualityButton.setOnClickListener { showQualityPicker() }
+        updatePanel(resources.configuration)
 
         // Connecting starts the background service (media notification, background play).
         controllerFuture = MediaController.Builder(
@@ -132,10 +134,42 @@ class PlayerActivity : AppCompatActivity() {
                 loading.visibility = View.GONE
                 result.onSuccess {
                     info = it
+                    showInfo(it)
                     play(0L)
                 }.onFailure { toast("Could not load video: ${it.message}") }
             }
         }
+    }
+
+    private fun showInfo(info: StreamInfo) {
+        findViewById<TextView>(R.id.videoTitle).text = info.name
+        findViewById<TextView>(R.id.channelName).text = info.uploaderName
+        Library.addToHistory(
+            this,
+            Video(info.url, info.name, info.uploaderName, info.thumbnails.maxByOrNull { it.height }?.url, info.duration)
+        )
+        val channelUrl = info.uploaderUrl ?: return
+        val button = findViewById<TextView>(R.id.subscribe)
+        fun render(subscribed: Boolean) {
+            button.text = if (subscribed) "Subscribed" else "Subscribe"
+            button.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+        }
+        render(Library.isSubscribed(this, channelUrl))
+        button.visibility = View.VISIBLE
+        button.setOnClickListener {
+            render(Library.toggleSubscription(this, Channel(channelUrl, info.uploaderName ?: channelUrl)))
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updatePanel(newConfig)
+    }
+
+    /** Landscape = video only. */
+    private fun updatePanel(config: Configuration) {
+        findViewById<View>(R.id.infoPanel).visibility =
+            if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) View.GONE else View.VISIBLE
     }
 
     private val prefs get() = getSharedPreferences(PREFS, MODE_PRIVATE)
