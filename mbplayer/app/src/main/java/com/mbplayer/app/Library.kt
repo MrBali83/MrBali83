@@ -52,12 +52,17 @@ object Library {
     fun subscriptions(ctx: Context): List<Channel> =
         read(ctx, "subs").map { Channel(it.getString("url"), it.getString("name")) }
 
-    fun isSubscribed(ctx: Context, url: String) = subscriptions(ctx).any { it.url == url }
+    /** Same channel even if one link is youtube.com/channel/UC… and the other m.youtube.com/channel/UC…/ */
+    private fun channelKey(url: String) =
+        Regex("/channel/(UC[\\w-]{22})").find(url)?.groupValues?.get(1) ?: url.trimEnd('/').substringAfter("youtube.com").lowercase()
+
+    fun isSubscribed(ctx: Context, url: String) = channelKey(url).let { key -> subscriptions(ctx).any { channelKey(it.url) == key } }
 
     fun toggleSubscription(ctx: Context, channel: Channel): Boolean {
         val subs = subscriptions(ctx)
-        val subscribed = subs.none { it.url == channel.url }
-        val updated = if (subscribed) subs + channel else subs.filter { it.url != channel.url }
+        val key = channelKey(channel.url)
+        val subscribed = subs.none { channelKey(it.url) == key }
+        val updated = if (subscribed) subs + channel else subs.filter { channelKey(it.url) != key }
         write(ctx, "subs", updated.map { JSONObject().put("url", it.url).put("name", it.name) })
         return subscribed
     }

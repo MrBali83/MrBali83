@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.0
+- Reels show "Subscribed" for channels you already follow (no more double subscribing)
+- Subscriptions are matched by channel, so the same channel is never added twice
+- Fast Reels: the next reel is pre-loaded while you watch
+
 ## 5.9
 - Much faster Reels: the next reel is loaded and buffered while you watch, so swiping up starts it instantly
 - Reels start playing sooner (popular Shorts first, your channels mixed in as they load)

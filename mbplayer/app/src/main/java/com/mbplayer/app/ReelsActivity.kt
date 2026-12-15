@@ -157,6 +157,7 @@ class ReelsActivity : AppCompatActivity() {
                                 ?: return@runCatching emptyList<Video>()
                             ChannelTabInfo.getInfo(ServiceList.YouTube, tab).relatedItems
                                 .filterIsInstance<StreamInfoItem>().take(8).map { it.toVideo() }
+                                .map { v -> v.copy(uploaderUrl = ch.url, uploader = v.uploader ?: ch.name) }
                         }.getOrDefault(emptyList())
                     }
                 }).flatMap { it.get() }.shuffled()
@@ -217,7 +218,18 @@ class ReelsActivity : AppCompatActivity() {
         play()
     }
 
-    private fun showMeta(video: Video) {
+    /** Fills in the real channel link once the reel's details are known (search results often lack it). */
+    private fun withChannel(video: Video): Video {
+        val info = infos[video.url] ?: return video
+        val url = info.uploaderUrl?.takeIf { it.isNotEmpty() } ?: return video
+        val fixed = video.copy(uploaderUrl = url, uploader = video.uploader ?: info.uploaderName)
+        val i = reels.indexOf(video)
+        if (i >= 0) reels[i] = fixed
+        return fixed
+    }
+
+    private fun showMeta(video0: Video) {
+        val video = withChannel(video0)
         title.text = video.title
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
@@ -249,6 +261,7 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun start(info: StreamInfo) {
         val source = buildSource(info) ?: run { next(); return }
+        renderSubscribe(withChannel(reels[index]))
         loading.visibility = View.GONE
         player.setMediaSource(source)
         player.prepare()
