@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.1
+- Reels: the reel on screen always loads first; the next and previous ones only use spare bandwidth (faster start)
+- Reels: portrait cover picture while a reel starts (no more zoomed landscape thumbnail)
+- Reels: fixed the cover sometimes hiding too early or staying on the wrong reel
+
 ## 8.0
 - Paste a YouTube link into search to open it directly: videos, Shorts, live streams, channels (@name) and playlists
 

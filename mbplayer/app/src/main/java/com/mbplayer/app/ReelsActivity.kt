@@ -143,6 +143,7 @@ class ReelsActivity : AppCompatActivity() {
         player = newPlayer()
         pre = newPlayer()
         back = newPlayer()
+        assignRoles()
         playerView.player = player
         playerView.useController = false
         playerView.keepScreenOn = true
@@ -150,7 +151,25 @@ class ReelsActivity : AppCompatActivity() {
         loadReels()
     }
 
+    // The visible reel always loads first; the ready-next and swipe-back reels only use spare bandwidth.
+    private val priorities = androidx.media3.common.PriorityTaskManager()
+    private var thumbToken = 0
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun assignRoles() {
+        player.setPriority(C.PRIORITY_PLAYBACK)
+        pre.setPriority(C.PRIORITY_PLAYBACK_PRELOAD)
+        back.setPriority(C.PRIORITY_PLAYBACK_PRELOAD)
+    }
+
+    private fun hideThumbSoon(p: Player, delay: Long) {
+        val token = thumbToken
+        thumb.postDelayed({ if (p === player && token == thumbToken) thumb.visibility = View.GONE }, delay)
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(this)
+        .setPriorityTaskManager(priorities)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true) // pauses for calls etc.
         // Start after half a second of video instead of 2.5 s.
@@ -165,12 +184,12 @@ class ReelsActivity : AppCompatActivity() {
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     // Swapped-in players may already have their first frame: hide the picture shortly after.
-                    if (p === player && isPlaying) thumb.postDelayed({ if (p === player) thumb.visibility = View.GONE }, 250)
+                    if (p === player && isPlaying) hideThumbSoon(p, 250)
                 }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (p === player) loading.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                     if (p === player && state == Player.STATE_READY && p.playWhenReady)
-                        thumb.postDelayed({ if (p === player) thumb.visibility = View.GONE }, 150)
+                        hideThumbSoon(p, 150)
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     if (p !== player) {
@@ -485,6 +504,7 @@ class ReelsActivity : AppCompatActivity() {
             pre = spare
             preIndex = -1
             playerView.player = player
+            assignRoles()
             player.playWhenReady = true
             showMeta(reels[index])
             loading.visibility = if (player.playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
@@ -508,6 +528,7 @@ class ReelsActivity : AppCompatActivity() {
             back = spare
             backIndex = -1
             playerView.player = player
+            assignRoles()
             player.seekTo(0)
             player.playWhenReady = true
             showMeta(reels[index])
@@ -529,8 +550,13 @@ class ReelsActivity : AppCompatActivity() {
         val video = withChannel(video0)
         hideInfoNow() // title + Subscribe stay hidden until you pause
         title.text = video.title
-        // Sharpest cover we have (full-size once the reel's details are loaded).
-        thumb.load(infos[video0.url]?.thumbnails?.maxByOrNull { it.height }?.url ?: video.thumb)
+        // Portrait cover for Shorts (the normal thumbnail is landscape and looks zoomed/blurry).
+        thumbToken++
+        val fallback = infos[video0.url]?.thumbnails?.maxByOrNull { it.height }?.url ?: video.thumb
+        val id = YoutubeLink.parse(video0.url)?.id
+        if (id != null) thumb.load("https://i.ytimg.com/vi/$id/oar2.jpg") {
+            listener(onError = { _, _ -> thumb.load(fallback) })
+        } else thumb.load(fallback)
         thumb.visibility = View.VISIBLE
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
