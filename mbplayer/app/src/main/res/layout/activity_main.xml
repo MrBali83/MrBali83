@@ -33,6 +33,12 @@
             android:text="🏠 Home" />
 
         <TextView
+            android:id="@+id/tabReels"
+            style="@style/Tab"
+            android:alpha="0.5"
+            android:text="Reels" />
+
+        <TextView
             android:id="@+id/tabSubs"
             style="@style/Tab"
             android:alpha="0.5"

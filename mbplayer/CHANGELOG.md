@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.7
+- New Reels tab: full-screen Shorts from your channels plus popular ones. Swipe up for next, down for previous, tap to pause, subscribe right from the reel
+
 ## 5.6
 - Screen stays on while a video is playing (turns off normally when paused)
 

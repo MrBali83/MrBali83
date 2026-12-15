@@ -28,6 +28,10 @@ object PlayerHolder {
             .build()
     }
 
+    fun pause() {
+        player?.pause()
+    }
+
     fun stop() {
         player?.stop()
         player?.clearMediaItems()

@@ -85,6 +85,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <activity
+            android:name=".ReelsActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />

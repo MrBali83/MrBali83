@@ -195,6 +195,9 @@ class MainActivity : AppCompatActivity() {
         historyTab = findViewById(R.id.tabHistory)
         savedTab = findViewById(R.id.tabSaved)
         savedTab.setOnClickListener { showPlaylistPicker() }
+        findViewById<TextView>(R.id.tabReels).setOnClickListener {
+            startActivity(Intent(this, ReelsActivity::class.java))
+        }
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = this@MainActivity.adapter
