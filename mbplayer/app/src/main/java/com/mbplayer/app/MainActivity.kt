@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
                 "Check for updates", "Make MBplayer the default for YouTube links",
                 "Skip sponsors (SponsorBlock): " + if (sponsorBlock) "ON" else "OFF",
                 "Export backup to file", "Import backup from file",
+                "What's new (version history)",
                 "Developed by MrBali83 · MrBali83.eu"
             )
         ) { which ->
@@ -123,10 +124,30 @@ class MainActivity : AppCompatActivity() {
                 }
                 3 -> exportFile.launch("mbplayer-backup.json")
                 4 -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                5 -> showVersionHistory()
                 else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
                     .onFailure { toast("Visit MrBali83.eu") }
             }
         }
+    }
+
+    /** Every version's changes, from the changelog bundled in the app. */
+    private fun showVersionHistory() {
+        val text = runCatching { assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrDefault("")
+            .lines()
+            .filterNot { it.startsWith("# ") || it.startsWith("<!--") }
+            .joinToString("\n") { line ->
+                when {
+                    line.startsWith("## ") -> "Version " + line.removePrefix("## ").trim()
+                    line.startsWith("- ") -> "• " + line.removePrefix("- ")
+                    else -> line
+                }
+            }.trim()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("What's new")
+            .setMessage(text.ifEmpty { "No version notes found." })
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     /**

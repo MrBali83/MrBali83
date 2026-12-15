@@ -53,8 +53,8 @@ jobs:
           curl -fsS -X POST "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
             --data-binary @"$APK" "$SUPABASE_URL/storage/v1/object/apks/$FILE"
           BASE="Youtube player without interuption no login subscription .all dat loged on your phone. Download video or mp3"
-          # "What's new": the section for this version in CHANGELOG.md
-          NOTES=$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^\s*$/d')
+          # "What's new": the section for this version in app/src/main/assets/CHANGELOG.md
+          NOTES=$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' app/src/main/assets/CHANGELOG.md | sed '/^\s*$/d')
           DESC="$BASE"
           if [ -n "$NOTES" ]; then DESC=$(printf '%s\n\nWhat'"'"'s new in v%s:\n%s' "$BASE" "$VER" "$NOTES"); fi
           BODY=$(jq -n --arg v "$VER" --arg f "$FILE" --arg d "$DESC" --argjson s "$(stat -c%s "$APK")" \
