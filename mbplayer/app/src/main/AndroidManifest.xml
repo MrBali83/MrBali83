@@ -29,7 +29,12 @@
 
         <activity
             android:name=".PlayerActivity"
+            android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="com.mbplayer.app.player"
             android:exported="true">
             <!-- Open YouTube links directly -->
             <intent-filter android:autoVerify="false">

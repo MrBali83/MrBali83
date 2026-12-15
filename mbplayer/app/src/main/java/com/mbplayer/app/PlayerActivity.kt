@@ -2,7 +2,11 @@ package com.mbplayer.app
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Rational
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -62,6 +66,7 @@ import kotlin.concurrent.thread
 class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "url"
+        const val ACTION_RESUME = "com.mbplayer.app.RESUME"
         private const val PREFS = "settings"
         private const val KEY_QUALITY = "quality_height"
         private const val SEEK_MS = 15_000L
@@ -109,6 +114,11 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) retries = 0
+            if (owner === this@PlayerActivity) updatePip()
+        }
+
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+            if (owner === this@PlayerActivity) updatePip()
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -210,17 +220,14 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
 
-        val raw = intent.getStringExtra(EXTRA_URL)
-            ?: intent.dataString
-            ?: intent.getStringExtra(Intent.EXTRA_TEXT)
-        val link = raw?.let { YoutubeLink.parse(it) }
+        val link = linkFrom(intent)
         if (link == null) {
-            toast("Not a YouTube video link")
+            // Notification tapped after the player screen was closed: nothing to show.
+            if (intent.action != ACTION_RESUME) toast("Not a YouTube video link")
             finish()
             return
         }
         videoUrl = link.url
-        // Opening a new video (e.g. from WhatsApp) replaces any older player screen.
         val previous = owner
         owner = this
         previous?.finish()
@@ -245,6 +252,82 @@ class PlayerActivity : AppCompatActivity() {
         ).buildAsync()
 
         loadVideo(link.startMs)
+    }
+
+    private fun linkFrom(intent: Intent): YoutubeLink? {
+        if (intent.action == ACTION_RESUME) return null
+        val raw = intent.getStringExtra(EXTRA_URL)
+            ?: intent.dataString
+            ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+        return raw?.let { YoutubeLink.parse(it) }
+    }
+
+    /** Single player screen: new links (WhatsApp, search, notification) arrive here. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val link = linkFrom(intent) ?: return // ACTION_RESUME: just come to the front
+        if (link.url == videoUrl && info != null) return
+        videoUrl = link.url
+        info = null
+        retries = 0
+        loadVideo(link.startMs)
+    }
+
+    // ---- Floating mini-player (picture-in-picture) ----
+
+    private var leftPip = false
+
+    private fun pipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val size = player.videoSize
+        val ratio = if (size.width > 0 && size.height > 0)
+            Rational(size.width, size.height).coerceIn(Rational(100, 239), Rational(239, 100))
+        else Rational(16, 9)
+        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(player.isPlaying)
+        return builder.build()
+    }
+
+    private fun updatePip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            runCatching { setPictureInPictureParams(pipParams()!!) }
+        }
+    }
+
+    /** Home button while playing = shrink into a floating window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && player.isPlaying &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            runCatching { enterPictureInPictureMode(pipParams()!!) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPip, newConfig)
+        playerView.useController = !isInPip
+        playerView.hideController()
+        if (!isInPip) leftPip = true
+        updatePanel(newConfig)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        leftPip = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The floating window was closed with its X: stop playback.
+        if (leftPip && !isChangingConfigurations) {
+            leftPip = false
+            if (owner === this) {
+                player.stop()
+                player.clearMediaItems()
+            }
+            finish()
+        }
     }
 
     private fun loadVideo(position: Long) {
@@ -293,6 +376,10 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Landscape = video only, full screen. */
     private fun updatePanel(config: Configuration) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+            findViewById<View>(R.id.infoPanel).visibility = View.GONE
+            return
+        }
         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
         findViewById<View>(R.id.infoPanel).visibility = if (landscape) View.GONE else View.VISIBLE
         playerView.setFullscreenButtonState(landscape)

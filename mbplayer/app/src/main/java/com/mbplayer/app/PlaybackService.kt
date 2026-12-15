@@ -1,6 +1,8 @@
 package com.mbplayer.app
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
@@ -35,10 +37,26 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        session = MediaSession.Builder(this, PlayerHolder.get(this)).build()
+        // Tapping the notification opens the player screen.
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, PlayerActivity::class.java).setAction(PlayerActivity.ACTION_RESUME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        session = MediaSession.Builder(this, PlayerHolder.get(this)).setSessionActivity(open).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    /** App swiped away from recents: stop unless it's still playing. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val p = session?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
+            p?.stop()
+            stopSelf()
+        }
+    }
 
     override fun onDestroy() {
         session?.run {
