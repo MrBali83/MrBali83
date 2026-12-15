@@ -1,6 +1,12 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.3
+- Smooth background play: when MBplayer is in the background only the sound plays, so other apps don't make it stutter
+- Floating window plays at up to 480p (less work for the tablet)
+- Auto quality steps down if the device keeps dropping frames
+- Mini preview picture above the seek bar while you drag
+
 ## 5.2
 - Mini preview picture above the seek bar while you drag through a video
 

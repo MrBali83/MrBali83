@@ -271,6 +271,7 @@ class PlayerActivity : AppCompatActivity() {
 
         player = PlayerHolder.get(this)
         player.addListener(errorListener)
+        player.addAnalyticsListener(dropListener)
         playerView = findViewById(R.id.playerView)
         playerView.player = withRandomNext(player)
         hint = findViewById(R.id.hint)
@@ -365,6 +366,8 @@ class PlayerActivity : AppCompatActivity() {
         playerView.useController = !isInPip
         playerView.hideController()
         if (!isInPip) leftPip = true
+        inPip = isInPip
+        applyQuality() // small window: no need to decode more than 480p
         updatePanel(newConfig)
     }
 
@@ -373,8 +376,46 @@ class PlayerActivity : AppCompatActivity() {
         leftPip = false
     }
 
+    /**
+     * In the background (not the floating window) nothing shows the picture, so only the
+     * sound is played: far less work for older tablets and no stutter while using other apps.
+     */
+    private var audioOnly = false
+    private var inPip = false
+
+    override fun onStart() {
+        super.onStart()
+        if (audioOnly && ::player.isInitialized && owner === this) {
+            audioOnly = false
+            applyQuality()
+        }
+    }
+
+    /** Auto quality steps down if the device keeps dropping frames (busy older tablets). */
+    private var lastDropTime = 0L
+    private val dropListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onDroppedVideoFrames(
+            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long
+        ) {
+            if (owner !== this@PlayerActivity || audioOnly || prefs.getInt(KEY_QUALITY, 0) != 0) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            val current = player.videoSize.height.takeIf { it > 0 } ?: return
+            if (now - lastDropTime < 20_000 && current > 360) {
+                decoderCap = when { current > 720 -> 720; current > 480 -> 480; else -> 360 }
+                flash("Lowering quality to ${decoderCap}p for smooth playback")
+                applyQuality()
+                lastDropTime = 0L
+            } else lastDropTime = now
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        if (::player.isInitialized && owner === this && !isFinishing && !pip && !leftPip) {
+            audioOnly = true
+            applyQuality()
+        }
         // The floating window was closed with its X: stop playback.
         if (leftPip && !isChangingConfigurations) {
             leftPip = false
@@ -639,10 +680,12 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Auto lets the player pick by connection speed; a fixed height pins it. Saved as default. */
     private fun applyQuality() {
-        val h = prefs.getInt(KEY_QUALITY, 0).let { if (it > 0) minOf(it, decoderCap) else 0 }
+        val cap = if (inPip) minOf(decoderCap, 480) else decoderCap
+        val h = prefs.getInt(KEY_QUALITY, 0).let { if (it > 0) minOf(it, cap) else 0 }
         val params = player.trackSelectionParameters.buildUpon().clearVideoSizeConstraints()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
         if (h > 0) params.setMaxVideoSize(Int.MAX_VALUE, h).setMinVideoSize(0, h)
-        else params.setMaxVideoSize(Int.MAX_VALUE, decoderCap).setMinVideoSize(0, 0)
+        else params.setMaxVideoSize(Int.MAX_VALUE, cap).setMinVideoSize(0, 0)
         player.trackSelectionParameters = params.build()
     }
 
@@ -1080,6 +1123,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onDestroy()
         if (!::player.isInitialized) return
         player.removeListener(errorListener)
+        player.removeAnalyticsListener(dropListener)
         handler.removeCallbacks(sponsorCheck)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         if (owner !== this) return
