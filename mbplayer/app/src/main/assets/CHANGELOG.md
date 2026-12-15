@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.2
+- Bigger tab bar (about 15%), still fits small phones
+- Search bar and tabs stay on top while a video plays upright; tapping one shrinks the video to the floating window and opens it
+
 ## 8.1
 - Reels: the reel on screen always loads first; the next and previous ones only use spare bandwidth (faster start)
 - Reels: portrait cover picture while a reel starts (no more zoomed landscape thumbnail)

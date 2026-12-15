@@ -387,6 +387,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         updatePanel(resources.configuration)
         onBackPressedDispatcher.addCallback(this, backToList)
+        setUpTopBar()
 
         // Connecting starts the background service (media notification, background play).
         controllerFuture = MediaController.Builder(
@@ -438,6 +439,33 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /** Swipe down on the video: floating window if supported, otherwise keep playing in background. */
+    /** Search and tabs above the video: the video shrinks to the floating window and the list opens. */
+    private fun setUpTopBar() {
+        mapOf(R.id.pTabHome to "HOME", R.id.pTabReels to "REELS", R.id.pTabSubs to "SUBS",
+            R.id.pTabHistory to "HISTORY", R.id.pTabSaved to "SAVED", R.id.pTabSettings to "SETTINGS"
+        ).forEach { (id, name) -> findViewById<View>(id).setOnClickListener { goToList(name, null) } }
+        findViewById<android.widget.EditText>(R.id.playerSearch).setOnEditorActionListener { v, actionId, _ ->
+            if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+            val q = v.text.toString().trim()
+            if (q.isEmpty()) return@setOnEditorActionListener true
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(v.windowToken, 0)
+            v.text = ""
+            goToList(null, q)
+            true
+        }
+    }
+
+    private fun goToList(tab: String?, query: String?) {
+        MainActivity.pendingTab = tab
+        MainActivity.pendingQuery = query
+        if (player.isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) runCatching { enterPictureInPictureMode(pipParams()!!) }
+        startActivity(Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
     private fun minimize() {
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
@@ -619,6 +647,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun updatePanel(config: Configuration) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
             findViewById<View>(R.id.infoPanel).visibility = View.GONE
+            findViewById<View>(R.id.playerTopBar).visibility = View.GONE
             return
         }
         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -628,6 +657,7 @@ class PlayerActivity : AppCompatActivity() {
         panel.animate().cancel()
         panel.alpha = 1f
         panel.visibility = if (full) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.playerTopBar).visibility = if (full) View.GONE else View.VISIBLE
         // Docked: video snaps to the top (16:9), the list of more videos scrolls underneath.
         val frame = findViewById<View>(R.id.videoFrame)
         val lp = frame.layoutParams as android.widget.LinearLayout.LayoutParams

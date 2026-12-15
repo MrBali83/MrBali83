@@ -31,6 +31,12 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        /** Set by the player's top bar: which tab (or search) to show when the list comes to the front. */
+        var pendingTab: String? = null
+        var pendingQuery: String? = null
+    }
+
     private enum class Tab { SEARCH, HOME, SUBS, HISTORY, SAVED }
 
     private val adapter = VideoAdapter(
@@ -334,6 +340,22 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         continueLinkSetup()
+        pendingQuery?.let { q ->
+            pendingQuery = null; pendingTab = null
+            findViewById<EditText>(R.id.search).setText(q)
+            runSearch(q)
+            return
+        }
+        val pending = pendingTab
+        pendingTab = null
+        when (pending) {
+            "HOME" -> tab = Tab.HOME
+            "SUBS" -> tab = Tab.SUBS
+            "HISTORY" -> tab = Tab.HISTORY
+            "SAVED" -> showPlaylistPicker()
+            "SETTINGS" -> showSettingsMenu()
+            "REELS" -> reelsLauncher.launch(Intent(this, ReelsActivity::class.java))
+        }
         // Refresh after coming back from the player (new history / subscriptions).
         if (tab != Tab.SEARCH) show(tab)
     }
