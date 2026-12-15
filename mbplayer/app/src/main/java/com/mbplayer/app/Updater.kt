@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
@@ -75,14 +74,12 @@ object Updater {
         }
     }
 
+    /**
+     * Downloads first (no permission needed), keeps a copy in Downloads/MBplayer, then hands the APK
+     * to the system installer. The installer asks for "install unknown apps" itself and continues
+     * afterwards; this avoids Samsung tablets bouncing out of the settings page we used to open.
+     */
     private fun download(activity: Activity, release: Release) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
-            toast(activity, "Allow MBplayer to install updates, then tap Update again")
-            activity.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-            )
-            return
-        }
         toast(activity, "Downloading update…")
         thread {
             val result = runCatching {
@@ -97,18 +94,50 @@ object Updater {
                 }
                 apk
             }
+            val saved = result.getOrNull()?.let { apk ->
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) null
+                else runCatching { Downloads.publish(activity, apk, apk.name, APK_MIME) }.getOrNull()
+            }
             activity.runOnUiThread {
-                result.onSuccess { apk ->
-                    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
-                    activity.startActivity(
-                        Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }.onFailure { toast(activity, "Update failed: ${it.message}") }
+                if (activity.isFinishing) return@runOnUiThread
+                result.onSuccess { apk -> showInstall(activity, apk, saved) }
+                    .onFailure { toast(activity, "Update failed: ${it.message}") }
             }
         }
     }
+
+    private fun showInstall(activity: Activity, apk: File, saved: String?) {
+        val where = if (saved != null) "\n\nA copy is also in Downloads/MBplayer. If installing here doesn't work, " +
+            "open it from My Files → Downloads → MBplayer." else ""
+        val needsAllow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()
+        val allow = if (needsAllow) "\n\nIf Android asks, turn on \"Allow from this source\", then go back." else ""
+        AlertDialog.Builder(activity)
+            .setTitle("Update downloaded")
+            .setMessage("Tap Install to update MBplayer.$allow$where")
+            .setCancelable(false)
+            .setPositiveButton("Install") { _, _ -> install(activity, apk) }
+            .setNeutralButton("Open Downloads") { _, _ ->
+                runCatching {
+                    activity.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure { toast(activity, "Open My Files → Downloads → MBplayer") }
+            }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun install(activity: Activity, apk: File) {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
+        runCatching {
+            activity.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, APK_MIME)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure { toast(activity, "Couldn't open installer. Open My Files → Downloads → MBplayer") }
+    }
+
+    private const val APK_MIME = "application/vnd.android.package-archive"
 
     private fun toast(activity: Activity, text: String) =
         Toast.makeText(activity.applicationContext, text, Toast.LENGTH_LONG).show()

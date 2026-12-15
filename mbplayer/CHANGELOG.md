@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.4
+- Fixed in-app update on Samsung tablets (the "allow install" screen no longer jumps away)
+- Updates are also saved to Downloads/MBplayer, so you can install from My Files if needed
+
 ## 4.3
 - Pull down anywhere on the video to shrink it into the floating window (works while loading too)
 
