@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.3
+- Pull down anywhere on the video to shrink it into the floating window (works while loading too)
+
 ## 4.2
 - Better on older Android tablets: quality menu only shows sizes and formats the device can play
 - Fixed squashed buttons and tabs on Android 7 (spacing was ignored there)

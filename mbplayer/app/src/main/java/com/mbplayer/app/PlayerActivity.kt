@@ -459,16 +459,6 @@ class PlayerActivity : AppCompatActivity() {
                 return true
             }
 
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                val start = e1 ?: return false
-                val dy = e2.y - start.y
-                if (dy > playerView.height / 4f && vy > 1200 && kotlin.math.abs(e2.x - start.x) < dy) {
-                    minimize()
-                    return true
-                }
-                return false
-            }
-
             override fun onLongPress(e: MotionEvent) {
                 if (!player.isPlaying) return
                 normalSpeed = player.playbackParameters.speed
@@ -479,8 +469,25 @@ class PlayerActivity : AppCompatActivity() {
                 hint.visibility = View.VISIBLE
             }
         })
+        // Pull down anywhere on the video (also while loading) to shrink it into the floating window.
+        val pullMin = 100 * resources.displayMetrics.density
+        var downX = 0f
+        var downY = 0f
         playerView.setOnTouchListener { _, event ->
             detector.onTouchEvent(event)
+            val dx = event.rawX - downX
+            val dy = event.rawY - downY
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY }
+                MotionEvent.ACTION_MOVE ->
+                    if (!fastForwarding && dy > 0 && dy > kotlin.math.abs(dx)) playerView.translationY = dy / 2
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val pulled = event.actionMasked == MotionEvent.ACTION_UP && !fastForwarding &&
+                        dy > pullMin && dy > 1.5f * kotlin.math.abs(dx)
+                    playerView.animate().translationY(0f).setDuration(150).start()
+                    if (pulled) minimize()
+                }
+            }
             if (fastForwarding && (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL)) {
                 fastForwarding = false
                 player.setPlaybackSpeed(normalSpeed)
