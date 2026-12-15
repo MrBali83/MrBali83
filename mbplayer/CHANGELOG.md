@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.3
+- Reels discover new creators: Shorts similar to your subscribed channels, from people you don't follow yet, take turns with your channels and popular Shorts
+- Faster lists, lighter thumbnails, quicker Home
+
 ## 6.2
 - Faster everywhere: lists scroll smoother (subscriptions, history and playlists are kept in memory instead of re-read on every row)
 - Lighter thumbnails in lists: pictures load quicker and use less data

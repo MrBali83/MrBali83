@@ -164,10 +164,45 @@ class ReelsActivity : AppCompatActivity() {
             } finally {
                 pool.shutdown()
             }
+            // Discovery: Shorts from creators you don't follow yet, similar to the ones you do
+            // (related to your channels' Shorts, and searches around your channels' names).
+            val ctx = this
+            fun isShort(i: StreamInfoItem) = i.isShortFormContent || i.duration in 1..60
+            fun fresh(v: Video) = v.uploaderUrl.isNullOrEmpty() || !Library.isSubscribed(ctx, v.uploaderUrl)
+            val pool2 = Executors.newFixedThreadPool(5)
+            val discover = try {
+                val related = mine.take(3).map { seed ->
+                    Callable {
+                        runCatching {
+                            StreamInfo.getInfo(ServiceList.YouTube, seed.url).relatedItems
+                                .filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+                val searches = subs.take(2).map { ch ->
+                    Callable {
+                        runCatching {
+                            val ex = ServiceList.YouTube.getSearchExtractor("${ch.name} #shorts")
+                            ex.fetchPage()
+                            ex.initialPage.items.filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+                pool2.invokeAll(related + searches).flatMap { it.get() }.filter(::fresh).shuffled().take(30)
+            } finally {
+                pool2.shutdown()
+            }
+            // Your channels and new creators, taking turns.
+            val blend = mutableListOf<Video>()
+            val m = mine.iterator(); val d = discover.iterator()
+            while (m.hasNext() || d.hasNext()) {
+                if (m.hasNext()) blend += m.next()
+                if (d.hasNext()) blend += d.next()
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 val known = reels.map { it.url }.toSet()
-                val add = clean(mine).filter { it.url !in known }
+                val add = clean(blend).filter { it.url !in known }
                 if (reels.isEmpty()) {
                     loading.visibility = View.GONE
                     if (add.isEmpty()) {
@@ -180,7 +215,7 @@ class ReelsActivity : AppCompatActivity() {
                     play()
                     return@runOnUiThread
                 }
-                // Mix your channels in after the next two: every other reel is from them.
+                // Mix these in after the next two: every other reel, between the popular ones.
                 var at = minOf(index + 3, reels.size)
                 for (v in add) {
                     reels.add(at.coerceAtMost(reels.size), v)
