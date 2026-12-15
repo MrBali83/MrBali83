@@ -12,6 +12,14 @@
         app:resize_mode="zoom"
         app:use_controller="false" />
 
+    <!-- Shown the moment you swipe, until the video's first frame is on screen. -->
+    <ImageView
+        android:id="@+id/reelThumb"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <ProgressBar
         android:id="@+id/reelLoading"
         android:layout_width="wrap_content"

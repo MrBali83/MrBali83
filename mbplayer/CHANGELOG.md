@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.3
+- Snappier tab swipes with a quick slide; Subs loads in the background so it opens instantly
+- Reels open instantly (feed is prepared ahead and kept between visits)
+- Reels show the cover picture the moment you swipe, start faster and prefetch 3 ahead
+
 ## 7.2
 - Swipe sideways to switch tabs: Home ↔ Reels ↔ Subs ↔ History
 

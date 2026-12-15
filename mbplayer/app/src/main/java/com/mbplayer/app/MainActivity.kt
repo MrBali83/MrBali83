@@ -189,8 +189,8 @@ class MainActivity : AppCompatActivity() {
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) {
         when (it.resultCode) {
-            RESULT_FIRST_USER -> show(Tab.HOME)
-            RESULT_FIRST_USER + 1 -> show(Tab.SUBS)
+            RESULT_FIRST_USER -> { tab = Tab.HOME; slideIn(-1) }
+            RESULT_FIRST_USER + 1 -> { tab = Tab.SUBS; slideIn(1) } // onResume shows it
         }
     }
 
@@ -202,18 +202,30 @@ class MainActivity : AppCompatActivity() {
                 val start = e1 ?: return false
                 val dx = e2.x - start.x
                 val dy = e2.y - start.y
-                if (kotlin.math.abs(dx) < 90 * density || kotlin.math.abs(dx) < 2 * kotlin.math.abs(dy) ||
-                    kotlin.math.abs(vx) < 600 * density) return false
+                if (kotlin.math.abs(dx) < 60 * density || kotlin.math.abs(dx) < 1.5f * kotlin.math.abs(dy) ||
+                    kotlin.math.abs(vx) < 350 * density) return false
                 val order = listOf(Tab.HOME, null, Tab.SUBS, Tab.HISTORY) // null = Reels
                 val at = when (tab) { Tab.SEARCH -> 0; Tab.SAVED -> 4; else -> order.indexOf(tab) }
                 val target = at + if (dx < 0) 1 else -1
                 if (target !in order.indices) return false
                 val next = order[target]
                 if (next == null) reelsLauncher.launch(Intent(this@MainActivity, ReelsActivity::class.java))
-                else show(next)
+                else {
+                    show(next)
+                    slideIn(if (dx < 0) 1 else -1)
+                }
                 return true
             }
         })
+    }
+
+    /** Quick slide so a tab swipe feels like a page turn. */
+    private fun slideIn(direction: Int) {
+        val list = findViewById<View>(R.id.results)
+        list.animate().cancel()
+        list.translationX = direction * list.width * 0.3f
+        list.alpha = 0.3f
+        list.animate().translationX(0f).alpha(1f).setDuration(160).start()
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -267,6 +279,7 @@ class MainActivity : AppCompatActivity() {
             if (tab == Tab.HISTORY) show(Tab.HISTORY)
             true
         }
+        if (savedInstanceState == null) window.decorView.postDelayed({ if (!isDestroyed) warmUp() }, 2500)
     }
 
     override fun onResume() {
@@ -390,7 +403,25 @@ class MainActivity : AppCompatActivity() {
         }
         load(emptyText = "No new videos.", onLoaded = {
             feedCache = it; feedKey = subs; feedTime = System.currentTimeMillis()
-        }) {
+        }) { fetchFeed(subs) }
+    }
+
+    /** Loads Subs and Reels in the background after start, so the first swipe there is instant. */
+    private fun warmUp() {
+        ReelsActivity.warm(this)
+        val subs = Library.subscriptions(this)
+        if (subs.isEmpty() || feedCache != null) return
+        kotlin.concurrent.thread {
+            val feed = fetchFeed(subs)
+            runOnUiThread {
+                if (isDestroyed || feedCache != null || feed.isEmpty()) return@runOnUiThread
+                feedCache = feed; feedKey = subs; feedTime = System.currentTimeMillis()
+            }
+        }
+    }
+
+    private fun fetchFeed(subs: List<Channel>): List<Video> {
+        return run {
             val pool = Executors.newFixedThreadPool(6)
             try {
                 pool.invokeAll(subs.map { ch ->

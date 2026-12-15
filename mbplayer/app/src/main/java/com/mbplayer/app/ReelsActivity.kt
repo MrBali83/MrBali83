@@ -7,6 +7,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ProgressBar
+import coil.load
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -52,6 +53,42 @@ import kotlin.concurrent.thread
  * Swipe up for the next, down for the previous, tap to pause.
  */
 class ReelsActivity : AppCompatActivity() {
+    companion object {
+        // The feed is kept between visits (stream links stay valid for a while), so Reels opens instantly.
+        private val keptReels = mutableListOf<Video>()
+        private val keptInfos = HashMap<String, StreamInfo>()
+        private var keptIndex = -1
+        private var keptAt = 0L
+        private const val KEEP_MS = 20 * 60_000L
+        private var warming = false
+
+        /** Called from the home screen: finds the first reels before you open the tab. */
+        fun warm(context: android.content.Context) {
+            if (warming || (keptReels.isNotEmpty() && System.currentTimeMillis() - keptAt < KEEP_MS)) return
+            warming = true
+            thread {
+                runCatching {
+                    val ex = ServiceList.YouTube.getSearchExtractor("#shorts")
+                    ex.fetchPage()
+                    val list = ex.initialPage.items.filterIsInstance<StreamInfoItem>()
+                        .filter { it.isShortFormContent || it.duration in 1..180 }.map { it.toVideo() }.shuffled()
+                    val infos = list.take(2).mapNotNull { v ->
+                        runCatching { v.url to StreamInfo.getInfo(ServiceList.YouTube, v.url) }.getOrNull()
+                    }
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (keptReels.isEmpty() && list.isNotEmpty()) {
+                            keptReels += list
+                            keptInfos.putAll(infos)
+                            keptIndex = -1
+                            keptAt = System.currentTimeMillis()
+                        }
+                    }
+                }
+                warming = false
+            }
+        }
+    }
+
     private lateinit var player: ExoPlayer
     /** Second player that already buffers the next reel, so swiping starts it instantly. */
     private lateinit var pre: ExoPlayer
@@ -63,6 +100,7 @@ class ReelsActivity : AppCompatActivity() {
     private val fetching = HashSet<String>()
     private lateinit var playerView: PlayerView
     private lateinit var loading: ProgressBar
+    private lateinit var thumb: android.widget.ImageView
     private lateinit var title: TextView
     private lateinit var channel: TextView
     private lateinit var subscribe: TextView
@@ -87,6 +125,7 @@ class ReelsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_reels)
         playerView = findViewById(R.id.reelPlayer)
         loading = findViewById(R.id.reelLoading)
+        thumb = findViewById(R.id.reelThumb)
         title = findViewById(R.id.reelTitle)
         channel = findViewById(R.id.reelChannel)
         subscribe = findViewById(R.id.reelSubscribe)
@@ -116,11 +155,18 @@ class ReelsActivity : AppCompatActivity() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true) // pauses for calls etc.
         // Start after half a second of video instead of 2.5 s.
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(10_000, 30_000, 500, 1_000).build())
+            .setBufferDurationsMs(5_000, 20_000, 300, 800).build())
         .build().also { p ->
             p.repeatMode = Player.REPEAT_MODE_ONE
             p.addListener(object : Player.Listener {
                 // Spinner only while the visible reel is actually waiting for data.
+                override fun onRenderedFirstFrame() {
+                    if (p === player) thumb.visibility = View.GONE
+                }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    // Swapped-in players may already have their first frame: hide the picture shortly after.
+                    if (p === player && isPlaying) thumb.postDelayed({ if (p === player) thumb.visibility = View.GONE }, 250)
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (p === player) loading.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 }
@@ -201,13 +247,15 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun swipe(up: Boolean) {
         if (swiping) return
-        if (up && index + 1 >= reels.size) { toast("That's all for now"); playerView.animate().translationY(0f).setDuration(120).start(); return }
+        if (up && index + 1 >= reels.size) { next(); playerView.animate().translationY(0f).setDuration(120).start(); return }
         if (!up && index == 0) { playerView.animate().translationY(0f).setDuration(120).start(); return }
         swiping = true
         val h = playerView.height.toFloat()
         playerView.animate().translationY(if (up) -h * 0.35f else h * 0.35f).setDuration(90).withEndAction {
             if (up) next() else previous()
             playerView.translationY = if (up) h * 0.35f else -h * 0.35f
+            thumb.translationY = playerView.translationY
+            thumb.animate().translationY(0f).setDuration(120).start()
             playerView.animate().translationY(0f).setDuration(120).withEndAction { swiping = false }.start()
         }.start()
     }
@@ -252,7 +300,21 @@ class ReelsActivity : AppCompatActivity() {
         return page.items.filterIsInstance<StreamInfoItem>().filter(::isShort).map { it.toVideo() }
     }
 
-    private fun loadReels() = fetchMore()
+    private fun loadReels() {
+        val fresh = System.currentTimeMillis() - keptAt < KEEP_MS
+        if (fresh && keptIndex + 1 < keptReels.size) {
+            // Pick up where you left off (with the next reel), instantly.
+            reels += keptReels
+            infos.putAll(keptInfos)
+            reels.forEach { seen.add(idOf(it)) }
+            index = keptIndex + 1
+            play()
+            if (reels.size - index < 8) fetchMore()
+            return
+        }
+        keptReels.clear(); keptInfos.clear(); keptIndex = -1
+        fetchMore()
+    }
 
     private fun fetchMore() {
         if (loadingMore || isDestroyed) return
@@ -431,6 +493,8 @@ class ReelsActivity : AppCompatActivity() {
         val video = withChannel(video0)
         hideInfoNow() // title + Subscribe stay hidden until you pause
         title.text = video.title
+        thumb.load(video.thumb)
+        thumb.visibility = View.VISIBLE
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
         Library.addToHistory(this, video)
@@ -471,7 +535,7 @@ class ReelsActivity : AppCompatActivity() {
 
     /** Looks up the next two reels in the background and pre-buffers the very next one. */
     private fun prefetchAhead() {
-        for (i in index + 1..index + 2) {
+        for (i in index + 1..index + 3) {
             val v = reels.getOrNull(i) ?: continue
             if (v.url in infos || !fetching.add(v.url)) continue
             thread {
@@ -589,6 +653,15 @@ class ReelsActivity : AppCompatActivity() {
         player.release()
         pre.release()
         back.release()
+        // Keep the feed for next time (only what's ahead plus a little history).
+        if (reels.isNotEmpty()) {
+            val from = maxOf(0, index - 5)
+            keptReels.clear(); keptReels += reels.subList(from, reels.size)
+            keptInfos.clear()
+            keptReels.forEach { v -> infos[v.url]?.let { keptInfos[v.url] = it } }
+            keptIndex = index - from
+            keptAt = System.currentTimeMillis()
+        }
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
