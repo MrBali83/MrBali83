@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.5
+- Play/pause controls hide faster (2.5 s instead of 5 s); the title bar follows 1 s later
+- Reels: title and Subscribe slide away quickly and come back when you pause
+
 ## 6.4
 - Cleaner Reels: title and Subscribe slide away 1.5 s after a reel starts; tap to pause and they come back up so you can subscribe
 - Reels discover new creators similar to your channels
