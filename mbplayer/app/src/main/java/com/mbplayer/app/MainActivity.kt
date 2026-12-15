@@ -177,13 +177,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var feedCache: List<Video>? = null
+    private var feedKey: List<Channel>? = null
+    private var feedTime = 0L
+
     private fun loadFeed() {
         val subs = Library.subscriptions(this)
         if (subs.isEmpty()) {
             setItems(emptyList(), "No subscriptions yet.\nOpen a video and tap Subscribe.")
             return
         }
-        load(emptyText = "No new videos.") {
+        // Reuse the feed for 10 minutes unless subscriptions changed.
+        val cached = feedCache
+        if (cached != null && feedKey == subs && System.currentTimeMillis() - feedTime < 10 * 60_000) {
+            setItems(cached, "No new videos.")
+            return
+        }
+        load(emptyText = "No new videos.", onLoaded = {
+            feedCache = it; feedKey = subs; feedTime = System.currentTimeMillis()
+        }) {
             val pool = Executors.newFixedThreadPool(4)
             try {
                 pool.invokeAll(subs.map { ch ->
@@ -213,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun load(emptyText: String, task: () -> List<Video>) {
+    private fun load(emptyText: String, onLoaded: (List<Video>) -> Unit = {}, task: () -> List<Video>) {
         val id = ++loadId
         loading.visibility = View.VISIBLE
         empty.visibility = View.GONE
@@ -222,7 +234,10 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed || id != loadId) return@runOnUiThread
                 loading.visibility = View.GONE
-                result.onSuccess { setItems(it, emptyText) }
+                result.onSuccess {
+                    onLoaded(it)
+                    setItems(it, emptyText)
+                }
                     .onFailure { setItems(emptyList(), "Couldn't load: ${it.message}") }
             }
         }

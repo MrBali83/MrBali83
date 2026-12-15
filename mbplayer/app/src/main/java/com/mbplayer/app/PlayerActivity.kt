@@ -64,6 +64,9 @@ class PlayerActivity : AppCompatActivity() {
         private const val KEY_QUALITY = "quality_height"
         private const val SEEK_MS = 15_000L
         private val POST_BODY = byteArrayOf(0x78, 0)
+
+        /** The screen currently controlling the shared player. Older ones step aside. */
+        private var owner: PlayerActivity? = null
     }
 
     private lateinit var player: ExoPlayer
@@ -81,6 +84,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private val errorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
+            if (owner !== this@PlayerActivity) return
             val position = player.currentPosition
             val network = error.errorCode in 2000..2999
             if (network && retries < 3) {
@@ -151,6 +155,10 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         videoUrl = link.url
+        // Opening a new video (e.g. from WhatsApp) replaces any older player screen.
+        val previous = owner
+        owner = this
+        previous?.finish()
 
         player = PlayerHolder.get(this)
         player.addListener(errorListener)
@@ -181,7 +189,7 @@ class PlayerActivity : AppCompatActivity() {
         thread {
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
+                if (isDestroyed || owner !== this) return@runOnUiThread
                 loading.visibility = View.GONE
                 result.onSuccess {
                     info = it
@@ -402,47 +410,95 @@ class PlayerActivity : AppCompatActivity() {
         val audio = bestAudio(info) ?: return
         findViewById<View>(R.id.downloadRow).visibility = View.VISIBLE
         val name = Downloads.safeName(info.name)
+        fun tmp(ext: String) = File(cacheDir, "dl_${System.nanoTime()}.$ext")
 
         audioBtn.setOnClickListener {
-            runDownload(audioBtn, "⬇ Audio") { progress ->
-                val tmp = File(cacheDir, "dl_audio.m4a")
-                Downloads.fetch(audio, tmp) { done, total -> progress(done, total) }
-                Downloads.publish(applicationContext, tmp, "$name.m4a", "audio/mp4").also { tmp.delete() }
-            }
+            AlertDialog.Builder(this)
+                .setTitle("Download audio")
+                .setItems(arrayOf("MP3 · 320 kbps", "M4A · original quality (faster)")) { _, which ->
+                    runDownload(audioBtn, "⬇ Audio") { progress ->
+                        val m4a = tmp("m4a")
+                        try {
+                            Downloads.fetch(audio, m4a) { done, total -> progress(done, total, if (which == 0) "↓" else "") }
+                            if (which == 0) {
+                                val mp3 = tmp("mp3")
+                                try {
+                                    Downloads.toMp3(m4a, mp3) { pct -> progress(pct.toLong(), 100, "MP3 ") }
+                                    Downloads.publish(applicationContext, mp3, "$name.mp3", "audio/mpeg")
+                                } finally { mp3.delete() }
+                            } else {
+                                Downloads.publish(applicationContext, m4a, "$name.m4a", "audio/mp4")
+                            }
+                        } finally { m4a.delete() }
+                    }
+                }
+                .show()
         }
+
         videoBtn.setOnClickListener {
-            val h = prefs.getInt(KEY_QUALITY, 0).let { if (it == 0) 1080 else it }
-            val choices = videoChoices(info).filter { it.codec?.startsWith("avc1") == true }
-            val video = choices.firstOrNull { it.height <= h } ?: choices.lastOrNull()
-            if (video == null) {
+            val options = downloadOptions(info)
+            if (options.isEmpty()) {
                 toast("No downloadable video format")
                 return@setOnClickListener
             }
-            runDownload(videoBtn, "⬇ Video") { progress ->
-                val v = File(cacheDir, "dl_video.mp4")
-                val a = File(cacheDir, "dl_video_audio.m4a")
-                val out = File(cacheDir, "dl_out.mp4")
-                val vTotal = video.itagItem?.contentLength ?: 0L
-                val aTotal = audio.itagItem?.contentLength ?: 0L
-                Downloads.fetch(video, v) { done, _ -> progress(done, vTotal + aTotal) }
-                Downloads.fetch(audio, a) { done, _ -> progress(vTotal + done, vTotal + aTotal) }
-                Downloads.mux(v, a, out)
-                Downloads.publish(applicationContext, out, "$name (${video.height}p).mp4", "video/mp4")
-                    .also { listOf(v, a, out).forEach(File::delete) }
-            }
+            val labels = options.map { (v, _) ->
+                val tag = when { v.height >= 2160 -> " (4K)"; v.height >= 1440 -> " (2K)"; else -> "" }
+                val size = v.itagItem?.contentLength?.takeIf { it > 0 }?.let { " · ${it / 1_048_576} MB" } ?: ""
+                "${v.height}p$tag$size"
+            }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Download video")
+                .setItems(labels) { _, which ->
+                    val (video, webm) = options[which]
+                    val sound = if (webm) bestOpus(info) ?: return@setItems else audio
+                    val ext = if (webm) "webm" else "mp4"
+                    runDownload(videoBtn, "⬇ Video") { progress ->
+                        val v = tmp(ext); val a = tmp(if (webm) "weba" else "m4a"); val out = tmp(ext)
+                        try {
+                            val vTotal = video.itagItem?.contentLength ?: 0L
+                            val aTotal = sound.itagItem?.contentLength ?: 0L
+                            Downloads.fetch(video, v) { done, _ -> progress(done, vTotal + aTotal, "") }
+                            Downloads.fetch(sound, a) { done, _ -> progress(vTotal + done, vTotal + aTotal, "") }
+                            Downloads.mux(v, a, out, webm)
+                            Downloads.publish(applicationContext, out, "$name (${video.height}p).$ext", if (webm) "video/webm" else "video/mp4")
+                        } finally { listOf(v, a, out).forEach(File::delete) }
+                    }
+                }
+                .show()
         }
     }
 
+    /**
+     * One entry per height, highest first. H.264 (MP4) where YouTube has it (up to 1080p),
+     * VP9 (WebM) for 1440p / 4K, which YouTube only offers in that format.
+     */
+    private fun downloadOptions(info: StreamInfo): List<Pair<VideoStream, Boolean>> {
+        val avc = info.videoOnlyStreams.filter {
+            usable(it) && it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true
+        }.map { it to false }
+        val vp9 = if (bestOpus(info) == null) emptyList() else info.videoOnlyStreams.filter {
+            usable(it) && it.format == MediaFormat.WEBM && it.codec?.startsWith("vp") == true
+        }.map { it to true }
+        return (avc + vp9)
+            .sortedWith(compareByDescending<Pair<VideoStream, Boolean>> { it.first.height }.thenBy { it.second })
+            .distinctBy { it.first.height }
+    }
+
+    private fun bestOpus(info: StreamInfo) = info.audioStreams
+        .filter { usable(it) && it.format == MediaFormat.WEBMA_OPUS }
+        .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
+        .maxByOrNull { it.averageBitrate }
+
     /** Runs a download off the main thread, showing % on the button. */
-    private fun runDownload(button: TextView, label: String, task: ((Long, Long) -> Unit) -> String) {
+    private fun runDownload(button: TextView, label: String, task: ((Long, Long, String) -> Unit) -> String) {
         if (!button.isEnabled) return
         button.isEnabled = false
         toast("Downloading…")
         val app = applicationContext
         thread {
             val result = runCatching {
-                task { done, total ->
-                    if (total > 0) button.post { button.text = "${(done * 100 / total).coerceAtMost(100)}%" }
+                task { done, total, prefix ->
+                    if (total > 0) button.post { button.text = "$prefix${(done * 100 / total).coerceAtMost(100)}%" }
                 }
             }
             button.post {
@@ -486,11 +542,13 @@ class PlayerActivity : AppCompatActivity() {
         super.onDestroy()
         if (!::player.isInitialized) return
         player.removeListener(errorListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        if (owner !== this) return
+        owner = null
         // Back button closes the video; leaving with Home keeps it playing.
         if (isFinishing) {
             player.stop()
             player.clearMediaItems()
         }
-        controllerFuture?.let { MediaController.releaseFuture(it) }
     }
 }
