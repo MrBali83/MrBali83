@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.2
+- Mini preview picture above the seek bar while you drag through a video
+
 ## 5.1
 - "Developed by MrBali83 · MrBali83.eu" in Settings (tap to open the website)
 

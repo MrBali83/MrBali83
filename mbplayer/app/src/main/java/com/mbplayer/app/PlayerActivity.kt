@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -399,6 +400,7 @@ class PlayerActivity : AppCompatActivity() {
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
                     loadSponsorSegments()
+                    setUpSeekPreview(it)
                     play(position)
                 }.onFailure { e ->
                     val id = YoutubeLink.parse(videoUrl)?.id
@@ -903,6 +905,93 @@ class PlayerActivity : AppCompatActivity() {
         Sheet.show(this, "Subtitles", labels, current) { which ->
             prefs.edit().putString(KEY_SUBS, if (which == 0) "" else subs[which - 1].languageTag).apply()
             play(player.currentPosition) // reload with the chosen language's track
+        }
+    }
+
+    // ---- Seek preview: storyboard frame above the seek bar while dragging ----
+
+    private var storyboard: org.schabi.newpipe.extractor.stream.Frameset? = null
+    private val storyboardPages = HashMap<Int, android.graphics.Bitmap>()
+    private val loadingPages = HashSet<Int>()
+    private var scrubbing = false
+    private var scrubPosition = 0L
+    private var previewListenerAdded = false
+
+    private fun setUpSeekPreview(info: StreamInfo) {
+        storyboardPages.clear()
+        loadingPages.clear()
+        // Sharpest storyboard that is still small enough to load quickly.
+        storyboard = info.previewFrames
+            .filter { it.urls.isNotEmpty() && it.frameWidth > 0 && it.durationPerFrame > 0 }
+            .let { sets -> sets.filter { it.frameWidth <= 320 }.maxByOrNull { it.frameWidth } ?: sets.minByOrNull { it.frameWidth } }
+        storyboard?.let { loadPage(it, 0) } // first page ready before the first drag
+        if (previewListenerAdded) return
+        val bar = playerView.findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress) ?: return
+        previewListenerAdded = true
+        val preview = findViewById<ImageView>(R.id.seekPreview)
+        bar.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {
+                scrubbing = true
+                showPreview(bar, preview, position)
+            }
+            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) =
+                showPreview(bar, preview, position)
+            override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+                scrubbing = false
+                preview.visibility = View.GONE
+            }
+        })
+    }
+
+    private fun showPreview(bar: View, preview: ImageView, position: Long) {
+        scrubPosition = position
+        val fs = storyboard ?: return
+        val perPage = fs.framesPerPageX * fs.framesPerPageY
+        if (perPage <= 0) return
+        val frame = (position / fs.durationPerFrame).toInt().coerceIn(0, maxOf(fs.totalCount - 1, 0))
+        val page = frame / perPage
+        val bitmap = storyboardPages[page]
+        if (bitmap == null) {
+            loadPage(fs, page)
+            return
+        }
+        val rel = frame % perPage
+        val left = (rel % fs.framesPerPageX) * fs.frameWidth
+        val top = (rel / fs.framesPerPageX) * fs.frameHeight
+        val w = minOf(fs.frameWidth, bitmap.width - left)
+        val h = minOf(fs.frameHeight, bitmap.height - top)
+        if (w <= 0 || h <= 0) return
+        preview.setImageBitmap(android.graphics.Bitmap.createBitmap(bitmap, left, top, w, h))
+        // Center over the finger, just above the seek bar.
+        val parent = preview.parent as View
+        val barLoc = IntArray(2).also { bar.getLocationInWindow(it) }
+        val parentLoc = IntArray(2).also { parent.getLocationInWindow(it) }
+        val duration = player.duration.takeIf { it > 0 } ?: return
+        val pw = preview.layoutParams.width
+        val ph = preview.layoutParams.height
+        val x = barLoc[0] - parentLoc[0] + bar.width * (position.toFloat() / duration) - pw / 2f
+        preview.translationX = x.coerceIn(0f, (parent.width - pw).toFloat().coerceAtLeast(0f))
+        preview.translationY = (barLoc[1] - parentLoc[1] - ph - 12 * resources.displayMetrics.density).coerceAtLeast(0f)
+        preview.visibility = View.VISIBLE
+    }
+
+    private fun loadPage(fs: org.schabi.newpipe.extractor.stream.Frameset, page: Int) {
+        val url = fs.urls.getOrNull(page) ?: return
+        if (!loadingPages.add(page)) return
+        thread {
+            val bmp = runCatching {
+                OkDownloader.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { resp ->
+                    if (!resp.isSuccessful) null
+                    else android.graphics.BitmapFactory.decodeStream(resp.body!!.byteStream())
+                }
+            }.getOrNull()
+            runOnUiThread {
+                loadingPages.remove(page)
+                if (bmp == null || storyboard !== fs || isDestroyed) return@runOnUiThread
+                storyboardPages[page] = bmp
+                val bar = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_progress)
+                if (scrubbing && bar != null) showPreview(bar, findViewById(R.id.seekPreview), scrubPosition)
+            }
         }
     }
 
