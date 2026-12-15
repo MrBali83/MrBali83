@@ -49,6 +49,7 @@ import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.w3c.dom.Element
+import java.io.File
 import java.io.StringWriter
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
@@ -185,6 +186,7 @@ class PlayerActivity : AppCompatActivity() {
                 result.onSuccess {
                     info = it
                     if (firstLoad) showInfo(it)
+                    setUpDownloads(it)
                     play(position)
                 }.onFailure { toast("Could not load video: ${it.message}") }
             }
@@ -389,6 +391,69 @@ class PlayerActivity : AppCompatActivity() {
         return DashMediaSource.Factory(dashDataSource).createMediaSource(parsed, mediaItem(info, videos.first().content))
     }
 
+    private fun bestAudio(info: StreamInfo) = info.audioStreams
+        .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
+        .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
+        .maxByOrNull { it.averageBitrate }
+
+    private fun setUpDownloads(info: StreamInfo) {
+        val videoBtn = findViewById<TextView>(R.id.downloadVideo)
+        val audioBtn = findViewById<TextView>(R.id.downloadAudio)
+        val audio = bestAudio(info) ?: return
+        findViewById<View>(R.id.downloadRow).visibility = View.VISIBLE
+        val name = Downloads.safeName(info.name)
+
+        audioBtn.setOnClickListener {
+            runDownload(audioBtn, "⬇ Audio") { progress ->
+                val tmp = File(cacheDir, "dl_audio.m4a")
+                Downloads.fetch(audio, tmp) { done, total -> progress(done, total) }
+                Downloads.publish(applicationContext, tmp, "$name.m4a", "audio/mp4").also { tmp.delete() }
+            }
+        }
+        videoBtn.setOnClickListener {
+            val h = prefs.getInt(KEY_QUALITY, 0).let { if (it == 0) 1080 else it }
+            val choices = videoChoices(info).filter { it.codec?.startsWith("avc1") == true }
+            val video = choices.firstOrNull { it.height <= h } ?: choices.lastOrNull()
+            if (video == null) {
+                toast("No downloadable video format")
+                return@setOnClickListener
+            }
+            runDownload(videoBtn, "⬇ Video") { progress ->
+                val v = File(cacheDir, "dl_video.mp4")
+                val a = File(cacheDir, "dl_video_audio.m4a")
+                val out = File(cacheDir, "dl_out.mp4")
+                val vTotal = video.itagItem?.contentLength ?: 0L
+                val aTotal = audio.itagItem?.contentLength ?: 0L
+                Downloads.fetch(video, v) { done, _ -> progress(done, vTotal + aTotal) }
+                Downloads.fetch(audio, a) { done, _ -> progress(vTotal + done, vTotal + aTotal) }
+                Downloads.mux(v, a, out)
+                Downloads.publish(applicationContext, out, "$name (${video.height}p).mp4", "video/mp4")
+                    .also { listOf(v, a, out).forEach(File::delete) }
+            }
+        }
+    }
+
+    /** Runs a download off the main thread, showing % on the button. */
+    private fun runDownload(button: TextView, label: String, task: ((Long, Long) -> Unit) -> String) {
+        if (!button.isEnabled) return
+        button.isEnabled = false
+        toast("Downloading…")
+        val app = applicationContext
+        thread {
+            val result = runCatching {
+                task { done, total ->
+                    if (total > 0) button.post { button.text = "${(done * 100 / total).coerceAtMost(100)}%" }
+                }
+            }
+            button.post {
+                button.isEnabled = true
+                button.text = label
+                result.onSuccess { Toast.makeText(app, "Saved to $it", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(app, "Download failed: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
     private fun buildSource(info: StreamInfo): MediaSource? {
         // Live streams
         if (!info.hlsUrl.isNullOrEmpty() && info.videoOnlyStreams.isEmpty()) {
@@ -401,10 +466,7 @@ class PlayerActivity : AppCompatActivity() {
             ?.let { progressive(info, it) }
 
         val videos = videoChoices(info)
-        val audio = info.audioStreams
-            .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
-            .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-            .maxByOrNull { it.averageBitrate }
+        val audio = bestAudio(info)
 
         if (videos.isNotEmpty() && audio != null) {
             fallback = muxed

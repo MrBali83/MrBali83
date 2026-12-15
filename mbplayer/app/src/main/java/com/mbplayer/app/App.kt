@@ -22,7 +22,7 @@ const val USER_AGENT =
 
 /** Bridges NewPipeExtractor's HTTP calls to OkHttp. */
 object OkDownloader : Downloader() {
-    private val client = OkHttpClient.Builder()
+    val client: OkHttpClient = OkHttpClient.Builder()
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 

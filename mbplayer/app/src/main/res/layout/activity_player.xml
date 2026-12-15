@@ -77,5 +77,25 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/downloadRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/downloadVideo"
+                style="@style/DownloadButton"
+                android:layout_marginEnd="8dp"
+                android:text="⬇ Video" />
+
+            <TextView
+                android:id="@+id/downloadAudio"
+                style="@style/DownloadButton"
+                android:text="⬇ Audio" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
