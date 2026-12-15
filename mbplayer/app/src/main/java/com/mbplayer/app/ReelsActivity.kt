@@ -187,8 +187,23 @@ class ReelsActivity : AppCompatActivity() {
         var downX = 0f
         var downY = 0f
         var dragging = false
+        var fast = false
+        val ff = findViewById<TextView>(R.id.reelFf)
+        val half = 38 * density
+        fun placeFf(e: MotionEvent) {
+            ff.translationX = e.x - half
+            ff.translationY = e.y - half
+        }
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
+            // Hold = 2x speed until you let go, like in the normal player.
+            override fun onLongPress(e: MotionEvent) {
+                if (dragging || !player.isPlaying) return
+                fast = true
+                player.setPlaybackSpeed(2f)
+                placeFf(e)
+                ff.visibility = View.VISIBLE
+            }
             // Tap reacts instantly (no double-tap wait): pause shows title + Subscribe, play hides them.
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (dragging) return false
@@ -197,6 +212,7 @@ class ReelsActivity : AppCompatActivity() {
                 return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (fast) return false
                 val start = e1 ?: return false
                 val dy = e2.y - start.y
                 if (kotlin.math.abs(dy) < 30 * density || kotlin.math.abs(e2.x - start.x) > kotlin.math.abs(dy)) return false
@@ -208,6 +224,17 @@ class ReelsActivity : AppCompatActivity() {
         playerView.setOnTouchListener { _, event ->
             val flung = detector.onTouchEvent(event)
             val dy = event.rawY - downY
+            if (fast) {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> placeFf(event)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        fast = false
+                        player.setPlaybackSpeed(1f)
+                        ff.visibility = View.GONE
+                    }
+                }
+                return@setOnTouchListener true
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; dragging = false }
                 MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(dy) > 12 * density && kotlin.math.abs(dy) > kotlin.math.abs(event.rawX - downX)) {

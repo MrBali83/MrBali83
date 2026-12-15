@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.5
+- Reels: hold for 2x speed, with the round indicator under your finger
+
 ## 7.4
 - Live streams play (youtube.com/live/… links), with web-player fallback if a stream won't load
 
