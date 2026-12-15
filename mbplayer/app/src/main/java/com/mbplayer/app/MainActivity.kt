@@ -259,37 +259,52 @@ class MainActivity : AppCompatActivity() {
             setItems(cached, "Nothing to show.")
             return
         }
-        val subs = Library.subscriptions(this).shuffled().take(4)
+        // Home = discovery: videos related to what you watch and follow, plus trending,
+        // but never uploads from channels you're subscribed to (those are in Subs).
+        val subs = Library.subscriptions(this)
+        val subUrls = subs.map { it.url }.toSet()
+        val historySeeds = Library.history(this).take(30).shuffled().take(3).map { it.url }
+        val subSeeds = subs.shuffled().take(3)
         load(emptyText = "Nothing to show. Try again later.", onLoaded = {
             homeCache = it; homeTime = System.currentTimeMillis()
         }) {
             val pool = Executors.newFixedThreadPool(4)
             try {
+                fun related(url: String) = StreamInfo.getInfo(ServiceList.YouTube, url).relatedItems
+                    .filterIsInstance<StreamInfoItem>().take(15).map { it.toVideo() }
                 val kiosks = ServiceList.YouTube.kioskList
                 val trending = kiosks.availableKiosks.filter { it != "live" }.map { id ->
                     Callable {
                         runCatching {
                             val ex = kiosks.getExtractorById(id, null)
                             ex.fetchPage()
-                            ex.initialPage.items.filterIsInstance<StreamInfoItem>().take(12).map { it.toVideo() }
+                            ex.initialPage.items.filterIsInstance<StreamInfoItem>().take(15).map { it.toVideo() }
                         }.getOrDefault(emptyList())
                     }
                 }
-                val forYou = subs.map { ch ->
+                val fromHistory = historySeeds.map { url -> Callable { runCatching { related(url) }.getOrDefault(emptyList()) } }
+                val fromSubs = subSeeds.map { ch ->
                     Callable {
                         runCatching {
                             val feed = ServiceList.YouTube.getFeedExtractor(ch.url)
                             feed.fetchPage()
                             val seed = feed.initialPage.items.filterIsInstance<StreamInfoItem>().take(5).randomOrNull()
                                 ?: return@runCatching emptyList<Video>()
-                            val related = StreamInfo.getInfo(ServiceList.YouTube, seed.url).relatedItems
-                                .filterIsInstance<StreamInfoItem>().take(10).map { it.toVideo() }
-                            listOf(seed.toVideo()) + related
+                            related(seed.url)
                         }.getOrDefault(emptyList())
                     }
                 }
-                val forYouItems = pool.invokeAll(forYou).flatMap { it.get() }.shuffled()
-                val trendingItems = pool.invokeAll(trending).flatMap { it.get() }.shuffled()
+                val forYouItems = pool.invokeAll(fromHistory + fromSubs).flatMap { it.get() }.shuffled()
+                var trendingItems = pool.invokeAll(trending).flatMap { it.get() }.shuffled()
+                if (trendingItems.isEmpty() && forYouItems.size < 20) {
+                    // No trending page available: fall back to popular searches.
+                    trendingItems = runCatching {
+                        val ex = ServiceList.YouTube.getSearchExtractor("popular videos today")
+                        ex.fetchPage()
+                        ex.initialPage.items.filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+                    }.getOrDefault(emptyList())
+                }
+                val watched = Library.history(this).take(50).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
                 // Alternate "for you" and trending, like a home feed.
                 val mixed = mutableListOf<Video>()
                 val a = forYouItems.iterator()
@@ -299,7 +314,10 @@ class MainActivity : AppCompatActivity() {
                     if (a.hasNext()) mixed += a.next()
                     if (b.hasNext()) mixed += b.next()
                 }
-                mixed.distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }.take(150)
+                mixed.filter { it.uploaderUrl == null || it.uploaderUrl !in subUrls }
+                    .filter { YoutubeLink.parse(it.url)?.id !in watched }
+                    .distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }
+                    .take(150)
             } finally {
                 pool.shutdown()
             }

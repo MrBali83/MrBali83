@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.5
+- Home and Subs are now different: Subs shows only your subscribed channels, Home shows new suggestions (related to what you watch, plus trending) without your subscriptions or videos you've already seen
+- Menus open fully on tablets
+
 ## 5.4
 - Fixed: Settings and other menus opened only partly on tablets; they now open fully
 - Menus are a comfortable width on big screens
