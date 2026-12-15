@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.4
+- ⊘ Not interested button next to Share (player and Reels): hides the video and that channel from suggestions, then moves on
+- Long-press a video on Home = not interested
+- Channels you follow are never hidden
+
 ## 8.3
 - ↗ Share button next to Subscribe (player and Reels): send the video link to friends
 - Reels show the whole Short (no more cut-off sides on tall phones)

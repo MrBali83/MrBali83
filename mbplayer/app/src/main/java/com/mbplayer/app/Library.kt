@@ -180,6 +180,34 @@ object Library {
         return subsArr.length() to histArr.length()
     }
 
+    // ---- Not interested: hides the video, and that channel from suggestions (unless you follow it) ----
+    private var hiddenIds: MutableSet<String>? = null
+    private var hiddenChannels: MutableSet<String>? = null
+
+    @Synchronized
+    private fun loadHidden(ctx: Context) {
+        if (hiddenIds != null) return
+        hiddenIds = prefs(ctx).getStringSet("hidden_ids", emptySet())!!.toMutableSet()
+        hiddenChannels = prefs(ctx).getStringSet("hidden_channels", emptySet())!!.toMutableSet()
+    }
+
+    @Synchronized
+    fun notInterested(ctx: Context, url: String, uploaderUrl: String?, uploader: String?) {
+        loadHidden(ctx)
+        YoutubeLink.parse(url)?.id?.let { hiddenIds!!.add(it) }
+        if (!uploaderUrl.isNullOrEmpty() && !isSubscribed(ctx, uploaderUrl, uploader)) hiddenChannels!!.add(channelKey(uploaderUrl))
+        prefs(ctx).edit().putStringSet("hidden_ids", hiddenIds!!.toSet())
+            .putStringSet("hidden_channels", hiddenChannels!!.toSet()).apply()
+    }
+
+    @Synchronized
+    fun isHidden(ctx: Context, v: Video): Boolean {
+        loadHidden(ctx)
+        if (YoutubeLink.parse(v.url)?.id in hiddenIds!!) return true
+        val ch = v.uploaderUrl ?: return false
+        return channelKey(ch) in hiddenChannels!!
+    }
+
     // Parsed lists are kept in memory, so scrolling lists never re-reads and re-parses storage.
     private val cache = HashMap<String, List<JSONObject>>()
     private var subKeys: Set<String>? = null

@@ -448,7 +448,7 @@ class ReelsActivity : AppCompatActivity() {
 
     /** Adds new reels (never one already in the feed) in a varied order; returns how many were added. */
     private fun add(list: List<Video>): Int {
-        val add = list.distinctBy(::idOf).filter { seen.add(idOf(it)) }
+        val add = list.distinctBy(::idOf).filterNot { Library.isHidden(this, it) }.filter { seen.add(idOf(it)) }
         if (add.isEmpty()) return 0
         val wasEmpty = reels.isEmpty()
         reels.addAll(spread(add.shuffled(), reels.takeLast(3)))
@@ -629,6 +629,19 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     private fun renderSubscribe(video: Video) {
+        findViewById<TextView>(R.id.reelNope).setOnClickListener {
+            Library.notInterested(this, video.url, video.uploaderUrl, video.uploader)
+            toast("Not interested: you'll see less like this")
+            // Drop that channel's upcoming reels too, then move on.
+            val ahead = reels.subList(index + 1, reels.size)
+            val keep = ahead.filterNot { Library.isHidden(this, it) }
+            if (keep.size != ahead.size) {
+                ahead.clear(); ahead.addAll(keep)
+                preIndex = -1
+                prefetchAhead()
+            }
+            next()
+        }
         findViewById<TextView>(R.id.reelShare).setOnClickListener {
             shareVideo(this, "https://www.youtube.com/shorts/" + (YoutubeLink.parse(video.url)?.id ?: ""), video.title)
         }

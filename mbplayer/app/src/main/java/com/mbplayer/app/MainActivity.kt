@@ -53,6 +53,12 @@ class MainActivity : AppCompatActivity() {
                 Library.removeFromPlaylist(this, name, item.url)
                 toast("Removed from $name")
                 show(Tab.SAVED)
+            } else if (tab == Tab.HOME) {
+                // Long-press a suggestion = not interested.
+                Library.notInterested(this, item.url, item.uploaderUrl, item.uploader)
+                homeCache = homeCache?.filterNot { Library.isHidden(this, it) }
+                toast("Not interested: you'll see less like this")
+                show(Tab.HOME)
             }
         },
     )
@@ -447,6 +453,7 @@ class MainActivity : AppCompatActivity() {
                     if (b.hasNext()) mixed += b.next()
                 }
                 mixed.filter { it.uploaderUrl == null || it.uploaderUrl !in subUrls }
+                    .filterNot { Library.isHidden(this, it) }
                     .filter { YoutubeLink.parse(it.url)?.id !in watched }
                     .distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }
                     .take(150)

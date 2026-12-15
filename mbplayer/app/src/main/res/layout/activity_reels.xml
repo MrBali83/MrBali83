@@ -77,6 +77,19 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/reelNope"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="⊘"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp" />
+
+            <TextView
                 android:id="@+id/reelShare"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

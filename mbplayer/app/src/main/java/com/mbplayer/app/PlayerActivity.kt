@@ -105,9 +105,11 @@ class PlayerActivity : AppCompatActivity() {
     private var videoUrl = ""
 
     /** Tapping a video below plays it right here at the top. */
-    private val relatedAdapter = VideoAdapter { item ->
-        val link = YoutubeLink.parse(item.url) ?: return@VideoAdapter
-        if (link.url == videoUrl) return@VideoAdapter
+    private val relatedAdapter = VideoAdapter { item -> playHere(item) }
+
+    private fun playHere(item: Video) {
+        val link = YoutubeLink.parse(item.url) ?: return
+        if (link.url == videoUrl) return
         videoUrl = link.url
         playlistName = null
         info = null
@@ -135,7 +137,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun appendRelated(items: List<Video>) {
-        relatedList += items.filter { relatedSeen.add(YoutubeLink.parse(it.url)?.id ?: it.url) }
+        relatedList += items.filterNot { Library.isHidden(this, it) }
+            .filter { relatedSeen.add(YoutubeLink.parse(it.url)?.id ?: it.url) }
         relatedAdapter.submit(relatedList.toList())
     }
 
@@ -621,6 +624,17 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.save).apply {
             visibility = View.VISIBLE
             setOnClickListener { showSaveMenu() }
+        }
+        findViewById<TextView>(R.id.nope).apply {
+            visibility = View.VISIBLE
+            setOnClickListener {
+                Library.notInterested(this@PlayerActivity, videoUrl, info.uploaderUrl, info.uploaderName)
+                toast("Not interested: you'll see less like this")
+                // Hide that channel below and play the next suggestion.
+                relatedList.removeAll { Library.isHidden(this@PlayerActivity, it) }
+                relatedAdapter.submit(relatedList.toList())
+                relatedList.firstOrNull()?.let { next -> playHere(next) }
+            }
         }
         findViewById<TextView>(R.id.share).apply {
             visibility = View.VISIBLE
