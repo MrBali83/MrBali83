@@ -10,6 +10,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://cncvzoekquuegkclkbtg.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
     defaults:
       run:
         working-directory: mbplayer
@@ -28,3 +31,28 @@ jobs:
         with:
           name: MBplayer-debug-apk
           path: mbplayer/app/build/outputs/apk/debug/*.apk
+      - name: Publish to MBS APK store
+        # Runs on pushes only, when the secret is set. Skips if the store already has this version.
+        if: github.event_name != 'pull_request' && env.SUPABASE_SERVICE_KEY != ''
+        run: |
+          set -euo pipefail
+          APP="Youtube MB Player"
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          H=(-H "apikey: $SUPABASE_SERVICE_KEY")
+          ROW="$SUPABASE_URL/rest/v1/apps?name=eq.$(jq -rn --arg a "$APP" '$a|@uri')"
+          CUR=$(curl -fsS "${H[@]}" "$ROW&select=version" | jq -r '.[0].version // empty')
+          if [ "$CUR" = "$VER" ]; then echo "Store already has v$VER, skipping."; exit 0; fi
+          FILE="$(date +%s%3N)-MBplayer_v$VER.apk"
+          curl -fsS -X POST "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$APK" "$SUPABASE_URL/storage/v1/object/apks/$FILE"
+          BODY=$(jq -n --arg v "$VER" --arg f "$FILE" --argjson s "$(stat -c%s "$APK")" \
+            '{version:$v, file_path:$f, size:$s, created_at:(now|todate)}')
+          if [ -n "$CUR" ]; then
+            curl -fsS -X PATCH "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$ROW"
+          else
+            BODY=$(echo "$BODY" | jq --arg n "$APP" '. + {name:$n, category:"Productivity",
+              description:"Youtube player without interuption no login subscription .all dat loged on your phone. Download video or mp3"}')
+            curl -fsS -X POST "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$SUPABASE_URL/rest/v1/apps"
+          fi
+          echo "Published v$VER to MBS APK as $FILE"
