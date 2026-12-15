@@ -34,6 +34,17 @@
             style="@style/Tab"
             android:alpha="0.5"
             android:text="History" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tabBackup"
+            style="@style/Tab"
+            android:alpha="0.7"
+            android:text="Backup" />
     </LinearLayout>
 
     <FrameLayout

@@ -12,6 +12,8 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -35,6 +37,36 @@ class MainActivity : AppCompatActivity() {
     private var tab = Tab.SUBS
     private var loadId = 0
 
+    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@registerForActivityResult
+        runCatching {
+            contentResolver.openOutputStream(uri)!!.use { it.write(Library.exportJson(this).toByteArray()) }
+        }.onSuccess { toast("Backup saved") }.onFailure { toast("Export failed: ${it.message}") }
+    }
+
+    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        runCatching {
+            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+            Library.importJson(this, text)
+        }.onSuccess { (subs, videos) ->
+            toast("Imported $subs channels, $videos videos")
+            if (tab != Tab.SEARCH) show(tab)
+        }.onFailure { toast("Not a valid MBplayer backup") }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun showBackupMenu() {
+        AlertDialog.Builder(this)
+            .setTitle("Backup")
+            .setItems(arrayOf("Export to file", "Import from file")) { _, which ->
+                if (which == 0) exportFile.launch("mbplayer-backup.json")
+                else importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -53,6 +85,7 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
+        findViewById<TextView>(R.id.tabBackup).setOnClickListener { showBackupMenu() }
         subsTab.setOnClickListener { show(Tab.SUBS) }
         historyTab.setOnClickListener { show(Tab.HISTORY) }
         historyTab.setOnLongClickListener {

@@ -59,6 +59,35 @@ object Library {
         return subscribed
     }
 
+    /** Backup file contents: subscriptions + history as JSON. */
+    fun exportJson(ctx: Context): String = JSONObject()
+        .put("app", "MBplayer")
+        .put("subs", JSONArray(read(ctx, "subs")))
+        .put("history", JSONArray(read(ctx, "history")))
+        .toString(2)
+
+    /** Merges a backup into what is already on the phone. Returns (subs, videos) counts. */
+    fun importJson(ctx: Context, json: String): Pair<Int, Int> {
+        val root = JSONObject(json)
+        val subsArr = root.optJSONArray("subs") ?: JSONArray()
+        val histArr = root.optJSONArray("history") ?: JSONArray()
+        val subs = read(ctx, "subs").toMutableList()
+        val known = subs.map { it.getString("url") }.toMutableSet()
+        for (i in 0 until subsArr.length()) {
+            val o = subsArr.getJSONObject(i)
+            if (known.add(o.getString("url"))) subs += o
+        }
+        val history = read(ctx, "history").toMutableList()
+        val seen = history.map { it.getString("url") }.toMutableSet()
+        for (i in 0 until histArr.length()) {
+            val o = histArr.getJSONObject(i)
+            if (seen.add(o.getString("url"))) history += o
+        }
+        write(ctx, "subs", subs)
+        write(ctx, "history", history.take(MAX_HISTORY))
+        return subsArr.length() to histArr.length()
+    }
+
     private fun read(ctx: Context, key: String): List<JSONObject> {
         val arr = JSONArray(prefs(ctx).getString(key, "[]"))
         return List(arr.length()) { arr.getJSONObject(it) }
