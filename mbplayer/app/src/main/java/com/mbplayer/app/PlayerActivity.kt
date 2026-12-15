@@ -135,6 +135,8 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) retries = 0
+            // Screen stays on while a video plays; normal timeout when paused.
+            if (owner === this@PlayerActivity) playerView.keepScreenOn = isPlaying
             if (owner === this@PlayerActivity) updatePip()
         }
 
@@ -274,6 +276,7 @@ class PlayerActivity : AppCompatActivity() {
         player.addAnalyticsListener(dropListener)
         playerView = findViewById(R.id.playerView)
         playerView.player = withRandomNext(player)
+        playerView.keepScreenOn = player.isPlaying
         hint = findViewById(R.id.hint)
         // Take over the player's gear button: Quality + Playback speed.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }

@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.6
+- Screen stays on while a video is playing (turns off normally when paused)
+
 ## 5.5
 - Home and Subs are now different: Subs shows only your subscribed channels, Home shows new suggestions (related to what you watch, plus trending) without your subscriptions or videos you've already seen
 - Menus open fully on tablets
