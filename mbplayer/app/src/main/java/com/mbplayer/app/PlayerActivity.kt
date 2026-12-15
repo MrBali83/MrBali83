@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -74,17 +75,33 @@ class PlayerActivity : AppCompatActivity() {
     private var fallback: MediaSource? = null
     private var requestNumber = 0L
 
+    private var videoUrl = ""
+    private var retries = 0
+
     private val errorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
+            val position = player.currentPosition
+            val network = error.errorCode in 2000..2999
+            if (network && retries < 3) {
+                // Stream links can expire or get refused mid-video: fetch fresh ones and resume.
+                retries++
+                loadVideo(position)
+                return
+            }
             val fb = fallback
             if (fb != null) {
-                // Retry with the combined (lower quality) stream.
+                // Last resort: the combined (lower quality) stream.
                 fallback = null
-                player.setMediaSource(fb, player.currentPosition)
+                player.setMediaSource(fb, position)
                 player.prepare()
             } else {
-                toast("Playback error: ${error.message}")
+                val code = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                toast("Playback error: ${error.errorCodeName}" + (code?.let { " (HTTP $it)" } ?: ""))
             }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) retries = 0
         }
     }
 
@@ -123,14 +140,16 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
 
-        val url = intent.getStringExtra(EXTRA_URL)
+        val raw = intent.getStringExtra(EXTRA_URL)
             ?: intent.dataString
-            ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Regex("https?://\\S+").find(it)?.value }
-        if (url == null) {
-            toast("No video link")
+            ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+        val link = raw?.let { YoutubeLink.parse(it) }
+        if (link == null) {
+            toast("Not a YouTube video link")
             finish()
             return
         }
+        videoUrl = link.url
 
         player = PlayerHolder.get(this)
         player.addListener(errorListener)
@@ -151,16 +170,22 @@ class PlayerActivity : AppCompatActivity() {
             this, SessionToken(this, ComponentName(this, PlaybackService::class.java))
         ).buildAsync()
 
+        loadVideo(link.startMs)
+    }
+
+    private fun loadVideo(position: Long) {
         val loading = findViewById<ProgressBar>(R.id.loading)
+        loading.visibility = View.VISIBLE
+        val firstLoad = info == null
         thread {
-            val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, url) }
+            val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 loading.visibility = View.GONE
                 result.onSuccess {
                     info = it
-                    showInfo(it)
-                    play(0L)
+                    if (firstLoad) showInfo(it)
+                    play(position)
                 }.onFailure { toast("Could not load video: ${it.message}") }
             }
         }

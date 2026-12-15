@@ -3,6 +3,8 @@ package com.mbplayer.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.provider.Settings
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -63,9 +65,9 @@ class MainActivity : AppCompatActivity() {
     private fun showSettingsMenu() {
         AlertDialog.Builder(this)
             .setTitle("Settings")
-            .setItems(arrayOf("Open YouTube links with MBplayer", "Export backup to file", "Import backup from file")) { _, which ->
+            .setItems(arrayOf("Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")) { _, which ->
                 when (which) {
-                    0 -> showLinkOpenerHelp()
+                    0 -> startLinkSetup()
                     1 -> exportFile.launch("mbplayer-backup.json")
                     else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 }
@@ -73,17 +75,48 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Android lets only the user pick the default app for links, so guide them there. */
-    private fun showLinkOpenerHelp() {
-        AlertDialog.Builder(this)
-            .setTitle("Open YouTube links with MBplayer")
-            .setMessage(
-                "1. Tap \"MBplayer\", then \"Add link\" and tick all YouTube links. Turn on \"Open supported links\".\n\n" +
-                    "2. If the YouTube app is installed, tap \"YouTube app\" and turn OFF \"Open supported links\"."
-            )
-            .setPositiveButton("MBplayer") { _, _ -> openByDefaultSettings(packageName) }
-            .setNeutralButton("YouTube app") { _, _ -> openByDefaultSettings("com.google.android.youtube") }
-            .show()
+    /**
+     * One-tap setup. Android only lets the user change link defaults, so this walks through
+     * both screens automatically: enable links for MBplayer, then disable them for YouTube.
+     */
+    private var setupStep = 0
+    private val youtubeHosts = listOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+    private val youtubePkg = "com.google.android.youtube"
+
+    private fun linksEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val state = getSystemService(DomainVerificationManager::class.java)
+            ?.getDomainVerificationUserState(packageName) ?: return false
+        return youtubeHosts.all { state.hostToStateMap[it] != null && state.hostToStateMap[it] != DomainVerificationUserState.DOMAIN_STATE_NONE }
+    }
+
+    private fun youtubeInstalled() = runCatching { packageManager.getPackageInfo(youtubePkg, 0) }.isSuccess
+
+    private fun startLinkSetup() {
+        if (!linksEnabled()) {
+            setupStep = 1
+            toast("Tap \"Add link\", tick all YouTube links, then go back")
+            openByDefaultSettings(packageName)
+        } else if (youtubeInstalled()) {
+            setupStep = 2
+            toast("Turn OFF \"Open supported links\" for YouTube, then go back")
+            openByDefaultSettings(youtubePkg)
+        } else {
+            toast("Done. YouTube links open in MBplayer")
+        }
+    }
+
+    private fun continueLinkSetup() {
+        when (setupStep) {
+            1 -> if (linksEnabled()) startLinkSetup() else {
+                setupStep = 0
+                toast("Links not enabled yet. Try Settings again")
+            }
+            2 -> {
+                setupStep = 0
+                toast("Done ✅ YouTube links now open in MBplayer")
+            }
+        }
     }
 
     private fun openByDefaultSettings(pkg: String) {
@@ -128,6 +161,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        continueLinkSetup()
         // Refresh after coming back from the player (new history / subscriptions).
         if (tab != Tab.SEARCH) show(tab)
     }
