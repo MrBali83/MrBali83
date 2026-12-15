@@ -5,6 +5,7 @@
 - Reels are full screen, edge to edge (no black bars, no status bar)
 - Title and Subscribe stay hidden while a reel plays; tap to pause and they appear
 - Snappier swiping: the reel follows your finger and snaps to the next one; taps react instantly
+- Player controls hide after 1.5 s; title and Subscribe follow 1 s later
 
 ## 6.5
 - Play/pause controls hide faster (2.5 s instead of 5 s); the title bar follows 1 s later
