@@ -57,16 +57,27 @@ object Library {
     private fun channelKey(url: String) =
         Regex("/channel/(UC[\\w-]{22})").find(url)?.groupValues?.get(1) ?: url.trimEnd('/').substringAfter("youtube.com").lowercase()
 
-    fun isSubscribed(ctx: Context, url: String): Boolean {
+    /**
+     * Matches by channel link, or by channel name when the link comes in another form
+     * (youtube.com/@handle vs youtube.com/channel/UC…), so every button agrees.
+     */
+    fun isSubscribed(ctx: Context, url: String, name: String? = null): Boolean {
         val keys = subKeys ?: subscriptions(ctx).map { channelKey(it.url) }.toSet().also { subKeys = it }
-        return channelKey(url) in keys
+        if (channelKey(url) in keys) return true
+        if (name.isNullOrBlank()) return false
+        val names = subNames ?: subscriptions(ctx).map { nameKey(it.name) }.toSet().also { subNames = it }
+        return nameKey(name) in names
     }
+
+    private fun nameKey(name: String) = name.trim().lowercase()
 
     fun toggleSubscription(ctx: Context, channel: Channel): Boolean {
         val subs = subscriptions(ctx)
         val key = channelKey(channel.url)
-        val subscribed = subs.none { channelKey(it.url) == key }
-        val updated = if (subscribed) subs + channel else subs.filter { channelKey(it.url) != key }
+        val name = nameKey(channel.name)
+        fun same(c: Channel) = channelKey(c.url) == key || (name.isNotEmpty() && nameKey(c.name) == name)
+        val subscribed = subs.none(::same)
+        val updated = if (subscribed) subs + channel else subs.filterNot(::same)
         write(ctx, "subs", updated.map { JSONObject().put("url", it.url).put("name", it.name) })
         return subscribed
     }
@@ -162,6 +173,7 @@ object Library {
     // Parsed lists are kept in memory, so scrolling lists never re-reads and re-parses storage.
     private val cache = HashMap<String, List<JSONObject>>()
     private var subKeys: Set<String>? = null
+    private var subNames: Set<String>? = null
 
     @Synchronized
     private fun read(ctx: Context, key: String): List<JSONObject> = cache.getOrPut(key) {
@@ -172,7 +184,7 @@ object Library {
     @Synchronized
     private fun write(ctx: Context, key: String, items: List<JSONObject>) {
         cache[key] = items.toList()
-        if (key == "subs") subKeys = null
+        if (key == "subs") { subKeys = null; subNames = null }
         prefs(ctx).edit().putString(key, JSONArray(items).toString()).apply()
     }
 }

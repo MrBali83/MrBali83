@@ -360,7 +360,7 @@ class ReelsActivity : AppCompatActivity() {
         // Reels you just watched seed "similar" picks (their details are already loaded).
         val seeds = reels.subList(maxOf(0, index - 3), minOf(reels.size, index + 1)).mapNotNull { infos[it.url] }
         val ctx = this
-        fun fresh(v: Video) = v.uploaderUrl.isNullOrEmpty() || !Library.isSubscribed(ctx, v.uploaderUrl)
+        fun fresh(v: Video) = v.uploaderUrl.isNullOrEmpty() || !Library.isSubscribed(ctx, v.uploaderUrl, v.uploader)
         thread {
             // Popular first, so the very first reel starts fast.
             val popular = runCatching { searchMore() }.getOrDefault(emptyList()).shuffled()
@@ -606,7 +606,7 @@ class ReelsActivity : AppCompatActivity() {
             subscribe.text = if (on) "Subscribed" else "Subscribe"
             subscribe.setBackgroundColor(if (on) 0xCC272727.toInt() else 0xFFE53935.toInt())
         }
-        render(Library.isSubscribed(this, url))
+        render(Library.isSubscribed(this, url, video.uploader))
         subscribe.visibility = View.VISIBLE
         subscribe.setOnClickListener { render(Library.toggleSubscription(this, Channel(url, video.uploader ?: url))) }
         channel.setOnClickListener {

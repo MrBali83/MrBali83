@@ -483,6 +483,8 @@ class MainActivity : AppCompatActivity() {
 class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val onClick: (Video) -> Unit) :
     RecyclerView.Adapter<VideoAdapter.Holder>() {
     private var items: List<Video> = emptyList()
+    /** Lets the screen showing this list refresh its own Subscribe button. */
+    var onSubscribeChanged: (() -> Unit)? = null
 
     fun submit(newItems: List<Video>) {
         items = newItems
@@ -517,11 +519,12 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
                 holder.subscribe.text = if (subscribed) "Subscribed" else "Subscribe"
                 holder.subscribe.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
             }
-            render(Library.isSubscribed(ctx, channelUrl))
+            render(Library.isSubscribed(ctx, channelUrl, item.uploader))
             holder.subscribe.visibility = View.VISIBLE
             holder.subscribe.setOnClickListener {
                 Library.toggleSubscription(ctx, Channel(channelUrl, item.uploader ?: channelUrl))
                 notifyDataSetChanged() // every card of this channel updates, not just this one
+                onSubscribeChanged?.invoke()
             }
         }
     }

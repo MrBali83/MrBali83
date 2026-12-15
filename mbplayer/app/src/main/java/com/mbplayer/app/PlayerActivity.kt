@@ -600,11 +600,14 @@ class PlayerActivity : AppCompatActivity() {
             button.text = if (subscribed) "Subscribed" else "Subscribe"
             button.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
         }
-        render(Library.isSubscribed(this, channelUrl))
+        render(Library.isSubscribed(this, channelUrl, info.uploaderName))
         button.visibility = View.VISIBLE
         button.setOnClickListener {
             render(Library.toggleSubscription(this, Channel(channelUrl, info.uploaderName ?: channelUrl)))
+            relatedAdapter.notifyDataSetChanged() // cards of this channel below update too
         }
+        // Subscribing from a card below updates this button too.
+        relatedAdapter.onSubscribeChanged = { render(Library.isSubscribed(this, channelUrl, info.uploaderName)) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

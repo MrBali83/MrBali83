@@ -44,7 +44,7 @@ class ChannelActivity : AppCompatActivity() {
             subscribe.text = if (subscribed) "Subscribed" else "Subscribe"
             subscribe.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
         }
-        render(Library.isSubscribed(this, url))
+        render(Library.isSubscribed(this, url, name))
         subscribe.setOnClickListener { render(Library.toggleSubscription(this, Channel(url, name))) }
 
         val list = findViewById<RecyclerView>(R.id.channelVideos)

@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.7
+- Subscribe button now agrees everywhere (player, list below, Reels, channel page), even when YouTube gives a channel two kinds of links
+- Subscribing from a card under the player updates the player's button right away
+
 ## 7.6
 - Reels play real Shorts only: regular videos are filtered out and any landscape video is skipped
 
