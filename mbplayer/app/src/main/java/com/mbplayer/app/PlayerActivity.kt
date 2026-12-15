@@ -143,7 +143,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun loadMoreRelated() {
-        if (relatedLoading || relatedSeed >= relatedList.size) return
+        if (relatedLoading || relatedSeed >= relatedList.size || YtLimit.blocked()) return
         relatedLoading = true
         val seed = relatedList[relatedSeed++]
         val token = relatedToken
@@ -602,7 +602,13 @@ class PlayerActivity : AppCompatActivity() {
                     play(position)
                 }.onFailure { e ->
                     val id = YoutubeLink.parse(videoUrl)?.id
-                    if (id != null && (e is ContentNotAvailableException || e.message?.contains("UNPLAYABLE") == true) &&
+                    if (YtLimit.isBotBlock(e)) YtLimit.noteBlock()
+                    if (id != null && YtLimit.isBotBlock(e)) {
+                        // YouTube is limiting anonymous access from this connection: its own web player still works.
+                        toast("YouTube is limiting requests right now: opening in web player")
+                        startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
+                        finish()
+                    } else if (id != null && (e is ContentNotAvailableException || e.message?.contains("UNPLAYABLE") == true) &&
                         e !is AgeRestrictedContentException
                     ) {
                         // YouTube refuses this one to our player (often kids/licensed videos): use its web player.

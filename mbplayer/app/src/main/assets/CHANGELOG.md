@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.8
+- Fix for "YouTube temporarily blocked anonymous watch access": the app now asks YouTube much more gently (one lookup at a time) and pauses background loading for a few minutes if YouTube starts limiting
+- When YouTube limits a video, it opens in the web player instead of failing
+- Reels no longer race through failing videos
+
 ## 8.7
 - Shorts links open in Reels (shared from WhatsApp etc., pasted in search, or tapped in a list), then keep swiping for more
 - Pasted links with stray spaces still work

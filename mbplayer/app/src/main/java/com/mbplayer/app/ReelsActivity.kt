@@ -66,7 +66,7 @@ class ReelsActivity : AppCompatActivity() {
 
         /** Called from the home screen: finds the first reels before you open the tab. */
         fun warm(context: android.content.Context) {
-            if (warming || (keptReels.isNotEmpty() && System.currentTimeMillis() - keptAt < KEEP_MS)) return
+            if (warming || YtLimit.blocked() || (keptReels.isNotEmpty() && System.currentTimeMillis() - keptAt < KEEP_MS)) return
             warming = true
             thread {
                 runCatching {
@@ -401,6 +401,14 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun fetchMore() {
         if (loadingMore || isDestroyed) return
+        if (YtLimit.blocked()) {
+            if (reels.isEmpty() || waitingForMore) {
+                waitingForMore = false
+                loading.visibility = View.GONE
+                Toast.makeText(this, YtLimit.MESSAGE, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         loadingMore = true
         val first = reels.isEmpty()
         if (first) loading.visibility = View.VISIBLE
@@ -513,12 +521,13 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     private fun next() {
-        if (reels.size - index < 8) fetchMore()
         if (index + 1 >= reels.size) {
             waitingForMore = true
             loading.visibility = View.VISIBLE
+            fetchMore()
             return
         }
+        if (reels.size - index < 8) fetchMore()
         index++
         if (preIndex == index && pre.playbackState != Player.STATE_IDLE) {
             loadToken++ // cancel any slower load still running
@@ -605,10 +614,27 @@ class ReelsActivity : AppCompatActivity() {
         loading.visibility = View.VISIBLE
         val token = ++loadToken
         thread {
-            val info = runCatching { StreamInfo.getInfo(ServiceList.YouTube, video.url) }.getOrNull()
+            val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, video.url) }
+            val info = result.getOrNull()
             runOnUiThread {
                 if (isDestroyed || token != loadToken) return@runOnUiThread
-                if (info == null) { next(); return@runOnUiThread }
+                if (info == null) {
+                    loading.visibility = View.GONE
+                    if (YtLimit.isBotBlock(result.exceptionOrNull())) {
+                        // Don't keep trying reel after reel: that only makes the block last longer.
+                        YtLimit.noteBlock()
+                        Toast.makeText(this, YtLimit.MESSAGE, Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    if (++failures >= 3) {
+                        failures = 0
+                        toast("Reels can't load right now. Try again in a moment.")
+                        return@runOnUiThread
+                    }
+                    next()
+                    return@runOnUiThread
+                }
+                failures = 0
                 infos[video.url] = info
                 start(info)
             }
@@ -626,12 +652,20 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     /** Looks up the next two reels in the background and pre-buffers the very next one. */
+    // One lookup at a time: many parallel requests make YouTube block the connection.
+    private val lookups = Executors.newSingleThreadExecutor()
+    private var failures = 0
+
     private fun prefetchAhead() {
-        for (i in index + 1..index + 5) {
+        if (YtLimit.blocked()) { prepareNext(); return }
+        for (i in index + 1..index + 3) {
             val v = reels.getOrNull(i) ?: continue
             if (v.url in infos || !fetching.add(v.url)) continue
-            thread {
-                val info = runCatching { StreamInfo.getInfo(ServiceList.YouTube, v.url) }.getOrNull()
+            if (lookups.isShutdown) return
+            lookups.execute {
+                val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, v.url) }
+                if (YtLimit.isBotBlock(result.exceptionOrNull())) YtLimit.noteBlock()
+                val info = result.getOrNull()
                 runOnUiThread {
                     fetching.remove(v.url)
                     if (isDestroyed || info == null) return@runOnUiThread
@@ -775,6 +809,7 @@ class ReelsActivity : AppCompatActivity() {
         player.release()
         pre.release()
         back.release()
+        lookups.shutdownNow()
         // Keep the feed for next time (only what's ahead plus a little history).
         if (reels.isNotEmpty()) {
             val from = maxOf(0, index - 5)
