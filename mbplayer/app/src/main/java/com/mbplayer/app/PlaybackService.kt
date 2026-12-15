@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -12,6 +13,20 @@ import androidx.media3.session.MediaSessionService
 /** One shared player, so audio keeps going when the app is in the background. */
 object PlayerHolder {
     private var player: ExoPlayer? = null
+
+    /**
+     * Buffers up to 5 minutes ahead (default is 50 s) so a slow or shared connection,
+     * e.g. while downloading, doesn't cause hiccups. Capped by memory for older tablets.
+     */
+    private fun bigBuffer(): DefaultLoadControl {
+        val bytes = (Runtime.getRuntime().maxMemory() / 3)
+            .coerceIn(32L * 1024 * 1024, 200L * 1024 * 1024).toInt()
+        return DefaultLoadControl.Builder()
+            .setBufferDurationsMs(60_000, 300_000, 2_000, 4_000)
+            .setTargetBufferBytes(bytes)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+    }
 
     fun get(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context.applicationContext)
         .setAudioAttributes(
@@ -23,6 +38,7 @@ object PlayerHolder {
         )
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
+        .setLoadControl(bigBuffer())
         .build()
         .also { player = it }
 

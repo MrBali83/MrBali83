@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.6
+- Bigger video buffer: loads up to 5 minutes ahead, so slow internet or a running download doesn't cause hiccups
+- Pulling the video down now leaves only the floating window (the app goes to the background)
+
 ## 4.5
 - Pulling the video down now leaves only the floating window (the app goes to the background)
 
