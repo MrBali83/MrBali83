@@ -446,7 +446,8 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
             render(Library.isSubscribed(ctx, channelUrl))
             holder.subscribe.visibility = View.VISIBLE
             holder.subscribe.setOnClickListener {
-                render(Library.toggleSubscription(ctx, Channel(channelUrl, item.uploader ?: channelUrl)))
+                Library.toggleSubscription(ctx, Channel(channelUrl, item.uploader ?: channelUrl))
+                notifyDataSetChanged() // every card of this channel updates, not just this one
             }
         }
     }

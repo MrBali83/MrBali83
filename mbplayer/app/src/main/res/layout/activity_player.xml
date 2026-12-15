@@ -6,6 +6,7 @@
     android:orientation="vertical">
 
 <FrameLayout
+    android:id="@+id/videoFrame"
     android:layout_width="match_parent"
     android:layout_height="0dp"
     android:layout_weight="1">
@@ -126,4 +127,13 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    <!-- Docked mode: more videos to scroll while this one keeps playing at the top. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/related"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#0F0F0F"
+        android:visibility="gone" />
 </LinearLayout>

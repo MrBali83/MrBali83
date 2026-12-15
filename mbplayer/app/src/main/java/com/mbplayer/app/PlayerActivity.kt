@@ -97,6 +97,18 @@ class PlayerActivity : AppCompatActivity() {
     private var decoderCap = Int.MAX_VALUE
 
     private var videoUrl = ""
+
+    /** Tapping a video below plays it right here at the top. */
+    private val relatedAdapter = VideoAdapter { item ->
+        val link = YoutubeLink.parse(item.url) ?: return@VideoAdapter
+        if (link.url == videoUrl) return@VideoAdapter
+        videoUrl = link.url
+        playlistName = null
+        info = null
+        retries = 0
+        loadVideo(0L)
+        findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).scrollToPosition(0)
+    }
     /** Set when started from a playlist: Next plays the following video in it. */
     private var playlistName: String? = null
     private var retries = 0
@@ -292,20 +304,11 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         setUpGestures()
-        // Title, channel and buttons fade out with the controls and come back on tap.
-        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-            val panel = findViewById<View>(R.id.infoPanel)
-            if (panel.visibility == View.GONE) return@ControllerVisibilityListener
-            panel.animate().cancel()
-            if (visibility == View.VISIBLE) {
-                panel.visibility = View.VISIBLE
-                panel.animate().alpha(1f).setStartDelay(0).setDuration(200).start()
-            } else {
-                panel.animate().alpha(0f).setStartDelay(1000).setDuration(300)
-                    .withEndAction { if (panel.visibility == View.VISIBLE) panel.visibility = View.INVISIBLE; panel.alpha = 1f }
-                    .start()
-            }
-        })
+        findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@PlayerActivity)
+            adapter = relatedAdapter
+            setHasFixedSize(true)
+        }
         updatePanel(resources.configuration)
         onBackPressedDispatcher.addCallback(this, backToList)
 
@@ -473,6 +476,7 @@ class PlayerActivity : AppCompatActivity() {
                     info = it
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
+                    relatedAdapter.submit(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
                     loadSponsorSegments()
                     setUpSeekPreview(it)
                     play(position)
@@ -544,11 +548,18 @@ class PlayerActivity : AppCompatActivity() {
         val panel = findViewById<View>(R.id.infoPanel)
         panel.animate().cancel()
         panel.alpha = 1f
-        panel.visibility = when {
-            full -> View.GONE
-            playerView.isControllerFullyVisible -> View.VISIBLE
-            else -> View.INVISIBLE // title bar hides together with the play/pause controls
+        panel.visibility = if (full) View.GONE else View.VISIBLE
+        // Docked: video snaps to the top (16:9), the list of more videos scrolls underneath.
+        val frame = findViewById<View>(R.id.videoFrame)
+        val lp = frame.layoutParams as android.widget.LinearLayout.LayoutParams
+        if (full) {
+            lp.height = 0; lp.weight = 1f
+        } else {
+            val metrics = resources.displayMetrics
+            lp.height = minOf(metrics.widthPixels * 9 / 16, (metrics.heightPixels * 0.55f).toInt()); lp.weight = 0f
         }
+        frame.layoutParams = lp
+        findViewById<View>(R.id.related).visibility = if (full) View.GONE else View.VISIBLE
         playerView.setFullscreenButtonState(full)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

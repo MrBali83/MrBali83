@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.8
+- Video stays docked at the top; scroll more videos below and tap one to play it there
+- Subscribe / Subscribed now matches on every card of the same channel
+
 ## 6.7
 - Reels are properly mixed: random order, your channels and new creators together, at most 3 per creator and never the same creator back to back
 - Player controls stay hidden while a video loads; tap to show them. They hide after 1 s, the title 1 s later
