@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.1
+- "Developed by MrBali83 · MrBali83.eu" in Settings (tap to open the website)
+
 ## 5.0
 - Skips sponsors, self-promo and "subscribe" reminders automatically (SponsorBlock, toggle in ⚙)
 - Watch later and your own playlists: tap ＋ under a video, open them from the Saved tab

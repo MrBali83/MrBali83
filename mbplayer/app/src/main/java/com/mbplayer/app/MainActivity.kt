@@ -110,7 +110,8 @@ class MainActivity : AppCompatActivity() {
             listOf(
                 "Check for updates", "Make MBplayer the default for YouTube links",
                 "Skip sponsors (SponsorBlock): " + if (sponsorBlock) "ON" else "OFF",
-                "Export backup to file", "Import backup from file"
+                "Export backup to file", "Import backup from file",
+                "Developed by MrBali83 · MrBali83.eu"
             )
         ) { which ->
             when (which) {
@@ -121,7 +122,9 @@ class MainActivity : AppCompatActivity() {
                     toast("Skip sponsors: " + if (sponsorBlock) "ON" else "OFF")
                 }
                 3 -> exportFile.launch("mbplayer-backup.json")
-                else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                4 -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
+                    .onFailure { toast("Visit MrBali83.eu") }
             }
         }
     }
