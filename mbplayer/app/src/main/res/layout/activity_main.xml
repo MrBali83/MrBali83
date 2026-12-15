@@ -36,13 +36,19 @@
             android:id="@+id/tabSubs"
             style="@style/Tab"
             android:alpha="0.5"
-            android:text="Subscriptions" />
+            android:text="Subs" />
 
         <TextView
             android:id="@+id/tabHistory"
             style="@style/Tab"
             android:alpha="0.5"
             android:text="History" />
+
+        <TextView
+            android:id="@+id/tabSaved"
+            style="@style/Tab"
+            android:alpha="0.5"
+            android:text="Saved" />
 
         <View
             android:layout_width="0dp"
@@ -53,7 +59,7 @@
             android:id="@+id/tabBackup"
             style="@style/Tab"
             android:alpha="0.7"
-            android:text="Settings" />
+            android:text="⚙" />
     </LinearLayout>
 
     <FrameLayout

@@ -31,11 +31,27 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
-    private enum class Tab { SEARCH, HOME, SUBS, HISTORY }
+    private enum class Tab { SEARCH, HOME, SUBS, HISTORY, SAVED }
 
-    private val adapter = VideoAdapter { item ->
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
-    }
+    private val adapter = VideoAdapter(
+        onClick = { item ->
+            startActivity(
+                Intent(this, PlayerActivity::class.java)
+                    .putExtra(PlayerActivity.EXTRA_URL, item.url)
+                    .putExtra(PlayerActivity.EXTRA_PLAYLIST, if (tab == Tab.SAVED) openPlaylist else null)
+            )
+        },
+        onLongClick = { item ->
+            val name = openPlaylist
+            if (tab == Tab.SAVED && name != null) {
+                Library.removeFromPlaylist(this, name, item.url)
+                toast("Removed from $name")
+                show(Tab.SAVED)
+            }
+        },
+    )
+    private var openPlaylist: String? = null
+    private lateinit var savedTab: TextView
     private lateinit var loading: ProgressBar
     private lateinit var empty: TextView
     private lateinit var homeTab: TextView
@@ -64,16 +80,47 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
+    private val settings get() = getSharedPreferences("settings", MODE_PRIVATE)
+    private val sponsorBlock get() = settings.getBoolean(PlayerActivity.KEY_SPONSORBLOCK, true)
+
+    /** Saved tab: pick Watch later or a playlist; long-press a playlist name to delete it. */
+    private fun showPlaylistPicker() {
+        val lists = Library.playlists(this)
+        Sheet.show(this, "Saved", lists.map { (name, n) -> "$name ($n)" } + "🗑 Delete a playlist") { which ->
+            if (which < lists.size) {
+                openPlaylist = lists[which].first
+                show(Tab.SAVED)
+            } else {
+                val custom = lists.map { it.first }.filter { it != Library.WATCH_LATER }
+                if (custom.isEmpty()) toast("No playlists to delete") else
+                    Sheet.show(this, "Delete playlist", custom) { i ->
+                        Library.deletePlaylist(this, custom[i])
+                        if (openPlaylist == custom[i]) openPlaylist = null
+                        toast("Deleted ${custom[i]}")
+                        if (tab == Tab.SAVED) show(Tab.SAVED)
+                    }
+            }
+        }
+    }
+
     private fun showSettingsMenu() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         Sheet.show(
             this, "Settings · v$version",
-            listOf("Check for updates", "Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")
+            listOf(
+                "Check for updates", "Make MBplayer the default for YouTube links",
+                "Skip sponsors (SponsorBlock): " + if (sponsorBlock) "ON" else "OFF",
+                "Export backup to file", "Import backup from file"
+            )
         ) { which ->
             when (which) {
                 0 -> Updater.check(this, silent = false)
                 1 -> startLinkSetup()
-                2 -> exportFile.launch("mbplayer-backup.json")
+                2 -> {
+                    settings.edit().putBoolean(PlayerActivity.KEY_SPONSORBLOCK, !sponsorBlock).apply()
+                    toast("Skip sponsors: " + if (sponsorBlock) "ON" else "OFF")
+                }
+                3 -> exportFile.launch("mbplayer-backup.json")
                 else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             }
         }
@@ -143,6 +190,8 @@ class MainActivity : AppCompatActivity() {
         homeTab = findViewById(R.id.tabHome)
         subsTab = findViewById(R.id.tabSubs)
         historyTab = findViewById(R.id.tabHistory)
+        savedTab = findViewById(R.id.tabSaved)
+        savedTab.setOnClickListener { showPlaylistPicker() }
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = this@MainActivity.adapter
@@ -181,7 +230,12 @@ class MainActivity : AppCompatActivity() {
         homeTab.alpha = if (tab == Tab.HOME) 1f else 0.5f
         subsTab.alpha = if (tab == Tab.SUBS) 1f else 0.5f
         historyTab.alpha = if (tab == Tab.HISTORY) 1f else 0.5f
+        savedTab.alpha = if (tab == Tab.SAVED) 1f else 0.5f
         when (tab) {
+            Tab.SAVED -> {
+                val name = openPlaylist ?: Library.WATCH_LATER.also { openPlaylist = it }
+                setItems(Library.playlist(this, name), "$name is empty.\nTap ＋ under a video to save it.\nLong-press a video here to remove it.")
+            }
             Tab.HISTORY -> setItems(Library.history(this), "No history yet.\nLong-press History to clear it.")
             Tab.HOME -> loadHome()
             Tab.SUBS -> loadFeed()
@@ -291,6 +345,7 @@ class MainActivity : AppCompatActivity() {
         homeTab.alpha = 0.5f
         subsTab.alpha = 0.5f
         historyTab.alpha = 0.5f
+        savedTab.alpha = 0.5f
         load(emptyText = "No results.") {
             val extractor = ServiceList.YouTube.getSearchExtractor(query)
             extractor.fetchPage()
@@ -325,7 +380,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-class VideoAdapter(private val onClick: (Video) -> Unit) :
+class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val onClick: (Video) -> Unit) :
     RecyclerView.Adapter<VideoAdapter.Holder>() {
     private var items: List<Video> = emptyList()
 
@@ -352,6 +407,7 @@ class VideoAdapter(private val onClick: (Video) -> Unit) :
         holder.meta.text = listOfNotNull(item.uploader, formatDuration(item.duration)).joinToString(" · ")
         holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }
+        holder.itemView.setOnLongClickListener { onLongClick(item); true }
         val channelUrl = item.uploaderUrl
         if (channelUrl.isNullOrEmpty()) {
             holder.subscribe.visibility = View.GONE

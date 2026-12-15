@@ -1,6 +1,8 @@
 package com.mbplayer.app
 
 import android.app.Activity
+import android.app.PendingIntent
+import android.content.pm.PackageInstaller
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -126,7 +128,44 @@ object Updater {
             .show()
     }
 
+    /**
+     * Installs through Android's PackageInstaller session (reports errors instead of hanging).
+     * Playback is stopped first so the installer can replace the running app cleanly.
+     */
     private fun install(activity: Activity, apk: File) {
+        runCatching {
+            PlayerHolder.stop()
+            activity.stopService(Intent(activity, PlaybackService::class.java))
+        }
+        toast(activity, "Installing update…")
+        thread {
+            val result = runCatching {
+                val installer = activity.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(activity.packageName)
+                params.setSize(apk.length())
+                val id = installer.createSession(params)
+                installer.openSession(id).use { session ->
+                    session.openWrite("base.apk", 0, apk.length()).use { out ->
+                        apk.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                    val callback = PendingIntent.getBroadcast(
+                        activity, id, Intent(activity, InstallReceiver::class.java), flags
+                    )
+                    session.commit(callback.intentSender)
+                }
+            }
+            result.onFailure { e ->
+                activity.runOnUiThread { fallbackInstall(activity, apk, e.message) }
+            }
+        }
+    }
+
+    /** Classic installer screen, used if the session install can't start. */
+    private fun fallbackInstall(activity: Activity, apk: File, reason: String?) {
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
         runCatching {
             activity.startActivity(
@@ -134,7 +173,7 @@ object Updater {
                     .setDataAndType(uri, APK_MIME)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }.onFailure { toast(activity, "Couldn't open installer. Open My Files → Downloads → MBplayer") }
+        }.onFailure { toast(activity, "Install failed ($reason). Open My Files → Downloads → MBplayer") }
     }
 
     private const val APK_MIME = "application/vnd.android.package-archive"

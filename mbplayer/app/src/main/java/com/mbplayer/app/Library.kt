@@ -62,11 +62,63 @@ object Library {
         return subscribed
     }
 
-    /** Backup file contents: subscriptions + history as JSON. */
+    // ---- Watch later + playlists: {"name": ..., "videos": [video json...]} ----
+
+    const val WATCH_LATER = "Watch later"
+
+    private fun videoJson(v: Video) = JSONObject().put("url", v.url).put("title", v.title).put("uploader", v.uploader ?: "")
+        .put("thumb", v.thumb ?: "").put("duration", v.duration).put("uploaderUrl", v.uploaderUrl ?: "")
+
+    private fun videoFrom(o: JSONObject) = Video(o.getString("url"), o.getString("title"),
+        o.optString("uploader").ifEmpty { null }, o.optString("thumb").ifEmpty { null }, o.optLong("duration"),
+        uploaderUrl = o.optString("uploaderUrl").ifEmpty { null })
+
+    private fun lists(ctx: Context): List<JSONObject> {
+        val all = read(ctx, "playlists")
+        return if (all.any { it.getString("name") == WATCH_LATER }) all
+        else listOf(JSONObject().put("name", WATCH_LATER).put("videos", JSONArray())) + all
+    }
+
+    /** Playlist names with their video counts, Watch later first. */
+    fun playlists(ctx: Context): List<Pair<String, Int>> =
+        lists(ctx).map { it.getString("name") to (it.optJSONArray("videos")?.length() ?: 0) }
+
+    fun playlist(ctx: Context, name: String): List<Video> {
+        val arr = lists(ctx).firstOrNull { it.getString("name") == name }?.optJSONArray("videos") ?: return emptyList()
+        return List(arr.length()) { videoFrom(arr.getJSONObject(it)) }
+    }
+
+    /** Adds the video (or creates the playlist). False if it was already in it. */
+    fun addToPlaylist(ctx: Context, name: String, v: Video): Boolean {
+        val all = lists(ctx).toMutableList()
+        var list = all.firstOrNull { it.getString("name") == name }
+        if (list == null) {
+            list = JSONObject().put("name", name).put("videos", JSONArray())
+            all += list
+        }
+        val videos = playlist(ctx, name)
+        if (videos.any { it.url == v.url }) return false
+        list.put("videos", JSONArray((videos + v).map(::videoJson)))
+        write(ctx, "playlists", all)
+        return true
+    }
+
+    fun removeFromPlaylist(ctx: Context, name: String, url: String) {
+        val all = lists(ctx)
+        all.firstOrNull { it.getString("name") == name }
+            ?.put("videos", JSONArray(playlist(ctx, name).filter { it.url != url }.map(::videoJson)))
+        write(ctx, "playlists", all)
+    }
+
+    fun deletePlaylist(ctx: Context, name: String) =
+        write(ctx, "playlists", lists(ctx).filter { it.getString("name") != name })
+
+    /** Backup file contents: subscriptions, history and playlists as JSON. */
     fun exportJson(ctx: Context): String = JSONObject()
         .put("app", "MBplayer")
         .put("subs", JSONArray(read(ctx, "subs")))
         .put("history", JSONArray(read(ctx, "history")))
+        .put("playlists", JSONArray(read(ctx, "playlists")))
         .toString(2)
 
     /** Merges a backup into what is already on the phone. Returns (subs, videos) counts. */
@@ -88,6 +140,13 @@ object Library {
         }
         write(ctx, "subs", subs)
         write(ctx, "history", history.take(MAX_HISTORY))
+        root.optJSONArray("playlists")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val pl = arr.getJSONObject(i)
+                val vids = pl.optJSONArray("videos") ?: continue
+                for (j in 0 until vids.length()) addToPlaylist(ctx, pl.getString("name"), videoFrom(vids.getJSONObject(j)))
+            }
+        }
         return subsArr.length() to histArr.length()
     }
 

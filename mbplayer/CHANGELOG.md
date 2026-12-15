@@ -1,6 +1,13 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.0
+- Skips sponsors, self-promo and "subscribe" reminders automatically (SponsorBlock, toggle in ⚙)
+- Watch later and your own playlists: tap ＋ under a video, open them from the Saved tab
+- Subtitles: ⚙ in the player → Subtitles, pick a language (remembered for next videos)
+- More reliable updates: new installer that stops playback first and reports errors
+- Bigger video buffer (5 minutes ahead) for smooth playback on slow internet
+
 ## 4.6
 - Bigger video buffer: loads up to 5 minutes ahead, so slow internet or a running download doesn't cause hiccups
 - Pulling the video down now leaves only the floating window (the app goes to the background)

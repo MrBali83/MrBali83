@@ -28,6 +28,11 @@ object PlayerHolder {
             .build()
     }
 
+    fun stop() {
+        player?.stop()
+        player?.clearMediaItems()
+    }
+
     fun get(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context.applicationContext)
         .setAudioAttributes(
             AudioAttributes.Builder()
