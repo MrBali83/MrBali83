@@ -17,6 +17,16 @@ data class Video(
 
 data class Channel(val url: String, val name: String)
 
+/** Opens Android's share menu with the video's YouTube link. */
+fun shareVideo(ctx: Context, url: String, title: String?) {
+    val link = YoutubeLink.parse(url)?.let { if (url.contains("/shorts/")) "https://youtube.com/shorts/${it.id}" else "https://youtu.be/${it.id}" } ?: url
+    val text = if (title.isNullOrBlank()) link else "$title\n$link"
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+    ctx.startActivity(android.content.Intent.createChooser(send, "Share video")
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 fun StreamInfoItem.toVideo() = Video(
     url = url,
     title = name,

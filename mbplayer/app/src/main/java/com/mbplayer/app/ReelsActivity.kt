@@ -629,6 +629,9 @@ class ReelsActivity : AppCompatActivity() {
     }
 
     private fun renderSubscribe(video: Video) {
+        findViewById<TextView>(R.id.reelShare).setOnClickListener {
+            shareVideo(this, "https://www.youtube.com/shorts/" + (YoutubeLink.parse(video.url)?.id ?: ""), video.title)
+        }
         val url = video.uploaderUrl
         if (url.isNullOrEmpty()) { subscribe.visibility = View.GONE; return }
         fun render(on: Boolean) {

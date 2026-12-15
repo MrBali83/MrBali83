@@ -622,6 +622,10 @@ class PlayerActivity : AppCompatActivity() {
             visibility = View.VISIBLE
             setOnClickListener { showSaveMenu() }
         }
+        findViewById<TextView>(R.id.share).apply {
+            visibility = View.VISIBLE
+            setOnClickListener { shareVideo(this@PlayerActivity, videoUrl, info.name) }
+        }
         val channelUrl = info.uploaderUrl ?: return
         val button = findViewById<TextView>(R.id.subscribe)
         fun render(subscribed: Boolean) {

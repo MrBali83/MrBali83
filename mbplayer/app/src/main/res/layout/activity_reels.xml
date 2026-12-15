@@ -9,7 +9,7 @@
         android:id="@+id/reelPlayer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:resize_mode="zoom"
+        app:resize_mode="fit"
         app:use_controller="false" />
 
     <!-- Shown the moment you swipe, until the video's first frame is on screen. -->
@@ -17,7 +17,7 @@
         android:id="@+id/reelThumb"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:visibility="gone" />
 
     <TextView
@@ -75,6 +75,19 @@
                 android:textColor="#DDDDDD"
                 android:textSize="14sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/reelShare"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="↗"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/reelSubscribe"
