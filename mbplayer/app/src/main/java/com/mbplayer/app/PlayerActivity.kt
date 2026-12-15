@@ -86,6 +86,10 @@ class PlayerActivity : AppCompatActivity() {
     private var fallback: MediaSource? = null
     private var requestNumber = 0L
 
+    private val isTablet get() = resources.configuration.smallestScreenWidthDp >= 600
+    private var tabletFullscreen = false
+    private var decoderCap = Int.MAX_VALUE
+
     private var videoUrl = ""
     private var retries = 0
 
@@ -93,6 +97,15 @@ class PlayerActivity : AppCompatActivity() {
         override fun onPlayerError(error: PlaybackException) {
             if (owner !== this@PlayerActivity) return
             val position = player.currentPosition
+            // Some devices (often tablets) can't decode high resolutions: step quality down.
+            if (error.errorCode in 4000..4999 && decoderCap > 360) {
+                decoderCap = when { decoderCap > 720 -> 720; decoderCap > 480 -> 480; else -> 360 }
+                flash("Lowering quality to ${decoderCap}p")
+                applyQuality()
+                player.prepare()
+                player.seekTo(position)
+                return
+            }
             val network = error.errorCode in 2000..2999
             if (network && retries < 3) {
                 // Stream links can expire or get refused mid-video: fetch fresh ones and resume.
@@ -240,8 +253,13 @@ class PlayerActivity : AppCompatActivity() {
         // Take over the player's gear button: Quality + Playback speed.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showSettings() }
         playerView.setFullscreenButtonClickListener { fullscreen ->
-            requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (isTablet) {
+                tabletFullscreen = fullscreen
+                updatePanel(resources.configuration)
+            } else {
+                requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
         }
         setUpGestures()
         updatePanel(resources.configuration)
@@ -390,11 +408,13 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-        findViewById<View>(R.id.infoPanel).visibility = if (landscape) View.GONE else View.VISIBLE
-        playerView.setFullscreenButtonState(landscape)
+        // Phones: landscape = full screen. Tablets are landscape by default, so only the button does it.
+        val full = if (isTablet) tabletFullscreen else landscape
+        findViewById<View>(R.id.infoPanel).visibility = if (full) View.GONE else View.VISIBLE
+        playerView.setFullscreenButtonState(full)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (landscape) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+        if (full) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
 
     /** Double-tap right/left = +15 s / -15 s. Hold = 2x speed until released. */
@@ -497,10 +517,10 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Auto lets the player pick by connection speed; a fixed height pins it. Saved as default. */
     private fun applyQuality() {
-        val h = prefs.getInt(KEY_QUALITY, 0)
+        val h = prefs.getInt(KEY_QUALITY, 0).let { if (it > 0) minOf(it, decoderCap) else 0 }
         val params = player.trackSelectionParameters.buildUpon().clearVideoSizeConstraints()
         if (h > 0) params.setMaxVideoSize(Int.MAX_VALUE, h).setMinVideoSize(0, h)
-        else params.setMinVideoSize(0, 0)
+        else params.setMaxVideoSize(Int.MAX_VALUE, decoderCap).setMinVideoSize(0, 0)
         player.trackSelectionParameters = params.build()
     }
 
