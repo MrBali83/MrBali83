@@ -166,6 +166,12 @@ class PlayerActivity : AppCompatActivity() {
         override fun onPlayerError(error: PlaybackException) {
             if (owner !== this@PlayerActivity) return
             val position = player.currentPosition
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                // Fell behind a live stream: jump back to live.
+                player.seekToDefaultPosition()
+                player.prepare()
+                return
+            }
             // Some devices (often tablets) can't decode high resolutions: step quality down.
             if (error.errorCode in 4000..4999 && decoderCap > 360) {
                 decoderCap = when { decoderCap > 720 -> 720; decoderCap > 480 -> 480; else -> 360 }
@@ -188,6 +194,14 @@ class PlayerActivity : AppCompatActivity() {
                 fallback = null
                 player.setMediaSource(fb, position)
                 player.prepare()
+            } else if (info?.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM &&
+                YoutubeLink.parse(videoUrl) != null
+            ) {
+                // Live stream our player can't keep up with: YouTube's web player handles it.
+                toast("Opening live stream in web player")
+                startActivity(Intent(this@PlayerActivity, WebPlayerActivity::class.java)
+                    .putExtra(WebPlayerActivity.EXTRA_ID, YoutubeLink.parse(videoUrl)!!.id))
+                finish()
             } else {
                 val code = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                 toast("Playback error: ${error.errorCodeName}" + (code?.let { " (HTTP $it)" } ?: ""))
@@ -314,6 +328,12 @@ class PlayerActivity : AppCompatActivity() {
 
     private val dashDataSource by lazy { youtubeDataSource(rangeParameter = true) }
     private val plainDataSource by lazy { youtubeDataSource(rangeParameter = false) }
+    /** Live segments must be fetched as-is (no extra parameters). */
+    private val liveDataSource by lazy {
+        androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent(USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -813,7 +833,13 @@ class PlayerActivity : AppCompatActivity() {
         val info = info ?: return
         val source = buildSource(info)
         if (source == null) {
-            toast("No playable stream found")
+            // Nothing our player can use (some live streams): fall back to YouTube's web player.
+            val id = YoutubeLink.parse(videoUrl)?.id
+            if (id != null) {
+                toast("Opening in web player")
+                startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
+                finish()
+            } else toast("No playable stream found")
             return
         }
         applyQuality()
@@ -984,9 +1010,18 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun buildSource(info: StreamInfo): MediaSource? {
-        // Live streams
-        if (!info.hlsUrl.isNullOrEmpty() && info.videoOnlyStreams.isEmpty()) {
-            return HlsMediaSource.Factory(plainDataSource).createMediaSource(mediaItem(info, info.hlsUrl))
+        // Live streams (youtube.com/live/… links): play YouTube's live HLS/DASH feed directly.
+        val live = info.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM ||
+            info.streamType == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM
+        val hls = info.hlsUrl?.takeIf { it.isNotEmpty() }
+            ?: (info.videoStreams + info.videoOnlyStreams)
+                .firstOrNull { it.isUrl && it.deliveryMethod == DeliveryMethod.HLS }?.content
+        if (hls != null && (live || info.videoOnlyStreams.none(::usable))) {
+            return HlsMediaSource.Factory(liveDataSource).createMediaSource(mediaItem(info, hls))
+        }
+        if (live && !info.dashMpdUrl.isNullOrEmpty()) {
+            return androidx.media3.exoplayer.dash.DashMediaSource.Factory(liveDataSource)
+                .createMediaSource(mediaItem(info, info.dashMpdUrl))
         }
 
         val muxed = info.videoStreams

@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.4
+- Live streams play (youtube.com/live/… links), with web-player fallback if a stream won't load
+
 ## 7.3
 - Snappier tab swipes with a quick slide; Subs loads in the background so it opens instantly
 - Reels open instantly (feed is prepared ahead and kept between visits)
