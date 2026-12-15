@@ -307,6 +307,10 @@ class MainActivity : AppCompatActivity() {
         loading = findViewById(R.id.loading)
         empty = findViewById(R.id.empty)
         homeTab = findViewById(R.id.tabHome)
+        adapter.onHidden = {
+            homeCache = homeCache?.filterNot { Library.isHidden(this, it) }
+            feedCache = feedCache?.filterNot { Library.isHidden(this, it) }
+        }
         subsTab = findViewById(R.id.tabSubs)
         historyTab = findViewById(R.id.tabHistory)
         savedTab = findViewById(R.id.tabSaved)
@@ -565,9 +569,18 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
     /** Lets the screen showing this list refresh its own Subscribe button. */
     var onSubscribeChanged: (() -> Unit)? = null
 
+    /** Called after ⊘ on a card, so the screen can drop it from its own cached lists. */
+    var onHidden: (() -> Unit)? = null
+    private var appContext: android.content.Context? = null
+
     fun submit(newItems: List<Video>) {
-        items = newItems
+        val ctx = appContext
+        items = if (ctx == null) newItems else newItems.filterNot { Library.isHidden(ctx, it) }
         notifyDataSetChanged()
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        appContext = recyclerView.context.applicationContext
     }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
@@ -575,6 +588,8 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
         val title: TextView = view.findViewById(R.id.title)
         val meta: TextView = view.findViewById(R.id.meta)
         val subscribe: TextView = view.findViewById(R.id.itemSubscribe)
+        val share: TextView = view.findViewById(R.id.itemShare)
+        val nope: TextView = view.findViewById(R.id.itemNope)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -589,6 +604,14 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
         holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }
         holder.itemView.setOnLongClickListener { onLongClick(item); true }
+        holder.share.setOnClickListener { shareVideo(it.context, item.url, item.title) }
+        holder.nope.setOnClickListener { v ->
+            Library.notInterested(v.context, item.url, item.uploaderUrl, item.uploader)
+            items = items.filterNot { Library.isHidden(v.context, it) }
+            notifyDataSetChanged()
+            android.widget.Toast.makeText(v.context, "Not interested: you'll see less like this", android.widget.Toast.LENGTH_SHORT).show()
+            onHidden?.invoke()
+        }
         val channelUrl = item.uploaderUrl
         if (channelUrl.isNullOrEmpty()) {
             holder.subscribe.visibility = View.GONE
