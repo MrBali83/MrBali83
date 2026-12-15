@@ -314,6 +314,14 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    /** Swipe down on the video: floating window if supported, otherwise keep playing in background. */
+    private fun minimize() {
+        val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+            runCatching { enterPictureInPictureMode(pipParams()!!) }.getOrDefault(false)
+        if (!pip) moveTaskToBack(true)
+    }
+
     /** Home button while playing = shrink into a floating window. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -451,6 +459,16 @@ class PlayerActivity : AppCompatActivity() {
                 return true
             }
 
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val start = e1 ?: return false
+                val dy = e2.y - start.y
+                if (dy > playerView.height / 4f && vy > 1200 && kotlin.math.abs(e2.x - start.x) < dy) {
+                    minimize()
+                    return true
+                }
+                return false
+            }
+
             override fun onLongPress(e: MotionEvent) {
                 if (!player.isPlaying) return
                 normalSpeed = player.playbackParameters.speed
@@ -517,11 +535,9 @@ class PlayerActivity : AppCompatActivity() {
 
     /** The player's gear button opens this menu. */
     private fun showSettings() {
-        AlertDialog.Builder(this)
-            .setItems(arrayOf("Quality", "Playback speed")) { _, which ->
-                if (which == 0) showQualityPicker() else showSpeedPicker()
-            }
-            .show()
+        Sheet.show(this, null, listOf("Quality", "Playback speed")) { which ->
+            if (which == 0) showQualityPicker() else showSpeedPicker()
+        }
     }
 
     private fun showQualityPicker() {
@@ -531,32 +547,24 @@ class PlayerActivity : AppCompatActivity() {
             toast("Only one quality available for this video")
             return
         }
-        val labels = heights.map { if (it == 0) "Auto" else qualityLabel(it) }.toTypedArray()
+        val labels = heights.map { if (it == 0) "Auto" else qualityLabel(it) }
         val current = heights.indexOf(prefs.getInt(KEY_QUALITY, 0)).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle("Quality")
-            .setSingleChoiceItems(labels, current) { dialog, which ->
-                val before = videoChoices(info!!)
-                prefs.edit().putInt(KEY_QUALITY, heights[which]).apply()
-                decoderCap = Int.MAX_VALUE
-                dialog.dismiss()
-                // Switching codec (e.g. to VP9 for 4K) needs a new source; same codec just re-selects.
-                if (videoChoices(info!!) != before) play(player.currentPosition) else applyQuality()
-            }
-            .show()
+        Sheet.show(this, "Quality", labels, current) { which ->
+            val before = videoChoices(info!!)
+            prefs.edit().putInt(KEY_QUALITY, heights[which]).apply()
+            decoderCap = Int.MAX_VALUE
+            // Switching codec (e.g. to VP9 for 4K) needs a new source; same codec just re-selects.
+            if (videoChoices(info!!) != before) play(player.currentPosition) else applyQuality()
+        }
     }
 
     private fun showSpeedPicker() {
         val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-        val labels = speeds.map { if (it == 1f) "Normal" else "${it}x" }.toTypedArray()
+        val labels = speeds.map { if (it == 1f) "Normal" else "${it}x" }
         val current = speeds.indexOfFirst { it == player.playbackParameters.speed }
-        AlertDialog.Builder(this)
-            .setTitle("Playback speed")
-            .setSingleChoiceItems(labels, current) { dialog, which ->
-                player.setPlaybackSpeed(speeds[which])
-                dialog.dismiss()
-            }
-            .show()
+        Sheet.show(this, "Playback speed", labels, current) { which ->
+            player.setPlaybackSpeed(speeds[which])
+        }
     }
 
     /** Auto lets the player pick by connection speed; a fixed height pins it. Saved as default. */
@@ -663,12 +671,10 @@ class PlayerActivity : AppCompatActivity() {
             val labels = options.map { (v, _) ->
                 val size = v.itagItem?.contentLength?.takeIf { it > 0 }?.let { " · ${it / 1_048_576} MB" } ?: ""
                 qualityLabel(v.height) + size
-            }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("Download video")
-                .setItems(labels) { _, which ->
+            }
+            Sheet.show(this, "Download video", labels) { which ->
                     val (video, webm) = options[which]
-                    val sound = if (webm) bestOpus(info) ?: return@setItems else audio
+                    val sound = if (webm) bestOpus(info) ?: return@show else audio
                     val ext = if (webm) "webm" else "mp4"
                     runDownload(button, "⬇") { progress ->
                         val v = tmp(ext); val a = tmp(if (webm) "weba" else "m4a"); val out = tmp(ext)
@@ -681,22 +687,18 @@ class PlayerActivity : AppCompatActivity() {
                             Downloads.publish(applicationContext, out, "$name (${video.height}p).$ext", if (webm) "video/webm" else "video/mp4")
                         } finally { listOf(v, a, out).forEach(File::delete) }
                     }
-                }
-                .show()
+            }
         }
 
         button.setOnClickListener {
             if (!button.isEnabled) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Download")
-                .setItems(arrayOf("🎬  Video", "🎵  MP3 · 320 kbps", "🎵  M4A · original (faster)")) { _, which ->
-                    when (which) {
-                        0 -> chooseVideo()
-                        1 -> downloadAudio(0)
-                        else -> downloadAudio(1)
-                    }
+            Sheet.show(this, "Download", listOf("🎬  Video", "🎵  MP3 · 320 kbps", "🎵  M4A · original (faster)")) { which ->
+                when (which) {
+                    0 -> chooseVideo()
+                    1 -> downloadAudio(0)
+                    else -> downloadAudio(1)
                 }
-                .show()
+            }
         }
     }
 

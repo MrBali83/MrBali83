@@ -65,17 +65,18 @@ class MainActivity : AppCompatActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun showSettingsMenu() {
-        AlertDialog.Builder(this)
-            .setTitle("Settings")
-            .setItems(arrayOf("Check for updates", "Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")) { _, which ->
-                when (which) {
-                    0 -> Updater.check(this, silent = false)
-                    1 -> startLinkSetup()
-                    2 -> exportFile.launch("mbplayer-backup.json")
-                    else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                }
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        Sheet.show(
+            this, "Settings · v$version",
+            listOf("Check for updates", "Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")
+        ) { which ->
+            when (which) {
+                0 -> Updater.check(this, silent = false)
+                1 -> startLinkSetup()
+                2 -> exportFile.launch("mbplayer-backup.json")
+                else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             }
-            .show()
+        }
     }
 
     /**

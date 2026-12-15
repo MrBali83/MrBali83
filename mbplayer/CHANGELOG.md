@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.1
+- Menus slide up from the bottom: swipe down to close
+- Swipe down on a video to minimize it to the floating player
+
 ## 4.0
 - New 🏠 Home tab: trending videos mixed with suggestions based on your subscriptions
 - Subscribe button on every video in the lists
