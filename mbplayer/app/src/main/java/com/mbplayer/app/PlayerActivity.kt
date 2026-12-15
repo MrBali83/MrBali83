@@ -351,7 +351,16 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showInfo(info: StreamInfo) {
         findViewById<TextView>(R.id.videoTitle).text = info.name
-        findViewById<TextView>(R.id.channelName).text = info.uploaderName
+        val channelName = findViewById<TextView>(R.id.channelName)
+        channelName.text = info.uploaderName?.let { "$it  ›" }
+        channelName.setOnClickListener {
+            val url = info.uploaderUrl ?: return@setOnClickListener
+            startActivity(
+                Intent(this, ChannelActivity::class.java)
+                    .putExtra(ChannelActivity.EXTRA_URL, url)
+                    .putExtra(ChannelActivity.EXTRA_NAME, info.uploaderName)
+            )
+        }
         Library.addToHistory(
             this,
             Video(info.url, info.name, info.uploaderName, info.thumbnails.maxByOrNull { it.height }?.url, info.duration)

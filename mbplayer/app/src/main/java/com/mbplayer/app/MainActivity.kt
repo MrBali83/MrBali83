@@ -65,10 +65,11 @@ class MainActivity : AppCompatActivity() {
     private fun showSettingsMenu() {
         AlertDialog.Builder(this)
             .setTitle("Settings")
-            .setItems(arrayOf("Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")) { _, which ->
+            .setItems(arrayOf("Check for updates", "Make MBplayer the default for YouTube links", "Export backup to file", "Import backup from file")) { _, which ->
                 when (which) {
-                    0 -> startLinkSetup()
-                    1 -> exportFile.launch("mbplayer-backup.json")
+                    0 -> Updater.check(this, silent = false)
+                    1 -> startLinkSetup()
+                    2 -> exportFile.launch("mbplayer-backup.json")
                     else -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 }
             }
@@ -133,6 +134,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (savedInstanceState == null) Updater.check(this, silent = true)
         loading = findViewById(R.id.loading)
         empty = findViewById(R.id.empty)
         subsTab = findViewById(R.id.tabSubs)
