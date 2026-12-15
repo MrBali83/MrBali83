@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 5.9
+- Much faster Reels: the next reel is loaded and buffered while you watch, so swiping up starts it instantly
+- Reels start playing sooner (popular Shorts first, your channels mixed in as they load)
+- Back after the floating window returns to your list
+
 ## 5.8
 - Fixed: after the floating window, going Back from full screen closed the app; it now returns to your list
 - Reels tab: full-screen Shorts, swipe up for next

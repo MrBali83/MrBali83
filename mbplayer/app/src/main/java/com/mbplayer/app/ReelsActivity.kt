@@ -53,6 +53,11 @@ import kotlin.concurrent.thread
  */
 class ReelsActivity : AppCompatActivity() {
     private lateinit var player: ExoPlayer
+    /** Second player that already buffers the next reel, so swiping starts it instantly. */
+    private lateinit var pre: ExoPlayer
+    private var preIndex = -1
+    private val infos = HashMap<String, StreamInfo>()
+    private val fetching = HashSet<String>()
     private lateinit var playerView: PlayerView
     private lateinit var loading: ProgressBar
     private lateinit var title: TextView
@@ -74,23 +79,31 @@ class ReelsActivity : AppCompatActivity() {
 
         // Pause the main player so two videos don't play at once.
         PlayerHolder.pause()
-        player = ExoPlayer.Builder(this)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            .build()
-        player.repeatMode = Player.REPEAT_MODE_ONE
-        player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                toast("Skipping: couldn't play this one")
-                next()
-            }
-        })
+        player = newPlayer()
+        pre = newPlayer()
         playerView.player = player
         playerView.useController = false
         playerView.keepScreenOn = true
         setUpGestures()
         loadReels()
     }
+
+    private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(this)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+        // Start after half a second of video instead of 2.5 s.
+        .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(10_000, 30_000, 500, 1_000).build())
+        .build().also { p ->
+            p.repeatMode = Player.REPEAT_MODE_ONE
+            p.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    if (p !== player) { preIndex = -1; return }
+                    toast("Skipping: couldn't play this one")
+                    next()
+                }
+            })
+        }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setUpGestures() {
@@ -111,14 +124,32 @@ class ReelsActivity : AppCompatActivity() {
         playerView.setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
     }
 
+    /** Popular Shorts first (fast) so playback starts right away; your channels' Shorts join in after. */
     private fun loadReels() {
         loading.visibility = View.VISIBLE
         val subs = Library.subscriptions(this).shuffled().take(5)
         val watched = Library.history(this).take(100).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
+        fun clean(list: List<Video>) = list.distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }
+            .filter { YoutubeLink.parse(it.url)?.id !in watched }
         thread {
+            val popular = runCatching {
+                val ex = ServiceList.YouTube.getSearchExtractor("#shorts")
+                ex.fetchPage()
+                ex.initialPage.items.filterIsInstance<StreamInfoItem>()
+                    .filter { it.isShortFormContent || (it.duration in 1..60) }
+                    .map { it.toVideo() }.shuffled()
+            }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (popular.isNotEmpty()) {
+                    reels.addAll(clean(popular))
+                    index = 0
+                    play()
+                }
+            }
             val pool = Executors.newFixedThreadPool(4)
-            val found = try {
-                val fromSubs = subs.map { ch ->
+            val mine = try {
+                pool.invokeAll(subs.map { ch ->
                     Callable {
                         runCatching {
                             val info = ChannelInfo.getInfo(ServiceList.YouTube, ch.url)
@@ -128,44 +159,33 @@ class ReelsActivity : AppCompatActivity() {
                                 .filterIsInstance<StreamInfoItem>().take(8).map { it.toVideo() }
                         }.getOrDefault(emptyList())
                     }
-                }
-                val popular = listOf("#shorts", "funny #shorts").map { q ->
-                    Callable {
-                        runCatching {
-                            val ex = ServiceList.YouTube.getSearchExtractor(q)
-                            ex.fetchPage()
-                            ex.initialPage.items.filterIsInstance<StreamInfoItem>()
-                                .filter { it.isShortFormContent || (it.duration in 1..60) }
-                                .map { it.toVideo() }
-                        }.getOrDefault(emptyList())
-                    }
-                }
-                val mine = pool.invokeAll(fromSubs).flatMap { it.get() }.shuffled()
-                val others = pool.invokeAll(popular).flatMap { it.get() }.shuffled()
-                // Two from your channels, then one popular.
-                val mixed = mutableListOf<Video>()
-                val a = mine.iterator(); val b = others.iterator()
-                while (a.hasNext() || b.hasNext()) {
-                    if (a.hasNext()) mixed += a.next()
-                    if (a.hasNext()) mixed += a.next()
-                    if (b.hasNext()) mixed += b.next()
-                }
-                mixed.distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }
-                    .sortedBy { YoutubeLink.parse(it.url)?.id in watched } // unseen first
+                }).flatMap { it.get() }.shuffled()
             } finally {
                 pool.shutdown()
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                loading.visibility = View.GONE
-                if (found.isEmpty()) {
-                    toast("No reels found. Try again later.")
-                    finish()
+                val known = reels.map { it.url }.toSet()
+                val add = clean(mine).filter { it.url !in known }
+                if (reels.isEmpty()) {
+                    loading.visibility = View.GONE
+                    if (add.isEmpty()) {
+                        toast("No reels found. Try again later.")
+                        finish()
+                        return@runOnUiThread
+                    }
+                    reels.addAll(add)
+                    index = 0
+                    play()
                     return@runOnUiThread
                 }
-                reels.addAll(found)
-                index = 0
-                play()
+                // Mix your channels in after the next two: every other reel is from them.
+                var at = minOf(index + 3, reels.size)
+                for (v in add) {
+                    reels.add(at.coerceAtMost(reels.size), v)
+                    at += 2
+                }
+                prefetchAhead()
             }
         }
     }
@@ -176,7 +196,19 @@ class ReelsActivity : AppCompatActivity() {
             return
         }
         index++
-        play()
+        if (preIndex == index && pre.playbackState != Player.STATE_IDLE) {
+            loadToken++ // cancel any slower load still running
+            val old = player
+            player = pre
+            pre = old
+            old.stop()
+            preIndex = -1
+            playerView.player = player
+            player.playWhenReady = true
+            showMeta(reels[index])
+            loading.visibility = if (player.playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+            prefetchAhead()
+        } else play()
     }
 
     private fun previous() {
@@ -185,30 +217,73 @@ class ReelsActivity : AppCompatActivity() {
         play()
     }
 
-    private fun play() {
-        val video = reels[index]
+    private fun showMeta(video: Video) {
         title.text = video.title
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
+        Library.addToHistory(this, video)
+    }
+
+    private fun play() {
+        val video = reels[index]
+        showMeta(video)
         player.stop()
+        if (preIndex == index) preIndex = -1
+        val cached = infos[video.url]
+        if (cached != null) {
+            start(cached)
+            return
+        }
         loading.visibility = View.VISIBLE
         val token = ++loadToken
         thread {
-            val result = runCatching {
-                val info = StreamInfo.getInfo(ServiceList.YouTube, video.url)
-                info to buildSource(info)
-            }
+            val info = runCatching { StreamInfo.getInfo(ServiceList.YouTube, video.url) }.getOrNull()
             runOnUiThread {
                 if (isDestroyed || token != loadToken) return@runOnUiThread
-                loading.visibility = View.GONE
-                val (info, source) = result.getOrNull() ?: run { next(); return@runOnUiThread }
-                if (source == null) { next(); return@runOnUiThread }
-                Library.addToHistory(this, video.copy(uploaderUrl = video.uploaderUrl ?: info.uploaderUrl))
-                player.setMediaSource(source)
-                player.prepare()
-                player.playWhenReady = true
+                if (info == null) { next(); return@runOnUiThread }
+                infos[video.url] = info
+                start(info)
             }
         }
+    }
+
+    private fun start(info: StreamInfo) {
+        val source = buildSource(info) ?: run { next(); return }
+        loading.visibility = View.GONE
+        player.setMediaSource(source)
+        player.prepare()
+        player.playWhenReady = true
+        prefetchAhead()
+    }
+
+    /** Looks up the next two reels in the background and pre-buffers the very next one. */
+    private fun prefetchAhead() {
+        for (i in index + 1..index + 2) {
+            val v = reels.getOrNull(i) ?: continue
+            if (v.url in infos || !fetching.add(v.url)) continue
+            thread {
+                val info = runCatching { StreamInfo.getInfo(ServiceList.YouTube, v.url) }.getOrNull()
+                runOnUiThread {
+                    fetching.remove(v.url)
+                    if (isDestroyed || info == null) return@runOnUiThread
+                    infos[v.url] = info
+                    prepareNext()
+                }
+            }
+        }
+        prepareNext()
+    }
+
+    private fun prepareNext() {
+        val i = index + 1
+        if (preIndex == i) return
+        val info = reels.getOrNull(i)?.let { infos[it.url] } ?: return
+        val source = buildSource(info) ?: return
+        pre.stop()
+        pre.setMediaSource(source)
+        pre.playWhenReady = false
+        pre.prepare()
+        preIndex = i
     }
 
     private fun renderSubscribe(video: Video) {
@@ -234,7 +309,7 @@ class ReelsActivity : AppCompatActivity() {
     private fun buildSource(info: StreamInfo): MediaSource? {
         val video = info.videoOnlyStreams
             .filter { usable(it) && it.itagItem != null && it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true }
-            .filter { it.height <= 1080 }
+            .filter { it.height <= 720 } // reels are small on screen; 720p starts much faster
             .maxByOrNull { it.height }
         val audio = info.audioStreams
             .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
@@ -298,6 +373,7 @@ class ReelsActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         player.release()
+        pre.release()
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
