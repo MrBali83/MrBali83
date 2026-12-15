@@ -470,18 +470,14 @@ class PlayerActivity : AppCompatActivity() {
         .maxByOrNull { it.averageBitrate }
 
     private fun setUpDownloads(info: StreamInfo) {
-        val videoBtn = findViewById<TextView>(R.id.downloadVideo)
-        val audioBtn = findViewById<TextView>(R.id.downloadAudio)
+        val button = findViewById<TextView>(R.id.download)
         val audio = bestAudio(info) ?: return
-        findViewById<View>(R.id.downloadRow).visibility = View.VISIBLE
+        button.visibility = View.VISIBLE
         val name = Downloads.safeName(info.name)
         fun tmp(ext: String) = File(cacheDir, "dl_${System.nanoTime()}.$ext")
 
-        audioBtn.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Download audio")
-                .setItems(arrayOf("MP3 · 320 kbps", "M4A · original quality (faster)")) { _, which ->
-                    runDownload(audioBtn, "⬇ Audio") { progress ->
+        fun downloadAudio(which: Int) {
+                    runDownload(button, "⬇") { progress ->
                         val m4a = tmp("m4a")
                         try {
                             Downloads.fetch(audio, m4a) { done, total -> progress(done, total, if (which == 0) "↓" else "") }
@@ -496,15 +492,13 @@ class PlayerActivity : AppCompatActivity() {
                             }
                         } finally { m4a.delete() }
                     }
-                }
-                .show()
         }
 
-        videoBtn.setOnClickListener {
+        fun chooseVideo() {
             val options = downloadOptions(info)
             if (options.isEmpty()) {
                 toast("No downloadable video format")
-                return@setOnClickListener
+                return
             }
             val labels = options.map { (v, _) ->
                 val tag = when { v.height >= 2160 -> " (4K)"; v.height >= 1440 -> " (2K)"; else -> "" }
@@ -517,7 +511,7 @@ class PlayerActivity : AppCompatActivity() {
                     val (video, webm) = options[which]
                     val sound = if (webm) bestOpus(info) ?: return@setItems else audio
                     val ext = if (webm) "webm" else "mp4"
-                    runDownload(videoBtn, "⬇ Video") { progress ->
+                    runDownload(button, "⬇") { progress ->
                         val v = tmp(ext); val a = tmp(if (webm) "weba" else "m4a"); val out = tmp(ext)
                         try {
                             val vTotal = video.itagItem?.contentLength ?: 0L
@@ -527,6 +521,20 @@ class PlayerActivity : AppCompatActivity() {
                             Downloads.mux(v, a, out, webm)
                             Downloads.publish(applicationContext, out, "$name (${video.height}p).$ext", if (webm) "video/webm" else "video/mp4")
                         } finally { listOf(v, a, out).forEach(File::delete) }
+                    }
+                }
+                .show()
+        }
+
+        button.setOnClickListener {
+            if (!button.isEnabled) return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle("Download")
+                .setItems(arrayOf("🎬  Video", "🎵  MP3 · 320 kbps", "🎵  M4A · original (faster)")) { _, which ->
+                    when (which) {
+                        0 -> chooseVideo()
+                        1 -> downloadAudio(0)
+                        else -> downloadAudio(1)
                     }
                 }
                 .show()

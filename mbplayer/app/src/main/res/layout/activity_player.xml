@@ -67,6 +67,21 @@
                 android:textSize="14sp" />
 
             <TextView
+                android:id="@+id/download"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:minWidth="44dp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp"
+                android:text="⬇"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/subscribe"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -78,24 +93,5 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/downloadRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/downloadVideo"
-                style="@style/DownloadButton"
-                android:layout_marginEnd="8dp"
-                android:text="⬇ Video" />
-
-            <TextView
-                android:id="@+id/downloadAudio"
-                style="@style/DownloadButton"
-                android:text="⬇ Audio" />
-        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
