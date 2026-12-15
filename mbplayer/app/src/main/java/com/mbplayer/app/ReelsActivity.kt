@@ -88,6 +88,13 @@ class ReelsActivity : AppCompatActivity() {
         channel = findViewById(R.id.reelChannel)
         subscribe = findViewById(R.id.reelSubscribe)
         info = findViewById(R.id.reelInfo)
+        info.post { hideInfoNow() }
+        // Edge-to-edge: hide status + navigation bars (swipe from the edge to see them).
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
 
         // Pause the main player so two videos don't play at once.
         PlayerHolder.pause()
@@ -119,23 +126,67 @@ class ReelsActivity : AppCompatActivity() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setUpGestures() {
+        val density = resources.displayMetrics.density
+        var downX = 0f
+        var downY = 0f
+        var dragging = false
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            // Tap reacts instantly (no double-tap wait): pause shows title + Subscribe, play hides them.
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (dragging) return false
                 player.playWhenReady = !player.playWhenReady
-                // Paused: keep title + Subscribe up so you can subscribe; playing: show briefly.
-                showInfo(stay = !player.playWhenReady)
+                if (player.playWhenReady) hideInfoNow() else showInfo(stay = true)
                 return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 val start = e1 ?: return false
                 val dy = e2.y - start.y
-                if (kotlin.math.abs(dy) < 80 * resources.displayMetrics.density || kotlin.math.abs(e2.x - start.x) > kotlin.math.abs(dy)) return false
-                if (dy < 0) next() else previous()
+                if (kotlin.math.abs(dy) < 30 * density || kotlin.math.abs(e2.x - start.x) > kotlin.math.abs(dy)) return false
+                swipe(dy < 0)
                 return true
             }
         })
-        playerView.setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
+        // The reel follows your finger; let go past a short distance to snap to the next one.
+        playerView.setOnTouchListener { _, event ->
+            val flung = detector.onTouchEvent(event)
+            val dy = event.rawY - downY
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; dragging = false }
+                MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(dy) > 12 * density && kotlin.math.abs(dy) > kotlin.math.abs(event.rawX - downX)) {
+                    dragging = true
+                    playerView.translationY = dy * 0.5f
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!flung && dragging && kotlin.math.abs(dy) > 60 * density) swipe(dy < 0)
+                    else if (!flung) playerView.animate().translationY(0f).setDuration(120).start()
+                }
+            }
+            true
+        }
+    }
+
+    private var swiping = false
+
+    /** Quick slide out, switch reel, slide back in. */
+    private fun swipe(up: Boolean) {
+        if (swiping) return
+        if (up && index + 1 >= reels.size) { toast("That's all for now"); playerView.animate().translationY(0f).setDuration(120).start(); return }
+        if (!up && index == 0) { playerView.animate().translationY(0f).setDuration(120).start(); return }
+        swiping = true
+        val h = playerView.height.toFloat()
+        playerView.animate().translationY(if (up) -h * 0.35f else h * 0.35f).setDuration(90).withEndAction {
+            if (up) next() else previous()
+            playerView.translationY = if (up) h * 0.35f else -h * 0.35f
+            playerView.animate().translationY(0f).setDuration(120).withEndAction { swiping = false }.start()
+        }.start()
+    }
+
+    private fun hideInfoNow() {
+        info.removeCallbacks(hideInfo)
+        info.animate().cancel()
+        info.translationY = info.height.toFloat().coerceAtLeast(400f)
+        info.alpha = 0f
     }
 
     /** Popular Shorts first (fast) so playback starts right away; your channels' Shorts join in after. */
@@ -279,7 +330,7 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun showMeta(video0: Video) {
         val video = withChannel(video0)
-        showInfo(stay = false)
+        hideInfoNow() // title + Subscribe stay hidden until you pause
         title.text = video.title
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
