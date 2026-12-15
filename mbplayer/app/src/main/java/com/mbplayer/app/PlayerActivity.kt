@@ -319,7 +319,12 @@ class PlayerActivity : AppCompatActivity() {
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             runCatching { enterPictureInPictureMode(pipParams()!!) }.getOrDefault(false)
-        if (!pip) moveTaskToBack(true)
+        if (!pip) { moveTaskToBack(true); return }
+        // Show only the floating window: send the app list behind it to the home screen.
+        runCatching {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     /** Home button while playing = shrink into a floating window. */
