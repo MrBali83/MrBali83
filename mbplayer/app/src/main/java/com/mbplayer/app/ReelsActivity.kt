@@ -63,6 +63,17 @@ class ReelsActivity : AppCompatActivity() {
     private lateinit var title: TextView
     private lateinit var channel: TextView
     private lateinit var subscribe: TextView
+    private lateinit var info: View
+    private val hideInfo = Runnable {
+        info.animate().translationY(info.height.toFloat()).alpha(0f).setDuration(250).start()
+    }
+
+    /** Title + Subscribe slide up; they slide away again after a moment while the reel plays. */
+    private fun showInfo(stay: Boolean) {
+        info.removeCallbacks(hideInfo)
+        info.animate().translationY(0f).alpha(1f).setDuration(150).start()
+        if (!stay) info.postDelayed(hideInfo, 1500)
+    }
     private val reels = mutableListOf<Video>()
     private var index = 0
     private var loadToken = 0
@@ -76,6 +87,7 @@ class ReelsActivity : AppCompatActivity() {
         title = findViewById(R.id.reelTitle)
         channel = findViewById(R.id.reelChannel)
         subscribe = findViewById(R.id.reelSubscribe)
+        info = findViewById(R.id.reelInfo)
 
         // Pause the main player so two videos don't play at once.
         PlayerHolder.pause()
@@ -111,6 +123,8 @@ class ReelsActivity : AppCompatActivity() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 player.playWhenReady = !player.playWhenReady
+                // Paused: keep title + Subscribe up so you can subscribe; playing: show briefly.
+                showInfo(stay = !player.playWhenReady)
                 return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
@@ -265,6 +279,7 @@ class ReelsActivity : AppCompatActivity() {
 
     private fun showMeta(video0: Video) {
         val video = withChannel(video0)
+        showInfo(stay = false)
         title.text = video.title
         channel.text = video.uploader ?: ""
         renderSubscribe(video)

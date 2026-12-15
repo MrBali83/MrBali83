@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 6.4
+- Cleaner Reels: title and Subscribe slide away 1.5 s after a reel starts; tap to pause and they come back up so you can subscribe
+- Reels discover new creators similar to your channels
+
 ## 6.3
 - Reels discover new creators: Shorts similar to your subscribed channels, from people you don't follow yet, take turns with your channels and popular Shorts
 - Faster lists, lighter thumbnails, quicker Home
