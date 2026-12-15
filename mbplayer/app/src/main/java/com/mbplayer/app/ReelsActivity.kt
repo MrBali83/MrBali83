@@ -172,7 +172,12 @@ class ReelsActivity : AppCompatActivity() {
                     val dx = event.rawX - downX
                     if (event.actionMasked == MotionEvent.ACTION_UP && !dragging &&
                         dx > 80 * density && dx > 1.5f * kotlin.math.abs(dy)) {
-                        goHome() // swipe right → Home
+                        goToTab(RESULT_FIRST_USER) // swipe right → Home
+                        return@setOnTouchListener true
+                    }
+                    if (event.actionMasked == MotionEvent.ACTION_UP && !dragging &&
+                        -dx > 80 * density && -dx > 1.5f * kotlin.math.abs(dy)) {
+                        goToTab(RESULT_FIRST_USER + 1) // swipe left → Subs
                         return@setOnTouchListener true
                     }
                     if (!flung && dragging && kotlin.math.abs(dy) > 60 * density) swipe(dy < 0)
@@ -187,10 +192,11 @@ class ReelsActivity : AppCompatActivity() {
 
     /** Quick slide out, switch reel, slide back in. */
     @Suppress("DEPRECATION")
-    private fun goHome() {
-        setResult(RESULT_FIRST_USER)
+    private fun goToTab(result: Int) {
+        setResult(result)
         finish()
-        overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right)
+        if (result == RESULT_FIRST_USER) overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right)
+        else overridePendingTransition(0, 0)
     }
 
     private fun swipe(up: Boolean) {

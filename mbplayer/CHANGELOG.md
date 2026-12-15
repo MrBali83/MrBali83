@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 7.2
+- Swipe sideways to switch tabs: Home ↔ Reels ↔ Subs ↔ History
+
 ## 7.1
 - Reels: swipe right to go back to Home
 

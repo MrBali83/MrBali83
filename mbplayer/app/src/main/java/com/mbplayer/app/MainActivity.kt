@@ -187,7 +187,45 @@ class MainActivity : AppCompatActivity() {
     /** Swiping right out of Reels lands on Home. */
     private val reelsLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { if (it.resultCode == RESULT_FIRST_USER) homeTab.performClick() }
+    ) {
+        when (it.resultCode) {
+            RESULT_FIRST_USER -> show(Tab.HOME)
+            RESULT_FIRST_USER + 1 -> show(Tab.SUBS)
+        }
+    }
+
+    /** Swipe sideways to switch tabs: Home ↔ Reels ↔ Subs ↔ History (finger left = next). */
+    private val swipeTabs by lazy {
+        val density = resources.displayMetrics.density
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val start = e1 ?: return false
+                val dx = e2.x - start.x
+                val dy = e2.y - start.y
+                if (kotlin.math.abs(dx) < 90 * density || kotlin.math.abs(dx) < 2 * kotlin.math.abs(dy) ||
+                    kotlin.math.abs(vx) < 600 * density) return false
+                val order = listOf(Tab.HOME, null, Tab.SUBS, Tab.HISTORY) // null = Reels
+                val at = when (tab) { Tab.SEARCH -> 0; Tab.SAVED -> 4; else -> order.indexOf(tab) }
+                val target = at + if (dx < 0) 1 else -1
+                if (target !in order.indices) return false
+                val next = order[target]
+                if (next == null) reelsLauncher.launch(Intent(this@MainActivity, ReelsActivity::class.java))
+                else show(next)
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        // Only watches; lists still scroll normally. A tab swipe cancels the touch so no video opens.
+        if (swipeTabs.onTouchEvent(ev) && ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
