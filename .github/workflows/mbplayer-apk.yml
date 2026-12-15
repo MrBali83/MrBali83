@@ -46,13 +46,17 @@ jobs:
           FILE="$(date +%s%3N)-MBplayer_v$VER.apk"
           curl -fsS -X POST "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
             --data-binary @"$APK" "$SUPABASE_URL/storage/v1/object/apks/$FILE"
-          BODY=$(jq -n --arg v "$VER" --arg f "$FILE" --argjson s "$(stat -c%s "$APK")" \
-            '{version:$v, file_path:$f, size:$s, created_at:(now|todate)}')
+          BASE="Youtube player without interuption no login subscription .all dat loged on your phone. Download video or mp3"
+          # "What's new": the section for this version in CHANGELOG.md
+          NOTES=$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^\s*$/d')
+          DESC="$BASE"
+          if [ -n "$NOTES" ]; then DESC=$(printf '%s\n\nWhat'"'"'s new in v%s:\n%s' "$BASE" "$VER" "$NOTES"); fi
+          BODY=$(jq -n --arg v "$VER" --arg f "$FILE" --arg d "$DESC" --argjson s "$(stat -c%s "$APK")" \
+            '{version:$v, file_path:$f, size:$s, description:$d, created_at:(now|todate)}')
           if [ -n "$CUR" ]; then
             curl -fsS -X PATCH "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$ROW"
           else
-            BODY=$(echo "$BODY" | jq --arg n "$APP" '. + {name:$n, category:"Productivity",
-              description:"Youtube player without interuption no login subscription .all dat loged on your phone. Download video or mp3"}')
+            BODY=$(echo "$BODY" | jq --arg n "$APP" '. + {name:$n, category:"Productivity"}')
             curl -fsS -X POST "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$SUPABASE_URL/rest/v1/apps"
           fi
           echo "Published v$VER to MBS APK as $FILE"

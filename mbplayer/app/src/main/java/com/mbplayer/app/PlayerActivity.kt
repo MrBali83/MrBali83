@@ -483,10 +483,35 @@ class PlayerActivity : AppCompatActivity() {
     private val prefs get() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     /** MP4 video-only streams, best codec support first (H.264), highest first. */
-    private fun videoChoices(info: StreamInfo): List<VideoStream> {
-        val mp4 = info.videoOnlyStreams.filter { usable(it) && it.format == MediaFormat.MPEG_4 && it.itagItem != null }
-        val avc = mp4.filter { it.codec?.startsWith("avc1") == true }
-        return (avc.ifEmpty { mp4 }).distinctBy { it.height }.sortedByDescending { it.height }
+    /**
+     * Video-only streams per codec, each highest first: H.264 (up to 1080p, plays everywhere),
+     * VP9 (1440p / 4K) and AV1 (often the only 8K option).
+     */
+    private fun videoSets(info: StreamInfo): List<List<VideoStream>> {
+        val base = info.videoOnlyStreams.filter { usable(it) && it.itagItem != null }
+        fun family(match: (VideoStream) -> Boolean) =
+            base.filter(match).distinctBy { it.height }.sortedByDescending { it.height }
+        val avc = family { it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("avc1") == true }
+        val vp9 = family { it.format == MediaFormat.WEBM && it.codec?.startsWith("vp") == true }
+        val av1 = family { it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("av01") == true }
+        return listOf(avc, vp9, av1).filter { it.isNotEmpty() }
+    }
+
+    /** The codec set to play for a wanted height (0 = Auto, which uses H.264). */
+    private fun videoChoices(info: StreamInfo, wanted: Int = prefs.getInt(KEY_QUALITY, 0)): List<VideoStream> {
+        val sets = videoSets(info)
+        if (sets.isEmpty()) return emptyList()
+        if (wanted <= 0) return sets.first()
+        return sets.firstOrNull { set -> set.any { it.height == wanted } }
+            ?: sets.firstOrNull { set -> set.first().height >= wanted }
+            ?: sets.maxBy { it.first().height }
+    }
+
+    private fun qualityLabel(h: Int) = when {
+        h >= 4320 -> "${h}p (8K)"
+        h >= 2160 -> "${h}p (4K)"
+        h >= 1440 -> "${h}p (2K)"
+        else -> "${h}p"
     }
 
     /** The player's gear button opens this menu. */
@@ -499,19 +524,23 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showQualityPicker() {
-        val heights = listOf(0) + videoChoices(info ?: return).map { it.height }
+        val sets = videoSets(info ?: return)
+        val heights = listOf(0) + sets.flatten().map { it.height }.distinct().sortedDescending()
         if (heights.size == 1) {
             toast("Only one quality available for this video")
             return
         }
-        val labels = heights.map { if (it == 0) "Auto" else "${it}p" }.toTypedArray()
+        val labels = heights.map { if (it == 0) "Auto" else qualityLabel(it) }.toTypedArray()
         val current = heights.indexOf(prefs.getInt(KEY_QUALITY, 0)).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle("Quality")
             .setSingleChoiceItems(labels, current) { dialog, which ->
+                val before = videoChoices(info!!)
                 prefs.edit().putInt(KEY_QUALITY, heights[which]).apply()
-                applyQuality()
+                decoderCap = Int.MAX_VALUE
                 dialog.dismiss()
+                // Switching codec (e.g. to VP9 for 4K) needs a new source; same codec just re-selects.
+                if (videoChoices(info!!) != before) play(player.currentPosition) else applyQuality()
             }
             .show()
     }
@@ -631,9 +660,8 @@ class PlayerActivity : AppCompatActivity() {
                 return
             }
             val labels = options.map { (v, _) ->
-                val tag = when { v.height >= 2160 -> " (4K)"; v.height >= 1440 -> " (2K)"; else -> "" }
                 val size = v.itagItem?.contentLength?.takeIf { it > 0 }?.let { " · ${it / 1_048_576} MB" } ?: ""
-                "${v.height}p$tag$size"
+                qualityLabel(v.height) + size
             }.toTypedArray()
             AlertDialog.Builder(this)
                 .setTitle("Download video")
@@ -682,7 +710,10 @@ class PlayerActivity : AppCompatActivity() {
         val vp9 = if (bestOpus(info) == null) emptyList() else info.videoOnlyStreams.filter {
             usable(it) && it.format == MediaFormat.WEBM && it.codec?.startsWith("vp") == true
         }.map { it to true }
-        return (avc + vp9)
+        val av1 = if (Build.VERSION.SDK_INT < 34) emptyList() else info.videoOnlyStreams.filter {
+            usable(it) && it.format == MediaFormat.MPEG_4 && it.codec?.startsWith("av01") == true
+        }.map { it to false }
+        return (avc + vp9 + av1)
             .sortedWith(compareByDescending<Pair<VideoStream, Boolean>> { it.first.height }.thenBy { it.second })
             .distinctBy { it.first.height }
     }

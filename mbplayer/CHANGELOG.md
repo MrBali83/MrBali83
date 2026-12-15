@@ -1,0 +1,20 @@
+# MBplayer changelog
+<!-- Newest first. The build publishes the top section to the MBS APK store description. -->
+
+## 3.9
+- Quality up to 8K: pick 1440p, 4K or 8K when the video has it
+- "What's new" notes in the store description
+
+## 3.8
+- Videos YouTube blocks (some kids/licensed videos) open in a web player
+- Tablet: title and buttons stay visible in landscape
+- Lower quality automatically if the device can't decode a video
+
+## 3.6
+- Update button in Settings (checks the store on launch too)
+- Tap a channel name to see all its videos
+
+## 3.5
+- Floating mini-player (picture-in-picture)
+- Tap the notification to open the player
+- Random next video from your subscriptions
