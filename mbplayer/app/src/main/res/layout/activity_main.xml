@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <EditText
@@ -25,8 +26,14 @@
         android:paddingHorizontal="4dp">
 
         <TextView
+            android:id="@+id/tabHome"
+            style="@style/Tab"
+            android:text="🏠 Home" />
+
+        <TextView
             android:id="@+id/tabSubs"
             style="@style/Tab"
+            android:alpha="0.5"
             android:text="Subscriptions" />
 
         <TextView

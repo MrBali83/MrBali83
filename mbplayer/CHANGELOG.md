@@ -1,6 +1,12 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 4.0
+- New 🏠 Home tab: trending videos mixed with suggestions based on your subscriptions
+- Subscribe button on every video in the lists
+- Tap Home again for fresh suggestions
+- Fix: search bar no longer hides under the status bar
+
 ## 3.9
 - Quality up to 8K: pick 1440p, 4K or 8K when the video has it
 - "What's new" notes in the store description

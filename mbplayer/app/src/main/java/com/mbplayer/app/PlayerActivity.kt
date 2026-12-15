@@ -395,7 +395,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         Library.addToHistory(
             this,
-            Video(info.url, info.name, info.uploaderName, info.thumbnails.maxByOrNull { it.height }?.url, info.duration)
+            Video(info.url, info.name, info.uploaderName, info.thumbnails.maxByOrNull { it.height }?.url, info.duration,
+                uploaderUrl = info.uploaderUrl)
         )
         val channelUrl = info.uploaderUrl ?: return
         val button = findViewById<TextView>(R.id.subscribe)

@@ -24,22 +24,24 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
-    private enum class Tab { SEARCH, SUBS, HISTORY }
+    private enum class Tab { SEARCH, HOME, SUBS, HISTORY }
 
     private val adapter = VideoAdapter { item ->
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
     }
     private lateinit var loading: ProgressBar
     private lateinit var empty: TextView
+    private lateinit var homeTab: TextView
     private lateinit var subsTab: TextView
     private lateinit var historyTab: TextView
-    private var tab = Tab.SUBS
+    private var tab = Tab.HOME
     private var loadId = 0
 
     private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -137,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) Updater.check(this, silent = true)
         loading = findViewById(R.id.loading)
         empty = findViewById(R.id.empty)
+        homeTab = findViewById(R.id.tabHome)
         subsTab = findViewById(R.id.tabSubs)
         historyTab = findViewById(R.id.tabHistory)
         findViewById<RecyclerView>(R.id.results).apply {
@@ -151,6 +154,10 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
         findViewById<TextView>(R.id.tabBackup).setOnClickListener { showSettingsMenu() }
+        homeTab.setOnClickListener {
+            if (tab == Tab.HOME) homeCache = null // tap Home again = fresh suggestions
+            show(Tab.HOME)
+        }
         subsTab.setOnClickListener { show(Tab.SUBS) }
         historyTab.setOnClickListener { show(Tab.HISTORY) }
         historyTab.setOnLongClickListener {
@@ -170,12 +177,74 @@ class MainActivity : AppCompatActivity() {
 
     private fun show(newTab: Tab) {
         tab = newTab
+        homeTab.alpha = if (tab == Tab.HOME) 1f else 0.5f
         subsTab.alpha = if (tab == Tab.SUBS) 1f else 0.5f
         historyTab.alpha = if (tab == Tab.HISTORY) 1f else 0.5f
         when (tab) {
             Tab.HISTORY -> setItems(Library.history(this), "No history yet.\nLong-press History to clear it.")
+            Tab.HOME -> loadHome()
             Tab.SUBS -> loadFeed()
             Tab.SEARCH -> Unit
+        }
+    }
+
+    private var homeCache: List<Video>? = null
+    private var homeTime = 0L
+
+    /**
+     * Home: what's trending on YouTube, mixed with videos related to recent uploads
+     * of your subscribed channels ("for you"). Cached for 10 minutes.
+     */
+    private fun loadHome() {
+        val cached = homeCache
+        if (cached != null && System.currentTimeMillis() - homeTime < 10 * 60_000) {
+            setItems(cached, "Nothing to show.")
+            return
+        }
+        val subs = Library.subscriptions(this).shuffled().take(4)
+        load(emptyText = "Nothing to show. Try again later.", onLoaded = {
+            homeCache = it; homeTime = System.currentTimeMillis()
+        }) {
+            val pool = Executors.newFixedThreadPool(4)
+            try {
+                val kiosks = ServiceList.YouTube.kioskList
+                val trending = kiosks.availableKiosks.filter { it != "live" }.map { id ->
+                    Callable {
+                        runCatching {
+                            val ex = kiosks.getExtractorById(id, null)
+                            ex.fetchPage()
+                            ex.initialPage.items.filterIsInstance<StreamInfoItem>().take(12).map { it.toVideo() }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+                val forYou = subs.map { ch ->
+                    Callable {
+                        runCatching {
+                            val feed = ServiceList.YouTube.getFeedExtractor(ch.url)
+                            feed.fetchPage()
+                            val seed = feed.initialPage.items.filterIsInstance<StreamInfoItem>().take(5).randomOrNull()
+                                ?: return@runCatching emptyList<Video>()
+                            val related = StreamInfo.getInfo(ServiceList.YouTube, seed.url).relatedItems
+                                .filterIsInstance<StreamInfoItem>().take(10).map { it.toVideo() }
+                            listOf(seed.toVideo()) + related
+                        }.getOrDefault(emptyList())
+                    }
+                }
+                val forYouItems = pool.invokeAll(forYou).flatMap { it.get() }.shuffled()
+                val trendingItems = pool.invokeAll(trending).flatMap { it.get() }.shuffled()
+                // Alternate "for you" and trending, like a home feed.
+                val mixed = mutableListOf<Video>()
+                val a = forYouItems.iterator()
+                val b = trendingItems.iterator()
+                while (a.hasNext() || b.hasNext()) {
+                    if (a.hasNext()) mixed += a.next()
+                    if (a.hasNext()) mixed += a.next()
+                    if (b.hasNext()) mixed += b.next()
+                }
+                mixed.distinctBy { YoutubeLink.parse(it.url)?.id ?: it.url }.take(150)
+            } finally {
+                pool.shutdown()
+            }
         }
     }
 
@@ -218,6 +287,7 @@ class MainActivity : AppCompatActivity() {
     private fun runSearch(query: String) {
         if (query.isEmpty()) return
         tab = Tab.SEARCH
+        homeTab.alpha = 0.5f
         subsTab.alpha = 0.5f
         historyTab.alpha = 0.5f
         load(emptyText = "No results.") {
@@ -267,6 +337,7 @@ class VideoAdapter(private val onClick: (Video) -> Unit) :
         val thumb: ImageView = view.findViewById(R.id.thumb)
         val title: TextView = view.findViewById(R.id.title)
         val meta: TextView = view.findViewById(R.id.meta)
+        val subscribe: TextView = view.findViewById(R.id.itemSubscribe)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -280,6 +351,21 @@ class VideoAdapter(private val onClick: (Video) -> Unit) :
         holder.meta.text = listOfNotNull(item.uploader, formatDuration(item.duration)).joinToString(" · ")
         holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }
+        val channelUrl = item.uploaderUrl
+        if (channelUrl.isNullOrEmpty()) {
+            holder.subscribe.visibility = View.GONE
+        } else {
+            val ctx = holder.itemView.context
+            fun render(subscribed: Boolean) {
+                holder.subscribe.text = if (subscribed) "Subscribed" else "Subscribe"
+                holder.subscribe.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+            }
+            render(Library.isSubscribed(ctx, channelUrl))
+            holder.subscribe.visibility = View.VISIBLE
+            holder.subscribe.setOnClickListener {
+                render(Library.toggleSubscription(ctx, Channel(channelUrl, item.uploader ?: channelUrl)))
+            }
+        }
     }
 
     private fun formatDuration(seconds: Long): String? {

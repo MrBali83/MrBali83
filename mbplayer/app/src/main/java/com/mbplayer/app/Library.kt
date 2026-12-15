@@ -12,6 +12,7 @@ data class Video(
     val thumb: String?,
     val duration: Long,
     val date: Long = 0L,
+    val uploaderUrl: String? = null,
 )
 
 data class Channel(val url: String, val name: String)
@@ -23,6 +24,7 @@ fun StreamInfoItem.toVideo() = Video(
     thumb = thumbnails.maxByOrNull { it.height }?.url,
     duration = duration,
     date = runCatching { uploadDate?.instant?.toEpochMilli() }.getOrNull() ?: 0L,
+    uploaderUrl = uploaderUrl,
 )
 
 /** Subscriptions and watch history, stored only on this phone. */
@@ -33,14 +35,15 @@ object Library {
     fun history(ctx: Context): List<Video> =
         read(ctx, "history").map {
             Video(it.getString("url"), it.getString("title"), it.optString("uploader").ifEmpty { null },
-                it.optString("thumb").ifEmpty { null }, it.optLong("duration"))
+                it.optString("thumb").ifEmpty { null }, it.optLong("duration"),
+                uploaderUrl = it.optString("uploaderUrl").ifEmpty { null })
         }
 
     fun addToHistory(ctx: Context, v: Video) {
         val list = listOf(v) + history(ctx).filter { it.url != v.url }
         write(ctx, "history", list.take(MAX_HISTORY).map {
             JSONObject().put("url", it.url).put("title", it.title).put("uploader", it.uploader ?: "")
-                .put("thumb", it.thumb ?: "").put("duration", it.duration)
+                .put("thumb", it.thumb ?: "").put("duration", it.duration).put("uploaderUrl", it.uploaderUrl ?: "")
         })
     }
 
