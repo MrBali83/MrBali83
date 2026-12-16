@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.8
+- ✕ on the floating window now really closes the player (also on Samsung phones)
+- Tapping the notification opens the player instantly: the video keeps playing without reloading
+
 ## 9.7
 - New floating window buttons: ⬆ keeps playing in the notification only, ⏯ play/pause, ⏭ next video (now works)
 - Bigger button icons in the floating window

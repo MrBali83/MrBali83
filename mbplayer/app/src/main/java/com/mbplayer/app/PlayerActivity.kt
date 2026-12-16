@@ -407,6 +407,12 @@ class PlayerActivity : AppCompatActivity() {
             this, SessionToken(this, ComponentName(this, PlaybackService::class.java))
         ).buildAsync()
 
+        if (resumeUrl != null) {
+            // Back from the notification: the video keeps playing as it is; only the screen's
+            // details are loaded again (no reload, no pause).
+            resuming = true
+            if (C.TRACK_TYPE_VIDEO in player.trackSelectionParameters.disabledTrackTypes) applyQuality()
+        }
         loadVideo(if (resumeUrl != null) player.currentPosition else link.startMs)
     }
 
@@ -487,6 +493,7 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Closes the floating window but keeps the sound going, controlled from the notification. */
     private var keepPlaying = false
+    private var resuming = false
     private fun toNotification() {
         keepPlaying = true
         finishAndRemoveTask()
@@ -553,6 +560,16 @@ class PlayerActivity : AppCompatActivity() {
         playerView.useController = !isInPip
         playerView.hideController()
         if (!isInPip) leftPip = true
+        // Closed with the window's ✕ after the screen was already stopped (Samsung's order of events).
+        if (!isInPip && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+            !keepPlaying && !isFinishing) {
+            if (owner === this) {
+                player.stop()
+                player.clearMediaItems()
+            }
+            finish()
+            return
+        }
         inPip = isInPip
         if (isInPip) backToList.isEnabled = true
         updatePanel(newConfig)
@@ -629,7 +646,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun loadVideo(position: Long) {
         val loading = findViewById<ProgressBar>(R.id.loading)
-        loading.visibility = View.VISIBLE
+        loading.visibility = if (resuming) View.GONE else View.VISIBLE
         lastUrl = videoUrl
         val firstLoad = info == null
         thread {
@@ -644,8 +661,9 @@ class PlayerActivity : AppCompatActivity() {
                     resetRelated(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
                     loadSponsorSegments()
                     setUpSeekPreview(it)
-                    play(position)
+                    if (resuming) resuming = false else play(position)
                 }.onFailure { e ->
+                    if (resuming) { resuming = false; return@onFailure } // still playing fine
                     val bot = YtLimit.isBotBlock(e)
                     if (bot) YtLimit.noteBlock()
                     val refused = e.message?.contains("UNPLAYABLE") == true
