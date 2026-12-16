@@ -11,8 +11,8 @@ android {
         applicationId = "com.mbplayer.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 63
-        versionName = "8.9"
+        versionCode = 64
+        versionName = "9.0"
     }
 
     signingConfigs {

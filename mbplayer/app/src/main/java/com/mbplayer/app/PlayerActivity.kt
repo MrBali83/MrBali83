@@ -975,8 +975,9 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun setUpDownloads(info: StreamInfo) {
         val button = findViewById<TextView>(R.id.download)
+        downloadReady = false
         val audio = bestAudio(info) ?: return
-        button.visibility = View.VISIBLE
+        downloadReady = true // offered in the ＋ menu; the box only shows while a download runs
         val name = Downloads.safeName(info.name)
         fun tmp(ext: String) = File(cacheDir, "dl_${System.nanoTime()}.$ext")
 
@@ -1066,6 +1067,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun runDownload(button: TextView, label: String, task: ((Long, Long, String) -> Unit) -> String) {
         if (!button.isEnabled) return
         button.isEnabled = false
+        button.visibility = View.VISIBLE // shows the progress %
         toast("Downloading…")
         val app = applicationContext
         thread {
@@ -1077,6 +1079,7 @@ class PlayerActivity : AppCompatActivity() {
             button.post {
                 button.isEnabled = true
                 button.text = label
+                button.visibility = View.GONE
                 result.onSuccess { Toast.makeText(app, "Saved to $it", Toast.LENGTH_LONG).show() }
                     .onFailure { Toast.makeText(app, "Download failed: ${it.message}", Toast.LENGTH_LONG).show() }
             }
@@ -1331,12 +1334,20 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---- Watch later / playlists ----
 
+    private var downloadReady = false
+
     private fun showSaveMenu() {
         val info = info ?: return
         val video = Video(info.url, info.name, info.uploaderName, info.thumbnails.maxByOrNull { it.height }?.url,
             info.duration, uploaderUrl = info.uploaderUrl)
         val lists = Library.playlists(this).map { it.first }
-        Sheet.show(this, "Save to", lists + "＋ New playlist") { which ->
+        Sheet.show(this, "Save", listOf("⬇ Download (video or MP3)") + lists + "＋ New playlist") { pick ->
+            if (pick == 0) {
+                if (downloadReady) findViewById<TextView>(R.id.download).performClick()
+                else toast("Download isn't available for this video")
+                return@show
+            }
+            val which = pick - 1
             if (which < lists.size) {
                 val added = Library.addToPlaylist(this, lists[which], video)
                 toast(if (added) "Saved to ${lists[which]}" else "Already in ${lists[which]}")

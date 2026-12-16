@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.0
+- Cleaner buttons: ＋ ⊘ ↗ in small boxes, compact Subscribe, channel name stays on one line
+- Download moved into the ＋ menu (the ⬇ box only appears while a download runs, showing %)
+
 ## 8.9
 - Videos no longer jump to the web player on their own: MBplayer retries natively first, then asks you (Try again / Web player / Close) and shows why
 
