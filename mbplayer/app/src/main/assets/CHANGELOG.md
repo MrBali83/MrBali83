@@ -1,6 +1,12 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.7
+- New floating window buttons: ⬆ keeps playing in the notification only, ⏯ play/pause, ⏭ next video (now works)
+- Bigger button icons in the floating window
+- ✕ on the floating window closes the player
+- Tapping the notification reopens the video that is playing
+
 ## 9.6
 - Seamless minimize: the sound no longer pauses when the video shrinks to the floating window
 - Closing the floating window with ✕ keeps the music playing in the notification without a gap (✕ in the notification stops it)

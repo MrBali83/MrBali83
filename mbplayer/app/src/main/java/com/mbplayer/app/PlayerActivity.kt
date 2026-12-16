@@ -73,6 +73,9 @@ class PlayerActivity : AppCompatActivity() {
         const val KEY_SPONSORBLOCK = "sponsorblock"
         private const val KEY_SUBS = "subs_lang"
         const val ACTION_RESUME = "com.mbplayer.app.RESUME"
+        const val PIP_ACTION = "com.mbplayer.app.PIP_ACTION"
+        /** The video playing now, so the notification can reopen it after ⬆ closed the screen. */
+        var lastUrl: String? = null
 
         /** ✕ in the notification: close the player screen or floating window too. */
         fun closeFromNotification() {
@@ -344,7 +347,10 @@ class PlayerActivity : AppCompatActivity() {
         setContentView(R.layout.activity_player)
 
         shortsLink(intent)?.let { openInReels(it); finish(); return }
-        val link = linkFrom(intent)
+        val resumeUrl = lastUrl.takeIf {
+            intent.action == ACTION_RESUME && PlayerHolder.get(this).mediaItemCount > 0
+        }
+        val link = linkFrom(intent) ?: resumeUrl?.let { YoutubeLink.parse(it) }
         if (link == null) {
             // Notification tapped after the player screen was closed: nothing to show.
             if (intent.action != ACTION_RESUME) toast("Not a YouTube video link")
@@ -358,6 +364,8 @@ class PlayerActivity : AppCompatActivity() {
         previous?.finish()
 
         player = PlayerHolder.get(this)
+        androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver,
+            android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         player.addListener(errorListener)
         player.addAnalyticsListener(dropListener)
         playerView = findViewById(R.id.playerView)
@@ -399,7 +407,7 @@ class PlayerActivity : AppCompatActivity() {
             this, SessionToken(this, ComponentName(this, PlaybackService::class.java))
         ).buildAsync()
 
-        loadVideo(link.startMs)
+        loadVideo(if (resumeUrl != null) player.currentPosition else link.startMs)
     }
 
     /** Shorts links open in Reels (full-screen, swipe for more). */
@@ -444,9 +452,44 @@ class PlayerActivity : AppCompatActivity() {
         val ratio = if (size.width > 0 && size.height > 0)
             Rational(size.width, size.height).coerceIn(Rational(100, 239), Rational(239, 100))
         else Rational(16, 9)
-        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio).setActions(pipActions())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(player.isPlaying)
         return builder.build()
+    }
+
+    // Floating window buttons: ⬆ = keep playing in the notification only, ⏯, ⏭ = next video.
+    // (The window's own ✕ closes the player.)
+    private val pipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            if (owner !== this@PlayerActivity) return
+            when (intent.getIntExtra("action", 0)) {
+                1 -> toNotification()
+                2 -> if (player.isPlaying) player.pause() else player.play()
+                3 -> playRandomNext()
+            }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun pipActions(): List<android.app.RemoteAction> {
+        fun action(code: Int, icon: Int, label: String) = android.app.RemoteAction(
+            android.graphics.drawable.Icon.createWithResource(this, icon), label, label,
+            android.app.PendingIntent.getBroadcast(this, code,
+                Intent(PIP_ACTION).setPackage(packageName).putExtra("action", code),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        val playing = ::player.isInitialized && player.isPlaying
+        return listOf(
+            action(1, R.drawable.ic_pip_up, "Play in notification"),
+            if (playing) action(2, R.drawable.ic_pip_pause, "Pause") else action(2, R.drawable.ic_pip_play, "Play"),
+            action(3, R.drawable.ic_pip_next, "Next video"),
+        )
+    }
+
+    /** Closes the floating window but keeps the sound going, controlled from the notification. */
+    private var keepPlaying = false
+    private fun toNotification() {
+        keepPlaying = true
+        finishAndRemoveTask()
     }
 
     private fun updatePip() {
@@ -570,15 +613,24 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        // Playing on in the background (Home, or the floating window's X): nothing is switched
-        // here, so the sound carries on without a gap; the notification's ✕ stops it.
-        if (::player.isInitialized && owner === this && !isFinishing && !pip) backgrounded = true
-        leftPip = false
+        // Playing on in the background (Home): nothing is switched here, so the sound carries on
+        // without a gap; video turns off once paused.
+        if (::player.isInitialized && owner === this && !isFinishing && !pip && !leftPip) backgrounded = true
+        // The floating window was closed with its ✕: stop the player.
+        if (leftPip && !isChangingConfigurations && !keepPlaying) {
+            leftPip = false
+            if (owner === this) {
+                player.stop()
+                player.clearMediaItems()
+            }
+            finish()
+        }
     }
 
     private fun loadVideo(position: Long) {
         val loading = findViewById<ProgressBar>(R.id.loading)
         loading.visibility = View.VISIBLE
+        lastUrl = videoUrl
         val firstLoad = info == null
         thread {
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
@@ -1384,11 +1436,11 @@ class PlayerActivity : AppCompatActivity() {
         player.removeAnalyticsListener(dropListener)
         handler.removeCallbacks(sponsorCheck)
         controllerFuture?.let { MediaController.releaseFuture(it) }
+        runCatching { unregisterReceiver(pipReceiver) }
         if (owner !== this) return
         owner = null
-        // Back button closes the video; leaving with Home or the floating window's X keeps it
-        // playing (the system may close the window's screen; the sound goes on in the notification).
-        if (isFinishing && !backgrounded) {
+        // Back button or the floating window's ✕ closes the video; Home or ⬆ keeps it playing.
+        if (isFinishing && !keepPlaying) {
             player.stop()
             player.clearMediaItems()
         }
