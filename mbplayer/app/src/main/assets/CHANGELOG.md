@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.0
+- Channel pages: choose Most recent or Most popular videos
+
 ## 9.9
 - Notification controls are now ✕ ⏯ ⏭, and ⏭ plays the next video
 - When a live stream ends, the next video starts instead of the player closing

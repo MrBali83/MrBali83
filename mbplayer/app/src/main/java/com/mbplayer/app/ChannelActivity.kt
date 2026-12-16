@@ -28,6 +28,8 @@ class ChannelActivity : AppCompatActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
     }
     private val items = mutableListOf<Video>()
+    private val all = mutableListOf<StreamInfoItem>() // in the channel's order (newest first)
+    private var popular = false
     private var tab: ListLinkHandler? = null
     private var nextPage: Page? = null
     private var loading = false
@@ -61,6 +63,9 @@ class ChannelActivity : AppCompatActivity() {
             }
         })
 
+        findViewById<TextView>(R.id.sortLatest).setOnClickListener { setSort(false) }
+        findViewById<TextView>(R.id.sortPopular).setOnClickListener { setSort(true) }
+
         val progress = findViewById<ProgressBar>(R.id.channelLoading)
         val status = findViewById<TextView>(R.id.channelEmpty)
         loading = true
@@ -93,11 +98,56 @@ class ChannelActivity : AppCompatActivity() {
     }
 
     private fun add(newItems: List<StreamInfoItem>) {
-        items += newItems.map { it.toVideo() }
+        all += newItems
+        render()
+    }
+
+    private fun render() {
+        items.clear()
+        items += (if (popular) all.sortedByDescending { it.viewCount } else all).map { it.toVideo() }
         adapter.submit(items.toList())
     }
 
+    /** Most popular: loads ~150 of the channel's videos and sorts them by views. */
+    private fun setSort(byViews: Boolean) {
+        if (popular == byViews) return
+        popular = byViews
+        findViewById<TextView>(R.id.sortLatest).alpha = if (byViews) 0.5f else 1f
+        findViewById<TextView>(R.id.sortPopular).alpha = if (byViews) 1f else 0.5f
+        render()
+        findViewById<RecyclerView>(R.id.channelVideos).scrollToPosition(0)
+        if (byViews) loadPagesForPopular()
+    }
+
+    private fun loadPagesForPopular() {
+        val handler = tab ?: return
+        if (loading || nextPage == null || all.size >= 150) return
+        loading = true
+        val progress = findViewById<ProgressBar>(R.id.channelLoading)
+        progress.visibility = View.VISIBLE
+        thread {
+            val more = mutableListOf<StreamInfoItem>()
+            var page = nextPage
+            while (all.size + more.size < 150) {
+                val p = page ?: break
+                val result = runCatching { ChannelTabInfo.getMoreItems(ServiceList.YouTube, handler, p) }.getOrNull()
+                    ?: break
+                more += result.items.filterIsInstance<StreamInfoItem>()
+                page = if (result.hasNextPage()) result.nextPage else null
+            }
+            val endPage = page
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                loading = false
+                progress.visibility = View.GONE
+                nextPage = endPage
+                add(more)
+            }
+        }
+    }
+
     private fun loadMore() {
+        if (popular) return // the sorted list doesn't grow while you scroll
         val page = nextPage ?: return
         val handler = tab ?: return
         if (loading) return
