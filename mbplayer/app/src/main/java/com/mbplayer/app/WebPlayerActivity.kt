@@ -8,11 +8,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -58,17 +60,68 @@ class WebPlayerActivity : AppCompatActivity() {
                 override fun onHideCustomView() = exitCustomView()
             }
         }
+        // YouTube's IFrame Player API: tells us the title once it plays (for History)
+        // and gives clear error codes instead of a silent black box.
         val html = """
-            <html><body style="margin:0;background:#000">
-            <iframe style="position:fixed;inset:0;width:100%;height:100%;border:0"
-              src="https://www.youtube-nocookie.com/embed/$id?autoplay=1&playsinline=1&rel=0"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+            <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="referrer" content="strict-origin-when-cross-origin"></head>
+            <body style="margin:0;background:#000">
+            <div id="player" style="position:fixed;inset:0;width:100%;height:100%"></div>
+            <script>
+            var saved = false;
+            function onYouTubeIframeAPIReady() {
+              new YT.Player('player', {
+                width: '100%', height: '100%', videoId: '$id', host: 'https://www.youtube-nocookie.com',
+                playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+                events: {
+                  onStateChange: function(e) {
+                    if (e.data == 1 && !saved) {
+                      saved = true;
+                      var d = e.target.getVideoData() || {};
+                      MB.played(d.title || '', d.author || '', Math.round(e.target.getDuration() || 0));
+                    }
+                  },
+                  onError: function(e) { MB.error(e.data); }
+                }
+              });
+            }
+            </script>
+            <script src="https://www.youtube.com/iframe_api"></script>
             </body></html>
         """.trimIndent()
+        web.addJavascriptInterface(Bridge(id), "MB")
         // A real https origin is needed, or YouTube refuses to load the embed.
         web.loadDataWithBaseURL("https://mbplayer.app/", html, "text/html", "utf-8", null)
         setUpTopBar()
         layoutFor(resources.configuration)
+    }
+
+    /** Called from the page: adds the video to History once it starts, shows player errors. */
+    inner class Bridge(private val id: String) {
+        @JavascriptInterface
+        fun played(title: String, author: String, seconds: Int) = runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            Library.addToHistory(this@WebPlayerActivity, Video(
+                url = "https://www.youtube.com/watch?v=$id",
+                title = title.ifBlank { "YouTube video" },
+                uploader = author.ifBlank { null },
+                thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                duration = seconds.toLong()))
+        }
+
+        @JavascriptInterface
+        fun error(code: Int) = runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            findViewById<TextView>(R.id.webNote).text = when (code) {
+                2 -> "This link doesn't point to a valid video."
+                5 -> "The video couldn't play on this device. Try again."
+                100 -> "This video was removed or is private."
+                101, 150 -> "The owner doesn't allow this video outside the YouTube app."
+                153 -> "YouTube didn't accept the player. Close and try again."
+                else -> "YouTube couldn't play this video (error $code)."
+            }
+            findViewById<View>(R.id.webNote).visibility = View.VISIBLE
+        }
     }
 
     private fun exitCustomView() {

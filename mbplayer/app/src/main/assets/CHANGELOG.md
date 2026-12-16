@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.3
+- Videos played in YouTube's own player (like "made for kids" ones) now show up in History
+- Clear messages when YouTube's player can't play a video (removed, private, or blocked by the owner)
+
 ## 9.2
 - "Made for kids" and other videos YouTube keeps for its own player now open automatically in YouTube's player, laid out like MBplayer: search and tabs on top, video below, full screen when you turn the phone
 
