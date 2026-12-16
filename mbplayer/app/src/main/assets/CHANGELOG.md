@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.1
+- Tabs and search above a playing video now always open the list (retries if the phone drops it while the video shrinks)
+
 ## 10.0
 - Channel pages: choose Most recent or Most popular videos
 

@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
         /** Set by the player's top bar: which tab (or search) to show when the list comes to the front. */
         var pendingTab: String? = null
         var pendingQuery: String? = null
+        /** When the list screen last came to the front (lets the player check its tab opened). */
+        var resumedAt = 0L
     }
 
     private enum class Tab { SEARCH, HOME, SUBS, HISTORY, SAVED }
@@ -373,6 +375,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumedAt = android.os.SystemClock.uptimeMillis()
         continueLinkSetup()
         pendingQuery?.let { q ->
             pendingQuery = null; pendingTab = null

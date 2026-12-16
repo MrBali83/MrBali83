@@ -556,10 +556,17 @@ class PlayerActivity : AppCompatActivity() {
 
     private var listPending = false
     private val openListLater = Runnable { if (listPending) openList() }
-    private fun openList() {
+    private fun openList(attempt: Int = 0) {
         listPending = false
+        val asked = android.os.SystemClock.uptimeMillis()
         startActivity(Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        // Some phones drop the launch while the floating window animates: if the list hasn't
+        // come up (or hasn't picked up the tab/search yet), try again.
+        if (attempt < 2) handler.postDelayed({
+            val stillPending = MainActivity.pendingTab != null || MainActivity.pendingQuery != null
+            if (!isDestroyed && (MainActivity.resumedAt < asked || stillPending)) openList(attempt + 1)
+        }, 900)
     }
 
     private fun minimize() {
