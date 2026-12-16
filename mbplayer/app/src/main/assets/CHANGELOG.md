@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.1
+- Clear explanation when YouTube refuses a video to other apps (often "made for kids" videos), with the Web player option
+
 ## 9.0
 - Cleaner buttons: ＋ ⊘ ↗ in small boxes, compact Subscribe, channel name stays on one line
 - Download moved into the ＋ menu (the ⬇ box only appears while a download runs, showing %)

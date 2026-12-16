@@ -599,7 +599,14 @@ class PlayerActivity : AppCompatActivity() {
                 }.onFailure { e ->
                     val bot = YtLimit.isBotBlock(e)
                     if (bot) YtLimit.noteBlock()
-                    if (!bot && retries == 0) {
+                    val refused = e.message?.contains("UNPLAYABLE") == true
+                    if (refused) {
+                        // YouTube refuses this video to non-YouTube apps (typically "made for kids"
+                        // videos). Retrying can't help; only YouTube's own player gets it.
+                        offerWebPlayer("YouTube doesn't let other apps play this video (this usually " +
+                            "happens with videos marked \"made for kids\"). Tap Web player to watch it " +
+                            "with YouTube's own player inside MBplayer.")
+                    } else if (!bot && retries == 0) {
                         // Often a one-off hiccup: try once more natively before anything else.
                         retries++
                         loading.visibility = View.VISIBLE
