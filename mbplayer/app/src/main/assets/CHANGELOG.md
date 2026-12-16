@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.2
+- "Made for kids" and other videos YouTube keeps for its own player now open automatically in YouTube's player, laid out like MBplayer: search and tabs on top, video below, full screen when you turn the phone
+
 ## 9.1
 - Clear explanation when YouTube refuses a video to other apps (often "made for kids" videos), with the Web player option
 

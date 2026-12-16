@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:orientation="vertical">
+
+    <!-- Search + tabs stay on top while a video plays upright (hidden in full screen). -->
+    <LinearLayout
+        android:id="@+id/playerTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0F0F0F"
+        android:fitsSystemWindows="true"
+        android:orientation="vertical">
+
+        <EditText
+            android:id="@+id/playerSearch"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginLeft="12dp"
+            android:layout_marginRight="12dp"
+            android:layout_marginTop="8dp"
+            android:background="#272727"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#AAAAAA" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp">
+
+                <TextView
+                    android:id="@+id/pTabHome"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="🏠 Home" />
+
+                <TextView
+                    android:id="@+id/pTabReels"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="Reels" />
+
+                <TextView
+                    android:id="@+id/pTabSubs"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="Subs" />
+
+                <TextView
+                    android:id="@+id/pTabHistory"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="History" />
+
+                <TextView
+                    android:id="@+id/pTabSaved"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="Saved" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/pTabSettings"
+                    style="@style/Tab"
+                    android:alpha="0.7"
+                    android:text="⚙" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <WebView
+        android:id="@+id/web"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/webNote"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0F0F0F"
+        android:padding="12dp"
+        android:text="Playing with YouTube's own player (YouTube doesn't let other apps play this video)."
+        android:textColor="#888888"
+        android:textSize="12sp" />
+
+    <View
+        android:id="@+id/webSpacer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#0F0F0F" />
+</LinearLayout>

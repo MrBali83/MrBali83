@@ -600,12 +600,12 @@ class PlayerActivity : AppCompatActivity() {
                     val bot = YtLimit.isBotBlock(e)
                     if (bot) YtLimit.noteBlock()
                     val refused = e.message?.contains("UNPLAYABLE") == true
-                    if (refused) {
+                    val refusedId = YoutubeLink.parse(videoUrl)?.id
+                    if (refused && refusedId != null) {
                         // YouTube refuses this video to non-YouTube apps (typically "made for kids"
-                        // videos). Retrying can't help; only YouTube's own player gets it.
-                        offerWebPlayer("YouTube doesn't let other apps play this video (this usually " +
-                            "happens with videos marked \"made for kids\"). Tap Web player to watch it " +
-                            "with YouTube's own player inside MBplayer.")
+                        // videos): play it straight away in YouTube's own player, laid out like ours.
+                        startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, refusedId))
+                        finish()
                     } else if (!bot && retries == 0) {
                         // Often a one-off hiccup: try once more natively before anything else.
                         retries++
