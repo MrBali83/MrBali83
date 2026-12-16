@@ -22,6 +22,9 @@ import androidx.media3.session.MediaSessionService
 object PlayerHolder {
     private var player: ExoPlayer? = null
 
+    /** What ⏭ (notification, lock screen, headphones) does: set by the open player screen. */
+    var onNext: (() -> Unit)? = null
+
     /**
      * Buffers up to 5 minutes ahead (default is 50 s) so a slow or shared connection,
      * e.g. while downloading, doesn't cause hiccups. Capped by memory for older tablets.
@@ -79,14 +82,29 @@ class PlaybackService : MediaSessionService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        // Notification layout: ✕  ⏯  ⏭.
         // ✕ in the notification: stop and close the player.
         val close = CommandButton.Builder(CommandButton.ICON_STOP)
             .setDisplayName("Close")
             .setCustomIconResId(R.drawable.ic_close)
             .setSessionCommand(closeCommand)
-            .setSlots(CommandButton.SLOT_FORWARD, CommandButton.SLOT_OVERFLOW)
+            .setSlots(CommandButton.SLOT_BACK, CommandButton.SLOT_OVERFLOW)
             .build()
-        session = MediaSession.Builder(this, PlayerHolder.get(this))
+        // ⏭ always offered; it plays the next video picked by the player screen.
+        val withNext = object : androidx.media3.common.ForwardingPlayer(PlayerHolder.get(this)) {
+            private val nextCommands = listOf(
+                androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT,
+                androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+
+            override fun getAvailableCommands(): androidx.media3.common.Player.Commands =
+                super.getAvailableCommands().buildUpon().addAll(*nextCommands.toIntArray()).build()
+
+            override fun isCommandAvailable(command: Int) = command in nextCommands || super.isCommandAvailable(command)
+            override fun hasNextMediaItem() = true
+            override fun seekToNext() { PlayerHolder.onNext?.invoke() }
+            override fun seekToNextMediaItem() { PlayerHolder.onNext?.invoke() }
+        }
+        session = MediaSession.Builder(this, withNext)
             .setSessionActivity(open)
             .setMediaButtonPreferences(listOf(close))
             .setCallback(object : MediaSession.Callback {

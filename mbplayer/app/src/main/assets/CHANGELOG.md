@@ -1,6 +1,15 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.9
+- Notification controls are now ✕ ⏯ ⏭, and ⏭ plays the next video
+- When a live stream ends, the next video starts instead of the player closing
+- Double-tap the middle of the video for full screen (left/right still skip 15 s)
+- Searching while a video plays now always opens the results
+- Search suggestions as you type
+- Tablets: smaller video when docked, so more of the list shows underneath
+- ⬆ in the floating window keeps the player ready, so ⏭ in the notification works
+
 ## 9.8
 - ✕ on the floating window now really closes the player (also on Samsung phones)
 - Tapping the notification opens the player instantly: the video keeps playing without reloading

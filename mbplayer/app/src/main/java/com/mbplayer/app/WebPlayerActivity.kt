@@ -334,7 +334,12 @@ class WebPlayerActivity : AppCompatActivity() {
         mapOf(R.id.pTabHome to "HOME", R.id.pTabReels to "REELS", R.id.pTabSubs to "SUBS",
             R.id.pTabHistory to "HISTORY", R.id.pTabSaved to "SAVED", R.id.pTabSettings to "SETTINGS"
         ).forEach { (vid, name) -> findViewById<View>(vid).setOnClickListener { goToList(name, null) } }
-        findViewById<EditText>(R.id.playerSearch).setOnEditorActionListener { v, actionId, _ ->
+        val searchBox = findViewById<android.widget.AutoCompleteTextView>(R.id.playerSearch)
+        SearchSuggest.attach(searchBox) { q ->
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(searchBox.windowToken, 0)
+            goToList(null, q)
+        }
+        searchBox.setOnEditorActionListener { v, actionId, _ ->
             if (actionId != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
             val q = v.text.toString().trim()
             if (q.isNotEmpty()) {

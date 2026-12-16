@@ -334,9 +334,17 @@ class MainActivity : AppCompatActivity() {
             setItemViewCacheSize(12)
             adapter = this@MainActivity.adapter
         }
-        findViewById<EditText>(R.id.search).setOnEditorActionListener { v, actionId, _ ->
+        val searchBox = findViewById<android.widget.AutoCompleteTextView>(R.id.search)
+        SearchSuggest.attach(searchBox) { q ->
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(searchBox.windowToken, 0)
+            searchBox.clearFocus()
+            runSearch(q)
+        }
+        searchBox.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
+                (v as? android.widget.AutoCompleteTextView)?.dismissDropDown()
+                v.clearFocus()
                 runSearch(v.text.toString().trim())
                 true
             } else false

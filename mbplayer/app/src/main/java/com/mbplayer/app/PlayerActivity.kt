@@ -187,6 +187,13 @@ class PlayerActivity : AppCompatActivity() {
                 player.seekTo(position)
                 return
             }
+            val live = info?.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
+            if (live && retries >= 1) {
+                // The live stream has ended (or keeps failing): carry on with the next video.
+                flash("Live ended: next video")
+                playRandomNext()
+                return
+            }
             val network = error.errorCode in 2000..2999
             if (network && retries < 3) {
                 // Stream links can expire or get refused mid-video: fetch fresh ones and resume.
@@ -364,6 +371,7 @@ class PlayerActivity : AppCompatActivity() {
         previous?.finish()
 
         player = PlayerHolder.get(this)
+        PlayerHolder.onNext = { if (owner === this) playRandomNext() }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver,
             android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         player.addListener(errorListener)
@@ -494,9 +502,11 @@ class PlayerActivity : AppCompatActivity() {
     /** Closes the floating window but keeps the sound going, controlled from the notification. */
     private var keepPlaying = false
     private var resuming = false
+    private var wasLive = false
     private fun toNotification() {
         keepPlaying = true
-        finishAndRemoveTask()
+        // Hide the window but keep this screen (so ⏭ in the notification still works).
+        if (!moveTaskToBack(true)) finishAndRemoveTask()
     }
 
     private fun updatePip() {
@@ -511,13 +521,21 @@ class PlayerActivity : AppCompatActivity() {
         mapOf(R.id.pTabHome to "HOME", R.id.pTabReels to "REELS", R.id.pTabSubs to "SUBS",
             R.id.pTabHistory to "HISTORY", R.id.pTabSaved to "SAVED", R.id.pTabSettings to "SETTINGS"
         ).forEach { (id, name) -> findViewById<View>(id).setOnClickListener { goToList(name, null) } }
-        findViewById<android.widget.EditText>(R.id.playerSearch).setOnEditorActionListener { v, actionId, _ ->
+        val searchBox = findViewById<android.widget.AutoCompleteTextView>(R.id.playerSearch)
+        SearchSuggest.attach(searchBox) { q ->
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(searchBox.windowToken, 0)
+            searchBox.setText("")
+            goToList(null, q)
+        }
+        searchBox.setOnEditorActionListener { v, actionId, _ ->
             if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
             val q = v.text.toString().trim()
             if (q.isEmpty()) return@setOnEditorActionListener true
             getSystemService(android.view.inputmethod.InputMethodManager::class.java)
                 .hideSoftInputFromWindow(v.windowToken, 0)
             v.text = ""
+            v.clearFocus()
             goToList(null, q)
             true
         }
@@ -526,9 +544,20 @@ class PlayerActivity : AppCompatActivity() {
     private fun goToList(tab: String?, query: String?) {
         MainActivity.pendingTab = tab
         MainActivity.pendingQuery = query
-        if (player.isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-        ) runCatching { enterPictureInPictureMode(pipParams()!!) }
+        val pip = player.isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+            runCatching { enterPictureInPictureMode(pipParams()!!) }.getOrDefault(false)
+        if (!pip) { openList(); return }
+        // Opening the list while the window is still shrinking sometimes got lost:
+        // open it once the floating window is there (or after a short wait at the latest).
+        listPending = true
+        handler.postDelayed(openListLater, 700)
+    }
+
+    private var listPending = false
+    private val openListLater = Runnable { if (listPending) openList() }
+    private fun openList() {
+        listPending = false
         startActivity(Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
@@ -571,6 +600,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         inPip = isInPip
+        if (isInPip && listPending) { handler.removeCallbacks(openListLater); openList() }
         if (isInPip) backToList.isEnabled = true
         updatePanel(newConfig)
     }
@@ -603,6 +633,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         backgrounded = false
+        keepPlaying = false
         if (audioOnly && ::player.isInitialized && owner === this) {
             audioOnly = false
             applyQuality()
@@ -632,7 +663,7 @@ class PlayerActivity : AppCompatActivity() {
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         // Playing on in the background (Home): nothing is switched here, so the sound carries on
         // without a gap; video turns off once paused.
-        if (::player.isInitialized && owner === this && !isFinishing && !pip && !leftPip) backgrounded = true
+        if (::player.isInitialized && owner === this && !isFinishing && (keepPlaying || (!pip && !leftPip))) backgrounded = true
         // The floating window was closed with its ✕: stop the player.
         if (leftPip && !isChangingConfigurations && !keepPlaying) {
             leftPip = false
@@ -656,6 +687,7 @@ class PlayerActivity : AppCompatActivity() {
                 loading.visibility = View.GONE
                 result.onSuccess {
                     info = it
+                    wasLive = it.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
                     resetRelated(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
@@ -664,6 +696,12 @@ class PlayerActivity : AppCompatActivity() {
                     if (resuming) resuming = false else play(position)
                 }.onFailure { e ->
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
+                    if (wasLive) {
+                        // A live that just ended often can't be loaded again: go to the next video.
+                        wasLive = false
+                        playRandomNext()
+                        return@onFailure
+                    }
                     val bot = YtLimit.isBotBlock(e)
                     if (bot) YtLimit.noteBlock()
                     val refused = e.message?.contains("UNPLAYABLE") == true
@@ -767,7 +805,9 @@ class PlayerActivity : AppCompatActivity() {
             lp.height = 0; lp.weight = 1f
         } else {
             val metrics = resources.displayMetrics
-            lp.height = minOf(metrics.widthPixels * 9 / 16, (metrics.heightPixels * 0.55f).toInt()); lp.weight = 0f
+            // Turned tablets get a smaller video so more of the list below shows.
+            val maxShare = if (isTablet && landscape) 0.42f else 0.55f
+            lp.height = minOf(metrics.widthPixels * 9 / 16, (metrics.heightPixels * maxShare).toInt()); lp.weight = 0f
         }
         frame.layoutParams = lp
         findViewById<View>(R.id.related).visibility = if (full) View.GONE else View.VISIBLE
@@ -777,7 +817,18 @@ class PlayerActivity : AppCompatActivity() {
         if (full) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    /** Double-tap right/left = +15 s / -15 s. Hold = 2x speed until released. */
+    private fun toggleFullscreen() {
+        if (isTablet) {
+            tabletFullscreen = !tabletFullscreen
+            updatePanel(resources.configuration)
+        } else {
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    /** Double-tap right/left = +15 s / -15 s, middle = full screen. Hold = 2x speed until released. */
     @SuppressLint("ClickableViewAccessibility")
     private fun setUpGestures() {
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -789,6 +840,11 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
+                // Middle of the video: full screen on/off.
+                if (e.x > playerView.width / 3f && e.x < playerView.width * 2 / 3f) {
+                    toggleFullscreen()
+                    return true
+                }
                 val forward = e.x > playerView.width / 2f
                 val target = player.currentPosition + if (forward) SEEK_MS else -SEEK_MS
                 player.seekTo(target.coerceAtLeast(0L))
@@ -1456,6 +1512,7 @@ class PlayerActivity : AppCompatActivity() {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         runCatching { unregisterReceiver(pipReceiver) }
         if (owner !== this) return
+        PlayerHolder.onNext = null
         owner = null
         // Back button or the floating window's ✕ closes the video; Home or ⬆ keeps it playing.
         if (isFinishing && !keepPlaying) {

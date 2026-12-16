@@ -5,8 +5,10 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <EditText
+    <AutoCompleteTextView
         android:id="@+id/search"
+            android:completionThreshold="2"
+            android:dropDownHeight="wrap_content"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginHorizontal="12dp"
