@@ -22,6 +22,7 @@ class ChannelActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "channel_url"
         const val EXTRA_NAME = "channel_name"
+        private const val MAX_POPULAR = 1000
     }
 
     private val adapter = VideoAdapter { item ->
@@ -108,7 +109,11 @@ class ChannelActivity : AppCompatActivity() {
         adapter.submit(items.toList())
     }
 
-    /** Most popular: loads ~150 of the channel's videos and sorts them by views. */
+    /**
+     * Most popular: YouTube's own "Popular" sort isn't available to other apps, so this goes
+     * through the channel's whole upload list (up to 1,000 videos) and sorts it by views,
+     * updating the list as pages arrive.
+     */
     private fun setSort(byViews: Boolean) {
         if (popular == byViews) return
         popular = byViews
@@ -116,32 +121,38 @@ class ChannelActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.sortPopular).alpha = if (byViews) 1f else 0.5f
         render()
         findViewById<RecyclerView>(R.id.channelVideos).scrollToPosition(0)
-        if (byViews) loadPagesForPopular()
+        if (byViews) loadAllForPopular()
     }
 
-    private fun loadPagesForPopular() {
+    private fun loadAllForPopular() {
         val handler = tab ?: return
-        if (loading || nextPage == null || all.size >= 150) return
+        if (loading || nextPage == null || all.size >= MAX_POPULAR) return
         loading = true
-        val progress = findViewById<ProgressBar>(R.id.channelLoading)
-        progress.visibility = View.VISIBLE
+        val status = findViewById<TextView>(R.id.sortPopular)
         thread {
-            val more = mutableListOf<StreamInfoItem>()
             var page = nextPage
-            while (all.size + more.size < 150) {
+            while (all.size < MAX_POPULAR && !isDestroyed && popular) {
                 val p = page ?: break
                 val result = runCatching { ChannelTabInfo.getMoreItems(ServiceList.YouTube, handler, p) }.getOrNull()
                     ?: break
-                more += result.items.filterIsInstance<StreamInfoItem>()
                 page = if (result.hasNextPage()) result.nextPage else null
+                val got = result.items.filterIsInstance<StreamInfoItem>()
+                val endPage = page
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    nextPage = endPage
+                    all += got
+                    if (popular) {
+                        // Keep the top of the list in place while it grows.
+                        render()
+                        status.text = if (endPage != null) "Most popular (${all.size}…)" else "Most popular"
+                    }
+                }
             }
-            val endPage = page
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 loading = false
-                progress.visibility = View.GONE
-                nextPage = endPage
-                add(more)
+                status.text = "Most popular"
             }
         }
     }

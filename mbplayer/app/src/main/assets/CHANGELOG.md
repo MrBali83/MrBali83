@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.2
+- Most popular on channel pages now goes through the channel's whole upload list (up to 1,000 videos), so old hits show at the top
+
 ## 10.1
 - Tabs and search above a playing video now always open the list (retries if the phone drops it while the video shrinks)
 
