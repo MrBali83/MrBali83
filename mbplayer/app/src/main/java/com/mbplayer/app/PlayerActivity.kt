@@ -212,6 +212,11 @@ class PlayerActivity : AppCompatActivity() {
             // Screen stays on while a video plays; normal timeout when paused.
             if (owner === this@PlayerActivity) playerView.keepScreenOn = isPlaying
             if (owner === this@PlayerActivity) updatePip()
+            // In the background, video is turned off only once paused, so the sound never stutters.
+            if (!isPlaying && backgrounded && !audioOnly && owner === this@PlayerActivity && !isFinishing) {
+                audioOnly = true
+                applyQuality()
+            }
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -507,7 +512,6 @@ class PlayerActivity : AppCompatActivity() {
         if (!isInPip) leftPip = true
         inPip = isInPip
         if (isInPip) backToList.isEnabled = true
-        applyQuality() // small window: no need to decode more than 480p
         updatePanel(newConfig)
     }
 
@@ -521,6 +525,7 @@ class PlayerActivity : AppCompatActivity() {
      * sound is played: far less work for older tablets and no stutter while using other apps.
      */
     private var audioOnly = false
+    private var backgrounded = false
     private var inPip = false
 
     /**
@@ -537,6 +542,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        backgrounded = false
         if (audioOnly && ::player.isInitialized && owner === this) {
             audioOnly = false
             applyQuality()
@@ -564,19 +570,10 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        if (::player.isInitialized && owner === this && !isFinishing && !pip && !leftPip) {
-            audioOnly = true
-            applyQuality()
-        }
-        // The floating window was closed with its X: stop playback.
-        if (leftPip && !isChangingConfigurations) {
-            leftPip = false
-            if (owner === this) {
-                player.stop()
-                player.clearMediaItems()
-            }
-            finish()
-        }
+        // Playing on in the background (Home, or the floating window's X): nothing is switched
+        // here, so the sound carries on without a gap; the notification's ✕ stops it.
+        if (::player.isInitialized && owner === this && !isFinishing && !pip) backgrounded = true
+        leftPip = false
     }
 
     private fun loadVideo(position: Long) {
@@ -888,7 +885,8 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Auto lets the player pick by connection speed; a fixed height pins it. Saved as default. */
     private fun applyQuality() {
-        val cap = if (inPip) minOf(decoderCap, 480) else decoderCap
+        // Same quality in the floating window: switching tracks there made the sound pause.
+        val cap = decoderCap
         val h = prefs.getInt(KEY_QUALITY, 0).let { if (it > 0) minOf(it, cap) else 0 }
         val params = player.trackSelectionParameters.buildUpon().clearVideoSizeConstraints()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
@@ -1388,8 +1386,9 @@ class PlayerActivity : AppCompatActivity() {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         if (owner !== this) return
         owner = null
-        // Back button closes the video; leaving with Home keeps it playing.
-        if (isFinishing) {
+        // Back button closes the video; leaving with Home or the floating window's X keeps it
+        // playing (the system may close the window's screen; the sound goes on in the notification).
+        if (isFinishing && !backgrounded) {
             player.stop()
             player.clearMediaItems()
         }
