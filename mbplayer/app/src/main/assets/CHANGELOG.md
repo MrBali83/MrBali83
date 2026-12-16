@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 8.9
+- Videos no longer jump to the web player on their own: MBplayer retries natively first, then asks you (Try again / Web player / Close) and shows why
+
 ## 8.8
 - Fix for "YouTube temporarily blocked anonymous watch access": the app now asks YouTube much more gently (one lookup at a time) and pauses background loading for a few minutes if YouTube starts limiting
 - When YouTube limits a video, it opens in the web player instead of failing

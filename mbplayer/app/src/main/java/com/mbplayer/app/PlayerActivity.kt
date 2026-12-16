@@ -200,11 +200,7 @@ class PlayerActivity : AppCompatActivity() {
             } else if (info?.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM &&
                 YoutubeLink.parse(videoUrl) != null
             ) {
-                // Live stream our player can't keep up with: YouTube's web player handles it.
-                toast("Opening live stream in web player")
-                startActivity(Intent(this@PlayerActivity, WebPlayerActivity::class.java)
-                    .putExtra(WebPlayerActivity.EXTRA_ID, YoutubeLink.parse(videoUrl)!!.id))
-                finish()
+                offerWebPlayer("This live stream stopped playing (${error.errorCodeName}).")
             } else {
                 val code = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                 toast("Playback error: ${error.errorCodeName}" + (code?.let { " (HTTP $it)" } ?: ""))
@@ -601,23 +597,17 @@ class PlayerActivity : AppCompatActivity() {
                     setUpSeekPreview(it)
                     play(position)
                 }.onFailure { e ->
-                    val id = YoutubeLink.parse(videoUrl)?.id
-                    if (YtLimit.isBotBlock(e)) YtLimit.noteBlock()
-                    if (id != null && YtLimit.isBotBlock(e)) {
-                        // YouTube is limiting anonymous access from this connection: its own web player still works.
-                        toast("YouTube is limiting requests right now: opening in web player")
-                        startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
-                        finish()
-                    } else if (id != null && (e is ContentNotAvailableException || e.message?.contains("UNPLAYABLE") == true) &&
-                        e !is AgeRestrictedContentException
-                    ) {
-                        // YouTube refuses this one to our player (often kids/licensed videos): use its web player.
-                        toast("Opening in web player")
-                        startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
-                        finish()
-                    } else {
-                        toast("Could not load video: ${e.message}")
-                    }
+                    val bot = YtLimit.isBotBlock(e)
+                    if (bot) YtLimit.noteBlock()
+                    if (!bot && retries == 0) {
+                        // Often a one-off hiccup: try once more natively before anything else.
+                        retries++
+                        loading.visibility = View.VISIBLE
+                        handler.postDelayed({ if (!isDestroyed) loadVideo(position) }, 1500)
+                    } else offerWebPlayer(
+                        if (bot) "YouTube is limiting this connection for a few minutes."
+                        else e.message?.take(160) ?: "Unknown error"
+                    )
                 }
             }
         }
@@ -899,17 +889,31 @@ class PlayerActivity : AppCompatActivity() {
         player.trackSelectionParameters = params.build()
     }
 
+    /** Native playback failed: say why, and let you choose (never switch to the web player silently). */
+    private fun offerWebPlayer(reason: String) {
+        findViewById<View>(R.id.loading).visibility = View.GONE
+        if (isFinishing || isDestroyed) return
+        val id = YoutubeLink.parse(videoUrl)?.id
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Couldn't play in MBplayer")
+            .setMessage(reason)
+            .setPositiveButton("Try again") { _, _ ->
+                retries = 0
+                loadVideo(player.currentPosition)
+            }
+            .setNegativeButton("Close", null)
+        if (id != null) dialog.setNeutralButton("Web player") { _, _ ->
+            startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
+            finish()
+        }
+        dialog.show()
+    }
+
     private fun play(position: Long) {
         val info = info ?: return
         val source = buildSource(info)
         if (source == null) {
-            // Nothing our player can use (some live streams): fall back to YouTube's web player.
-            val id = YoutubeLink.parse(videoUrl)?.id
-            if (id != null) {
-                toast("Opening in web player")
-                startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
-                finish()
-            } else toast("No playable stream found")
+            offerWebPlayer("YouTube sent no stream MBplayer can play for this video.")
             return
         }
         applyQuality()
