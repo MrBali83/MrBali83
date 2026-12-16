@@ -15,6 +15,14 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import kotlin.concurrent.thread
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -74,6 +82,10 @@ class WebPlayerActivity : AppCompatActivity() {
                 width: '100%', height: '100%', videoId: '$id', host: 'https://www.youtube-nocookie.com',
                 playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
                 events: {
+                  onReady: function(e) {
+                    var d = e.target.getVideoData() || {};
+                    MB.ready(d.title || '', d.author || '');
+                  },
                   onStateChange: function(e) {
                     if (e.data == 1 && !saved) {
                       saved = true;
@@ -93,20 +105,28 @@ class WebPlayerActivity : AppCompatActivity() {
         // A real https origin is needed, or YouTube refuses to load the embed.
         web.loadDataWithBaseURL("https://mbplayer.app/", html, "text/html", "utf-8", null)
         setUpTopBar()
+        setUpList(id)
         layoutFor(resources.configuration)
     }
 
     /** Called from the page: adds the video to History once it starts, shows player errors. */
     inner class Bridge(private val id: String) {
         @JavascriptInterface
+        fun ready(title: String, author: String) = runOnUiThread {
+            if (!isDestroyed) showInfo(id, title, author)
+        }
+
+        @JavascriptInterface
         fun played(title: String, author: String, seconds: Int) = runOnUiThread {
             if (isDestroyed) return@runOnUiThread
+            showInfo(id, title, author)
             Library.addToHistory(this@WebPlayerActivity, Video(
                 url = "https://www.youtube.com/watch?v=$id",
                 title = title.ifBlank { "YouTube video" },
                 uploader = author.ifBlank { null },
                 thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
-                duration = seconds.toLong()))
+                duration = seconds.toLong(),
+                uploaderUrl = channelUrl))
         }
 
         @JavascriptInterface
@@ -121,6 +141,158 @@ class WebPlayerActivity : AppCompatActivity() {
                 else -> "YouTube couldn't play this video (error $code)."
             }
             findViewById<View>(R.id.webNote).visibility = View.VISIBLE
+        }
+    }
+
+    // ---- Info row + endless list, like the native player ----
+    private var shownFor: String? = null
+    private var vTitle = ""
+    private var vAuthor = ""
+    private var channelUrl: String? = null
+    private val related = mutableListOf<Video>()
+    private val seen = HashSet<String>()
+    private var seed = 0
+    private var loadingMore = false
+
+    /** Tapping a video below opens it in MBplayer's own player. */
+    private val adapter = VideoAdapter { item ->
+        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
+        finish()
+    }
+
+    private fun setUpList(id: String) {
+        seen += id
+        findViewById<RecyclerView>(R.id.related).apply {
+            layoutManager = LinearLayoutManager(this@WebPlayerActivity)
+            adapter = this@WebPlayerActivity.adapter
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    val lm = rv.layoutManager as LinearLayoutManager
+                    if (dy > 0 && lm.findLastVisibleItemPosition() >= related.size - 6) loadMore()
+                }
+            })
+        }
+    }
+
+    private fun append(items: List<Video>) {
+        related += items.filterNot { Library.isHidden(this, it) }
+            .filter { seen.add(YoutubeLink.parse(it.url)?.id ?: it.url) }
+        adapter.submit(related.toList())
+    }
+
+    private fun showInfo(id: String, newTitle: String, newAuthor: String) {
+        if (newTitle.isNotBlank()) vTitle = newTitle
+        if (newAuthor.isNotBlank()) vAuthor = newAuthor
+        findViewById<TextView>(R.id.videoTitle).text = vTitle
+        findViewById<TextView>(R.id.channelName).text = vAuthor.ifBlank { null }?.let { "$it  ›" }
+        if (shownFor == id || vTitle.isBlank()) return
+        shownFor = id
+        val url = "https://www.youtube.com/watch?v=$id"
+        findViewById<TextView>(R.id.save).apply {
+            visibility = View.VISIBLE
+            setOnClickListener { showSaveMenu(url) }
+        }
+        findViewById<TextView>(R.id.nope).apply {
+            visibility = View.VISIBLE
+            setOnClickListener {
+                Library.notInterested(this@WebPlayerActivity, url, channelUrl, vAuthor.ifBlank { null })
+                Toast.makeText(this@WebPlayerActivity, "Not interested: you'll see less like this", Toast.LENGTH_LONG).show()
+                related.removeAll { Library.isHidden(this@WebPlayerActivity, it) }
+                related.firstOrNull()?.let { next ->
+                    startActivity(Intent(this@WebPlayerActivity, PlayerActivity::class.java)
+                        .putExtra(PlayerActivity.EXTRA_URL, next.url))
+                }
+                finish()
+            }
+        }
+        findViewById<TextView>(R.id.share).apply {
+            visibility = View.VISIBLE
+            setOnClickListener { shareVideo(this@WebPlayerActivity, url, vTitle) }
+        }
+        // YouTube's player only gives title + channel name: a search by title finds the
+        // channel's link (for Subscribe) and similar videos to start the list.
+        thread {
+            val found = runCatching {
+                val ex = ServiceList.YouTube.getSearchExtractor(vTitle)
+                ex.fetchPage()
+                ex.initialPage.items.filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+            }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                channelUrl = found.firstOrNull { YoutubeLink.parse(it.url)?.id == id }?.uploaderUrl
+                    ?: found.firstOrNull { vAuthor.isNotBlank() && it.uploader == vAuthor }?.uploaderUrl
+                showSubscribe()
+                append(found)
+                loadMore()
+            }
+        }
+    }
+
+    private fun showSubscribe() {
+        val url = channelUrl ?: return
+        val button = findViewById<TextView>(R.id.subscribe)
+        val ch = findViewById<TextView>(R.id.channelName)
+        ch.setOnClickListener {
+            startActivity(Intent(this, ChannelActivity::class.java)
+                .putExtra(ChannelActivity.EXTRA_URL, url).putExtra(ChannelActivity.EXTRA_NAME, vAuthor))
+        }
+        fun render(subscribed: Boolean) {
+            button.text = if (subscribed) "Subscribed" else "Subscribe"
+            button.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+        }
+        render(Library.isSubscribed(this, url, vAuthor))
+        button.visibility = View.VISIBLE
+        button.setOnClickListener {
+            render(Library.toggleSubscription(this, Channel(url, vAuthor.ifBlank { url })))
+            adapter.notifyDataSetChanged()
+        }
+        adapter.onSubscribeChanged = { render(Library.isSubscribed(this, url, vAuthor)) }
+    }
+
+    /** Endless: keeps adding videos related to the ones already in the list. */
+    private fun loadMore() {
+        if (loadingMore || seed >= related.size || YtLimit.blocked()) return
+        loadingMore = true
+        val from = related[seed++]
+        thread {
+            val more = runCatching {
+                StreamInfo.getInfo(ServiceList.YouTube, from.url).relatedItems
+                    .filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+            }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                loadingMore = false
+                append(more)
+                if (more.isEmpty()) loadMore()
+            }
+        }
+    }
+
+    private fun showSaveMenu(url: String) {
+        val id = YoutubeLink.parse(url)?.id ?: return
+        val video = Video(url, vTitle, vAuthor.ifBlank { null }, "https://i.ytimg.com/vi/$id/hqdefault.jpg", 0L,
+            uploaderUrl = channelUrl)
+        val lists = Library.playlists(this).map { it.first }
+        Sheet.show(this, "Save", lists + "＋ New playlist") { pick ->
+            if (pick < lists.size) {
+                val added = Library.addToPlaylist(this, lists[pick], video)
+                Toast.makeText(this, if (added) "Saved to ${lists[pick]}" else "Already in ${lists[pick]}",
+                    Toast.LENGTH_LONG).show()
+            } else {
+                val input = EditText(this).apply { hint = "Playlist name"; setSingleLine() }
+                AlertDialog.Builder(this)
+                    .setTitle("New playlist")
+                    .setView(input)
+                    .setPositiveButton("Create") { _, _ ->
+                        val name = input.text.toString().trim()
+                        if (name.isNotEmpty()) {
+                            Library.addToPlaylist(this, name, video)
+                            Toast.makeText(this, "Saved to $name", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
         }
     }
 

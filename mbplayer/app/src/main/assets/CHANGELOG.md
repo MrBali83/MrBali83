@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.4
+- Videos in YouTube's own player now look like the rest of MBplayer: title, channel, ＋ ⊘ ↗ and Subscribe under the video, and an endless list of more videos to scroll
+
 ## 9.3
 - Videos played in YouTube's own player (like "made for kids" ones) now show up in History
 - Clear messages when YouTube's player can't play a video (removed, private, or blocked by the owner)
