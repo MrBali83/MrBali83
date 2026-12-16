@@ -163,7 +163,7 @@ class WebPlayerActivity : AppCompatActivity() {
     private fun setUpList(id: String) {
         seen += id
         findViewById<RecyclerView>(R.id.related).apply {
-            layoutManager = LinearLayoutManager(this@WebPlayerActivity)
+            useVideoGrid()
             adapter = this@WebPlayerActivity.adapter
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -326,6 +326,7 @@ class WebPlayerActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        findViewById<RecyclerView>(R.id.related).useVideoGrid()
         if (customView == null) layoutFor(newConfig)
     }
 
@@ -359,16 +360,20 @@ class WebPlayerActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        web.onPause()
+        if (::web.isInitialized) web.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        web.onResume()
+        if (::web.isInitialized) web.onResume()
     }
 
     override fun onDestroy() {
-        web.destroy()
+        // finish() in onCreate (bad link) means the WebView was never made.
+        if (::web.isInitialized) {
+            web.removeJavascriptInterface("MB")
+            web.destroy()
+        }
         super.onDestroy()
     }
 }

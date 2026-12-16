@@ -1,6 +1,12 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 9.5
+- Tablets: videos show in a grid (2 columns upright, 3 turned) with sharper, bigger previews
+- Previews keep their 16:9 shape while loading, so lists no longer jump when scrolling
+- Turning the phone or tablet keeps your list, scroll position and Reels instead of reloading
+- Stability fix for YouTube's player screen
+
 ## 9.4
 - Videos in YouTube's own player now look like the rest of MBplayer: title, channel, ＋ ⊘ ↗ and Subscribe under the video, and an endless list of more videos to scroll
 

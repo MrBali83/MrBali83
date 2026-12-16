@@ -375,7 +375,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         setUpGestures()
         findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).apply {
-            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@PlayerActivity)
+            useVideoGrid()
             adapter = relatedAdapter
             setHasFixedSize(true)
             addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
@@ -675,6 +675,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updatePanel(newConfig)
+        findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).useVideoGrid()
     }
 
     /** Landscape = video only, full screen. */

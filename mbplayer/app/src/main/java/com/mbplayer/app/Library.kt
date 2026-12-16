@@ -31,8 +31,11 @@ fun StreamInfoItem.toVideo() = Video(
     url = url,
     title = name,
     uploader = uploaderName,
-    // Medium thumbnail (not the 1280px one): much faster lists, still sharp at list size.
-    thumb = (thumbnails.filter { it.height in 180..480 }.minByOrNull { it.height } ?: thumbnails.maxByOrNull { it.height })?.url,
+    // ~720px-wide preview: sharp on phones and tablet grids, lighter than the 1280px one
+    // (images are scaled to the card's size in memory).
+    thumb = (thumbnails.filter { it.height in 380..560 }.minByOrNull { it.height }
+        ?: thumbnails.filter { it.height < 380 }.maxByOrNull { it.height }
+        ?: thumbnails.minByOrNull { it.height })?.url,
     duration = duration,
     date = runCatching { uploadDate?.instant?.toEpochMilli() }.getOrNull() ?: 0L,
     uploaderUrl = uploaderUrl,

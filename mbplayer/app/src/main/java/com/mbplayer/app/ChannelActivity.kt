@@ -32,6 +32,11 @@ class ChannelActivity : AppCompatActivity() {
     private var nextPage: Page? = null
     private var loading = false
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        findViewById<RecyclerView>(R.id.channelVideos).useVideoGrid()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_channel)
@@ -48,8 +53,7 @@ class ChannelActivity : AppCompatActivity() {
         subscribe.setOnClickListener { render(Library.toggleSubscription(this, Channel(url, name))) }
 
         val list = findViewById<RecyclerView>(R.id.channelVideos)
-        val layout = LinearLayoutManager(this)
-        list.layoutManager = layout
+        val layout = list.useVideoGrid()
         list.adapter = adapter
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {

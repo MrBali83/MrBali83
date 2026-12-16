@@ -329,7 +329,7 @@ class MainActivity : AppCompatActivity() {
             reelsLauncher.launch(Intent(this, ReelsActivity::class.java))
         }
         findViewById<RecyclerView>(R.id.results).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
+            useVideoGrid()
             setHasFixedSize(true)
             setItemViewCacheSize(12)
             adapter = this@MainActivity.adapter
@@ -355,6 +355,12 @@ class MainActivity : AppCompatActivity() {
             true
         }
         if (savedInstanceState == null) window.decorView.postDelayed({ if (!isDestroyed) warmUp() }, 2500)
+    }
+
+    // Turning the phone/tablet keeps the list and scroll position; only the columns change.
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        findViewById<RecyclerView>(R.id.results).useVideoGrid()
     }
 
     override fun onResume() {

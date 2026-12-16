@@ -6,13 +6,11 @@
     android:orientation="vertical"
     android:paddingBottom="16dp">
 
-    <ImageView
+    <com.mbplayer.app.ThumbView
         android:id="@+id/thumb"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:adjustViewBounds="true"
         android:background="#1F1F1F"
-        android:minHeight="200dp"
         android:scaleType="centerCrop" />
 
     <TextView
