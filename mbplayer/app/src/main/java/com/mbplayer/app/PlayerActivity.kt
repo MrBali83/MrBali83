@@ -224,11 +224,6 @@ class PlayerActivity : AppCompatActivity() {
             // Screen stays on while a video plays; normal timeout when paused.
             if (owner === this@PlayerActivity) playerView.keepScreenOn = isPlaying
             if (owner === this@PlayerActivity) updatePip()
-            // In the background, video is turned off only once paused, so the sound never stutters.
-            if (!isPlaying && backgrounded && !audioOnly && owner === this@PlayerActivity && !isFinishing) {
-                audioOnly = true
-                applyQuality()
-            }
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -509,14 +504,11 @@ class PlayerActivity : AppCompatActivity() {
     // playing, instead of stopping and reloading the video.
     private val retryPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(10)
 
-    // In the background only the sound is needed: video is switched off shortly after leaving,
-    // which saves data (and avoids video downloads competing with the music).
+    // In the background only the sound matters: the video drops to its lowest quality shortly
+    // after leaving (saves data, no gap), and comes back to full quality when you return.
     private val toAudioOnly = Runnable {
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        if (backgrounded && !audioOnly && !pip && owner === this && !isFinishing && ::player.isInitialized) {
-            audioOnly = true
-            applyQuality()
-        }
+        if (backgrounded && !pip && owner === this && !isFinishing) VideoCap.set(1)
     }
     private var wasLive = false
     private fun toNotification() {
@@ -617,6 +609,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         inPip = isInPip
+        VideoCap.set(if (isInPip) 480 else Int.MAX_VALUE) // small window: no need for more than 480p
         if (isInPip) backToList.isEnabled = true
         updatePanel(newConfig)
     }
@@ -650,6 +643,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onStart()
         backgrounded = false
         handler.removeCallbacks(toAudioOnly)
+        if (owner === this || owner == null) VideoCap.set(if (inPip) 480 else Int.MAX_VALUE)
         keepPlaying = false
         if (audioOnly && ::player.isInitialized && owner === this) {
             audioOnly = false

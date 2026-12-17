@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.8
+- Seamless quality that follows the screen: full quality in the app, up to 480p in the floating window, lowest in the background. Changes happen piece by piece while playing, so the sound never stops, and the video is there right away when you come back (sharp again within seconds)
+
 ## 10.7
 - Fixed the short stop about a minute into a video: when quality goes up, the already-buffered part is kept instead of being reloaded
 

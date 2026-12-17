@@ -59,16 +59,9 @@ object PlayerHolder {
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .setLoadControl(bigBuffer())
-        // When the connection turns out fast enough for better quality (usually ~1 minute in),
-        // keep what is already buffered and switch on the next pieces, instead of throwing the
-        // buffer away and reloading it (that caused a short stop early in the video).
         .setTrackSelector(
-            androidx.media3.exoplayer.trackselection.DefaultTrackSelector(
-                context.applicationContext,
-                androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.Factory(
-                    10_000, 25_000, 600_000,
-                    androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.DEFAULT_BANDWIDTH_FRACTION
-                )
+            androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context.applicationContext, CappedSelection.Factory())
+        )
             )
         )
         .build()
@@ -76,6 +69,58 @@ object PlayerHolder {
 
     fun clear() {
         player = null
+    }
+}
+
+/**
+ * Video quality that follows what is on screen, without ever stopping the sound:
+ * full quality on screen, at most 480p in the floating window, lowest in the background.
+ * Changes apply piece by piece as the video loads (no reload, no gap). When the video is
+ * visible again, low-quality pieces already buffered are swapped for good ones within seconds.
+ */
+@OptIn(UnstableApi::class)
+object VideoCap {
+    @Volatile var maxHeight = Int.MAX_VALUE
+    @Volatile private var recoverUntil = 0L
+
+    fun set(height: Int) {
+        if (height > maxHeight) recoverUntil = android.os.SystemClock.elapsedRealtime() + 60_000
+        maxHeight = height
+    }
+
+    val recovering get() = android.os.SystemClock.elapsedRealtime() < recoverUntil
+}
+
+@OptIn(UnstableApi::class)
+class CappedSelection(
+    group: androidx.media3.common.TrackGroup, tracks: IntArray, type: Int,
+    meter: androidx.media3.exoplayer.upstream.BandwidthMeter,
+    checkpoints: List<androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.AdaptationCheckpoint>,
+) : androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection(
+    group, tracks, type, meter,
+    10_000L, // buffered before going up in quality
+    0L, // may go down right away (needed so leaving the app lowers quality)
+    600_000L, // normally never throw away buffered video...
+    Int.MAX_VALUE, Int.MAX_VALUE, 0.7f, 0.75f, checkpoints, androidx.media3.common.util.Clock.DEFAULT,
+) {
+    // ...except right after coming back, to replace low-quality background pieces quickly.
+    override fun getMinDurationToRetainAfterDiscardUs(): Long =
+        if (VideoCap.recovering) 8_000_000L else super.getMinDurationToRetainAfterDiscardUs()
+
+    override fun canSelectFormat(format: androidx.media3.common.Format, trackBitrate: Int, effectiveBitrate: Long): Boolean {
+        val h = if (format.width > 0 && format.height > 0) minOf(format.width, format.height) else format.height
+        if (h > 0 && h > VideoCap.maxHeight) return false
+        return super.canSelectFormat(format, trackBitrate, effectiveBitrate)
+    }
+
+    class Factory : androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.Factory() {
+        override fun createAdaptiveTrackSelection(
+            group: androidx.media3.common.TrackGroup, tracks: IntArray, type: Int,
+            bandwidthMeter: androidx.media3.exoplayer.upstream.BandwidthMeter,
+            adaptationCheckpoints: com.google.common.collect.ImmutableList<
+                androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.AdaptationCheckpoint>,
+        ): androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection =
+            CappedSelection(group, tracks, type, bandwidthMeter, adaptationCheckpoints)
     }
 }
 
