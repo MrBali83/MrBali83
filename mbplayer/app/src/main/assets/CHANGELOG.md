@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.4
+- Under the video: ⊘ Not interested is now first on the left, then ＋, ↗ and Subscribe
+
 ## 10.3
 - Turned tablets: the video sits smaller on the left, with more videos to scroll in a column on the right
 

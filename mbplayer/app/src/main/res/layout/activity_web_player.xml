@@ -146,6 +146,17 @@
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/nope"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/mini_box"
+                    android:gravity="center"
+                    android:text="⊘"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+                <TextView
                     android:id="@+id/save"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
@@ -157,17 +168,6 @@
                     android:textSize="16sp"
                     android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/nope"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/mini_box"
-                    android:gravity="center"
-                    android:text="⊘"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/share"
