@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.4
+- Tablets: the floating window now shows the whole video at any size (before it only fitted after enlarging it).
+
 ## 11.3
 - Continue watching: videos you open again (from History or anywhere) start where you stopped. Finished videos start over.
 

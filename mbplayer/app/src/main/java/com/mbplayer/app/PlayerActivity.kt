@@ -863,8 +863,20 @@ class PlayerActivity : AppCompatActivity() {
     /** Landscape = video only, full screen. */
     private fun updatePanel(config: Configuration) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+            // Floating window: only the video, filling the whole window (tablets kept the
+            // side-by-side layout here, so the video didn't fit until the window was enlarged).
             findViewById<View>(R.id.infoPanel).visibility = View.GONE
             findViewById<View>(R.id.playerTopBar).visibility = View.GONE
+            findViewById<View>(R.id.related).visibility = View.GONE
+            findViewById<android.widget.LinearLayout>(R.id.playerBody).orientation = android.widget.LinearLayout.VERTICAL
+            val left = findViewById<View>(R.id.leftColumn)
+            (left.layoutParams as android.widget.LinearLayout.LayoutParams).let {
+                it.width = MATCH; it.height = 0; it.weight = 1f; left.layoutParams = it
+            }
+            val frame = findViewById<View>(R.id.videoFrame)
+            (frame.layoutParams as android.widget.LinearLayout.LayoutParams).let {
+                it.height = 0; it.weight = 1f; frame.layoutParams = it
+            }
             return
         }
         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
