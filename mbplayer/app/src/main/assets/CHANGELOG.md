@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.1
+- Cleaner search bar: rounded corners with a thin outline that brightens while you type.
+
 ## 11.0
 - Stronger fix for the stop at 0:59: quiet retries last longer and fresh stream links are fetched again when the failing stream has none.
 
