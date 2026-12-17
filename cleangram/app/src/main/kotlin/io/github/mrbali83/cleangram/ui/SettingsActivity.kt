@@ -39,12 +39,14 @@ class SettingsActivity : AppCompatActivity() {
                 ThemeMode.DARK -> R.id.themeDark
             },
         )
-        binding.themeGroup.setOnCheckedChangeListener { _, id ->
+        binding.themeGroup.addOnButtonCheckedListener { _, id, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
             val theme = when (id) {
                 R.id.themeLight -> ThemeMode.LIGHT
                 R.id.themeDark -> ThemeMode.DARK
                 else -> ThemeMode.SYSTEM
             }
+            if (theme == store.load().theme) return@addOnButtonCheckedListener
             store.save(store.load().copy(theme = theme))
             store.applyTheme()
         }

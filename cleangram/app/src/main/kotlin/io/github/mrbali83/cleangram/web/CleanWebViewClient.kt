@@ -32,6 +32,7 @@ class CleanWebViewClient(
     private val context: Context,
     private val log: NetworkLog,
     private val onLoadingChanged: (Boolean) -> Unit,
+    private val onRequestLogged: () -> Unit = {},
 ) : WebViewClient() {
 
     @Volatile private var filter = RequestFilter(CleanSettings())
@@ -65,6 +66,7 @@ class CleanWebViewClient(
                 reason = (decision as? Decision.Block)?.reason,
             ),
         )
+        onRequestLogged()
         if (!blocked) return null
         DebugLog.d("Filter", "blocked ${uri.host}${uri.path} (${(decision as Decision.Block).reason})")
         return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))

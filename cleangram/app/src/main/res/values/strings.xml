@@ -20,8 +20,20 @@
     <string name="sign_out_clear">Sign out and clear site data</string>
     <string name="cleared">Cookies and site data cleared</string>
     <string name="settings_note">Settings are stored on this device only. Changes apply on the next page load.</string>
-    <string name="log_summary">Allowed: %1$d · Blocked: %2$d (since app start)</string>
     <string name="log_empty">No requests yet.</string>
     <string name="no_browser">No app found to open this link</string>
     <string name="load_error">Page failed to load. Check your connection and tap Refresh.</string>
+    <string name="brand">CleanGram</string>
+    <string name="menu">Menu</string>
+    <string name="blocked_counter_desc">Ads and trackers blocked. Tap for network activity.</string>
+    <plurals name="blocked_count">
+        <item quantity="one">%d blocked</item>
+        <item quantity="other">%d blocked</item>
+    </plurals>
+    <string name="sheet_detail">ads and trackers stopped this session · %1$d requests allowed</string>
+    <string name="version_line">CleanGram %1$s · no ads · no tracking</string>
+    <string name="stat_allowed">Allowed</string>
+    <string name="stat_blocked">Blocked</string>
+    <string name="section_data">Your data</string>
+    <string name="theme_system_short">Auto</string>
 </resources>

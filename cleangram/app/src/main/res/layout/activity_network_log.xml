@@ -4,6 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
@@ -11,15 +12,30 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:menu="@menu/network"
-        app:navigationIcon="?attr/homeAsUpIndicator"
-        app:title="@string/network_activity" />
+        app:navigationIcon="@drawable/ic_back"
+        app:title="@string/network_activity"
+        app:titleTextAppearance="?attr/textAppearanceTitleLarge" />
 
-    <TextView
-        android:id="@+id/summary"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="16dp"
-        android:textAppearance="?attr/textAppearanceTitleSmall" />
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <com.google.android.material.card.MaterialCardView style="@style/SectionCard" android:layout_width="0dp" android:layout_weight="1" android:layout_marginHorizontal="4dp">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/allowedCount" style="@style/StatNumber" />
+                <TextView style="@style/StatLabel" android:text="@string/stat_allowed" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView style="@style/SectionCard" android:layout_width="0dp" android:layout_weight="1" android:layout_marginHorizontal="4dp" app:cardBackgroundColor="?attr/colorPrimaryContainer">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/blockedCount" style="@style/StatNumber" android:textColor="?attr/colorOnPrimaryContainer" />
+                <TextView style="@style/StatLabel" android:text="@string/stat_blocked" android:textColor="?attr/colorOnPrimaryContainer" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
@@ -30,6 +46,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
+            android:lineSpacingExtra="4dp"
             android:paddingHorizontal="16dp"
             android:paddingBottom="16dp"
             android:textAppearance="?attr/textAppearanceBodySmall"

@@ -1,12 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CleanGram" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#2E7D6B</item>
+    <style name="Base.Theme.CleanGram" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#1F7A66</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#B2F0DC</item>
-        <item name="colorOnPrimaryContainer">#002019</item>
+        <item name="colorPrimaryContainer">#C6F1E2</item>
+        <item name="colorOnPrimaryContainer">#00201A</item>
         <item name="colorSecondary">#4B635B</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="colorSecondaryContainer">#CDE8DE</item>
+        <item name="colorOnSecondaryContainer">#072019</item>
+        <item name="colorTertiary">#3F6375</item>
+        <item name="colorError">#BA1A1A</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#171D1B</item>
+        <item name="colorOnSurfaceVariant">#3F4945</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#F3F8F5</item>
+        <item name="colorSurfaceContainer">#EDF3F0</item>
+        <item name="colorSurfaceContainerHigh">#E7EEEA</item>
+        <item name="colorSurfaceContainerHighest">#E1E8E4</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.CleanGram.BottomSheet</item>
     </style>
+
+    <style name="ThemeOverlay.CleanGram.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.CleanGram.BottomSheet</item>
+    </style>
+    <style name="Widget.CleanGram.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
+    </style>
+
+    <style name="Theme.CleanGram" parent="Base.Theme.CleanGram" />
 </resources>

@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.ScriptHandler
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -23,6 +24,7 @@ import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
 import io.github.mrbali83.cleangram.core.CosmeticScript
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
+import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
 import io.github.mrbali83.cleangram.web.CleanWebViewClient
 
 class MainActivity : AppCompatActivity() {
@@ -45,11 +47,19 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.applySystemBarPadding()
-        binding.toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
+        binding.menuButton.setOnClickListener { showMenu() }
+        binding.counter.setOnClickListener { startActivity(Intent(this, NetworkLogActivity::class.java)) }
+        updateCounter()
 
-        client = CleanWebViewClient(this, app.networkLog) { loading ->
-            binding.progress.visibility = if (loading) View.VISIBLE else View.GONE
-        }
+        client = CleanWebViewClient(
+            context = this,
+            log = app.networkLog,
+            onLoadingChanged = { loading ->
+                binding.progress.visibility = if (loading) View.VISIBLE else View.GONE
+                if (!loading) updateCounter()
+            },
+            onRequestLogged = { scheduleCounterUpdate() },
+        )
         setUpWebView(binding.webView)
         applySettings(app.settings.load(), reload = false)
 
@@ -117,6 +127,7 @@ class MainActivity : AppCompatActivity() {
             binding.webView.loadUrl(HOME)
         }
         applySettings(app.settings.load(), reload = true)
+        updateCounter()
     }
 
     private fun applySettings(settings: CleanSettings, reload: Boolean) {
@@ -133,15 +144,36 @@ class MainActivity : AppCompatActivity() {
         if (reload && !first) binding.webView.reload()
     }
 
-    private fun onMenu(id: Int): Boolean {
-        when (id) {
-            R.id.action_home -> binding.webView.loadUrl(HOME)
-            R.id.action_refresh -> binding.webView.reload()
-            R.id.action_network -> startActivity(Intent(this, NetworkLogActivity::class.java))
-            R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
-            else -> return false
-        }
-        return true
+    private var counterUpdatePending = false
+
+    /** Called from the WebView's network thread; coalesces UI updates. */
+    private fun scheduleCounterUpdate() {
+        if (counterUpdatePending) return
+        counterUpdatePending = true
+        binding.counter.postDelayed({
+            counterUpdatePending = false
+            updateCounter()
+        }, 500)
+    }
+
+    private fun updateCounter() {
+        val blocked = app.networkLog.blockedCount.toInt()
+        binding.counter.text = resources.getQuantityString(R.plurals.blocked_count, blocked, blocked)
+    }
+
+    private fun showMenu() {
+        val sheet = BottomSheetDialog(this)
+        val view = SheetMenuBinding.inflate(layoutInflater)
+        view.sheetCount.text = app.networkLog.blockedCount.toString()
+        view.sheetDetail.text = getString(R.string.sheet_detail, app.networkLog.allowedCount)
+        view.sheetVersion.text = getString(R.string.version_line, BuildConfig.VERSION_NAME)
+        fun item(v: View, action: () -> Unit) = v.setOnClickListener { sheet.dismiss(); action() }
+        item(view.itemHome) { binding.webView.loadUrl(HOME) }
+        item(view.itemRefresh) { binding.webView.reload() }
+        item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
+        item(view.itemSettings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        sheet.setContentView(view.root)
+        sheet.show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
