@@ -165,7 +165,22 @@ object Library {
         .put("subs", JSONArray(read(ctx, "subs")))
         .put("history", JSONArray(read(ctx, "history")))
         .put("playlists", JSONArray(read(ctx, "playlists")))
+        .put("hidden_ids", JSONArray(prefs(ctx).getStringSet("hidden_ids", emptySet())!!.toList()))
+        .put("hidden_channels", JSONArray(prefs(ctx).getStringSet("hidden_channels", emptySet())!!.toList()))
         .toString(2)
+
+    /** Not interested lists from a backup or sync: [merge] adds to this phone's, otherwise replaces them. */
+    @Synchronized
+    private fun applyHidden(ctx: Context, root: JSONObject, merge: Boolean) {
+        fun set(key: String): Set<String>? = root.optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) }.toSet() }
+        val ids = set("hidden_ids") ?: return
+        val channels = set("hidden_channels") ?: emptySet()
+        val p = prefs(ctx)
+        val newIds = if (merge) p.getStringSet("hidden_ids", emptySet())!! + ids else ids
+        val newCh = if (merge) p.getStringSet("hidden_channels", emptySet())!! + channels else channels
+        p.edit().putStringSet("hidden_ids", newIds).putStringSet("hidden_channels", newCh).apply()
+        hiddenIds = null; hiddenChannels = null // reload on next use
+    }
 
     private val SYNCED = setOf("subs", "history", "playlists")
 
@@ -180,6 +195,7 @@ object Library {
             val arr = root.optJSONArray(key) ?: continue
             write(ctx, key, List(arr.length()) { arr.getJSONObject(it) })
         }
+        applyHidden(ctx, root, merge = false)
         prefs(ctx).edit().putLong("changed_at", before).apply() // not a change made on this phone
     }
 
@@ -209,6 +225,7 @@ object Library {
                 for (j in 0 until vids.length()) addToPlaylist(ctx, pl.getString("name"), videoFrom(vids.getJSONObject(j)))
             }
         }
+        applyHidden(ctx, root, merge = true)
         return subsArr.length() to histArr.length()
     }
 
@@ -229,7 +246,8 @@ object Library {
         YoutubeLink.parse(url)?.id?.let { hiddenIds!!.add(it) }
         if (!uploaderUrl.isNullOrEmpty() && !isSubscribed(ctx, uploaderUrl, uploader)) hiddenChannels!!.add(channelKey(uploaderUrl))
         prefs(ctx).edit().putStringSet("hidden_ids", hiddenIds!!.toSet())
-            .putStringSet("hidden_channels", hiddenChannels!!.toSet()).apply()
+            .putStringSet("hidden_channels", hiddenChannels!!.toSet())
+            .putLong("changed_at", System.currentTimeMillis()).apply()
     }
 
     @Synchronized

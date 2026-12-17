@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.7
+- Google sync and backup files now include your Not interested list.
+
 ## 11.6
 - Google sync (Settings → ☁): subscriptions, history and playlists sync between your devices through a hidden MBplayer folder on your Google Drive. No YouTube account data.
 - Export and Import are now one "Backup file" menu item.
