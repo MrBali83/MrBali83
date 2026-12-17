@@ -504,6 +504,20 @@ class PlayerActivity : AppCompatActivity() {
     /** Closes the floating window but keeps the sound going, controlled from the notification. */
     private var keepPlaying = false
     private var resuming = false
+
+    // A short network hiccup is retried quietly (up to 10 times) while the 5-minute buffer keeps
+    // playing, instead of stopping and reloading the video.
+    private val retryPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(10)
+
+    // In the background only the sound is needed: video is switched off shortly after leaving,
+    // which saves data (and avoids video downloads competing with the music).
+    private val toAudioOnly = Runnable {
+        val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        if (backgrounded && !audioOnly && !pip && owner === this && !isFinishing && ::player.isInitialized) {
+            audioOnly = true
+            applyQuality()
+        }
+    }
     private var wasLive = false
     private fun toNotification() {
         keepPlaying = true
@@ -635,6 +649,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         backgrounded = false
+        handler.removeCallbacks(toAudioOnly)
         keepPlaying = false
         if (audioOnly && ::player.isInitialized && owner === this) {
             audioOnly = false
@@ -663,9 +678,12 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        // Playing on in the background (Home): nothing is switched here, so the sound carries on
-        // without a gap; video turns off once paused.
-        if (::player.isInitialized && owner === this && !isFinishing && (keepPlaying || (!pip && !leftPip))) backgrounded = true
+        // Playing on in the background (Home / ⬆): video is switched off a moment later.
+        if (::player.isInitialized && owner === this && !isFinishing && (keepPlaying || (!pip && !leftPip))) {
+            backgrounded = true
+            handler.removeCallbacks(toAudioOnly)
+            handler.postDelayed(toAudioOnly, 1500)
+        }
         // The floating window was closed with its ✕: stop the player.
         if (leftPip && !isChangingConfigurations && !keepPlaying) {
             leftPip = false
@@ -1093,7 +1111,7 @@ class PlayerActivity : AppCompatActivity() {
         stream.isUrl && stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
 
     private fun progressive(info: StreamInfo, stream: Stream): MediaSource =
-        ProgressiveMediaSource.Factory(plainDataSource).createMediaSource(mediaItem(info, stream.content))
+        ProgressiveMediaSource.Factory(plainDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(mediaItem(info, stream.content))
 
     /**
      * One DASH manifest with every video quality plus the audio track, so streams are
@@ -1118,7 +1136,7 @@ class PlayerActivity : AppCompatActivity() {
         val out = StringWriter()
         TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))
         val parsed = DashManifestParser().parse(Uri.parse(videos.first().content), out.toString().byteInputStream())
-        return DashMediaSource.Factory(dashDataSource).createMediaSource(parsed, mediaItem(info, videos.first().content))
+        return DashMediaSource.Factory(dashDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(parsed, mediaItem(info, videos.first().content))
     }
 
     private fun bestAudio(info: StreamInfo) = info.audioStreams
@@ -1247,10 +1265,10 @@ class PlayerActivity : AppCompatActivity() {
             ?: (info.videoStreams + info.videoOnlyStreams)
                 .firstOrNull { it.isUrl && it.deliveryMethod == DeliveryMethod.HLS }?.content
         if (hls != null && (live || info.videoOnlyStreams.none(::usable))) {
-            return HlsMediaSource.Factory(liveDataSource).createMediaSource(mediaItem(info, hls))
+            return HlsMediaSource.Factory(liveDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(mediaItem(info, hls))
         }
         if (live && !info.dashMpdUrl.isNullOrEmpty()) {
-            return androidx.media3.exoplayer.dash.DashMediaSource.Factory(liveDataSource)
+            return androidx.media3.exoplayer.dash.DashMediaSource.Factory(liveDataSource).setLoadErrorHandlingPolicy(retryPolicy)
                 .createMediaSource(mediaItem(info, info.dashMpdUrl))
         }
 

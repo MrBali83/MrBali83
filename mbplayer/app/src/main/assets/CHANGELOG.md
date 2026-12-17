@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.6
+- Music in the background uses much less data: video is switched off a moment after you leave the app (the floating window still shows video)
+- Short network hiccups are retried quietly while the buffer keeps playing, instead of stopping to reload
+
 ## 10.5
 - Tablets: the app opens full screen (status and navigation bars hidden; swipe from the edge to show them)
 - Home, Reels, Subs and the other tabs above a playing video work reliably: the list opens first, then the video shrinks into the floating window like with the Home button
