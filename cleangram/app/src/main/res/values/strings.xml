@@ -97,4 +97,11 @@
     <string name="section_media_player">Media player</string>
     <string name="media_player_note">Video speed applies to every video. Full screen works when a video asks for it. Picture-in-picture is in the menu. Video quality is chosen by Instagram and can\'t be changed here.</string>
     <string name="choose_photo">Choose photo</string>
+    <string name="chat_bubble">Chat bubble</string>
+    <string name="chat_bubble_on">Chat bubble is on</string>
+    <string name="chat_bubble_hint">Tap the bubble to open your chats. Long-press it to close.</string>
+    <string name="chat_bubble_permission">Allow "Display over other apps" for CleanGram, then tap Chat bubble again.</string>
+    <string name="messages">Messages</string>
+    <string name="open_in_app">Open in app</string>
+    <string name="close">Close</string>
 </resources>

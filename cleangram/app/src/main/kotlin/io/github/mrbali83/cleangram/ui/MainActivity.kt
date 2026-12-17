@@ -131,7 +131,7 @@ class MainActivity : AppCompatActivity() {
         applySettings(app.settings.load(), reload = false)
 
         if (savedInstanceState == null || binding.webView.restoreState(savedInstanceState) == null) {
-            binding.webView.loadUrl(HOME)
+            binding.webView.loadUrl(instagramUrl(intent) ?: HOME)
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -197,6 +197,33 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        instagramUrl(intent)?.let { binding.webView.loadUrl(it) }
+    }
+
+    /** A chat opened from the floating bubble ("Open in app"). */
+    private fun instagramUrl(intent: Intent?): String? =
+        intent?.dataString?.takeIf { it.startsWith("https://www.instagram.com/") }
+
+    private fun openChatBubble() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, R.string.chat_bubble_permission, Toast.LENGTH_LONG).show()
+            runCatching {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // Optional: only lets Android show the "bubble is on" notification with its Close button.
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
+        ChatBubbleService.start(this, binding.webView.url)
+        moveTaskToBack(true)
     }
 
     override fun onResume() {
@@ -397,6 +424,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.playback_speed, formatSpeed(next)), Toast.LENGTH_SHORT).show()
         }
         item(view.itemPip) { enterPip() }
+        item(view.itemBubble) { openChatBubble() }
         view.itemBypass.setText(if (bypass) R.string.filters_back_on else R.string.reload_without_filters)
         item(view.itemBypass) { toggleBypass() }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }

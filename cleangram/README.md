@@ -27,6 +27,11 @@ CleanGram wraps the website in a native shell. Consequences:
 - Push notifications are not available (no Firebase, by design).
 
 
+### 1.2.0
+- Chat bubble (menu → Chat bubble): a floating button over other apps, like chat heads. Tap it to open your Instagram chats in a panel, tap again to fold it, long-press or Close to remove it, "Open in app" to continue in CleanGram.
+- Off until you use it. It needs "Display over other apps" (SYSTEM_ALERT_WINDOW) and runs as a foreground service with a notification (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS on Android 13+). Nothing runs in the background when the bubble is off.
+- Limit: sending photos from inside the bubble isn't possible (Android's file picker needs a full screen); use "Open in app" for that.
+
 ### 1.1.0
 - Send photos in chats: the photo picker now offers the camera and lets you pick several photos.
 - Instagram's "Use the app" prompts are hidden, and the app identifies as Chrome for Android (the WebView "wv" marker is removed) so Instagram doesn't treat it as an embedded browser.

@@ -62,6 +62,7 @@
     <TextView android:id="@+id/itemRefresh" style="@style/SheetItem" android:text="@string/refresh" app:drawableStartCompat="@drawable/ic_refresh" />
     <TextView android:id="@+id/itemSave" style="@style/SheetItem" android:text="@string/save_media" app:drawableStartCompat="@drawable/ic_download" />
     <TextView android:id="@+id/itemSpeed" style="@style/SheetItem" app:drawableStartCompat="@drawable/ic_speed" />
+    <TextView android:id="@+id/itemBubble" style="@style/SheetItem" android:text="@string/chat_bubble" app:drawableStartCompat="@drawable/ic_bubble" />
     <TextView android:id="@+id/itemPip" style="@style/SheetItem" android:text="@string/picture_in_picture" app:drawableStartCompat="@drawable/ic_pip" />
     <TextView android:id="@+id/itemNetwork" style="@style/SheetItem" android:text="@string/network_activity" app:drawableStartCompat="@drawable/ic_list" />
     <TextView android:id="@+id/itemSettings" style="@style/SheetItem" android:text="@string/settings" app:drawableStartCompat="@drawable/ic_tune" />
