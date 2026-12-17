@@ -39,7 +39,9 @@ CleanGram wraps the website in a native shell. Consequences:
   message channel restricted to instagram.com
 - Material 3 design: bottom-sheet menu, card-style settings, true-black dark mode that blends with Instagram's
   dark theme, and a branded splash screen (Android 12+)
-- Light/dark/auto theme, settings stored only on the device
+- Light/AMOLED/auto theme, 5 accent colors, text size (80-140%), compact
+  layout, pinch-to-zoom photos, switches to hide the Reels and Explore tabs
+- Settings stored only on the device
 - **Ghost mode** (off by default): watch stories without this phone sending
   Instagram the "seen" signal. Blocked signals show in Network activity.
   Limitation: DM read receipts and typing indicators use Instagram's live

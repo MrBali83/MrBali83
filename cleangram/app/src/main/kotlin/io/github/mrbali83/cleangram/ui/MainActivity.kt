@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyAccent()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.applySystemBarPadding()
@@ -163,6 +164,16 @@ class MainActivity : AppCompatActivity() {
     private fun applySettings(settings: CleanSettings, reload: Boolean) {
         if (settings == applied) return
         val first = applied == null
+        if (!first && settings.accent != applied?.accent) {
+            recreate()
+            return
+        }
+        with(binding.webView.settings) {
+            textZoom = settings.textZoom
+            setSupportZoom(settings.pinchZoom)
+            builtInZoomControls = settings.pinchZoom
+            displayZoomControls = false
+        }
         applied = settings
         client.update(settings)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

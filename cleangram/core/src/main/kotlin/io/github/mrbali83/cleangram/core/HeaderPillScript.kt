@@ -93,6 +93,7 @@ object PageScripts {
         listOf(
             if (settings.ghostMode) GhostScript.build() else "",
             CosmeticScript.build(settings),
+            InterfaceScript.build(settings),
             HeaderPillScript.build(),
             MediaSave.build(),
         )

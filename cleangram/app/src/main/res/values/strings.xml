@@ -73,4 +73,17 @@
     <string name="diagnostics_copied">Diagnostics copied. Paste them into a message if something goes wrong.</string>
     <string name="section_about">About</string>
     <string name="about_text">CleanGram %1$s. An independent, ad-free way to use instagram.com. Not affiliated with Instagram or Meta. No analytics, no ads. Saved media belongs to its creators.\n\nLimits: DM read receipts, typing indicators, push notifications and video quality can\'t be changed in the web version.\n\nOpen-source libraries: AndroidX and Material Components (Apache 2.0).</string>
+    <string name="hide_reels_tab">Hide the Reels tab</string>
+    <string name="hide_explore_tab">Hide the Explore tab</string>
+    <string name="accent_color">Accent color</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_orange">Orange</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_value">Text size: %1$d%%</string>
+    <string name="compact_layout">Compact layout (fits more on screen)</string>
+    <string name="pinch_zoom">Pinch to zoom photos</string>
+    <string name="theme_amoled">AMOLED</string>
 </resources>

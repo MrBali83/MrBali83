@@ -16,7 +16,9 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.github.mrbali83.cleangram.BuildConfig
 import io.github.mrbali83.cleangram.CleanGramApp
 import io.github.mrbali83.cleangram.R
+import io.github.mrbali83.cleangram.core.Accent
 import io.github.mrbali83.cleangram.core.CleanSettings
+import io.github.mrbali83.cleangram.core.InterfaceScript
 import io.github.mrbali83.cleangram.core.MediaSave
 import io.github.mrbali83.cleangram.data.DownloadHistory
 import io.github.mrbali83.cleangram.data.MediaDownloader
@@ -71,6 +73,30 @@ class SettingsSheet(
         bind(binding.blockTelemetry, s.blockTelemetry) { c, v -> c.copy(blockTelemetry = v) }
         bind(binding.stripParams, s.stripTrackingParams) { c, v -> c.copy(stripTrackingParams = v) }
         bind(binding.ghostMode, s.ghostMode) { c, v -> c.copy(ghostMode = v) }
+        bind(binding.hideReelsTab, s.hideReelsTab) { c, v -> c.copy(hideReelsTab = v) }
+        bind(binding.hideExploreTab, s.hideExploreTab) { c, v -> c.copy(hideExploreTab = v) }
+        bind(binding.compactLayout, s.compactLayout) { c, v -> c.copy(compactLayout = v) }
+        bind(binding.pinchZoom, s.pinchZoom) { c, v -> c.copy(pinchZoom = v) }
+
+        val accentIds = mapOf(
+            Accent.TEAL to R.id.accentTeal,
+            Accent.PINK to R.id.accentPink,
+            Accent.BLUE to R.id.accentBlue,
+            Accent.PURPLE to R.id.accentPurple,
+            Accent.ORANGE to R.id.accentOrange,
+        )
+        binding.accentGroup.check(accentIds.getValue(s.accent))
+        binding.accentGroup.setOnCheckedStateChangeListener { _, ids ->
+            val accent = accentIds.entries.firstOrNull { it.value == ids.firstOrNull() }?.key ?: return@setOnCheckedStateChangeListener
+            if (accent != store.load().accent) store.save(store.load().copy(accent = accent))
+        }
+
+        binding.textZoom.value = s.textZoom.toFloat()
+        binding.textZoomLabel.text = activity.getString(R.string.text_size_value, s.textZoom)
+        binding.textZoom.addOnChangeListener { _, value, fromUser ->
+            binding.textZoomLabel.text = activity.getString(R.string.text_size_value, value.toInt())
+            if (fromUser) store.save(store.load().copy(textZoom = InterfaceScript.clampTextZoom(value.toInt())))
+        }
 
         binding.themeGroup.check(
             when (s.theme) {
