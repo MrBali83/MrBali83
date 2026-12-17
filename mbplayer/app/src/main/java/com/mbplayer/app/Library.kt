@@ -74,6 +74,7 @@ object Library {
         val id = YoutubeLink.parse(url)?.id ?: return
         val done = ms < 10_000 || (duration > 0 && ms > duration - 20_000)
         positions(ctx).edit().apply { if (done) remove(id) else putLong(id, ms) }.apply()
+        prefs(ctx).edit().putLong("changed_at", System.currentTimeMillis()).apply()
     }
 
     fun subscriptions(ctx: Context): List<Channel> =
@@ -167,7 +168,18 @@ object Library {
         .put("playlists", JSONArray(read(ctx, "playlists")))
         .put("hidden_ids", JSONArray(prefs(ctx).getStringSet("hidden_ids", emptySet())!!.toList()))
         .put("hidden_channels", JSONArray(prefs(ctx).getStringSet("hidden_channels", emptySet())!!.toList()))
+        .put("positions", JSONObject(positions(ctx).all.filterValues { it is Long }))
         .toString(2)
+
+    /** Resume points from a backup or sync: [merge] keeps this phone's own, otherwise replaces them. */
+    private fun applyPositions(ctx: Context, root: JSONObject, merge: Boolean) {
+        val obj = root.optJSONObject("positions") ?: return
+        val p = positions(ctx)
+        p.edit().apply {
+            if (!merge) clear()
+            for (id in obj.keys()) if (!merge || !p.contains(id)) putLong(id, obj.optLong(id))
+        }.apply()
+    }
 
     /** Not interested lists from a backup or sync: [merge] adds to this phone's, otherwise replaces them. */
     @Synchronized
@@ -196,6 +208,7 @@ object Library {
             write(ctx, key, List(arr.length()) { arr.getJSONObject(it) })
         }
         applyHidden(ctx, root, merge = false)
+        applyPositions(ctx, root, merge = false)
         prefs(ctx).edit().putLong("changed_at", before).apply() // not a change made on this phone
     }
 
@@ -226,6 +239,7 @@ object Library {
             }
         }
         applyHidden(ctx, root, merge = true)
+        applyPositions(ctx, root, merge = true)
         return subsArr.length() to histArr.length()
     }
 

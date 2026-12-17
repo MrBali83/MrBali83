@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.8
+- Google sync and backup files now include where you stopped in each video, so you can continue on another device.
+
 ## 11.7
 - Google sync and backup files now include your Not interested list.
 
