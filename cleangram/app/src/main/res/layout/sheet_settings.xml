@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="12dp"
+        android:text="@string/settings"
+        android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="24dp">
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_downloads" app:drawableStartCompat="@drawable/ic_download" />
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="?attr/textInputOutlinedStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/download_folder">
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/downloadFolder"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionDone"
+                            android:inputType="text"
+                            android:maxLength="40" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openHistory"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/open_history" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_filtering" app:drawableStartCompat="@drawable/ic_eye_off" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideSponsored" style="@style/SettingSwitch" android:text="@string/hide_sponsored" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideSuggested" style="@style/SettingSwitch" android:text="@string/hide_suggested" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideAppBanners" style="@style/SettingSwitch" android:text="@string/hide_app_banners" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideReelsTab" style="@style/SettingSwitch" android:text="@string/hide_reels_tab" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideExploreTab" style="@style/SettingSwitch" android:text="@string/hide_explore_tab" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_privacy" app:drawableStartCompat="@drawable/ic_shield" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/blockTrackers" style="@style/SettingSwitch" android:text="@string/block_trackers" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/blockTelemetry" style="@style/SettingSwitch" android:text="@string/block_telemetry" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/stripParams" style="@style/SettingSwitch" android:text="@string/strip_params" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/ghostMode" style="@style/SettingSwitch" android:text="@string/ghost_mode" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ghost_mode_note"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_appearance" app:drawableStartCompat="@drawable/ic_palette" />
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/themeGroup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/themeSystem" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/theme_system_short" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/themeLight" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/theme_light" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/themeDark" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/theme_amoled" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/accent_color"
+                        android:textAppearance="?attr/textAppearanceLabelLarge" />
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/accentGroup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+                        <com.google.android.material.chip.Chip android:id="@+id/accentTeal" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/accent_teal" />
+                        <com.google.android.material.chip.Chip android:id="@+id/accentPink" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/accent_pink" />
+                        <com.google.android.material.chip.Chip android:id="@+id/accentBlue" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/accent_blue" />
+                        <com.google.android.material.chip.Chip android:id="@+id/accentPurple" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/accent_purple" />
+                        <com.google.android.material.chip.Chip android:id="@+id/accentOrange" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/accent_orange" />
+                    </com.google.android.material.chip.ChipGroup>
+                    <TextView
+                        android:id="@+id/textZoomLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:textAppearance="?attr/textAppearanceLabelLarge" />
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/textZoom"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/text_size"
+                        android:stepSize="10"
+                        android:valueFrom="80"
+                        android:valueTo="140" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/compactLayout" style="@style/SettingSwitch" android:text="@string/compact_layout" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/pinchZoom" style="@style/SettingSwitch" android:text="@string/pinch_zoom" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_media_player" app:drawableStartCompat="@drawable/ic_speed" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/speedButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/media_player_note"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_data" app:drawableStartCompat="@drawable/ic_list" />
+                    <TextView
+                        android:id="@+id/note"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/settings_note"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/clearData"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/sign_out_clear" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_storage" app:drawableStartCompat="@drawable/ic_storage" />
+                    <TextView
+                        android:id="@+id/storageSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/clearCache"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/clear_cache" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_advanced" app:drawableStartCompat="@drawable/ic_code" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/copyDiagnostics"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/copy_diagnostics" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_about" app:drawableStartCompat="@drawable/ic_info" />
+                    <TextView
+                        android:id="@+id/aboutText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>
