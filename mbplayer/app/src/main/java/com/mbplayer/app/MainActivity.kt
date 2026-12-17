@@ -373,8 +373,22 @@ class MainActivity : AppCompatActivity() {
         findViewById<RecyclerView>(R.id.results).useVideoGrid()
     }
 
+    /** Tablets: the app uses the whole screen (status and navigation bars come back with a swipe). */
+    private fun tabletFullScreen() {
+        if (resources.configuration.smallestScreenWidthDp < 600) return
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) tabletFullScreen()
+    }
+
     override fun onResume() {
         super.onResume()
+        tabletFullScreen()
         resumedAt = android.os.SystemClock.uptimeMillis()
         continueLinkSetup()
         pendingQuery?.let { q ->

@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.5
+- Tablets: the app opens full screen (status and navigation bars hidden; swipe from the edge to show them)
+- Home, Reels, Subs and the other tabs above a playing video work reliably: the list opens first, then the video shrinks into the floating window like with the Home button
+
 ## 10.4
 - Under the video: ⊘ Not interested is now first on the left, then ＋, ↗ and Subscribe
 

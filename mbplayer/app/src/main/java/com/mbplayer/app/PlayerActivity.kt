@@ -546,20 +546,14 @@ class PlayerActivity : AppCompatActivity() {
     private fun goToList(tab: String?, query: String?) {
         MainActivity.pendingTab = tab
         MainActivity.pendingQuery = query
-        val pip = player.isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-            runCatching { enterPictureInPictureMode(pipParams()!!) }.getOrDefault(false)
-        if (!pip) { openList(); return }
-        // Opening the list while the window is still shrinking sometimes got lost:
-        // open it once the floating window is there (or after a short wait at the latest).
-        listPending = true
-        handler.postDelayed(openListLater, 700)
+        // Open the list first; leaving this screen then shrinks the video into the floating
+        // window the same way the Home button does (asking for the window first sometimes made
+        // the phone/tablet drop the list).
+        updatePip()
+        openList()
     }
 
-    private var listPending = false
-    private val openListLater = Runnable { if (listPending) openList() }
     private fun openList(attempt: Int = 0) {
-        listPending = false
         val asked = android.os.SystemClock.uptimeMillis()
         startActivity(Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
@@ -609,7 +603,6 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         inPip = isInPip
-        if (isInPip && listPending) { handler.removeCallbacks(openListLater); openList() }
         if (isInPip) backToList.isEnabled = true
         updatePanel(newConfig)
     }
@@ -841,7 +834,8 @@ class PlayerActivity : AppCompatActivity() {
         playerView.setFullscreenButtonState(full)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (full) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+        // Tablets use the whole screen all the time (bars come back with a swipe).
+        if (full || isTablet) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun toggleFullscreen() {
