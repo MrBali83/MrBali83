@@ -1,0 +1,55 @@
+name: Build MBplayer for Windows
+
+on:
+  push:
+    paths: ["mbplayer-windows/**", ".github/workflows/mbplayer-windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: mbplayer-windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      - name: Download mpv, yt-dlp and deno
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = "resources/windows"
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          # mpv (plain x86_64 build, runs on any 64-bit Windows 10/11 PC)
+          $rel = Invoke-RestMethod -Headers $h "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest"
+          $asset = $rel.assets | Where-Object { $_.name -match '^mpv-x86_64-\d{8}-git-.*\.7z$' } | Select-Object -First 1
+          if (-not $asset) { throw "mpv build not found in $($rel.tag_name)" }
+          Write-Host "mpv: $($asset.name)"
+          Invoke-WebRequest $asset.browser_download_url -OutFile mpv.7z
+          7z x mpv.7z "-o$dir/mpv" -y | Out-Null
+          if (-not (Test-Path "$dir/mpv/mpv.exe")) { throw "mpv.exe missing after extract" }
+          # yt-dlp (finds the streams) and deno (yt-dlp needs it to solve YouTube's player JS)
+          Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$dir/yt-dlp.exe"
+          Invoke-WebRequest "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile deno.zip
+          Expand-Archive deno.zip -DestinationPath $dir -Force
+          Remove-Item "$dir/.gitkeep" -ErrorAction SilentlyContinue
+          Get-ChildItem $dir
+      - name: Build installer and portable app
+        run: ./gradlew packageExe packageMsi createDistributable --stacktrace
+      - name: Zip portable app
+        run: Compress-Archive build/compose/binaries/main/app/MBplayer -DestinationPath build/MBplayer-portable.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MBplayer-windows
+          path: |
+            mbplayer-windows/build/compose/binaries/main/exe/*.exe
+            mbplayer-windows/build/compose/binaries/main/msi/*.msi
+            mbplayer-windows/build/MBplayer-portable.zip
