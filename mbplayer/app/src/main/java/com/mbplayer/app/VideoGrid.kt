@@ -28,8 +28,8 @@ private class GridGap(private val px: Int) : RecyclerView.ItemDecoration() {
 }
 
 /** Lays a video list out as a grid that fits the screen; call again after the screen turns. */
-fun RecyclerView.useVideoGrid(): GridLayoutManager {
-    val spans = videoColumns(context)
+fun RecyclerView.useVideoGrid(columns: Int? = null): GridLayoutManager {
+    val spans = columns ?: videoColumns(context)
     val lm = layoutManager as? GridLayoutManager
     if (lm != null) {
         if (lm.spanCount != spans) { lm.spanCount = spans; invalidateItemDecorations() }

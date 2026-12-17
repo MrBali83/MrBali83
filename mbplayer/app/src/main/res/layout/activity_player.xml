@@ -89,6 +89,21 @@
         </HorizontalScrollView>
     </LinearLayout>
 
+<!-- Video + details, and the list of more videos: stacked, or side by side on turned tablets. -->
+<LinearLayout
+    android:id="@+id/playerBody"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+<LinearLayout
+    android:id="@+id/leftColumn"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
 <FrameLayout
     android:id="@+id/videoFrame"
     android:layout_width="match_parent"
@@ -242,6 +257,8 @@
 
     </LinearLayout>
 
+</LinearLayout>
+
     <!-- Docked mode: more videos to scroll while this one keeps playing at the top. -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/related"
@@ -250,4 +267,5 @@
         android:layout_weight="1"
         android:background="#0F0F0F"
         android:visibility="gone" />
+</LinearLayout>
 </LinearLayout>

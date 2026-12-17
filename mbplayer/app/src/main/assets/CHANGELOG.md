@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.3
+- Turned tablets: the video sits smaller on the left, with more videos to scroll in a column on the right
+
 ## 10.2
 - Most popular on channel pages now goes through the channel's whole upload list (up to 1,000 videos), so old hits show at the top
 

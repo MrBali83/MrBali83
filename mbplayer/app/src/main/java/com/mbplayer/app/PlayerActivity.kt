@@ -69,6 +69,8 @@ import kotlin.concurrent.thread
 class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "url"
+        private const val MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         const val EXTRA_PLAYLIST = "playlist"
         const val KEY_SPONSORBLOCK = "sponsorblock"
         private const val KEY_SUBS = "subs_lang"
@@ -787,7 +789,6 @@ class PlayerActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updatePanel(newConfig)
-        findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).useVideoGrid()
     }
 
     /** Landscape = video only, full screen. */
@@ -806,18 +807,37 @@ class PlayerActivity : AppCompatActivity() {
         panel.visibility = if (full) View.GONE else View.VISIBLE
         findViewById<View>(R.id.playerTopBar).visibility = if (full) View.GONE else View.VISIBLE
         // Docked: video snaps to the top (16:9), the list of more videos scrolls underneath.
+        // Turned tablets: smaller video on the left, the list in a column on the right.
+        val side = !full && isTablet && landscape
+        val metrics = resources.displayMetrics
+        val body = findViewById<android.widget.LinearLayout>(R.id.playerBody)
+        body.orientation = if (side) android.widget.LinearLayout.HORIZONTAL else android.widget.LinearLayout.VERTICAL
+        val left = findViewById<View>(R.id.leftColumn)
+        val leftLp = left.layoutParams as android.widget.LinearLayout.LayoutParams
+        val leftWidth = (metrics.widthPixels * 0.62f).toInt()
+        when {
+            full -> { leftLp.width = MATCH; leftLp.height = 0; leftLp.weight = 1f }
+            side -> { leftLp.width = leftWidth; leftLp.height = MATCH; leftLp.weight = 0f }
+            else -> { leftLp.width = MATCH; leftLp.height = WRAP; leftLp.weight = 0f }
+        }
+        left.layoutParams = leftLp
         val frame = findViewById<View>(R.id.videoFrame)
         val lp = frame.layoutParams as android.widget.LinearLayout.LayoutParams
-        if (full) {
-            lp.height = 0; lp.weight = 1f
-        } else {
-            val metrics = resources.displayMetrics
-            // Turned tablets get a smaller video so more of the list below shows.
-            val maxShare = if (isTablet && landscape) 0.42f else 0.55f
-            lp.height = minOf(metrics.widthPixels * 9 / 16, (metrics.heightPixels * maxShare).toInt()); lp.weight = 0f
+        when {
+            full -> { lp.height = 0; lp.weight = 1f }
+            side -> { lp.height = leftWidth * 9 / 16; lp.weight = 0f }
+            else -> {
+                lp.height = minOf(metrics.widthPixels * 9 / 16, (metrics.heightPixels * 0.55f).toInt()); lp.weight = 0f
+            }
         }
         frame.layoutParams = lp
-        findViewById<View>(R.id.related).visibility = if (full) View.GONE else View.VISIBLE
+        val related = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related)
+        val rLp = related.layoutParams as android.widget.LinearLayout.LayoutParams
+        if (side) { rLp.width = 0; rLp.height = MATCH } else { rLp.width = MATCH; rLp.height = 0 }
+        rLp.weight = 1f
+        related.layoutParams = rLp
+        related.useVideoGrid(if (side) 1 else null)
+        related.visibility = if (full) View.GONE else View.VISIBLE
         playerView.setFullscreenButtonState(full)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
