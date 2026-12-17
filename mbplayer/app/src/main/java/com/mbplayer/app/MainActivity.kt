@@ -195,11 +195,7 @@ class MainActivity : AppCompatActivity() {
                     else -> line
                 }
             }.trim()
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("What's new")
-            .setMessage(text.ifEmpty { "No version notes found." })
-            .setPositiveButton("OK", null)
-            .show()
+        Sheet.message(this, "What's new", text.ifEmpty { "No version notes found." })
     }
 
     /**

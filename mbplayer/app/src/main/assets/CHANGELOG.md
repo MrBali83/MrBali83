@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.2
+- Search bar is now a fully rounded pill.
+- Pull down to close menus, Settings, What's new and the update offer (now rounded sheets).
+
 ## 11.1
 - Cleaner search bar: rounded corners with a thin outline that brightens while you type.
 

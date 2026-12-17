@@ -62,12 +62,9 @@ object Updater {
                 val release = result.getOrNull()
                 when {
                     release != null && isNewer(release.version, current) ->
-                        AlertDialog.Builder(activity)
-                            .setTitle("Update available")
-                            .setMessage("MBplayer ${release.version} is ready (you have $current).")
-                            .setPositiveButton("Update") { _, _ -> download(activity, release) }
-                            .setNegativeButton("Later", null)
-                            .show()
+                        Sheet.message(activity, "Update available",
+                            "MBplayer ${release.version} is ready (you have $current).",
+                            listOf("Update" to { download(activity, release) }, "Later" to {}))
                     silent -> Unit
                     result.isFailure -> toast(activity, "Couldn't check: ${result.exceptionOrNull()?.message}")
                     else -> toast(activity, "You have the latest version ($current)")
