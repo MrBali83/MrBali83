@@ -1,22 +1,28 @@
 package io.github.mrbali83.cleangram.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.webkit.ScriptHandler
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -30,9 +36,12 @@ import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.core.UpdateInfo
 import io.github.mrbali83.cleangram.data.UpdateChecker
+import io.github.mrbali83.cleangram.data.MediaDownloader
+import io.github.mrbali83.cleangram.data.UpdateInstaller
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
 import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
 import io.github.mrbali83.cleangram.web.CleanWebViewClient
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
 
@@ -66,6 +75,7 @@ class MainActivity : AppCompatActivity() {
                 if (!loading) updateCounter()
             },
             onRequestLogged = { scheduleCounterUpdate() },
+            onRendererGone = { runOnUiThread { recreate() } },
         )
         setUpWebView(binding.webView)
         applySettings(app.settings.load(), reload = false)
@@ -129,7 +139,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        binding.webView.onResume()
         refreshFromSettings()
+    }
+
+    override fun onPause() {
+        // Pauses video and page timers while CleanGram is in the background.
+        binding.webView.onPause()
+        super.onPause()
     }
 
     private fun refreshFromSettings() {
@@ -168,10 +185,17 @@ class MainActivity : AppCompatActivity() {
         binding.bar.visibility = View.GONE
         WebViewCompat.addWebMessageListener(web, HeaderPillScript.CHANNEL, ORIGINS) { _, message, _, isMainFrame, _ ->
             if (!isMainFrame) return@addWebMessageListener
-            when (message.data) {
+            val data = message.data.orEmpty()
+            if (data.startsWith("download:")) {
+                saveMedia(data.removePrefix("download:"))
+                return@addWebMessageListener
+            }
+            when (data) {
                 "menu" -> showMenu()
                 "anchor:1" -> setBarVisible(false)
                 "anchor:0" -> setBarVisible(true)
+                "download-stream" -> toast(R.string.save_stream)
+                "download-none" -> toast(R.string.save_none)
                 "ghost" -> {
                     app.networkLog.record(NetworkEntry(System.currentTimeMillis(), "instagram.com", "/story-seen", true, "ghost mode"))
                     scheduleCounterUpdate()
@@ -197,14 +221,13 @@ class MainActivity : AppCompatActivity() {
         binding.webView.evaluateJavascript("window.__cgCount && window.__cgCount(${app.networkLog.blockedCount})", null)
     }
 
-    private var counterUpdatePending = false
+    private val counterUpdatePending = AtomicBoolean(false)
 
-    /** Called from the WebView's network thread; coalesces UI updates. */
+    /** Called from WebView network threads; coalesces UI updates. */
     private fun scheduleCounterUpdate() {
-        if (counterUpdatePending) return
-        counterUpdatePending = true
+        if (!counterUpdatePending.compareAndSet(false, true)) return
         binding.counter.postDelayed({
-            counterUpdatePending = false
+            counterUpdatePending.set(false)
             updateCounter()
         }, 500)
     }
@@ -224,6 +247,7 @@ class MainActivity : AppCompatActivity() {
         fun item(v: View, action: () -> Unit) = v.setOnClickListener { sheet.dismiss(); action() }
         item(view.itemHome) { binding.webView.loadUrl(HOME) }
         item(view.itemRefresh) { binding.webView.reload() }
+        item(view.itemSave) { binding.webView.evaluateJavascript("window.__cgDownload && window.__cgDownload()", null) }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
         item(view.itemSettings) { SettingsSheet(this) { refreshFromSettings() }.show() }
         item(view.itemUpdate) { checkForUpdates() }
@@ -255,13 +279,64 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    /** Hands the APK link to the browser, which downloads it; Android then offers to install. */
-    private fun openDownload(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show()
+    private var pendingSaveUrl: String? = null
+
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val url = pendingSaveUrl
+        pendingSaveUrl = null
+        if (granted && url != null) saveMedia(url)
+    }
+
+    private fun saveMedia(url: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingSaveUrl = url
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
         }
+        val ok = runCatching { MediaDownloader.save(this, url) }.getOrDefault(false)
+        toast(if (ok) R.string.saving_media else R.string.save_failed)
+    }
+
+    private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_LONG).show()
+
+    /** Downloads the update and installs it in place with Android's installer. */
+    private fun openDownload(url: String) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, R.string.allow_installs, Toast.LENGTH_LONG).show()
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+            )
+            return
+        }
+        val bar = LinearProgressIndicator(this).apply { isIndeterminate = false; max = 100 }
+        val box = FrameLayout(this).apply {
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(bar)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.downloading_update)
+            .setView(box)
+            .setCancelable(false)
+            .show()
+        Thread {
+            val apk = runCatching {
+                UpdateInstaller.download(this, url) { pct -> runOnUiThread { bar.setProgressCompat(pct, true) } }
+            }.getOrNull()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                dialog.dismiss()
+                if (apk == null || !UpdateInstaller.isOurApk(this, apk)) {
+                    Toast.makeText(this, R.string.update_download_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    runCatching { UpdateInstaller.install(this, apk) }.onFailure {
+                        Toast.makeText(this, getString(R.string.update_install_failed, it.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

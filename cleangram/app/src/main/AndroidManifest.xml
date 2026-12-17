@@ -3,6 +3,12 @@
 
     <!-- The only permission CleanGram needs. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only used when you tap "Update now" to install a CleanGram update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 8-9 only: needed to save photos/videos to Downloads. Not requested on Android 10+. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:name=".CleanGramApp"
@@ -33,5 +39,8 @@
             android:name=".ui.NetworkLogActivity"
             android:exported="false"
             android:label="@string/network_activity" />
+        <receiver
+            android:name=".data.InstallResultReceiver"
+            android:exported="false" />
     </application>
 </manifest>

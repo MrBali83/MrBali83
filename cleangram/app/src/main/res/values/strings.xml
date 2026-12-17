@@ -39,11 +39,20 @@
     <string name="check_updates">Check for updates</string>
     <string name="checking_updates">Checking for updates…</string>
     <string name="update_available_title">Update available</string>
-    <string name="update_available_msg">Version %1$s is ready (you have %2$s). Download it, then open the file to install.</string>
-    <string name="download">Download</string>
+    <string name="update_available_msg">Version %1$s is ready (you have %2$s). CleanGram will download and install it, then restart.</string>
+    <string name="download">Update now</string>
     <string name="later">Later</string>
     <string name="up_to_date">You have the latest version (%1$s)</string>
     <string name="update_failed">Couldn\'t check for updates. Try again later.</string>
     <string name="ghost_mode">Ghost mode: view stories unseen</string>
     <string name="ghost_mode_note">Stops this phone from telling Instagram you watched a story. DM read receipts and typing can\'t be hidden here; turn those off in Instagram\'s own settings (Messages and Activity status).</string>
+    <string name="downloading_update">Downloading update…</string>
+    <string name="allow_installs">Allow CleanGram to install updates, then tap Update now again.</string>
+    <string name="update_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="update_install_failed">Update not installed: %1$s</string>
+    <string name="save_media">Save photo or video</string>
+    <string name="saving_media">Saving to Downloads/CleanGram. Content belongs to its creator; keep it for personal use.</string>
+    <string name="save_stream">This video streams in pieces and can\'t be saved as one file.</string>
+    <string name="save_none">Open a photo, video or story first.</string>
+    <string name="save_failed">Couldn\'t save this item.</string>
 </resources>

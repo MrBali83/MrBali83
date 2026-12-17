@@ -48,9 +48,13 @@ CleanGram wraps the website in a native shell. Consequences:
 - Settings open as a sheet you can swipe down to close
 - "Sign out and clear site data" button
 - **Check for updates** in the menu: reads CleanGram's public listing on
-  mrbali83.eu/store and, if newer, opens the APK download in your browser.
-  It runs only when you tap it and installs nothing by itself (no extra
-  install permission needed)
+  mrbali83.eu/store and, if newer, downloads and installs it in the app.
+  Android asks once to allow CleanGram to install apps; on Android 12+
+  later updates usually install without another prompt
+- **Save photo/video**: a save button appears on stories, reels and posts
+  (also in the menu). Saves to Downloads/CleanGram. Only media you can
+  already see is saved; videos that Instagram streams in pieces can't be
+  saved. Content belongs to its creators, so keep it for personal use
 
 ## Install the test APK (Android 8.0+)
 
@@ -116,7 +120,7 @@ networking libraries. The Google Play dependency-metadata block is disabled
 
 | Item | Setting |
 |---|---|
-| Permissions | `android.permission.INTERNET` only (checked on every CI build with `aapt dump permissions`). The APK also lists `<app id>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, an internal signature-level permission AndroidX adds so only CleanGram itself can send broadcasts to its own receivers. It grants nothing and is never shown to you |
+| Permissions | `INTERNET`; `REQUEST_INSTALL_PACKAGES` (used only when you tap Update now; Android asks you to allow it); `WRITE_EXTERNAL_STORAGE` on Android 8-9 only, for saving media. Checked on every CI build with `aapt dump permissions`. The APK also lists `<app id>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, an internal signature-level permission AndroidX adds so only CleanGram itself can send broadcasts to its own receivers. It grants nothing and is never shown to you |
 | Cleartext HTTP | Disabled (`network_security_config.xml`) |
 | Backups | Disabled; settings and cookies are excluded from cloud backup and device transfer |
 | WebView usage metrics | Opted out (`MetricsOptOut`) |
@@ -141,5 +145,12 @@ redirect unwrapping, `javascript:` refusal, tracking-parameter stripping),
 element-hiding script (labels, escaping, balance) and the network log.
 Results are attached to each CI run and summarised on the run page.
 
-Latest result: **20 run, 0 failed** (local and CI), `lintDebug` passed,
+Performance: the ad-hiding script now scans only newly added posts. In a
+synthetic feed benchmark (500 posts, 200 added while scrolling) script time
+dropped from 174 ms to 53 ms. Stability: WebView renderer crashes are
+recovered instead of crashing the app, video/timers pause in the
+background, and the test build enables StrictMode logging. CI also builds
+the minified release variant.
+
+Previous result: **20 run, 0 failed** (local and CI), `lintDebug` passed,
 debug APK 6.5 MB.

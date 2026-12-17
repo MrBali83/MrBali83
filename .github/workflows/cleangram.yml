@@ -29,7 +29,7 @@ jobs:
       - name: Unit tests and debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon test assembleDebug lintDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon test assembleDebug lintDebug assembleRelease 2>&1 | tee build.log
 
       - name: Report build errors
         if: failure()

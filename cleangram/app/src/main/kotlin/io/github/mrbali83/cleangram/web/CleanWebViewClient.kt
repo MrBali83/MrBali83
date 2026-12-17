@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -33,6 +34,7 @@ class CleanWebViewClient(
     private val log: NetworkLog,
     private val onLoadingChanged: (Boolean) -> Unit,
     private val onRequestLogged: () -> Unit = {},
+    private val onRendererGone: () -> Unit = {},
 ) : WebViewClient() {
 
     @Volatile private var filter = RequestFilter(CleanSettings())
@@ -92,6 +94,13 @@ class CleanWebViewClient(
             DebugLog.d("Web", "load error ${error.errorCode} ${error.description}")
             Toast.makeText(context, R.string.load_error, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** WebView's renderer crashed or was killed for memory: recover instead of crashing the app. */
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        DebugLog.d("Web", "renderer gone, crashed=${detail.didCrash()}")
+        onRendererGone()
+        return true
     }
 
     private fun openExternally(url: String) {

@@ -1,0 +1,28 @@
+package io.github.mrbali83.cleangram.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MediaSaveTest {
+    @Test fun acceptsOnlyInstagramMediaCdn() {
+        assertTrue(MediaSave.isAllowedUrl("https://scontent-vie1-1.cdninstagram.com/v/t51/abc.jpg?stp=x"))
+        assertTrue(MediaSave.isAllowedUrl("https://instagram.fvie1-1.fna.fbcdn.net/o1/v/t16/f2/m86/clip.mp4?efg=1"))
+        assertFalse(MediaSave.isAllowedUrl("http://scontent.cdninstagram.com/a.jpg"))
+        assertFalse(MediaSave.isAllowedUrl("https://evil-cdninstagram.com/a.jpg"))
+        assertFalse(MediaSave.isAllowedUrl("blob:https://www.instagram.com/123"))
+        assertFalse(MediaSave.isAllowedUrl("https://example.com/a.mp4"))
+    }
+
+    @Test fun namesFilesByType() {
+        assertEquals("CleanGram_1.mp4", MediaSave.fileName("https://x.fbcdn.net/v/clip.mp4?a=1", "1"))
+        assertEquals("CleanGram_1.webp", MediaSave.fileName("https://x.cdninstagram.com/p.webp", "1"))
+        assertEquals("CleanGram_1.jpg", MediaSave.fileName("https://x.cdninstagram.com/p.jpg?x", "1"))
+        assertEquals("CleanGram_1.jpg", MediaSave.fileName("https://x.cdninstagram.com/noext", "1"))
+    }
+
+    @Test fun includedInPageScripts() {
+        assertTrue(PageScripts.build(CleanSettings()).contains("__cgDownload"))
+    }
+}

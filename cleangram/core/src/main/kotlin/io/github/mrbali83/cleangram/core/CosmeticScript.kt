@@ -21,34 +21,47 @@ object CosmeticScript {
               var labels = $labelArray;
               var hideBanners = ${settings.hideAppBanners};
               function hide(el) { if (el && el.style.display !== 'none') { el.style.setProperty('display', 'none', 'important'); window.__cleangramHidden = (window.__cleangramHidden || 0) + 1; } }
+              function check(n) {
+                if (n.childElementCount > 1) return;
+                var t = (n.textContent || '').trim();
+                if (t.length > 40 || labels.indexOf(t) < 0) return;
+                hide(n.closest('article') || n.closest('[role="presentation"]'));
+              }
+              function checkLink(a) { hide(a.closest('[role="dialog"], section, div') || a); }
+              var BANNER = 'a[href*="play.google.com"], a[href*="apps.apple.com"], a[href*="/download/"]';
+              // Scans only the given subtree, so new posts cost little while scrolling.
               function scan(root) {
                 if (labels.length) {
+                  if (root.matches && root.matches('span, a')) check(root);
                   var nodes = root.querySelectorAll('span, a');
-                  for (var i = 0; i < nodes.length; i++) {
-                    var n = nodes[i];
-                    if (n.childElementCount > 1) continue;
-                    var t = (n.textContent || '').trim();
-                    if (t.length > 40 || labels.indexOf(t) < 0) continue;
-                    hide(n.closest('article') || n.closest('[role="presentation"]'));
-                  }
+                  for (var i = 0; i < nodes.length; i++) check(nodes[i]);
                 }
                 if (hideBanners) {
-                  var links = root.querySelectorAll('a[href*="play.google.com"], a[href*="apps.apple.com"], a[href*="/download/"]');
-                  for (var j = 0; j < links.length; j++) {
-                    var box = links[j].closest('[role="dialog"], section, div');
-                    hide(box || links[j]);
-                  }
+                  if (root.matches && root.matches(BANNER)) checkLink(root);
+                  var links = root.querySelectorAll(BANNER);
+                  for (var j = 0; j < links.length; j++) checkLink(links[j]);
                 }
               }
               function start() {
                 scan(document);
-                var pending = false;
-                new MutationObserver(function () {
-                  if (pending) return;
-                  pending = true;
-                  setTimeout(function () { pending = false; scan(document); }, 250);
-                })
-                  .observe(document.documentElement, { childList: true, subtree: true });
+                var queue = [], pending = false;
+                function flush() {
+                  pending = false;
+                  var batch = queue; queue = [];
+                  for (var i = 0; i < batch.length; i++) if (batch[i].isConnected) scan(batch[i]);
+                }
+                new MutationObserver(function (records) {
+                  for (var r = 0; r < records.length; r++) {
+                    var added = records[r].addedNodes;
+                    for (var k = 0; k < added.length; k++) {
+                      var n = added[k];
+                      if (n.nodeType === 1) queue.push(n);
+                      else if (n.nodeType === 3 && n.parentElement) queue.push(n.parentElement);
+                    }
+                  }
+                  if (queue.length > 2000) { queue = [document]; }
+                  if (!pending && queue.length) { pending = true; setTimeout(flush, 150); }
+                }).observe(document.documentElement, { childList: true, subtree: true, characterData: false });
               }
               if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
             })();

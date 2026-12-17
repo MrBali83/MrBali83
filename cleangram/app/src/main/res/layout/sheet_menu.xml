@@ -60,6 +60,7 @@
 
     <TextView android:id="@+id/itemHome" style="@style/SheetItem" android:text="@string/home" app:drawableStartCompat="@drawable/ic_home" />
     <TextView android:id="@+id/itemRefresh" style="@style/SheetItem" android:text="@string/refresh" app:drawableStartCompat="@drawable/ic_refresh" />
+    <TextView android:id="@+id/itemSave" style="@style/SheetItem" android:text="@string/save_media" app:drawableStartCompat="@drawable/ic_download" />
     <TextView android:id="@+id/itemNetwork" style="@style/SheetItem" android:text="@string/network_activity" app:drawableStartCompat="@drawable/ic_list" />
     <TextView android:id="@+id/itemSettings" style="@style/SheetItem" android:text="@string/settings" app:drawableStartCompat="@drawable/ic_tune" />
     <TextView android:id="@+id/itemUpdate" style="@style/SheetItem" android:text="@string/check_updates" app:drawableStartCompat="@drawable/ic_update" />

@@ -94,6 +94,7 @@ object PageScripts {
             if (settings.ghostMode) GhostScript.build() else "",
             CosmeticScript.build(settings),
             HeaderPillScript.build(),
+            MediaSave.build(),
         )
             .filter { it.isNotEmpty() }
             .joinToString("\n")
