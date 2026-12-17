@@ -28,7 +28,15 @@ object CosmeticScript {
                 hide(n.closest('article') || n.closest('[role="presentation"]'));
               }
               function checkLink(a) { hide(a.closest('[role="dialog"], section, div') || a); }
-              var BANNER = 'a[href*="play.google.com"], a[href*="apps.apple.com"], a[href*="/download/"]';
+              var BANNER = 'a[href*="play.google.com"], a[href*="apps.apple.com"], a[href*="/download/"], a[href^="intent:"], a[href^="instagram:"]';
+              var PROMPTS = ['use the app', 'open app', 'open the app', 'get the app', 'open instagram', 'use app', 'switch to the app'];
+              // "Use the app" buttons and sheets: hides the prompt only, never the feed.
+              function checkPrompt(el) {
+                var t = (el.textContent || '').trim().toLowerCase();
+                if (t.length > 24 || PROMPTS.indexOf(t) < 0) return;
+                var dlg = el.closest('[role="dialog"]');
+                if (dlg && (dlg.textContent || '').length < 300) hide(dlg); else hide(el);
+              }
               // Scans only the given subtree, so new posts cost little while scrolling.
               function scan(root) {
                 if (labels.length) {
@@ -40,6 +48,9 @@ object CosmeticScript {
                   if (root.matches && root.matches(BANNER)) checkLink(root);
                   var links = root.querySelectorAll(BANNER);
                   for (var j = 0; j < links.length; j++) checkLink(links[j]);
+                  if (root.matches && root.matches('a, button, [role="button"]')) checkPrompt(root);
+                  var btns = root.querySelectorAll('a, button, [role="button"]');
+                  for (var m = 0; m < btns.length; m++) checkPrompt(btns[m]);
                 }
               }
               function start() {

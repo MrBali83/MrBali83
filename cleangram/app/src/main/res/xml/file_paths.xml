@@ -2,4 +2,6 @@
 <paths>
     <!-- Android 8-9 only: saved reels in Downloads, shared from download history. -->
     <external-path name="downloads" path="Download/" />
+    <!-- Photos taken with the camera to send in chats; cleared on the next photo. -->
+    <cache-path name="camera" path="camera/" />
 </paths>

@@ -26,6 +26,12 @@ CleanGram wraps the website in a native shell. Consequences:
   until the rules are updated in `core/.../FilterLists.kt`.
 - Push notifications are not available (no Firebase, by design).
 
+
+### 1.1.0
+- Send photos in chats: the photo picker now offers the camera and lets you pick several photos.
+- Instagram's "Use the app" prompts are hidden, and the app identifies as Chrome for Android (the WebView "wv" marker is removed) so Instagram doesn't treat it as an embedded browser.
+- Smoother scrolling (off-screen pre-raster, high renderer priority).
+
 ## Features
 
 - Hides sponsored posts, optional "Suggested for you" and "get the app" banners

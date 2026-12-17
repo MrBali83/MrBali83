@@ -96,4 +96,5 @@
     <string name="pip_unsupported">Picture-in-picture isn\'t available on this phone</string>
     <string name="section_media_player">Media player</string>
     <string name="media_player_note">Video speed applies to every video. Full screen works when a video asks for it. Picture-in-picture is in the menu. Video quality is chosen by Instagram and can\'t be changed here.</string>
+    <string name="choose_photo">Choose photo</string>
 </resources>

@@ -10,6 +10,7 @@ import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
@@ -22,6 +23,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.ScriptHandler
@@ -42,6 +44,7 @@ import io.github.mrbali83.cleangram.core.MediaSave
 import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.core.UpdateInfo
+import io.github.mrbali83.cleangram.core.UserAgent
 import io.github.mrbali83.cleangram.data.UpdateChecker
 import io.github.mrbali83.cleangram.data.MediaDownloader
 import io.github.mrbali83.cleangram.data.ReelSaver
@@ -62,10 +65,47 @@ class MainActivity : AppCompatActivity() {
 
     private val app get() = application as CleanGramApp
 
+    private var cameraFile: File? = null
+
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        fileCallback?.onReceiveValue(pickedUris(result.resultCode, result.data))
         fileCallback = null
+        cameraFile = null
     }
+
+    /** Photos picked from the gallery (one or several), or the photo just taken with the camera. */
+    private fun pickedUris(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != RESULT_OK) return null
+        val clip = data?.clipData
+        if (clip != null && clip.itemCount > 0) return Array(clip.itemCount) { clip.getItemAt(it).uri }
+        data?.data?.let { return arrayOf(it) }
+        val shot = cameraFile?.takeIf { it.length() > 0 } ?: return null
+        return arrayOf(FileProvider.getUriForFile(this, "$packageName.files", shot))
+    }
+
+    private fun fileChooserIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val pick = params.createIntent().apply {
+            if (params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        val types = params.acceptTypes.joinToString(",").lowercase()
+        val wantsImages = types.isBlank() || "image" in types || "*/*" in types
+        val camera = if (wantsImages) cameraIntent() else null
+        return Intent.createChooser(pick, getString(R.string.choose_photo)).apply {
+            if (camera != null) putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+        }
+    }
+
+    private fun cameraIntent(): Intent? = runCatching {
+        val dir = File(cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+        cameraFile = file
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }.getOrNull()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,7 +158,13 @@ class MainActivity : AppCompatActivity() {
             allowContentAccess = false
             setSupportMultipleWindows(false)
             mediaPlaybackRequiresUserGesture = true
+            // Looks like Chrome to Instagram: no "Use the app" prompts, full chat features.
+            userAgentString = UserAgent.clean(userAgentString)
         }
+        // Smoother scrolling: draws a bit beyond the screen and keeps the page's renderer high priority.
+        web.settings.offscreenPreRaster = true
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+        web.isVerticalScrollBarEnabled = false
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             // Lets the site follow the app's light/dark theme.
@@ -143,7 +189,7 @@ class MainActivity : AppCompatActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    pickFiles.launch(params.createIntent())
+                    pickFiles.launch(fileChooserIntent(params))
                     true
                 } catch (_: Exception) {
                     fileCallback = null
