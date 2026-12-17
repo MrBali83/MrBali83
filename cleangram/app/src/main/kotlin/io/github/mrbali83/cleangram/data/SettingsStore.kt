@@ -20,6 +20,7 @@ class SettingsStore(context: Context) {
             blockTelemetry = prefs.getBoolean(K_TELEMETRY, d.blockTelemetry),
             stripTrackingParams = prefs.getBoolean(K_PARAMS, d.stripTrackingParams),
             ghostMode = prefs.getBoolean(K_GHOST, d.ghostMode),
+            downloadFolder = prefs.getString(K_FOLDER, null) ?: d.downloadFolder,
             theme = runCatching { ThemeMode.valueOf(prefs.getString(K_THEME, null) ?: "") }
                 .getOrDefault(d.theme),
         )
@@ -33,6 +34,7 @@ class SettingsStore(context: Context) {
         putBoolean(K_TELEMETRY, s.blockTelemetry)
         putBoolean(K_PARAMS, s.stripTrackingParams)
         putBoolean(K_GHOST, s.ghostMode)
+        putString(K_FOLDER, s.downloadFolder)
         putString(K_THEME, s.theme.name)
     }
 
@@ -54,6 +56,7 @@ class SettingsStore(context: Context) {
         const val K_TELEMETRY = "block_telemetry"
         const val K_PARAMS = "strip_params"
         const val K_GHOST = "ghost_mode"
+        const val K_FOLDER = "download_folder"
         const val K_THEME = "theme"
     }
 }

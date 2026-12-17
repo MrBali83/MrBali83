@@ -41,6 +41,7 @@ import io.github.mrbali83.cleangram.data.UpdateInstaller
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
 import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
 import io.github.mrbali83.cleangram.web.CleanWebViewClient
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
@@ -249,7 +250,16 @@ class MainActivity : AppCompatActivity() {
         item(view.itemRefresh) { binding.webView.reload() }
         item(view.itemSave) { binding.webView.evaluateJavascript("window.__cgDownload && window.__cgDownload()", null) }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
-        item(view.itemSettings) { SettingsSheet(this) { refreshFromSettings() }.show() }
+        item(view.itemSettings) {
+            SettingsSheet(
+                activity = this,
+                onClearCache = {
+                    binding.webView.clearCache(true)
+                    File(cacheDir, "updates").deleteRecursively()
+                },
+                onClosed = { refreshFromSettings() },
+            ).show()
+        }
         item(view.itemUpdate) { checkForUpdates() }
         sheet.setContentView(view.root)
         sheet.show()
@@ -295,7 +305,9 @@ class MainActivity : AppCompatActivity() {
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
-        val ok = runCatching { MediaDownloader.save(this, url) }.getOrDefault(false)
+        val ok = runCatching {
+            MediaDownloader.save(this, url, app.settings.load().downloadFolder, app.downloads)
+        }.getOrDefault(false)
         toast(if (ok) R.string.saving_media else R.string.save_failed)
     }
 

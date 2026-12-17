@@ -14,6 +14,14 @@ object MediaSave {
 
     private val mediaHosts = listOf("cdninstagram.com", "fbcdn.net")
 
+    const val DEFAULT_FOLDER = "CleanGram"
+
+    /** Folder name inside Downloads: letters, digits, space, dot, dash, underscore; max 40. */
+    fun sanitizeFolder(name: String): String {
+        val clean = name.trim().replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim('.', ' ').take(40)
+        return clean.ifEmpty { DEFAULT_FOLDER }
+    }
+
     /** Only Instagram's own media CDN over HTTPS is accepted. */
     fun isAllowedUrl(url: String): Boolean {
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
@@ -53,7 +61,23 @@ object MediaSave {
             }
             return el.currentSrc || el.src || '';
           }
+          var reserved = /^\/(explore|direct|accounts|reels?|stories|p|tv|about|legal|developer|web)\b/;
+          function isProfile() { return /^\/[A-Za-z0-9._]{1,30}\/?$/.test(location.pathname) && !reserved.test(location.pathname); }
+          function profilePic() {
+            var imgs = document.querySelectorAll('header img');
+            var best = null, size = 0;
+            for (var i = 0; i < imgs.length; i++) {
+              var r = imgs[i].getBoundingClientRect();
+              if (r.width * r.height > size) { best = imgs[i]; size = r.width * r.height; }
+            }
+            return best;
+          }
           window.__cgDownload = function () {
+            if (isProfile()) {
+              var pic = profilePic();
+              var ps = pic && srcOf(pic);
+              if (ps) { post('download:' + ps); return; }
+            }
             var best = null, bestArea = 0;
             var els = document.querySelectorAll('video, img');
             for (var i = 0; i < els.length; i++) {
@@ -67,7 +91,7 @@ object MediaSave {
             post('download:' + src);
           };
           var btn = null;
-          function wanted() { return /^\/(stories|reels?|p|tv)\//.test(location.pathname); }
+          function wanted() { return /^\/(stories|reels?|p|tv)\//.test(location.pathname) || isProfile(); }
           function ensure() {
             if (!document.body) return;
             if (!wanted()) { if (btn) btn.style.display = 'none'; return; }

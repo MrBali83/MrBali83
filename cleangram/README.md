@@ -45,7 +45,11 @@ CleanGram wraps the website in a native shell. Consequences:
   Limitation: DM read receipts and typing indicators use Instagram's live
   connection and can't be filtered safely, so use Instagram's own settings
   for those
-- Settings open as a sheet you can swipe down to close
+- **Enhanced Settings** (swipe down to close): Downloads (folder name,
+  download history with open/share/delete), Filtering, Privacy, Appearance,
+  Your data, Storage (cache and saved-media size, clear cache), Advanced
+  (copy diagnostics), About. Profile pictures can be saved from profile pages
+  at the size the website provides; carousel posts save the slide on screen
 - "Sign out and clear site data" button
 - **Check for updates** in the menu: reads CleanGram's public listing on
   mrbali83.eu/store and, if newer, downloads and installs it in the app.

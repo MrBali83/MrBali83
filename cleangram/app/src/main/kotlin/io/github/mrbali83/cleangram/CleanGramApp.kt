@@ -3,11 +3,14 @@ package io.github.mrbali83.cleangram
 import android.app.Application
 import android.os.StrictMode
 import io.github.mrbali83.cleangram.core.NetworkLog
+import io.github.mrbali83.cleangram.data.DownloadHistory
 import io.github.mrbali83.cleangram.data.SettingsStore
 
 class CleanGramApp : Application() {
     lateinit var settings: SettingsStore
         private set
+
+    val downloads by lazy { DownloadHistory(this) }
 
     /** Shared, in-memory only. */
     val networkLog = NetworkLog()

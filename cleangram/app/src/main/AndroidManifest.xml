@@ -39,6 +39,10 @@
             android:name=".ui.NetworkLogActivity"
             android:exported="false"
             android:label="@string/network_activity" />
+        <activity
+            android:name=".ui.DownloadsActivity"
+            android:exported="false"
+            android:label="@string/download_history" />
         <receiver
             android:name=".data.InstallResultReceiver"
             android:exported="false" />

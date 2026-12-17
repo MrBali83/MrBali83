@@ -26,3 +26,14 @@ class MediaSaveTest {
         assertTrue(PageScripts.build(CleanSettings()).contains("__cgDownload"))
     }
 }
+
+class MediaSaveFolderTest {
+    @Test fun sanitizesFolderNames() {
+        assertEquals("CleanGram", MediaSave.sanitizeFolder(""))
+        assertEquals("CleanGram", MediaSave.sanitizeFolder("../.."))
+        assertEquals("MySaves", MediaSave.sanitizeFolder(" My/Saves "))
+        assertEquals("My Saves", MediaSave.sanitizeFolder("My Saves"))
+        assertEquals("Mentések_2026", MediaSave.sanitizeFolder("Mentések_2026"))
+        assertEquals(40, MediaSave.sanitizeFolder("a".repeat(80)).length)
+    }
+}

@@ -55,4 +55,22 @@
     <string name="save_stream">This video streams in pieces and can\'t be saved as one file.</string>
     <string name="save_none">Open a photo, video or story first.</string>
     <string name="save_failed">Couldn\'t save this item.</string>
+    <string name="download_history">Download history</string>
+    <string name="history_empty">Nothing saved yet. Open a story, reel or post and tap the save button.</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="no_app_to_open">No app found to open this file</string>
+    <string name="download_not_ready">Still downloading, or the file was removed.</string>
+    <string name="section_downloads">Downloads</string>
+    <string name="download_folder">Folder in Downloads</string>
+    <string name="open_history">Open download history</string>
+    <string name="section_storage">Storage</string>
+    <string name="storage_summary">Page cache: %1$s · Saved media: %2$s</string>
+    <string name="clear_cache">Clear page cache</string>
+    <string name="cache_cleared">Page cache cleared</string>
+    <string name="section_advanced">Advanced</string>
+    <string name="copy_diagnostics">Copy diagnostics</string>
+    <string name="diagnostics_copied">Diagnostics copied. Paste them into a message if something goes wrong.</string>
+    <string name="section_about">About</string>
+    <string name="about_text">CleanGram %1$s. An independent, ad-free way to use instagram.com. Not affiliated with Instagram or Meta. No analytics, no ads. Saved media belongs to its creators.\n\nLimits: DM read receipts, typing indicators, push notifications and video quality can\'t be changed in the web version.\n\nOpen-source libraries: AndroidX and Material Components (Apache 2.0).</string>
 </resources>

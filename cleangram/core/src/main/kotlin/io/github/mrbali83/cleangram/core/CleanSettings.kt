@@ -9,6 +9,7 @@ data class CleanSettings(
     val blockTelemetry: Boolean = true,
     val stripTrackingParams: Boolean = true,
     val ghostMode: Boolean = false,
+    val downloadFolder: String = MediaSave.DEFAULT_FOLDER,
     val theme: ThemeMode = ThemeMode.SYSTEM,
 )
 
