@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">Settings</string>
+    <string name="network_activity">Network activity</string>
+    <string name="refresh">Refresh</string>
+    <string name="home">Home</string>
+    <string name="clear">Clear</string>
+    <string name="section_filtering">Filtering</string>
+    <string name="section_privacy">Privacy</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="hide_sponsored">Hide sponsored posts</string>
+    <string name="hide_suggested">Hide \"Suggested for you\"</string>
+    <string name="hide_app_banners">Hide \"get the app\" banners</string>
+    <string name="block_trackers">Block ad and tracker requests</string>
+    <string name="block_telemetry">Block Instagram usage logging</string>
+    <string name="strip_params">Remove tracking from shared links</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="sign_out_clear">Sign out and clear site data</string>
+    <string name="cleared">Cookies and site data cleared</string>
+    <string name="settings_note">Settings are stored on this device only. Changes apply on the next page load.</string>
+    <string name="log_summary">Allowed: %1$d · Blocked: %2$d (since app start)</string>
+    <string name="log_empty">No requests yet.</string>
+    <string name="no_browser">No app found to open this link</string>
+    <string name="load_error">Page failed to load. Check your connection and tap Refresh.</string>
+</resources>

@@ -1,0 +1,83 @@
+name: CleanGram build
+
+on:
+  push:
+    paths: ["cleangram/**", ".github/workflows/cleangram.yml"]
+  pull_request:
+    paths: ["cleangram/**", ".github/workflows/cleangram.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cleangram
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests and debug APK
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon test assembleDebug lintDebug 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|FAILURE|What went wrong|Could not|> ' build.log | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Permission check
+        run: |
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$AAPT" dump permissions "$APK" | tee permissions.txt
+          echo "::notice::$(grep -c uses-permission permissions.txt) permission(s): $(grep uses-permission permissions.txt | tr '\n' ' ')"
+          cp "$APK" CleanGram-debug.apk
+          sha256sum CleanGram-debug.apk | tee CleanGram-debug.apk.sha256
+
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob("**/build/test-results/**/*.xml", recursive=True):
+              r = ET.parse(p).getroot()
+              t += int(r.get("tests", 0)); f += int(r.get("failures", 0)); e += int(r.get("errors", 0)); s += int(r.get("skipped", 0))
+          print(f"### Unit tests\n{t} run, {f} failed, {e} errors, {s} skipped")
+          print(f"::notice::Unit tests: {t} run, {f} failed, {e} errors", file=__import__('sys').stderr)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cleangram-debug
+          path: |
+            cleangram/CleanGram-debug.apk
+            cleangram/CleanGram-debug.apk.sha256
+            cleangram/permissions.txt
+            cleangram/**/build/reports/
+            cleangram/**/build/test-results/
+
+      - name: Publish rolling debug release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete cleangram-debug --yes --cleanup-tag || true
+          gh release create cleangram-debug CleanGram-debug.apk CleanGram-debug.apk.sha256 permissions.txt \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "CleanGram debug build" \
+            --notes "Test build from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Download CleanGram-debug.apk on your phone and install it (see cleangram/README.md)."

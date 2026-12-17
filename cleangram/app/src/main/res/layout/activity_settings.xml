@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:title="@string/settings" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView style="@style/SectionTitle" android:text="@string/section_filtering" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideSponsored" style="@style/SettingSwitch" android:text="@string/hide_sponsored" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideSuggested" style="@style/SettingSwitch" android:text="@string/hide_suggested" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hideAppBanners" style="@style/SettingSwitch" android:text="@string/hide_app_banners" />
+
+            <TextView style="@style/SectionTitle" android:text="@string/section_privacy" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/blockTrackers" style="@style/SettingSwitch" android:text="@string/block_trackers" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/blockTelemetry" style="@style/SettingSwitch" android:text="@string/block_telemetry" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/stripParams" style="@style/SettingSwitch" android:text="@string/strip_params" />
+
+            <TextView style="@style/SectionTitle" android:text="@string/section_appearance" />
+            <RadioGroup
+                android:id="@+id/themeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeSystem" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/theme_system" />
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeLight" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/theme_light" />
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeDark" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/theme_dark" />
+            </RadioGroup>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clearData"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/sign_out_clear" />
+
+            <TextView
+                android:id="@+id/note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/settings_note"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
