@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.5
+- Quality menu shows your internet speed and a dot for each quality: green = smooth, yellow = may buffer, red = too slow.
+
 ## 11.4
 - Tablets: the floating window now shows the whole video at any size (before it only fitted after enlarging it).
 

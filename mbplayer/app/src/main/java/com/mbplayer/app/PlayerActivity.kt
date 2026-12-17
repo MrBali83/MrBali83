@@ -1098,9 +1098,26 @@ class PlayerActivity : AppCompatActivity() {
             toast("Only one quality available for this video")
             return
         }
-        val labels = heights.map { if (it == 0) "Auto" else qualityLabel(it) }
+        // Speed dots: the player's own measure of your connection vs. what each quality needs.
+        val speed = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+            .getSingletonInstance(this).bitrateEstimate // bits per second
+        fun needs(h: Int): Long {
+            val real = sets.flatten().filter { it.height == h }.maxOfOrNull { it.bitrate.toLong() } ?: 0L
+            if (real > 0) return real + 160_000 // + audio
+            return when { // typical YouTube bitrates if YouTube didn't say
+                h >= 4320 -> 40_000_000L; h >= 2160 -> 18_000_000L; h >= 1440 -> 9_000_000L
+                h >= 1080 -> 4_500_000L; h >= 720 -> 2_500_000L; h >= 480 -> 1_200_000L; else -> 700_000L
+            }
+        }
+        fun dot(h: Int) = when {
+            speed >= needs(h) * 3 / 2 -> "🟢"
+            speed >= needs(h) -> "🟡"
+            else -> "🔴"
+        }
+        val labels = heights.map { if (it == 0) "Auto (follows your speed)" else "${dot(it)}  ${qualityLabel(it)}" }
+        val title = "Quality · your speed ≈ " + String.format(java.util.Locale.US, "%.1f Mbit/s", speed / 1_000_000.0)
         val current = heights.indexOf(prefs.getInt(KEY_QUALITY, 0)).coerceAtLeast(0)
-        Sheet.show(this, "Quality", labels, current) { which ->
+        Sheet.show(this, title, labels, current) { which ->
             val before = videoChoices(info!!)
             prefs.edit().putInt(KEY_QUALITY, heights[which]).apply()
             decoderCap = Int.MAX_VALUE
