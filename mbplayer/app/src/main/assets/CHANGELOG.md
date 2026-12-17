@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 10.7
+- Fixed the short stop about a minute into a video: when quality goes up, the already-buffered part is kept instead of being reloaded
+
 ## 10.6
 - Music in the background uses much less data: video is switched off a moment after you leave the app (the floating window still shows video)
 - Short network hiccups are retried quietly while the buffer keeps playing, instead of stopping to reload

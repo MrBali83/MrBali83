@@ -59,6 +59,18 @@ object PlayerHolder {
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .setLoadControl(bigBuffer())
+        // When the connection turns out fast enough for better quality (usually ~1 minute in),
+        // keep what is already buffered and switch on the next pieces, instead of throwing the
+        // buffer away and reloading it (that caused a short stop early in the video).
+        .setTrackSelector(
+            androidx.media3.exoplayer.trackselection.DefaultTrackSelector(
+                context.applicationContext,
+                androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.Factory(
+                    10_000, 25_000, 600_000,
+                    androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.DEFAULT_BANDWIDTH_FRACTION
+                )
+            )
+        )
         .build()
         .also { player = it }
 
