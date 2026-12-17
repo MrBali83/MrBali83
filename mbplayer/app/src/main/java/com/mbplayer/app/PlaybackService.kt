@@ -62,8 +62,6 @@ object PlayerHolder {
         .setTrackSelector(
             androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context.applicationContext, CappedSelection.Factory())
         )
-            )
-        )
         .build()
         .also { player = it }
 
