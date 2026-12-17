@@ -1,6 +1,7 @@
 package io.github.mrbali83.cleangram.ui
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -9,11 +10,13 @@ import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.ScriptHandler
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -24,6 +27,8 @@ import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
 import io.github.mrbali83.cleangram.core.HeaderPillScript
 import io.github.mrbali83.cleangram.core.PageScripts
+import io.github.mrbali83.cleangram.core.UpdateInfo
+import io.github.mrbali83.cleangram.data.UpdateChecker
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
 import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
 import io.github.mrbali83.cleangram.web.CleanWebViewClient
@@ -212,8 +217,42 @@ class MainActivity : AppCompatActivity() {
         item(view.itemRefresh) { binding.webView.reload() }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
         item(view.itemSettings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        item(view.itemUpdate) { checkForUpdates() }
         sheet.setContentView(view.root)
         sheet.show()
+    }
+
+    private fun checkForUpdates() {
+        Toast.makeText(this, R.string.checking_updates, Toast.LENGTH_SHORT).show()
+        val current = BuildConfig.VERSION_NAME
+        Thread {
+            val latest = UpdateChecker.fetchLatest()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when {
+                    latest == null ->
+                        Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show()
+                    UpdateInfo.isNewer(latest.version, current) ->
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.update_available_title)
+                            .setMessage(getString(R.string.update_available_msg, latest.version, current))
+                            .setPositiveButton(R.string.download) { _, _ -> openDownload(latest.downloadUrl) }
+                            .setNegativeButton(R.string.later, null)
+                            .show()
+                    else ->
+                        Toast.makeText(this, getString(R.string.up_to_date, current), Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    /** Hands the APK link to the browser, which downloads it; Android then offers to install. */
+    private fun openDownload(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

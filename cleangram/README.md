@@ -41,6 +41,10 @@ CleanGram wraps the website in a native shell. Consequences:
   dark theme, and a branded splash screen (Android 12+)
 - Light/dark/auto theme, settings stored only on the device
 - "Sign out and clear site data" button
+- **Check for updates** in the menu: reads CleanGram's public listing on
+  mrbali83.eu/store and, if newer, opens the APK download in your browser.
+  It runs only when you tap it and installs nothing by itself (no extra
+  install permission needed)
 
 ## Install the test APK (Android 8.0+)
 
@@ -113,7 +117,7 @@ networking libraries. The Google Play dependency-metadata block is disabled
 | Third-party cookies | Rejected |
 | File access from web | Disabled; uploads only through the system file picker you open |
 | Data CleanGram collects | None. Settings stay on the device; the network log lives in memory and clears when the app closes |
-| Network traffic | Only what instagram.com itself loads (minus blocked ads/trackers). CleanGram has no servers |
+| Network traffic | Only what instagram.com itself loads (minus blocked ads/trackers), plus one read of the mrbali83.eu store listing when you tap "Check for updates" |
 
 Kept on purpose: Android WebView's **Safe Browsing** stays enabled, because
 it is a security protection (it checks hashed URLs against Google's

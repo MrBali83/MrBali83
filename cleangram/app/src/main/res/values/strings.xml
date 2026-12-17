@@ -36,4 +36,12 @@
     <string name="stat_blocked">Blocked</string>
     <string name="section_data">Your data</string>
     <string name="theme_system_short">Auto</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="checking_updates">Checking for updates…</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_msg">Version %1$s is ready (you have %2$s). Download it, then open the file to install.</string>
+    <string name="download">Download</string>
+    <string name="later">Later</string>
+    <string name="up_to_date">You have the latest version (%1$s)</string>
+    <string name="update_failed">Couldn\'t check for updates. Try again later.</string>
 </resources>
