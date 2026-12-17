@@ -34,7 +34,7 @@ jobs:
       - name: Report build errors
         if: failure()
         run: |
-          grep -E '^e: |error:|FAILURE|What went wrong|Could not|> ' build.log | head -40 | while IFS= read -r line; do
+          grep -v '> Task' build.log | grep -E -A4 '^e: |error:|Error:|What went wrong' | head -60 | while IFS= read -r line; do
             echo "::error::${line}"
           done
 
