@@ -8,6 +8,7 @@ data class CleanSettings(
     val blockTrackers: Boolean = true,
     val blockTelemetry: Boolean = true,
     val stripTrackingParams: Boolean = true,
+    val ghostMode: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
 )
 

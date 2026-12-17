@@ -26,6 +26,7 @@ import io.github.mrbali83.cleangram.DebugLog
 import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
 import io.github.mrbali83.cleangram.core.HeaderPillScript
+import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.core.UpdateInfo
 import io.github.mrbali83.cleangram.data.UpdateChecker
@@ -128,6 +129,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshFromSettings()
+    }
+
+    private fun refreshFromSettings() {
         if (app.consumeWebReset()) {
             binding.webView.clearCache(true)
             binding.webView.clearHistory()
@@ -167,6 +172,10 @@ class MainActivity : AppCompatActivity() {
                 "menu" -> showMenu()
                 "anchor:1" -> setBarVisible(false)
                 "anchor:0" -> setBarVisible(true)
+                "ghost" -> {
+                    app.networkLog.record(NetworkEntry(System.currentTimeMillis(), "instagram.com", "/story-seen", true, "ghost mode"))
+                    scheduleCounterUpdate()
+                }
             }
         }
     }
@@ -216,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         item(view.itemHome) { binding.webView.loadUrl(HOME) }
         item(view.itemRefresh) { binding.webView.reload() }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
-        item(view.itemSettings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        item(view.itemSettings) { SettingsSheet(this) { refreshFromSettings() }.show() }
         item(view.itemUpdate) { checkForUpdates() }
         sheet.setContentView(view.root)
         sheet.show()

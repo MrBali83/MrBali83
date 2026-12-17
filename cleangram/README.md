@@ -40,6 +40,12 @@ CleanGram wraps the website in a native shell. Consequences:
 - Material 3 design: bottom-sheet menu, card-style settings, true-black dark mode that blends with Instagram's
   dark theme, and a branded splash screen (Android 12+)
 - Light/dark/auto theme, settings stored only on the device
+- **Ghost mode** (off by default): watch stories without this phone sending
+  Instagram the "seen" signal. Blocked signals show in Network activity.
+  Limitation: DM read receipts and typing indicators use Instagram's live
+  connection and can't be filtered safely, so use Instagram's own settings
+  for those
+- Settings open as a sheet you can swipe down to close
 - "Sign out and clear site data" button
 - **Check for updates** in the menu: reads CleanGram's public listing on
   mrbali83.eu/store and, if newer, opens the APK download in your browser.

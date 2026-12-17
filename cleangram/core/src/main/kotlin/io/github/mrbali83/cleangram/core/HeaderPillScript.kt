@@ -90,7 +90,11 @@ object HeaderPillScript {
 /** Everything injected into instagram.com, in one script. */
 object PageScripts {
     fun build(settings: CleanSettings): String =
-        listOf(CosmeticScript.build(settings), HeaderPillScript.build())
+        listOf(
+            if (settings.ghostMode) GhostScript.build() else "",
+            CosmeticScript.build(settings),
+            HeaderPillScript.build(),
+        )
             .filter { it.isNotEmpty() }
             .joinToString("\n")
 }

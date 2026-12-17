@@ -44,4 +44,6 @@
     <string name="later">Later</string>
     <string name="up_to_date">You have the latest version (%1$s)</string>
     <string name="update_failed">Couldn\'t check for updates. Try again later.</string>
+    <string name="ghost_mode">Ghost mode: view stories unseen</string>
+    <string name="ghost_mode_note">Stops this phone from telling Instagram you watched a story. DM read receipts and typing can\'t be hidden here; turn those off in Instagram\'s own settings (Messages and Activity status).</string>
 </resources>
