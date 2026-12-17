@@ -319,6 +319,8 @@ class PlayerActivity : AppCompatActivity() {
         var url = spec.uri.toString()
         var newSpec = spec
         if (spec.uri.path?.startsWith("/videoplayback") == true) {
+            // Swap in a fresh link for the same stream if the old one expired.
+            spec.uri.getQueryParameter("itag")?.let { itag -> freshLinks[itag]?.let { url = it } }
             if (!url.contains("&rn=")) url += "&rn=${requestNumber++}"
             if (rangeParameter && (spec.position != 0L || spec.length != C.LENGTH_UNSET.toLong())) {
                 val end = if (spec.length == C.LENGTH_UNSET.toLong()) "" else (spec.position + spec.length - 1).toString()
@@ -502,7 +504,58 @@ class PlayerActivity : AppCompatActivity() {
 
     // A short network hiccup is retried quietly (up to 10 times) while the 5-minute buffer keeps
     // playing, instead of stopping and reloading the video.
-    private val retryPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(10)
+    //
+    // YouTube's stream links for other apps often stop working after about the first minute of
+    // video (HTTP 403). The player loads ahead, so it meets this early but only noticed it when
+    // playback reached the 1-minute mark, then stopped to reload. Now the first 403 quietly
+    // fetches fresh links in the background and the next try uses them: no stop.
+    private val retryPolicy = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(10) {
+        override fun getRetryDelayMsFor(
+            info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+        ): Long {
+            val code = (info.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+            if (code == 403 || code == 410) {
+                if (info.errorCount > 6) return C.TIME_UNSET
+                refreshLinks()
+                return 2_000L
+            }
+            return super.getRetryDelayMsFor(info)
+        }
+
+        // Don't drop the quality/stream for an expired link: just retry it with a fresh one.
+        override fun getFallbackSelectionFor(
+            options: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions,
+            info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+        ): androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackSelection? {
+            val code = (info.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+            return if (code == 403 || code == 410) null else super.getFallbackSelectionFor(options, info)
+        }
+    }
+
+    /** Fresh stream links by itag, used in place of expired ones (see [retryPolicy]). */
+    private val freshLinks = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var refreshing = false
+    @Volatile private var lastRefresh = 0L
+
+    private fun refreshLinks() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (refreshing || now - lastRefresh < 20_000) return
+        refreshing = true
+        lastRefresh = now
+        val url = videoUrl
+        thread {
+            runCatching {
+                val fresh = StreamInfo.getInfo(ServiceList.YouTube, url)
+                if (url == videoUrl) {
+                    (fresh.videoOnlyStreams + fresh.audioStreams + fresh.videoStreams).forEach { st ->
+                        val itag = st.itagItem?.id ?: return@forEach
+                        if (st.isUrl) freshLinks[itag.toString()] = st.content
+                    }
+                }
+            }
+            refreshing = false
+        }
+    }
 
     // In the background only the sound matters: the video drops to its lowest quality shortly
     // after leaving (saves data, no gap), and comes back to full quality when you return.
@@ -690,6 +743,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun loadVideo(position: Long) {
+        freshLinks.clear() // links are per video
         val loading = findViewById<ProgressBar>(R.id.loading)
         loading.visibility = if (resuming) View.GONE else View.VISIBLE
         lastUrl = videoUrl
