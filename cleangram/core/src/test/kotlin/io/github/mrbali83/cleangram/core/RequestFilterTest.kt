@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RequestFilterTest {
-    private val filter = RequestFilter(CleanSettings())
+    private val filter = RequestFilter(CleanSettings(blockTelemetry = true))
 
     @Test fun blocksAdHosts() {
         assertTrue(filter.evaluate("https://securepubads.g.doubleclick.net/tag/js/gpt.js") is Decision.Block)

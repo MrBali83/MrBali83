@@ -2,6 +2,9 @@ package io.github.mrbali83.cleangram.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.util.Rational
 import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
@@ -19,6 +22,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.ScriptHandler
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -32,6 +37,7 @@ import io.github.mrbali83.cleangram.DebugLog
 import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
 import io.github.mrbali83.cleangram.core.HeaderPillScript
+import io.github.mrbali83.cleangram.core.InterfaceScript
 import io.github.mrbali83.cleangram.core.MediaSave
 import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.PageScripts
@@ -90,7 +96,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (binding.webView.canGoBack()) {
+                if (customView != null) {
+                    hideCustomView()
+                } else if (binding.webView.canGoBack()) {
                     binding.webView.goBack()
                 } else {
                     isEnabled = false
@@ -119,6 +127,10 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = client
         setUpHeaderButton(web)
         web.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) = showCustomView(view, callback)
+
+            override fun onHideCustomView() = hideCustomView()
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 binding.progress.setProgressCompat(newProgress, true)
             }
@@ -148,9 +160,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        // Pauses video and page timers while CleanGram is in the background.
-        binding.webView.onPause()
+        // Pauses video and page timers in the background, but keeps playing in picture-in-picture.
+        if (!isInPictureInPictureMode) binding.webView.onPause()
         super.onPause()
+    }
+
+    override fun onStop() {
+        binding.webView.onPause()
+        super.onStop()
+    }
+
+    private fun enterPip() {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            toast(R.string.pip_unsupported)
+            return
+        }
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).build()
+        runCatching { enterPictureInPictureMode(params) }.onFailure { toast(R.string.pip_unsupported) }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) binding.bar.visibility = View.GONE
+        binding.webView.onResume()
+    }
+
+    // Full screen for videos that request it.
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    private fun showCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (customView != null) return callback.onCustomViewHidden()
+        customView = view
+        customViewCallback = callback
+        (window.decorView as FrameLayout).addView(
+            view,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+        )
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun hideCustomView() {
+        val view = customView ?: return
+        (window.decorView as FrameLayout).removeView(view)
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun refreshFromSettings() {
@@ -161,6 +220,17 @@ class MainActivity : AppCompatActivity() {
         }
         applySettings(app.settings.load(), reload = true)
         updateCounter()
+    }
+
+    /** "Reload without filters": pauses all filtering and page scripts until turned back on. */
+    private var bypass = false
+
+    private fun toggleBypass() {
+        bypass = !bypass
+        applied = null
+        applySettings(app.settings.load(), reload = false)
+        binding.webView.reload()
+        if (bypass) toast(R.string.filters_off_toast)
     }
 
     private fun applySettings(settings: CleanSettings, reload: Boolean) {
@@ -177,11 +247,17 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
         }
         applied = settings
-        client.update(settings)
+        val effective = if (bypass) {
+            settings.copy(hideSponsored = false, hideSuggested = false, hideAppBanners = false, blockTrackers = false, blockTelemetry = false, ghostMode = false)
+        } else {
+            settings
+        }
+        client.update(effective, scripts = !bypass)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             startScript?.remove()
-            startScript = WebViewCompat.addDocumentStartJavaScript(binding.webView, PageScripts.build(settings), ORIGINS)
+            startScript = if (bypass) null else WebViewCompat.addDocumentStartJavaScript(binding.webView, PageScripts.build(settings), ORIGINS)
         }
+        binding.webView.evaluateJavascript("window.__cgSetSpeed && window.__cgSetSpeed(${settings.playbackSpeed})", null)
         DebugLog.d("Main", "settings applied: $settings")
         if (reload && !first) binding.webView.reload()
     }
@@ -266,6 +342,17 @@ class MainActivity : AppCompatActivity() {
         item(view.itemHome) { binding.webView.loadUrl(HOME) }
         item(view.itemRefresh) { binding.webView.reload() }
         item(view.itemSave) { binding.webView.evaluateJavascript("window.__cgDownload && window.__cgDownload()", null) }
+        view.itemSpeed.text = getString(R.string.playback_speed, formatSpeed(app.settings.load().playbackSpeed))
+        item(view.itemSpeed) {
+            val next = InterfaceScript.nextSpeed(app.settings.load().playbackSpeed)
+            app.settings.save(app.settings.load().copy(playbackSpeed = next))
+            applied = applied?.copy(playbackSpeed = next)
+            binding.webView.evaluateJavascript("window.__cgSetSpeed && window.__cgSetSpeed($next)", null)
+            Toast.makeText(this, getString(R.string.playback_speed, formatSpeed(next)), Toast.LENGTH_SHORT).show()
+        }
+        item(view.itemPip) { enterPip() }
+        view.itemBypass.setText(if (bypass) R.string.filters_back_on else R.string.reload_without_filters)
+        item(view.itemBypass) { toggleBypass() }
         item(view.itemNetwork) { startActivity(Intent(this, NetworkLogActivity::class.java)) }
         item(view.itemSettings) {
             SettingsSheet(

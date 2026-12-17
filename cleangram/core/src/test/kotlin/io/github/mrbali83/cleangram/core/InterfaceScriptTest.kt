@@ -32,3 +32,17 @@ class InterfaceScriptTest {
         assertFalse(js.isEmpty())
     }
 }
+
+class PlaybackSpeedTest {
+    @Test fun clampsAndCycles() {
+        assertEquals(1.25f, InterfaceScript.clampSpeed(1.3f))
+        assertEquals(2f, InterfaceScript.clampSpeed(9f))
+        assertEquals(1.25f, InterfaceScript.nextSpeed(1f))
+        assertEquals(0.5f, InterfaceScript.nextSpeed(2f))
+    }
+
+    @Test fun speedScriptOnlyWhenNeeded() {
+        assertEquals("", InterfaceScript.build(CleanSettings(pinchZoom = false)))
+        assertTrue(InterfaceScript.build(CleanSettings(pinchZoom = false, playbackSpeed = 1.5f)).contains("__cgSpeed = 1.5"))
+    }
+}

@@ -12,7 +12,7 @@
     <string name="hide_suggested">Hide \"Suggested for you\"</string>
     <string name="hide_app_banners">Hide \"get the app\" banners</string>
     <string name="block_trackers">Block ad and tracker requests</string>
-    <string name="block_telemetry">Block Instagram usage logging</string>
+    <string name="block_telemetry">Block Instagram usage logging (experimental)</string>
     <string name="strip_params">Remove tracking from shared links</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
@@ -88,4 +88,12 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="saving_reel">Saving video…</string>
     <string name="saving_media_done">Saved to Downloads. Content belongs to its creator; keep it for personal use.</string>
+    <string name="reload_without_filters">Reload without filters</string>
+    <string name="filters_back_on">Turn filters back on</string>
+    <string name="filters_off_toast">Filters paused for this session. If the page works now, tell us which setting to blame via Copy diagnostics.</string>
+    <string name="playback_speed">Video speed: %1$s×</string>
+    <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="pip_unsupported">Picture-in-picture isn\'t available on this phone</string>
+    <string name="section_media_player">Media player</string>
+    <string name="media_player_note">Video speed applies to every video. Full screen works when a video asks for it. Picture-in-picture is in the menu. Video quality is chosen by Instagram and can\'t be changed here.</string>
 </resources>

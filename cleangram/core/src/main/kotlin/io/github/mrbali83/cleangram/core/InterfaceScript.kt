@@ -6,6 +6,16 @@ object InterfaceScript {
     const val COMPACT_ZOOM = 0.9
     val TEXT_ZOOM_RANGE = 80..140
 
+    val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+    fun clampSpeed(value: Float): Float = SPEEDS.minByOrNull { kotlin.math.abs(it - value) } ?: 1f
+
+    /** Next speed in the cycle used by the menu button. */
+    fun nextSpeed(current: Float): Float {
+        val i = SPEEDS.indexOf(clampSpeed(current))
+        return SPEEDS[(i + 1) % SPEEDS.size]
+    }
+
     fun clampTextZoom(value: Int): Int = value.coerceIn(TEXT_ZOOM_RANGE.first, TEXT_ZOOM_RANGE.last)
 
     /** CSS rules for the chosen options ("" when none). */
@@ -17,13 +27,19 @@ object InterfaceScript {
 
     fun build(settings: CleanSettings): String {
         val css = css(settings)
-        if (css.isEmpty() && !settings.pinchZoom) return ""
+        val speed = clampSpeed(settings.playbackSpeed)
+        if (css.isEmpty() && !settings.pinchZoom && speed == 1f) return ""
         return """
             (function () {
               if (window.__cgUi) return;
               window.__cgUi = true;
               var css = ${CosmeticScript.jsString(css)};
               var zoom = ${settings.pinchZoom};
+              window.__cgSpeed = $speed;
+              function rate(v) { if (v && window.__cgSpeed && Math.abs(v.playbackRate - window.__cgSpeed) > 0.01) v.playbackRate = window.__cgSpeed; }
+              window.__cgSetSpeed = function (s) { window.__cgSpeed = s; document.querySelectorAll('video').forEach(rate); };
+              document.addEventListener('play', function (e) { if (e.target.tagName === 'VIDEO') rate(e.target); }, true);
+              document.addEventListener('loadedmetadata', function (e) { if (e.target.tagName === 'VIDEO') rate(e.target); }, true);
               function apply() {
                 if (css && !document.getElementById('cg-ui')) {
                   var st = document.createElement('style');

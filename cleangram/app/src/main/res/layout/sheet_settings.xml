@@ -136,6 +136,24 @@
 
             <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView style="@style/SectionTitle" android:text="@string/section_media_player" app:drawableStartCompat="@drawable/ic_speed" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/speedButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/media_player_note"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/SectionCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
                     <TextView style="@style/SectionTitle" android:text="@string/section_data" app:drawableStartCompat="@drawable/ic_list" />
                     <TextView
                         android:id="@+id/note"

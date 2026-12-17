@@ -13,7 +13,7 @@ package io.github.mrbali83.cleangram.core
 object GhostScript {
 
     /** Matches story-seen requests by URL, GraphQL operation name or body. */
-    const val SEEN_PATTERN = """(stor(y|ies)|reel)[a-z0-9_]*seen|reels?/seen|media/seen|seenmutation"""
+    const val SEEN_PATTERN = """(stor(y|ies)|reel)[a-z0-9_]{0,40}seen|reels?/seen|media/seen"""
 
     fun build(): String = """
         (function () {
@@ -34,7 +34,17 @@ object GhostScript {
             if (!h) return '';
             try { return JSON.stringify(h instanceof Headers ? Array.from(h.entries()) : h); } catch (e) { return ''; }
           }
-          function isSeen(url, body, headers) { return seen.test(String(url || '') + ' ' + text(body) + ' ' + headers); }
+          // Only the URL and the GraphQL operation name are checked, never the
+          // rest of the body, so unrelated requests can't match by accident.
+          function opName(body, headers) {
+            var m = /fb_api_req_friendly_name=([^&]+)/.exec(text(body));
+            var h = /x-fb-friendly-name"?[:,]\s*"?([A-Za-z0-9_]+)/i.exec(headers);
+            return (m ? decodeURIComponent(m[1]) : '') + ' ' + (h ? h[1] : '');
+          }
+          function isSeen(url, body, headers) {
+            var u = String(url || '').split('?')[0];
+            return seen.test(u + ' ' + opName(body, headers));
+          }
           var okBody = '{"status":"ok"}';
 
           var realFetch = window.fetch;
@@ -51,7 +61,7 @@ object GhostScript {
 
           var XHR = XMLHttpRequest.prototype, open = XHR.open, send = XHR.send, setHeader = XHR.setRequestHeader;
           XHR.open = function (method, url) { this.__cgUrl = url; this.__cgHeaders = ''; return open.apply(this, arguments); };
-          XHR.setRequestHeader = function (k, v) { this.__cgHeaders += k + ':' + v + ';'; return setHeader.apply(this, arguments); };
+          XHR.setRequestHeader = function (k, v) { this.__cgHeaders += '"' + k + '":"' + v + '",'; return setHeader.apply(this, arguments); };
           XHR.send = function (body) {
             if (!isSeen(this.__cgUrl, body, this.__cgHeaders || '')) return send.apply(this, arguments);
             note();

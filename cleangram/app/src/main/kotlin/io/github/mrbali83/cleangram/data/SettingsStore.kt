@@ -12,6 +12,13 @@ import io.github.mrbali83.cleangram.core.ThemeMode
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    init {
+        // v2: first-party logging block is now opt-in (it could break the profile grid).
+        if (prefs.getInt(K_SCHEMA, 1) < 2) {
+            prefs.edit { putBoolean(K_TELEMETRY, false); putInt(K_SCHEMA, 2) }
+        }
+    }
+
     fun load(): CleanSettings {
         val d = CleanSettings()
         return CleanSettings(
@@ -29,6 +36,7 @@ class SettingsStore(context: Context) {
             pinchZoom = prefs.getBoolean(K_PINCH, d.pinchZoom),
             hideReelsTab = prefs.getBoolean(K_HIDE_REELS, d.hideReelsTab),
             hideExploreTab = prefs.getBoolean(K_HIDE_EXPLORE, d.hideExploreTab),
+            playbackSpeed = InterfaceScript.clampSpeed(prefs.getFloat(K_SPEED, d.playbackSpeed)),
             theme = runCatching { ThemeMode.valueOf(prefs.getString(K_THEME, null) ?: "") }
                 .getOrDefault(d.theme),
         )
@@ -49,6 +57,7 @@ class SettingsStore(context: Context) {
         putBoolean(K_PINCH, s.pinchZoom)
         putBoolean(K_HIDE_REELS, s.hideReelsTab)
         putBoolean(K_HIDE_EXPLORE, s.hideExploreTab)
+        putFloat(K_SPEED, s.playbackSpeed)
         putString(K_THEME, s.theme.name)
     }
 
@@ -77,6 +86,8 @@ class SettingsStore(context: Context) {
         const val K_PINCH = "pinch_zoom"
         const val K_HIDE_REELS = "hide_reels_tab"
         const val K_HIDE_EXPLORE = "hide_explore_tab"
+        const val K_SPEED = "playback_speed"
+        const val K_SCHEMA = "schema"
         const val K_THEME = "theme"
     }
 }

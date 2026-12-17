@@ -29,7 +29,12 @@ CleanGram wraps the website in a native shell. Consequences:
 ## Features
 
 - Hides sponsored posts, optional "Suggested for you" and "get the app" banners
-- Blocks known ad/tracker hosts and Instagram's usage-logging endpoints
+- Blocks known ad/tracker hosts; blocking Instagram's own usage logging is
+  optional (off by default, as it can break some pages such as the profile grid)
+- **Reload without filters** (menu): pauses all filtering for troubleshooting
+- **Media player**: video speed (0.5-2x, menu or Settings), full screen for
+  videos that request it, picture-in-picture from the menu. Video quality and
+  resume position are controlled by Instagram's player and can't be changed
 - Opens outside links in your browser with Instagram's click-tracking
   redirect (`l.instagram.com`) removed and `utm_*`/`fbclid`/`igshid` stripped
 - **Network activity** screen: every request the page makes, allowed or blocked

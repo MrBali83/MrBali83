@@ -12,7 +12,8 @@ class GhostScriptTest {
         assertTrue(regex.containsMatchIn("fb_api_req_friendly_name=PolarisStoriesV3SeenMutation"))
         assertTrue(regex.containsMatchIn("https://www.instagram.com/api/v1/stories/reel/seen"))
         assertTrue(regex.containsMatchIn("https://i.instagram.com/api/v1/media/seen/"))
-        assertTrue(regex.containsMatchIn("X-FB-Friendly-Name:usePolarisStoriesReelSeenMutation;"))
+        assertTrue(regex.containsMatchIn("usePolarisStoriesReelSeenMutation"))
+        assertTrue(regex.containsMatchIn("PolarisStorySeenMutation"))
     }
 
     @Test fun ignoresNormalTraffic() {
@@ -20,6 +21,7 @@ class GhostScriptTest {
         assertFalse(regex.containsMatchIn("https://www.instagram.com/api/v1/feed/reels_tray/"))
         assertFalse(regex.containsMatchIn("https://www.instagram.com/stories/someone/123/"))
         assertFalse(regex.containsMatchIn("fb_api_req_friendly_name=PolarisPostLikeMutation"))
+        assertFalse(regex.containsMatchIn("PolarisProfilePostsQuery PolarisProfileReelsTabContentQuery"))
     }
 
     @Test fun onlyInjectedWhenEnabled() {

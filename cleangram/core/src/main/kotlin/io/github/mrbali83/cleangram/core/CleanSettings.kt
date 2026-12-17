@@ -6,7 +6,8 @@ data class CleanSettings(
     val hideSuggested: Boolean = false,
     val hideAppBanners: Boolean = true,
     val blockTrackers: Boolean = true,
-    val blockTelemetry: Boolean = true,
+    /** Off by default: dropping Instagram's own logging can break some pages. */
+    val blockTelemetry: Boolean = false,
     val stripTrackingParams: Boolean = true,
     val ghostMode: Boolean = false,
     val downloadFolder: String = MediaSave.DEFAULT_FOLDER,
@@ -18,6 +19,8 @@ data class CleanSettings(
     val pinchZoom: Boolean = true,
     val hideReelsTab: Boolean = false,
     val hideExploreTab: Boolean = false,
+    /** Default video speed (0.5-2.0). */
+    val playbackSpeed: Float = 1f,
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

@@ -91,6 +91,13 @@ class SettingsSheet(
             if (accent != store.load().accent) store.save(store.load().copy(accent = accent))
         }
 
+        fun speedLabel() = activity.getString(R.string.playback_speed, formatSpeed(store.load().playbackSpeed))
+        binding.speedButton.text = speedLabel()
+        binding.speedButton.setOnClickListener {
+            store.save(store.load().copy(playbackSpeed = InterfaceScript.nextSpeed(store.load().playbackSpeed)))
+            binding.speedButton.text = speedLabel()
+        }
+
         binding.textZoom.value = s.textZoom.toFloat()
         binding.textZoomLabel.text = activity.getString(R.string.text_size_value, s.textZoom)
         binding.textZoom.addOnChangeListener { _, value, fromUser ->

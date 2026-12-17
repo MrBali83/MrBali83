@@ -41,10 +41,10 @@ class CleanWebViewClient(
     @Volatile private var policy = UrlPolicy(CleanSettings())
     @Volatile private var pageScript = PageScripts.build(CleanSettings())
 
-    fun update(settings: CleanSettings) {
+    fun update(settings: CleanSettings, scripts: Boolean = true) {
         filter = RequestFilter(settings)
         policy = UrlPolicy(settings)
-        pageScript = PageScripts.build(settings)
+        pageScript = if (scripts) PageScripts.build(settings) else ""
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -71,7 +71,13 @@ class CleanWebViewClient(
         onRequestLogged()
         if (!blocked) return null
         DebugLog.d("Filter", "blocked ${uri.host}${uri.path} (${(decision as Decision.Block).reason})")
-        return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        // First-party logging gets a harmless JSON reply so the page's code
+        // never trips over an empty response; third-party trackers get 204.
+        return if (decision.reason == "telemetry") {
+            WebResourceResponse("application/json", "utf-8", 200, "OK", emptyMap(), ByteArrayInputStream("{}".toByteArray()))
+        } else {
+            WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
     }
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -84,7 +90,7 @@ class CleanWebViewClient(
         onLoadingChanged(false)
         // Fallback for WebViews without document-start scripts; the script
         // guards itself so running twice is harmless.
-        if (url != null && policy.destination(url) == Destination.IN_APP) {
+        if (pageScript.isNotEmpty() && url != null && policy.destination(url) == Destination.IN_APP) {
             view.evaluateJavascript(pageScript, null)
         }
     }
