@@ -63,9 +63,9 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun open(item: SavedItem) {
-        val uri = MediaDownloader.uriFor(this, item.downloadId) ?: return notReady()
+        val uri = MediaDownloader.uriFor(this, item) ?: return notReady()
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, MediaDownloader.mimeFor(this, item.downloadId))
+            .setDataAndType(uri, MediaDownloader.mimeFor(this, item))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
             startActivity(intent)
@@ -75,16 +75,16 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun share(item: SavedItem) {
-        val uri = MediaDownloader.uriFor(this, item.downloadId) ?: return notReady()
+        val uri = MediaDownloader.uriFor(this, item) ?: return notReady()
         val send = Intent(Intent.ACTION_SEND)
-            .setType(MediaDownloader.mimeFor(this, item.downloadId))
+            .setType(MediaDownloader.mimeFor(this, item))
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, getString(R.string.share)))
     }
 
     private fun delete(item: SavedItem) {
-        MediaDownloader.delete(this, item.downloadId, history)
+        MediaDownloader.delete(this, item, history)
         reload()
     }
 

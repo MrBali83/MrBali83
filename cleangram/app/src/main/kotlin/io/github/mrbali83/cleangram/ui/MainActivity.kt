@@ -32,11 +32,13 @@ import io.github.mrbali83.cleangram.DebugLog
 import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
 import io.github.mrbali83.cleangram.core.HeaderPillScript
+import io.github.mrbali83.cleangram.core.MediaSave
 import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.core.UpdateInfo
 import io.github.mrbali83.cleangram.data.UpdateChecker
 import io.github.mrbali83.cleangram.data.MediaDownloader
+import io.github.mrbali83.cleangram.data.ReelSaver
 import io.github.mrbali83.cleangram.data.UpdateInstaller
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
 import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
@@ -198,6 +200,10 @@ class MainActivity : AppCompatActivity() {
         WebViewCompat.addWebMessageListener(web, HeaderPillScript.CHANNEL, ORIGINS) { _, message, _, isMainFrame, _ ->
             if (!isMainFrame) return@addWebMessageListener
             val data = message.data.orEmpty()
+            if (data.startsWith("download-tracks:")) {
+                saveReel(data.removePrefix("download-tracks:"))
+                return@addWebMessageListener
+            }
             if (data.startsWith("download:")) {
                 saveMedia(data.removePrefix("download:"))
                 return@addWebMessageListener
@@ -320,6 +326,48 @@ class MainActivity : AppCompatActivity() {
             MediaDownloader.save(this, url, app.settings.load().downloadFolder, app.downloads)
         }.getOrDefault(false)
         toast(if (ok) R.string.saving_media else R.string.save_failed)
+    }
+
+    private fun saveReel(json: String) {
+        val urls = runCatching {
+            val arr = org.json.JSONArray(json)
+            (0 until arr.length()).map { arr.getString(it) }
+        }.getOrDefault(emptyList())
+        if (MediaSave.trackCandidates(urls).isEmpty()) return toast(R.string.save_stream)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        val bar = LinearProgressIndicator(this).apply { isIndeterminate = false; max = 100 }
+        val box = FrameLayout(this).apply {
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(bar)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.saving_reel)
+            .setView(box)
+            .setCancelable(false)
+            .show()
+        val folder = app.settings.load().downloadFolder
+        Thread {
+            val result = ReelSaver.save(this, urls, folder, app.downloads) { pct ->
+                runOnUiThread { bar.setProgressCompat(pct.coerceIn(0, 100), true) }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                dialog.dismiss()
+                toast(
+                    when (result) {
+                        is ReelSaver.Result.Saved -> R.string.saving_media_done
+                        ReelSaver.Result.NoVideo -> R.string.save_stream
+                        ReelSaver.Result.Failed -> R.string.save_failed
+                    },
+                )
+            }
+        }.start()
     }
 
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_LONG).show()

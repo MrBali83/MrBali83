@@ -33,19 +33,25 @@ object MediaDownloader {
         return true
     }
 
-    /** content:// URI of a finished download, or null if it's missing or not done. */
-    fun uriFor(context: Context, id: Long): Uri? =
-        context.getSystemService(DownloadManager::class.java)?.getUriForDownloadedFile(id)
+    /** content:// URI of a saved item, or null if it's missing or still downloading. */
+    fun uriFor(context: Context, item: SavedItem): Uri? =
+        item.uri?.let { Uri.parse(it) }
+            ?: context.getSystemService(DownloadManager::class.java)?.getUriForDownloadedFile(item.downloadId)
 
-    fun mimeFor(context: Context, id: Long): String =
-        context.getSystemService(DownloadManager::class.java)?.getMimeTypeForDownloadedFile(id) ?: "*/*"
+    fun mimeFor(context: Context, item: SavedItem): String =
+        if (item.uri != null) {
+            context.contentResolver.getType(Uri.parse(item.uri)) ?: "video/mp4"
+        } else {
+            context.getSystemService(DownloadManager::class.java)?.getMimeTypeForDownloadedFile(item.downloadId) ?: "*/*"
+        }
 
-    /** Total bytes of finished downloads in [ids]. */
+    /** Total bytes of finished downloads in [ids] (download-manager items only). */
     fun totalSize(context: Context, ids: List<Long>): Long {
-        if (ids.isEmpty()) return 0
+        val dmIds = ids.filter { it > 0 }
+        if (dmIds.isEmpty()) return 0
         val dm = context.getSystemService(DownloadManager::class.java) ?: return 0
         var total = 0L
-        dm.query(DownloadManager.Query().setFilterById(*ids.toLongArray()))?.use { c ->
+        dm.query(DownloadManager.Query().setFilterById(*dmIds.toLongArray()))?.use { c ->
             val col = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
             while (c.moveToNext()) if (col >= 0) total += c.getLong(col).coerceAtLeast(0)
         }
@@ -53,8 +59,12 @@ object MediaDownloader {
     }
 
     /** Deletes the file and its history entry. */
-    fun delete(context: Context, id: Long, history: DownloadHistory) {
-        context.getSystemService(DownloadManager::class.java)?.remove(id)
-        history.remove(id)
+    fun delete(context: Context, item: SavedItem, history: DownloadHistory) {
+        if (item.uri != null) {
+            runCatching { context.contentResolver.delete(Uri.parse(item.uri), null, null) }
+        } else {
+            context.getSystemService(DownloadManager::class.java)?.remove(item.downloadId)
+        }
+        history.remove(item.downloadId)
     }
 }

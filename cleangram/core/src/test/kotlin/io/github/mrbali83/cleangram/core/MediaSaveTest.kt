@@ -37,3 +37,27 @@ class MediaSaveFolderTest {
         assertEquals(40, MediaSave.sanitizeFolder("a".repeat(80)).length)
     }
 }
+
+class MediaSaveTracksTest {
+    @Test fun stripsByteRange() {
+        assertEquals(
+            "https://x.fbcdn.net/o1/v/t16/clip.mp4?efg=abc&_nc_ht=x",
+            MediaSave.fullTrackUrl("https://x.fbcdn.net/o1/v/t16/clip.mp4?efg=abc&bytestart=0&byteend=1234&_nc_ht=x"),
+        )
+        assertEquals("https://x.fbcdn.net/a.mp4", MediaSave.fullTrackUrl("https://x.fbcdn.net/a.mp4?bytestart=1&byteend=2"))
+        assertEquals("https://x.fbcdn.net/a.mp4", MediaSave.fullTrackUrl("https://x.fbcdn.net/a.mp4"))
+    }
+
+    @Test fun picksDistinctAllowedTracks() {
+        val got = MediaSave.trackCandidates(
+            listOf(
+                "https://x.fbcdn.net/v.mp4?bytestart=100&byteend=200",
+                "https://x.fbcdn.net/v.mp4?bytestart=0&byteend=99",
+                "https://x.fbcdn.net/a.mp4?bytestart=0&byteend=50",
+                "https://evil.com/v.mp4",
+                "https://x.fbcdn.net/thumb.jpg",
+            ),
+        )
+        assertEquals(listOf("https://x.fbcdn.net/v.mp4", "https://x.fbcdn.net/a.mp4"), got)
+    }
+}

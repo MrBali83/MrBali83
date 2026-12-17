@@ -7,9 +7,6 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import io.github.mrbali83.cleangram.DebugLog
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Downloads a CleanGram update from the owner's store and installs it with
@@ -23,29 +20,7 @@ object UpdateInstaller {
     fun download(context: Context, url: String, onProgress: (Int) -> Unit): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val target = File(dir, "cleangram-update.apk")
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 15_000
-        conn.readTimeout = 30_000
-        try {
-            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
-            val total = conn.contentLengthLong
-            var done = 0L
-            conn.inputStream.use { input ->
-                target.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        if (total > 0) onProgress((done * 100 / total).toInt())
-                    }
-                }
-            }
-            if (total > 0 && done != total) throw IOException("incomplete download")
-        } finally {
-            conn.disconnect()
-        }
+        HttpFiles.download(url, target, onProgress)
         DebugLog.d("Update", "downloaded ${target.length()} bytes")
         return target
     }

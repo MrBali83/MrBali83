@@ -59,8 +59,9 @@ CleanGram wraps the website in a native shell. Consequences:
   later updates usually install without another prompt
 - **Save photo/video**: a save button appears on stories, reels and posts
   (also in the menu). Saves to Downloads/CleanGram. Only media you can
-  already see is saved; videos that Instagram streams in pieces can't be
-  saved. Content belongs to its creators, so keep it for personal use
+  already see is saved. Streamed reels (separate video and audio tracks)
+  are saved by downloading the full tracks the player already used and
+  joining them on the phone with Android's MediaMuxer. Content belongs to its creators, so keep it for personal use
 
 ## Install the test APK (Android 8.0+)
 
