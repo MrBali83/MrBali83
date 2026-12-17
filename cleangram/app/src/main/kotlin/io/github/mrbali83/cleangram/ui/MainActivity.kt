@@ -22,7 +22,8 @@ import io.github.mrbali83.cleangram.CleanGramApp
 import io.github.mrbali83.cleangram.DebugLog
 import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
-import io.github.mrbali83.cleangram.core.CosmeticScript
+import io.github.mrbali83.cleangram.core.HeaderPillScript
+import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.databinding.ActivityMainBinding
 import io.github.mrbali83.cleangram.databinding.SheetMenuBinding
 import io.github.mrbali83.cleangram.web.CleanWebViewClient
@@ -96,6 +97,7 @@ class MainActivity : AppCompatActivity() {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(web.settings, true)
         }
         web.webViewClient = client
+        setUpHeaderButton(web)
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 binding.progress.setProgressCompat(newProgress, true)
@@ -137,11 +139,48 @@ class MainActivity : AppCompatActivity() {
         client.update(settings)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             startScript?.remove()
-            val js = CosmeticScript.build(settings)
-            startScript = if (js.isEmpty()) null else WebViewCompat.addDocumentStartJavaScript(binding.webView, js, ORIGINS)
+            startScript = WebViewCompat.addDocumentStartJavaScript(binding.webView, PageScripts.build(settings), ORIGINS)
         }
         DebugLog.d("Main", "settings applied: $settings")
         if (reload && !first) binding.webView.reload()
+    }
+
+    /**
+     * The page shows CleanGram's button next to "For you" and talks to the
+     * app over a channel that only instagram.com may use. Where the page
+     * has no such header, or the WebView is too old, the app's own bar shows.
+     */
+    private fun setUpHeaderButton(web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            binding.bar.visibility = View.VISIBLE
+            return
+        }
+        binding.bar.visibility = View.GONE
+        WebViewCompat.addWebMessageListener(web, HeaderPillScript.CHANNEL, ORIGINS) { _, message, _, isMainFrame, _ ->
+            if (!isMainFrame) return@addWebMessageListener
+            when (message.data) {
+                "menu" -> showMenu()
+                "anchor:1" -> setBarVisible(false)
+                "anchor:0" -> setBarVisible(true)
+            }
+        }
+    }
+
+    private val showBar = Runnable { binding.bar.visibility = View.VISIBLE }
+
+    private fun setBarVisible(visible: Boolean) {
+        binding.bar.removeCallbacks(showBar)
+        if (visible) {
+            // Short delay so the bar doesn't flash while the feed header loads.
+            binding.bar.postDelayed(showBar, 700)
+        } else {
+            binding.bar.visibility = View.GONE
+            pushCountToPage()
+        }
+    }
+
+    private fun pushCountToPage() {
+        binding.webView.evaluateJavascript("window.__cgCount && window.__cgCount(${app.networkLog.blockedCount})", null)
     }
 
     private var counterUpdatePending = false
@@ -159,6 +198,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateCounter() {
         val blocked = app.networkLog.blockedCount.toInt()
         binding.counter.text = resources.getQuantityString(R.plurals.blocked_count, blocked, blocked)
+        pushCountToPage()
     }
 
     private fun showMenu() {

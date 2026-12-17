@@ -14,11 +14,11 @@ import android.widget.Toast
 import io.github.mrbali83.cleangram.DebugLog
 import io.github.mrbali83.cleangram.R
 import io.github.mrbali83.cleangram.core.CleanSettings
-import io.github.mrbali83.cleangram.core.CosmeticScript
 import io.github.mrbali83.cleangram.core.Decision
 import io.github.mrbali83.cleangram.core.Destination
 import io.github.mrbali83.cleangram.core.NetworkEntry
 import io.github.mrbali83.cleangram.core.NetworkLog
+import io.github.mrbali83.cleangram.core.PageScripts
 import io.github.mrbali83.cleangram.core.RequestFilter
 import io.github.mrbali83.cleangram.core.UrlPolicy
 import java.io.ByteArrayInputStream
@@ -37,12 +37,12 @@ class CleanWebViewClient(
 
     @Volatile private var filter = RequestFilter(CleanSettings())
     @Volatile private var policy = UrlPolicy(CleanSettings())
-    @Volatile private var cosmetic = CosmeticScript.build(CleanSettings())
+    @Volatile private var pageScript = PageScripts.build(CleanSettings())
 
     fun update(settings: CleanSettings) {
         filter = RequestFilter(settings)
         policy = UrlPolicy(settings)
-        cosmetic = CosmeticScript.build(settings)
+        pageScript = PageScripts.build(settings)
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -82,8 +82,8 @@ class CleanWebViewClient(
         onLoadingChanged(false)
         // Fallback for WebViews without document-start scripts; the script
         // guards itself so running twice is harmless.
-        if (cosmetic.isNotEmpty() && url != null && policy.destination(url) == Destination.IN_APP) {
-            view.evaluateJavascript(cosmetic, null)
+        if (url != null && policy.destination(url) == Destination.IN_APP) {
+            view.evaluateJavascript(pageScript, null)
         }
     }
 

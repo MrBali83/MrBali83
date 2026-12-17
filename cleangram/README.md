@@ -33,8 +33,11 @@ CleanGram wraps the website in a native shell. Consequences:
 - Opens outside links in your browser with Instagram's click-tracking
   redirect (`l.instagram.com`) removed and `utm_*`/`fbclid`/`igshid` stripped
 - **Network activity** screen: every request the page makes, allowed or blocked
-- Material 3 design: compact top bar with a live "blocked" counter, bottom-sheet
-  menu, card-style settings, true-black dark mode that blends with Instagram's
+- CleanGram button with the live "blocked" count sits right next to "For you"
+  in the feed header (tap it for the menu). On pages without that header a
+  compact app bar appears instead. The page talks to the app only through a
+  message channel restricted to instagram.com
+- Material 3 design: bottom-sheet menu, card-style settings, true-black dark mode that blends with Instagram's
   dark theme, and a branded splash screen (Android 12+)
 - Light/dark/auto theme, settings stored only on the device
 - "Sign out and clear site data" button
