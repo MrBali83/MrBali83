@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CleanGram for iPhone</title>
+<meta name="description" content="CleanGram home-screen shortcut for iPhone and iPad.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CleanGram">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root { color-scheme: dark light; --grad: linear-gradient(135deg,#6a3df0,#d9327e 55%,#f7943a); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, system-ui, sans-serif; background: #000; color: #f2f2f2;
+         padding: env(safe-area-inset-top) 20px calc(env(safe-area-inset-bottom) + 24px); }
+  main { max-width: 480px; margin: 0 auto; }
+  header { text-align: center; padding: 40px 0 16px; }
+  header img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 8px 30px rgba(217,50,126,.35); }
+  h1 { margin: 16px 0 4px; font-size: 28px; }
+  .sub { color: #aaa; margin: 0; }
+  .btn { display: block; text-align: center; text-decoration: none; color: #fff; font-weight: 600; font-size: 18px;
+         padding: 16px; border-radius: 16px; background: var(--grad); margin: 24px 0 12px; }
+  .card { background: #121212; border-radius: 18px; padding: 18px 20px; margin: 14px 0; }
+  .card h2 { font-size: 17px; margin: 0 0 8px; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  li { margin: 6px 0; }
+  .muted { color: #9a9a9a; font-size: 14px; }
+  .share { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
+  #launching { display: none; text-align: center; padding-top: 40vh; color: #aaa; }
+  body.app main { display: none; } body.app #launching { display: block; }
+</style>
+</head>
+<body>
+<div id="launching">Opening Instagram…</div>
+<main>
+  <header>
+    <img src="/icon-180.png" alt="">
+    <h1>CleanGram for iPhone</h1>
+    <p class="sub">A home-screen shortcut to Instagram</p>
+  </header>
+
+  <a class="btn" href="https://www.instagram.com/">Open Instagram</a>
+
+  <div class="card">
+    <h2>Add to Home Screen</h2>
+    <ol>
+      <li>Open this page in <b>Safari</b>.</li>
+      <li>Tap the Share button
+        <svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l4 4-1.4 1.4L13 5.8V15h-2V5.8L9.4 7.4 8 6l4-4zM5 10h3v2H6v8h12v-8h-2v-2h3a1 1 0 011 1v10a1 1 0 01-1 1H5a1 1 0 01-1-1V11a1 1 0 011-1z"/></svg>.</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    </ol>
+    <p class="muted">The CleanGram icon opens Instagram straight away.</p>
+  </div>
+
+  <div class="card">
+    <h2>What works on iPhone</h2>
+    <ul>
+      <li>Your normal Instagram login, feed, stories, reels and messages.</li>
+      <li>One tap from your Home Screen, no App Store needed.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>What only the Android app can do</h2>
+    <p class="muted" style="margin-top:0">Apple doesn't let web shortcuts change other websites, so on iPhone Instagram appears exactly as Instagram serves it.</p>
+    <ul class="muted">
+      <li>Ad and tracker blocking</li>
+      <li>Ghost mode for stories</li>
+      <li>Saving photos, videos and reels</li>
+      <li>Video speed, themes and other CleanGram settings</li>
+    </ul>
+  </div>
+
+  <p class="muted" style="text-align:center">CleanGram is independent and not affiliated with Instagram or Meta.<br>
+    <a href="https://mrbali83.eu/store/" style="color:#d9327e">Back to the store</a></p>
+</main>
+<script>
+  // Started from the Home Screen icon: go straight to Instagram.
+  var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (standalone) { document.body.className = 'app'; location.replace('https://www.instagram.com/'); }
+</script>
+</body>
+</html>
