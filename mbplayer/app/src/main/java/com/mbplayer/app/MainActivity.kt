@@ -85,6 +85,10 @@ class MainActivity : AppCompatActivity() {
         }.onSuccess { toast("Backup saved") }.onFailure { toast("Export failed: ${it.message}") }
     }
 
+    private val googleConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        CloudSync.onResult(this, r.data)
+    }
+
     private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@registerForActivityResult
         runCatching {
@@ -128,7 +132,8 @@ class MainActivity : AppCompatActivity() {
             listOf(
                 "Check for updates", "Make MBplayer the default for YouTube links",
                 "Skip sponsors (SponsorBlock): " + if (sponsorBlock) "ON" else "OFF",
-                "Export backup to file", "Import backup from file",
+                if (CloudSync.isOn(this)) "☁ Google sync: ON · Sync now" else "☁ Sign in with Google to sync",
+                "Backup file: export or import",
                 "What's new (version history)",
                 "Developed by MrBali83 · MrBali83.eu"
             )
@@ -140,12 +145,27 @@ class MainActivity : AppCompatActivity() {
                     settings.edit().putBoolean(PlayerActivity.KEY_SPONSORBLOCK, !sponsorBlock).apply()
                     toast("Skip sponsors: " + if (sponsorBlock) "ON" else "OFF")
                 }
-                3 -> exportFile.launch("mbplayer-backup.json")
-                4 -> importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                3 -> if (CloudSync.isOn(this)) showSyncMenu() else signInGoogle()
+                4 -> Sheet.show(this, "Backup file", listOf("Export backup to file", "Import backup from file")) {
+                    if (it == 0) exportFile.launch("mbplayer-backup.json")
+                    else importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                }
                 5 -> showVersionHistory()
                 else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
                     .onFailure { toast("Visit MrBali83.eu") }
             }
+        }
+    }
+
+    private fun signInGoogle() = CloudSync.signIn(this) { sender ->
+        googleConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
+    }
+
+    private fun showSyncMenu() {
+        val last = CloudSync.lastSync(this)
+        val whenText = if (last == 0L) "not yet" else android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()
+        Sheet.show(this, "Google sync · last synced $whenText", listOf("Sync now", "Sign out (keeps data on this phone)")) {
+            if (it == 0) CloudSync.sync(this, force = true) else CloudSync.signOut(this)
         }
     }
 
@@ -382,8 +402,14 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) tabletFullScreen()
     }
 
+    override fun onStop() {
+        super.onStop()
+        CloudSync.sync(this) // send changes made on this phone
+    }
+
     override fun onResume() {
         super.onResume()
+        CloudSync.sync(this) // pick up changes from your other devices
         tabletFullScreen()
         resumedAt = android.os.SystemClock.uptimeMillis()
         continueLinkSetup()

@@ -167,6 +167,22 @@ object Library {
         .put("playlists", JSONArray(read(ctx, "playlists")))
         .toString(2)
 
+    private val SYNCED = setOf("subs", "history", "playlists")
+
+    /** When subscriptions, history or playlists last changed on this phone (for Google sync). */
+    fun changedAt(ctx: Context) = prefs(ctx).getLong("changed_at", 0L)
+
+    /** Takes a synced copy as it is (another device removed or added things). */
+    fun replaceJson(ctx: Context, json: String) {
+        val root = JSONObject(json)
+        val before = changedAt(ctx)
+        for (key in SYNCED) {
+            val arr = root.optJSONArray(key) ?: continue
+            write(ctx, key, List(arr.length()) { arr.getJSONObject(it) })
+        }
+        prefs(ctx).edit().putLong("changed_at", before).apply() // not a change made on this phone
+    }
+
     /** Merges a backup into what is already on the phone. Returns (subs, videos) counts. */
     fun importJson(ctx: Context, json: String): Pair<Int, Int> {
         val root = JSONObject(json)
@@ -239,6 +255,7 @@ object Library {
     private fun write(ctx: Context, key: String, items: List<JSONObject>) {
         cache[key] = items.toList()
         if (key == "subs") { subKeys = null; subNames = null }
-        prefs(ctx).edit().putString(key, JSONArray(items).toString()).apply()
+        prefs(ctx).edit().putString(key, JSONArray(items).toString())
+            .apply { if (key in SYNCED) putLong("changed_at", System.currentTimeMillis()) }.apply()
     }
 }
