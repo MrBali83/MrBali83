@@ -17,14 +17,14 @@ jobs:
       run:
         working-directory: cleangram
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit tests and debug APK
         run: |
@@ -60,7 +60,7 @@ jobs:
           print(f"::notice::Unit tests: {t} run, {f} failed, {e} errors", file=__import__('sys').stderr)
           PY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: cleangram-debug
