@@ -63,6 +63,19 @@ object Library {
 
     fun clearHistory(ctx: Context) = write(ctx, "history", emptyList())
 
+    // Where you stopped watching each video, so it continues from there next time.
+    private fun positions(ctx: Context) = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE)
+
+    fun savedPosition(ctx: Context, url: String): Long =
+        YoutubeLink.parse(url)?.id?.let { positions(ctx).getLong(it, 0L) } ?: 0L
+
+    /** Forgets the spot near the start or the end (a finished video starts over). */
+    fun savePosition(ctx: Context, url: String, ms: Long, duration: Long) {
+        val id = YoutubeLink.parse(url)?.id ?: return
+        val done = ms < 10_000 || (duration > 0 && ms > duration - 20_000)
+        positions(ctx).edit().apply { if (done) remove(id) else putLong(id, ms) }.apply()
+    }
+
     fun subscriptions(ctx: Context): List<Channel> =
         read(ctx, "subs").map { Channel(it.getString("url"), it.getString("name")) }
 

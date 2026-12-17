@@ -231,7 +231,11 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_ENDED && owner === this@PlayerActivity) playRandomNext()
+            if (state == Player.STATE_ENDED && owner === this@PlayerActivity) {
+                Library.savePosition(this@PlayerActivity, posUrl, 0, 0) // finished: start over next time
+                posUrl = ""
+                playRandomNext()
+            }
         }
     }
 
@@ -420,6 +424,8 @@ class PlayerActivity : AppCompatActivity() {
             resuming = true
             if (C.TRACK_TYPE_VIDEO in player.trackSelectionParameters.disabledTrackTypes) applyQuality()
         }
+        if (resumeUrl != null) posUrl = resumeUrl
+        handler.postDelayed(posSaver, 5000)
         loadVideo(if (resumeUrl != null) player.currentPosition else link.startMs)
     }
 
@@ -727,6 +733,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        savePos()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         // Playing on in the background (Home / ⬆): video is switched off a moment later.
         if (::player.isInitialized && owner === this && !isFinishing && (keepPlaying || (!pip && !leftPip))) {
@@ -1131,8 +1138,29 @@ class PlayerActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun play(position: Long) {
+    /** The video the player holds now (for remembering where you stopped). */
+    private var posUrl = ""
+
+    private fun savePos() {
+        if (!::player.isInitialized || owner !== this || posUrl.isEmpty() || wasLive) return
+        val d = player.duration
+        Library.savePosition(this, posUrl, player.currentPosition, if (d == C.TIME_UNSET) 0 else d)
+    }
+
+    private val posSaver = object : Runnable {
+        override fun run() {
+            if (::player.isInitialized && player.isPlaying) savePos()
+            handler.postDelayed(this, 5000)
+        }
+    }
+
+    private fun play(requested: Long) {
         val info = info ?: return
+        savePos() // the video that was playing before this one
+        // No time in the link: continue where you stopped last time.
+        val position = if (requested > 0) requested
+            else if (wasLive) 0L else Library.savedPosition(this, videoUrl)
+        posUrl = videoUrl
         val source = buildSource(info)
         if (source == null) {
             offerWebPlayer("YouTube sent no stream MBplayer can play for this video.")
@@ -1599,6 +1627,8 @@ class PlayerActivity : AppCompatActivity() {
         player.removeListener(errorListener)
         player.removeAnalyticsListener(dropListener)
         handler.removeCallbacks(sponsorCheck)
+        handler.removeCallbacks(posSaver)
+        savePos()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         runCatching { unregisterReceiver(pipReceiver) }
         if (owner !== this) return

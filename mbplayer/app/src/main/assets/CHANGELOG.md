@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.3
+- Continue watching: videos you open again (from History or anywhere) start where you stopped. Finished videos start over.
+
 ## 11.2
 - Search bar is now a fully rounded pill.
 - Pull down to close menus, Settings, What's new and the update offer (now rounded sheets).
