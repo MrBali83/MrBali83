@@ -515,8 +515,11 @@ class PlayerActivity : AppCompatActivity() {
         ): Long {
             val code = (info.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
             if (code == 403 || code == 410) {
-                if (info.errorCount > 6) return C.TIME_UNSET
-                refreshLinks()
+                // Up to ~40 s of quiet retries (the buffer covers it), fetching fresh links again
+                // if the failing stream still has none.
+                if (info.errorCount > 20) return C.TIME_UNSET
+                val itag = info.loadEventInfo.dataSpec.uri.getQueryParameter("itag")
+                refreshLinks(force = itag != null && !freshLinks.containsKey(itag))
                 return 2_000L
             }
             return super.getRetryDelayMsFor(info)
@@ -537,9 +540,9 @@ class PlayerActivity : AppCompatActivity() {
     @Volatile private var refreshing = false
     @Volatile private var lastRefresh = 0L
 
-    private fun refreshLinks() {
+    private fun refreshLinks(force: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (refreshing || now - lastRefresh < 20_000) return
+        if (refreshing || now - lastRefresh < (if (force) 6_000 else 20_000)) return
         refreshing = true
         lastRefresh = now
         val url = videoUrl
