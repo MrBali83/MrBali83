@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 11.9
+- Pinch with two fingers to zoom the video (up to 4x), drag to look around, double-tap to zoom back out.
+
 ## 11.8
 - Google sync and backup files now include where you stopped in each video, so you can continue on another device.
 

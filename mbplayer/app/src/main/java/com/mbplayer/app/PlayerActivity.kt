@@ -671,6 +671,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         inPip = isInPip
+        resetZoom()
         VideoCap.set(if (isInPip) 480 else Int.MAX_VALUE) // small window: no need for more than 480p
         if (isInPip) backToList.isEnabled = true
         updatePanel(newConfig)
@@ -754,6 +755,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun loadVideo(position: Long) {
         freshLinks.clear() // links are per video
+        if (!resuming) resetZoom()
         val loading = findViewById<ProgressBar>(R.id.loading)
         loading.visibility = if (resuming) View.GONE else View.VISIBLE
         lastUrl = videoUrl
@@ -949,6 +951,7 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (zoom > 1f) { resetZoom(animate = true); return true } // zoomed in: back to normal
                 // Middle of the video: full screen on/off.
                 if (e.x > playerView.width / 3f && e.x < playerView.width * 2 / 3f) {
                     toggleFullscreen()
@@ -966,7 +969,7 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onLongPress(e: MotionEvent) {
-                if (!player.isPlaying) return
+                if (!player.isPlaying || pinching || zoom > 1f) return
                 normalSpeed = player.playbackParameters.speed
                 player.setPlaybackSpeed(2f)
                 fastForwarding = true
@@ -976,22 +979,55 @@ class PlayerActivity : AppCompatActivity() {
                 ffHint.visibility = View.VISIBLE
             }
         })
+        // Two-finger pinch zooms the picture (1x–4x), like a photo; drag to look around while zoomed.
+        val scaler = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean {
+                pinching = true
+                return true
+            }
+            override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                val surface = playerView.videoSurfaceView ?: return false
+                val old = zoom
+                zoom = (zoom * d.scaleFactor).coerceIn(1f, 4f)
+                // Keep the spot between your fingers under your fingers.
+                val fx = d.focusX - surface.width / 2f
+                val fy = d.focusY - surface.height / 2f
+                val k = zoom / old
+                panTo(fx - (fx - surface.translationX) * k, fy - (fy - surface.translationY) * k)
+                return true
+            }
+        })
         // Pull down anywhere on the video (also while loading) to shrink it into the floating window.
         val pullMin = 100 * resources.displayMetrics.density
         var downX = 0f
         var downY = 0f
+        var lastX = 0f
+        var lastY = 0f
         playerView.setOnTouchListener { _, event ->
-            detector.onTouchEvent(event)
+            scaler.onTouchEvent(event)
+            if (event.pointerCount == 1 && !pinching) detector.onTouchEvent(event)
+            else if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                // A second finger: cancel any tap / long press the first finger started.
+                detector.onTouchEvent(MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL })
+            }
             val dx = event.rawX - downX
             val dy = event.rawY - downY
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY }
-                MotionEvent.ACTION_MOVE ->
+                MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; lastX = event.rawX; lastY = event.rawY }
+                MotionEvent.ACTION_MOVE -> {
                     if (fastForwarding) placeHint(event)
-                    else if (dy > 0 && dy > kotlin.math.abs(dx)) playerView.translationY = dy / 2
+                    else if (zoom > 1f && !pinching && event.pointerCount == 1) {
+                        // Zoomed in: one finger moves around the picture.
+                        val surface = playerView.videoSurfaceView
+                        if (surface != null) panTo(surface.translationX + event.rawX - lastX, surface.translationY + event.rawY - lastY)
+                    }
+                    else if (!pinching && zoom == 1f && dy > 0 && dy > kotlin.math.abs(dx)) playerView.translationY = dy / 2
+                    lastX = event.rawX; lastY = event.rawY
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val pulled = event.actionMasked == MotionEvent.ACTION_UP && !fastForwarding &&
-                        dy > pullMin && dy > 1.5f * kotlin.math.abs(dx)
+                        !pinching && zoom == 1f && dy > pullMin && dy > 1.5f * kotlin.math.abs(dx)
+                    pinching = false
                     playerView.animate().translationY(0f).setDuration(150).start()
                     if (pulled) minimize()
                 }
@@ -1003,6 +1039,28 @@ class PlayerActivity : AppCompatActivity() {
             }
             true
         }
+    }
+
+    // ---- Pinch zoom ----
+    private var zoom = 1f
+    private var pinching = false
+
+    /** Moves the zoomed picture, never past its edges. */
+    private fun panTo(x: Float, y: Float) {
+        val surface = playerView.videoSurfaceView ?: return
+        val maxX = surface.width * (zoom - 1f) / 2f
+        val maxY = surface.height * (zoom - 1f) / 2f
+        surface.scaleX = zoom
+        surface.scaleY = zoom
+        surface.translationX = x.coerceIn(-maxX, maxX)
+        surface.translationY = y.coerceIn(-maxY, maxY)
+    }
+
+    private fun resetZoom(animate: Boolean = false) {
+        zoom = 1f
+        val surface = playerView.videoSurfaceView ?: return
+        if (animate) surface.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(200).start()
+        else { surface.scaleX = 1f; surface.scaleY = 1f; surface.translationX = 0f; surface.translationY = 0f }
     }
 
     private val hideHint = Runnable { hint.visibility = View.GONE }
