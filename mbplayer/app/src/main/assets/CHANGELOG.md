@@ -1,0 +1,327 @@
+# MBplayer changelog
+<!-- Newest first. The build publishes the top section to the MBS APK store description. -->
+
+## 12.0
+- Pinch video lists like a gallery: pinch in for smaller previews (more per row), pinch out for bigger ones. Your choice is remembered.
+
+## 11.9
+- Pinch with two fingers to zoom the video (up to 4x), drag to look around, double-tap to zoom back out.
+
+## 11.8
+- Google sync and backup files now include where you stopped in each video, so you can continue on another device.
+
+## 11.7
+- Google sync and backup files now include your Not interested list.
+
+## 11.6
+- Google sync (Settings → ☁): subscriptions, history and playlists sync between your devices through a hidden MBplayer folder on your Google Drive. No YouTube account data.
+- Export and Import are now one "Backup file" menu item.
+
+## 11.5
+- Quality menu shows your internet speed and a dot for each quality: green = smooth, yellow = may buffer, red = too slow.
+
+## 11.4
+- Tablets: the floating window now shows the whole video at any size (before it only fitted after enlarging it).
+
+## 11.3
+- Continue watching: videos you open again (from History or anywhere) start where you stopped. Finished videos start over.
+
+## 11.2
+- Search bar is now a fully rounded pill.
+- Pull down to close menus, Settings, What's new and the update offer (now rounded sheets).
+
+## 11.1
+- Cleaner search bar: rounded corners with a thin outline that brightens while you type.
+
+## 11.0
+- Stronger fix for the stop at 0:59: quiet retries last longer and fresh stream links are fetched again when the failing stream has none.
+
+## 10.9
+- Fixed the stop at 0:59: YouTube's links stop working after the first minute; fresh links are now fetched quietly in the background and playback carries on
+
+## 10.8
+- Seamless quality that follows the screen: full quality in the app, up to 480p in the floating window, lowest in the background. Changes happen piece by piece while playing, so the sound never stops, and the video is there right away when you come back (sharp again within seconds)
+
+## 10.7
+- Fixed the short stop about a minute into a video: when quality goes up, the already-buffered part is kept instead of being reloaded
+
+## 10.6
+- Music in the background uses much less data: video is switched off a moment after you leave the app (the floating window still shows video)
+- Short network hiccups are retried quietly while the buffer keeps playing, instead of stopping to reload
+
+## 10.5
+- Tablets: the app opens full screen (status and navigation bars hidden; swipe from the edge to show them)
+- Home, Reels, Subs and the other tabs above a playing video work reliably: the list opens first, then the video shrinks into the floating window like with the Home button
+
+## 10.4
+- Under the video: ⊘ Not interested is now first on the left, then ＋, ↗ and Subscribe
+
+## 10.3
+- Turned tablets: the video sits smaller on the left, with more videos to scroll in a column on the right
+
+## 10.2
+- Most popular on channel pages now goes through the channel's whole upload list (up to 1,000 videos), so old hits show at the top
+
+## 10.1
+- Tabs and search above a playing video now always open the list (retries if the phone drops it while the video shrinks)
+
+## 10.0
+- Channel pages: choose Most recent or Most popular videos
+
+## 9.9
+- Notification controls are now ✕ ⏯ ⏭, and ⏭ plays the next video
+- When a live stream ends, the next video starts instead of the player closing
+- Double-tap the middle of the video for full screen (left/right still skip 15 s)
+- Searching while a video plays now always opens the results
+- Search suggestions as you type
+- Tablets: smaller video when docked, so more of the list shows underneath
+- ⬆ in the floating window keeps the player ready, so ⏭ in the notification works
+
+## 9.8
+- ✕ on the floating window now really closes the player (also on Samsung phones)
+- Tapping the notification opens the player instantly: the video keeps playing without reloading
+
+## 9.7
+- New floating window buttons: ⬆ keeps playing in the notification only, ⏯ play/pause, ⏭ next video (now works)
+- Bigger button icons in the floating window
+- ✕ on the floating window closes the player
+- Tapping the notification reopens the video that is playing
+
+## 9.6
+- Seamless minimize: the sound no longer pauses when the video shrinks to the floating window
+- Closing the floating window with ✕ keeps the music playing in the notification without a gap (✕ in the notification stops it)
+
+## 9.5
+- Tablets: videos show in a grid (2 columns upright, 3 turned) with sharper, bigger previews
+- Previews keep their 16:9 shape while loading, so lists no longer jump when scrolling
+- Turning the phone or tablet keeps your list, scroll position and Reels instead of reloading
+- Stability fix for YouTube's player screen
+
+## 9.4
+- Videos in YouTube's own player now look like the rest of MBplayer: title, channel, ＋ ⊘ ↗ and Subscribe under the video, and an endless list of more videos to scroll
+
+## 9.3
+- Videos played in YouTube's own player (like "made for kids" ones) now show up in History
+- Clear messages when YouTube's player can't play a video (removed, private, or blocked by the owner)
+
+## 9.2
+- "Made for kids" and other videos YouTube keeps for its own player now open automatically in YouTube's player, laid out like MBplayer: search and tabs on top, video below, full screen when you turn the phone
+
+## 9.1
+- Clear explanation when YouTube refuses a video to other apps (often "made for kids" videos), with the Web player option
+
+## 9.0
+- Cleaner buttons: ＋ ⊘ ↗ in small boxes, compact Subscribe, channel name stays on one line
+- Download moved into the ＋ menu (the ⬇ box only appears while a download runs, showing %)
+
+## 8.9
+- Videos no longer jump to the web player on their own: MBplayer retries natively first, then asks you (Try again / Web player / Close) and shows why
+
+## 8.8
+- Fix for "YouTube temporarily blocked anonymous watch access": the app now asks YouTube much more gently (one lookup at a time) and pauses background loading for a few minutes if YouTube starts limiting
+- When YouTube limits a video, it opens in the web player instead of failing
+- Reels no longer race through failing videos
+
+## 8.7
+- Shorts links open in Reels (shared from WhatsApp etc., pasted in search, or tapped in a list), then keep swiping for more
+- Pasted links with stray spaces still work
+
+## 8.6
+- Reels start faster: each reel can begin at a smaller quality and step up to 720p as it loads
+- Reels look up the next 5 in advance (was 3)
+
+## 8.5
+- ⊘ Not interested and ↗ Share on every video card in the lists (Home, Subs, search, under the player)
+
+## 8.4
+- ⊘ Not interested button next to Share (player and Reels): hides the video and that channel from suggestions, then moves on
+- Long-press a video on Home = not interested
+- Channels you follow are never hidden
+
+## 8.3
+- ↗ Share button next to Subscribe (player and Reels): send the video link to friends
+- Reels show the whole Short (no more cut-off sides on tall phones)
+
+## 8.2
+- Bigger tab bar (about 15%), still fits small phones
+- Search bar and tabs stay on top while a video plays upright; tapping one shrinks the video to the floating window and opens it
+
+## 8.1
+- Reels: the reel on screen always loads first; the next and previous ones only use spare bandwidth (faster start)
+- Reels: portrait cover picture while a reel starts (no more zoomed landscape thumbnail)
+- Reels: fixed the cover sometimes hiding too early or staying on the wrong reel
+
+## 8.0
+- Paste a YouTube link into search to open it directly: videos, Shorts, live streams, channels (@name) and playlists
+
+## 7.9
+- Reels are sharp: vertical Shorts now play at real 720p (they were picked at about 400x720 before)
+- Sharper cover picture while a reel starts, and it hides as soon as the video is ready
+
+## 7.8
+- Settings → What's new: read the changes in every version
+
+## 7.7
+- Subscribe button now agrees everywhere (player, list below, Reels, channel page), even when YouTube gives a channel two kinds of links
+- Subscribing from a card under the player updates the player's button right away
+
+## 7.6
+- Reels play real Shorts only: regular videos are filtered out and any landscape video is skipped
+
+## 7.5
+- Reels: hold for 2x speed, with the round indicator under your finger
+
+## 7.4
+- Live streams play (youtube.com/live/… links), with web-player fallback if a stream won't load
+
+## 7.3
+- Snappier tab swipes with a quick slide; Subs loads in the background so it opens instantly
+- Reels open instantly (feed is prepared ahead and kept between visits)
+- Reels show the cover picture the moment you swipe, start faster and prefetch 3 ahead
+
+## 7.2
+- Swipe sideways to switch tabs: Home ↔ Reels ↔ Subs ↔ History
+
+## 7.1
+- Reels: swipe right to go back to Home
+
+## 7.0
+- ✕ Close button in the playback notification
+- Endless list of videos under the player: more load as you scroll
+- Reels: swiping back is instant (the last reel stays ready)
+
+## 6.9
+- Reels never run out: more keep loading as you swipe (your channels, new creators and popular, shuffled)
+- Skip and 2x indicator now shows right under your finger in a round bubble
+
+## 6.8
+- Video stays docked at the top; scroll more videos below and tap one to play it there
+- Subscribe / Subscribed now matches on every card of the same channel
+
+## 6.7
+- Reels are properly mixed: random order, your channels and new creators together, at most 3 per creator and never the same creator back to back
+- Player controls stay hidden while a video loads; tap to show them. They hide after 1 s, the title 1 s later
+- Reels pause for phone calls; loading spinner only shows while a reel is really loading
+
+## 6.6
+- Reels are full screen, edge to edge (no black bars, no status bar)
+- Title and Subscribe stay hidden while a reel plays; tap to pause and they appear
+- Snappier swiping: the reel follows your finger and snaps to the next one; taps react instantly
+- Player controls hide after 1.5 s; title and Subscribe follow 1 s later
+
+## 6.5
+- Play/pause controls hide faster (2.5 s instead of 5 s); the title bar follows 1 s later
+- Reels: title and Subscribe slide away quickly and come back when you pause
+
+## 6.4
+- Cleaner Reels: title and Subscribe slide away 1.5 s after a reel starts; tap to pause and they come back up so you can subscribe
+- Reels discover new creators similar to your channels
+
+## 6.3
+- Reels discover new creators: Shorts similar to your subscribed channels, from people you don't follow yet, take turns with your channels and popular Shorts
+- Faster lists, lighter thumbnails, quicker Home
+
+## 6.2
+- Faster everywhere: lists scroll smoother (subscriptions, history and playlists are kept in memory instead of re-read on every row)
+- Lighter thumbnails in lists: pictures load quicker and use less data
+- Home loads faster (more done in parallel)
+- Smoother seek-bar preview
+
+## 6.1
+- Cleaner player: the title bar under the video fades out 1 second after the play/pause controls and comes back when you tap the video
+- Reels show "Subscribed" for channels you already follow
+
+## 6.0
+- Reels show "Subscribed" for channels you already follow (no more double subscribing)
+- Subscriptions are matched by channel, so the same channel is never added twice
+- Fast Reels: the next reel is pre-loaded while you watch
+
+## 5.9
+- Much faster Reels: the next reel is loaded and buffered while you watch, so swiping up starts it instantly
+- Reels start playing sooner (popular Shorts first, your channels mixed in as they load)
+- Back after the floating window returns to your list
+
+## 5.8
+- Fixed: after the floating window, going Back from full screen closed the app; it now returns to your list
+- Reels tab: full-screen Shorts, swipe up for next
+
+## 5.7
+- New Reels tab: full-screen Shorts from your channels plus popular ones. Swipe up for next, down for previous, tap to pause, subscribe right from the reel
+
+## 5.6
+- Screen stays on while a video is playing (turns off normally when paused)
+
+## 5.5
+- Home and Subs are now different: Subs shows only your subscribed channels, Home shows new suggestions (related to what you watch, plus trending) without your subscriptions or videos you've already seen
+- Menus open fully on tablets
+
+## 5.4
+- Fixed: Settings and other menus opened only partly on tablets; they now open fully
+- Menus are a comfortable width on big screens
+- Quality no longer drops by mistake while the floating window opens
+
+## 5.3
+- Smooth background play: when MBplayer is in the background only the sound plays, so other apps don't make it stutter
+- Floating window plays at up to 480p (less work for the tablet)
+- Auto quality steps down if the device keeps dropping frames
+- Mini preview picture above the seek bar while you drag
+
+## 5.2
+- Mini preview picture above the seek bar while you drag through a video
+
+## 5.1
+- "Developed by MrBali83 · MrBali83.eu" in Settings (tap to open the website)
+
+## 5.0
+- Skips sponsors, self-promo and "subscribe" reminders automatically (SponsorBlock, toggle in ⚙)
+- Watch later and your own playlists: tap ＋ under a video, open them from the Saved tab
+- Subtitles: ⚙ in the player → Subtitles, pick a language (remembered for next videos)
+- More reliable updates: new installer that stops playback first and reports errors
+- Bigger video buffer (5 minutes ahead) for smooth playback on slow internet
+
+## 4.6
+- Bigger video buffer: loads up to 5 minutes ahead, so slow internet or a running download doesn't cause hiccups
+- Pulling the video down now leaves only the floating window (the app goes to the background)
+
+## 4.5
+- Pulling the video down now leaves only the floating window (the app goes to the background)
+
+## 4.4
+- Fixed in-app update on Samsung tablets (the "allow install" screen no longer jumps away)
+- Updates are also saved to Downloads/MBplayer, so you can install from My Files if needed
+
+## 4.3
+- Pull down anywhere on the video to shrink it into the floating window (works while loading too)
+
+## 4.2
+- Better on older Android tablets: quality menu only shows sizes and formats the device can play
+- Fixed squashed buttons and tabs on Android 7 (spacing was ignored there)
+- Build now checks every feature against Android 7 and newer
+
+## 4.1
+- Menus slide up from the bottom: swipe down to close
+- Swipe down on a video to minimize it to the floating player
+
+## 4.0
+- New 🏠 Home tab: trending videos mixed with suggestions based on your subscriptions
+- Subscribe button on every video in the lists
+- Tap Home again for fresh suggestions
+- Fix: search bar no longer hides under the status bar
+
+## 3.9
+- Quality up to 8K: pick 1440p, 4K or 8K when the video has it
+- "What's new" notes in the store description
+
+## 3.8
+- Videos YouTube blocks (some kids/licensed videos) open in a web player
+- Tablet: title and buttons stay visible in landscape
+- Lower quality automatically if the device can't decode a video
+
+## 3.6
+- Update button in Settings (checks the store on launch too)
+- Tap a channel name to see all its videos
+
+## 3.5
+- Floating mini-player (picture-in-picture)
+- Tap the notification to open the player
+- Random next video from your subscriptions
