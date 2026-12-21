@@ -552,7 +552,7 @@ class MainActivity : AppCompatActivity() {
                 }
                     .onFailure {
                         ErrorLog.add(this, "Loading list", it)
-                        setItems(emptyList(), "Couldn't load: ${ErrorLog.reason(it)}\n\nSettings → Settings categories → Problem report has details and a connection test.")
+                        setItems(emptyList(), "Couldn't load: ${ErrorLog.reason(it)}\n\n⚙ → Settings categories → Error monitoring has a connection test and a report to copy.")
                     }
             }
         }

@@ -173,6 +173,7 @@ class PlayerActivity : AppCompatActivity() {
     private val errorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             if (owner !== this@PlayerActivity) return
+            ErrorLog.count(this@PlayerActivity, "play_errors")
             ErrorLog.add(this@PlayerActivity, "Playback at ${player.currentPosition / 1000}s",
                 "${error.errorCodeName}: ${ErrorLog.reason(error.cause ?: error)}", error.cause?.message, videoUrl)
             val position = player.currentPosition
@@ -233,6 +234,16 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            if (owner === this@PlayerActivity) {
+                if (state == Player.STATE_READY && !startCounted && openedAt > 0) {
+                    startCounted = true
+                    if (retries > 0) ErrorLog.count(this@PlayerActivity, "recovered")
+                    ErrorLog.count(this@PlayerActivity, "started")
+                    ErrorLog.count(this@PlayerActivity, "start_ms", android.os.SystemClock.elapsedRealtime() - openedAt)
+                } else if (state == Player.STATE_BUFFERING && startCounted && player.playWhenReady) {
+                    ErrorLog.count(this@PlayerActivity, "stalls")
+                }
+            }
             if (state == Player.STATE_ENDED && owner === this@PlayerActivity) {
                 Library.savePosition(this@PlayerActivity, posUrl, 0, 0) // finished: start over next time
                 posUrl = ""
@@ -242,6 +253,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private var pickingNext = false
+    private var openedAt = 0L          // when this video was asked for (start-time stat)
+    private var startCounted = false
 
     /** Plays a random video from a subscribed channel (falls back to related videos). */
     private fun playRandomNext() {
@@ -788,6 +801,7 @@ class PlayerActivity : AppCompatActivity() {
         loading.visibility = if (resuming) View.GONE else View.VISIBLE
         lastUrl = videoUrl
         val firstLoad = info == null
+        if (!resuming && retries == 0) { openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened") }
         thread {
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
             // Build the stream (DASH manifest XML work) here, off the screen thread, so the
@@ -816,6 +830,7 @@ class PlayerActivity : AppCompatActivity() {
                     setUpSeekPreview(it)
                 }.onFailure { e ->
                     ErrorLog.add(this, "Opening video", e, videoUrl)
+                    ErrorLog.count(this, if (YtLimit.isBotBlock(e)) "bot" else "open_failed")
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
                     if (wasLive) {
                         // A live that just ended often can't be loaded again: go to the next video.
@@ -1327,7 +1342,7 @@ class PlayerActivity : AppCompatActivity() {
                 retries = 0
                 loadVideo(player.currentPosition)
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton("Copy report") { _, _ -> ErrorLog.copyReport(this) }
         if (id != null) dialog.setNeutralButton("Web player") { _, _ ->
             startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
             finish()

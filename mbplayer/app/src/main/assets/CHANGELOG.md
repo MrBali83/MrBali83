@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.3
+- Settings → Settings categories → 🩺 Error monitoring & stats: copy a ready-made report (device, network, stats, last problems), run a connection test, view usage stats (videos opened/started, average start time, loading waits, errors, auto-recoveries, YouTube limits), problem list, on/off switches for recording problems and counting stats, and Clear. Everything stays on the phone.
+- "Couldn't play" box now has a Copy report button.
+
 ## 14.2
 - New: Settings → Settings categories → 🩺 Problem report & connection test. Shows the last 40 playback/loading problems in plain words, with time and video, plus a one-tap test (internet, YouTube, video info). Report can be shared.
 - Error messages now say why (no internet, YouTube limiting, refused stream…) instead of a code.

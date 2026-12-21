@@ -92,7 +92,7 @@ class SettingsMenu(
             Sheet.Row.Action("🎨  Display & buttons  ›") { showDisplayMenu(back) },
             Sheet.Row.Action("⏭  Skip sponsors & marketing  ›") { showSkipMenu(back) },
             Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu(back) },
-            Sheet.Row.Action("🩺  Problem report & connection test  ›") { ErrorLog.show(activity, back) },
+            Sheet.Row.Action("🩺  Error monitoring & stats  ›") { ErrorLog.showMenu(activity, back) },
         ))
     }
 

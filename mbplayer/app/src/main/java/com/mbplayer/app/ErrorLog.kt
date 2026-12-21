@@ -2,7 +2,6 @@ package com.mbplayer.app
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import org.json.JSONArray
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.ServiceList
@@ -38,6 +37,7 @@ object ErrorLog {
 
     @Synchronized
     fun add(ctx: Context, where: String, what: String, detail: String? = null, video: String? = null) {
+        if (!Prefs.on(ctx, Prefs.LOG_ERRORS)) return
         val p = prefs(ctx.applicationContext)
         val arr = runCatching { JSONArray(p.getString("log", "[]")) }.getOrDefault(JSONArray())
         val entry = JSONObject().put("t", System.currentTimeMillis()).put("where", where).put("what", what)
@@ -64,18 +64,82 @@ object ErrorLog {
 
     fun clear(ctx: Context) = prefs(ctx).edit().remove("log").apply()
 
-    /** Settings → Problem report: the list, plus a live connection test. */
-    fun show(activity: Activity, back: () -> Unit) {
-        val version = runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull()
-        val limited = if (YtLimit.blocked()) "\n\n⚠ Right now: YouTube is limiting this connection. Wait a few minutes or switch Wi-Fi/mobile data." else ""
-        Sheet.message(activity, "Problem report (v$version)", text(activity) + limited, listOf(
-            "▶ Run connection test" to { runTest(activity) },
-            "↗ Share report" to {
-                activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "MBplayer $version problem report\n\n" + text(activity)), "Share report"))
+    // ---- Usage stats (only counted on the phone; never sent anywhere) ----
+
+    fun count(ctx: Context, key: String, by: Long = 1) {
+        if (!Prefs.on(ctx, Prefs.USAGE_STATS)) return
+        val p = prefs(ctx.applicationContext)
+        p.edit().putLong("s_$key", p.getLong("s_$key", 0) + by).apply()
+    }
+
+    private fun stat(ctx: Context, key: String) = prefs(ctx).getLong("s_$key", 0)
+
+    fun statsText(ctx: Context): String {
+        val opened = stat(ctx, "opened"); val started = stat(ctx, "started")
+        val avg = if (started > 0) stat(ctx, "start_ms") / started else 0
+        val since = prefs(ctx).getLong("s_since", 0L).takeIf { it > 0 }
+            ?.let { java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "now"
+        return """
+            Since $since
+            Videos opened: $opened
+            Videos started: $started
+            Average start time: ${"%.1f".format(avg / 1000.0)} s
+            Waits for loading (incl. after jumps): ${stat(ctx, "stalls")}
+            Open failures: ${stat(ctx, "open_failed")}
+            Playback errors: ${stat(ctx, "play_errors")}
+            Auto-recovered: ${stat(ctx, "recovered")}
+            Bot-check limits: ${stat(ctx, "bot")}
+            Reels watched: ${stat(ctx, "reels")}
+        """.trimIndent() + if (YtLimit.blocked()) "\n\n⚠ Right now: YouTube is limiting this connection." else ""
+    }
+
+    fun resetStats(ctx: Context) {
+        val e = prefs(ctx).edit()
+        prefs(ctx).all.keys.filter { it.startsWith("s_") }.forEach { e.remove(it) }
+        e.putLong("s_since", System.currentTimeMillis()).apply()
+    }
+
+    /** Ready-to-paste report: device, version, stats and the last problems. */
+    fun fullReport(ctx: Context): String {
+        val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
+        val net = runCatching {
+            val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            when {
+                caps == null -> "offline"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
+                else -> "other"
+            } + ", ~${(caps?.linkDownstreamBandwidthKbps ?: 0) / 1000} Mbit/s"
+        }.getOrDefault("unknown")
+        return "MBplayer $version report\n" +
+            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n" +
+            "Network: $net\n\n--- Stats ---\n${statsText(ctx)}\n\n--- Last problems ---\n${text(ctx)}"
+    }
+
+    fun copyReport(ctx: Context) {
+        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("MBplayer report", fullReport(ctx)))
+        android.widget.Toast.makeText(ctx, "Report copied: paste it in the chat", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** Settings → categories → 🩺 Error monitoring & stats. */
+    fun showMenu(activity: Activity, back: () -> Unit) {
+        val self = { showMenu(activity, back) }
+        Sheet.menu(activity, "Error monitoring & stats", back = back, rows = listOf(
+            Sheet.Row.Action("📋  Copy full report (paste it to me)") { copyReport(activity) },
+            Sheet.Row.Action("▶  Run connection test") { runTest(activity) },
+            Sheet.Row.Action("📊  Usage stats") { Sheet.message(activity, "Usage stats", statsText(activity), listOf("‹ Back" to self)) },
+            Sheet.Row.Action("🩺  Problem list") {
+                Sheet.message(activity, "Problem list", text(activity), listOf(
+                    "📋 Copy full report" to { copyReport(activity) }, "‹ Back" to self))
             },
-            "🗑 Clear report" to { clear(activity); back() },
-            "‹ Back" to back,
+            Sheet.Row.Toggle("Record problems", Prefs.LOG_ERRORS, "Keeps the last 40 problems on this phone"),
+            Sheet.Row.Toggle("Count usage stats", Prefs.USAGE_STATS, "Videos, start times, stalls. Stays on this phone"),
+            Sheet.Row.Action("🗑  Clear problems and stats") {
+                clear(activity); resetStats(activity)
+                android.widget.Toast.makeText(activity, "Cleared", android.widget.Toast.LENGTH_SHORT).show()
+            },
         ))
     }
 
@@ -104,8 +168,14 @@ object ErrorLog {
                 else -> "\n\nResult: everything works. If one video still fails, it's that video."
             }
             if (lines[2].startsWith("❌")) add(activity, "Connection test", lines[2].substringAfter(": ").substringBefore("\n"))
+            val result = lines.joinToString("\n") + summary
             activity.runOnUiThread {
-                if (!activity.isFinishing) Sheet.message(activity, "Connection test", lines.joinToString("\n") + summary)
+                if (!activity.isFinishing) Sheet.message(activity, "Connection test", result, listOf(
+                    "📋 Copy test + report" to {
+                        val cm = activity.getSystemService(android.content.ClipboardManager::class.java)
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("MBplayer report", "Connection test\n$result\n\n" + fullReport(activity)))
+                        android.widget.Toast.makeText(activity, "Copied: paste it in the chat", android.widget.Toast.LENGTH_SHORT).show()
+                    }))
             }
         }
     }

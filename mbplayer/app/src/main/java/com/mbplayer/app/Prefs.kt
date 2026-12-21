@@ -18,6 +18,8 @@ object Prefs {
     const val SKIP_INTRO = "skip_intro"
     const val SKIP_OUTRO = "skip_outro"
     const val REELS_AUTO = "reels_auto"        // vertical short videos open as Reels
+    const val LOG_ERRORS = "log_errors"        // keep the problem report (on the phone only)
+    const val USAGE_STATS = "usage_stats"      // count videos, start times, stalls (on the phone only)
 
     private val defaults = mapOf(
         SHOW_DATE to true, SHOW_VIEWS to true, SHOW_LENGTH to true, CARD_BUTTONS to true,

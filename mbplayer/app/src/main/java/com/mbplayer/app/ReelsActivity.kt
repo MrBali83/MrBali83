@@ -598,6 +598,7 @@ class ReelsActivity : AppCompatActivity() {
         channel.text = video.uploader ?: ""
         renderSubscribe(video)
         Library.addToHistory(this, video)
+        ErrorLog.count(this, "reels")
     }
 
     private fun play() {
@@ -621,6 +622,7 @@ class ReelsActivity : AppCompatActivity() {
                 if (info == null) {
                     loading.visibility = View.GONE
                     ErrorLog.add(this, "Reels", result.exceptionOrNull(), video.url)
+                    ErrorLog.count(this, if (YtLimit.isBotBlock(result.exceptionOrNull())) "bot" else "open_failed")
                     if (YtLimit.isBotBlock(result.exceptionOrNull())) {
                         // Don't keep trying reel after reel: that only makes the block last longer.
                         YtLimit.noteBlock()
