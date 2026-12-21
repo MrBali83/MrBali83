@@ -74,6 +74,7 @@ class PlayerActivity : AppCompatActivity() {
         const val EXTRA_PLAYLIST = "playlist"
         const val KEY_SPONSORBLOCK = "sponsorblock"
         private const val KEY_SUBS = "subs_lang"
+        private const val KEY_AUDIO_LANG = "audio_lang"
         const val ACTION_RESUME = "com.mbplayer.app.RESUME"
         const val PIP_ACTION = "com.mbplayer.app.PIP_ACTION"
         /** The video playing now, so the notification can reopen it after ⬆ closed the screen. */
@@ -607,7 +608,9 @@ class PlayerActivity : AppCompatActivity() {
             runCatching {
                 val fresh = StreamInfo.getInfo(ServiceList.YouTube, url)
                 if (url == videoUrl) {
-                    (fresh.videoOnlyStreams + fresh.audioStreams + fresh.videoStreams).forEach { st ->
+                    // Several languages share one itag: keep only the language that is playing.
+                    val audio = fresh.audioStreams.filter { it.audioTrackId == playingAudioTrack }
+                    (fresh.videoOnlyStreams + audio + fresh.videoStreams).forEach { st ->
                         val itag = st.itagItem?.id ?: return@forEach
                         if (st.isUrl) freshLinks[itag.toString()] = st.content
                     }
@@ -1324,11 +1327,12 @@ class PlayerActivity : AppCompatActivity() {
 
     /** The player's gear button opens this menu. */
     private fun showSettings() {
-        Sheet.show(this, null, listOf("Quality", "Playback speed", "Subtitles")) { which ->
+        Sheet.show(this, null, listOf("Quality", "Playback speed", "Subtitles", "Audio language")) { which ->
             when (which) {
                 0 -> showQualityPicker()
                 1 -> showSpeedPicker()
-                else -> showSubtitlePicker()
+                2 -> showSubtitlePicker()
+                else -> showAudioPicker()
             }
         }
     }
@@ -1490,10 +1494,30 @@ class PlayerActivity : AppCompatActivity() {
         return DashMediaSource.Factory(dashDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(parsed, mediaItem(info, videos.first().content))
     }
 
-    private fun bestAudio(info: StreamInfo) = info.audioStreams
-        .filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
-        .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-        .maxByOrNull { it.averageBitrate }
+    /** The audio track that is playing now (null when the video has only one). */
+    @Volatile private var playingAudioTrack: String? = null
+
+    private fun isOriginal(st: org.schabi.newpipe.extractor.stream.AudioStream) =
+        st.audioTrackType == null || st.audioTrackType == AudioTrackType.ORIGINAL
+
+    /** Streams in the chosen audio language when this video has it, otherwise the original. */
+    private fun inChosenLanguage(streams: List<org.schabi.newpipe.extractor.stream.AudioStream>): List<org.schabi.newpipe.extractor.stream.AudioStream> {
+        val lang = prefs.getString(KEY_AUDIO_LANG, "") ?: ""
+        if (lang.isNotEmpty()) {
+            val picked = streams.filter { it.audioLocale?.language == lang }
+            if (picked.isNotEmpty()) return picked.filter { isOriginal(it) }.ifEmpty { picked }
+        }
+        return streams.filter { isOriginal(it) }.ifEmpty { streams }
+    }
+
+    private fun bestAudio(info: StreamInfo) = inChosenLanguage(
+        info.audioStreams.filter { usable(it) && it.format == MediaFormat.M4A && it.itagItem != null }
+    ).maxByOrNull { it.averageBitrate }.also { playingAudioTrack = it?.audioTrackId }
+
+    /** One entry per language the video offers (dubbed or original). */
+    private fun audioLanguages(info: StreamInfo) = info.audioStreams
+        .filter { usable(it) && it.format == MediaFormat.M4A && it.audioLocale != null }
+        .distinctBy { it.audioLocale!!.language }
 
     private fun setUpDownloads(info: StreamInfo) {
         val button = findViewById<TextView>(R.id.download)
@@ -1580,10 +1604,9 @@ class PlayerActivity : AppCompatActivity() {
             .distinctBy { it.first.height }
     }
 
-    private fun bestOpus(info: StreamInfo) = info.audioStreams
-        .filter { usable(it) && it.format == MediaFormat.WEBMA_OPUS }
-        .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-        .maxByOrNull { it.averageBitrate }
+    private fun bestOpus(info: StreamInfo) = inChosenLanguage(
+        info.audioStreams.filter { usable(it) && it.format == MediaFormat.WEBMA_OPUS }
+    ).maxByOrNull { it.averageBitrate }
 
     /** Runs a download off the main thread, showing % on the button. */
     private fun runDownload(button: TextView, label: String, task: ((Long, Long, String) -> Unit) -> String) {
@@ -1702,6 +1725,32 @@ class PlayerActivity : AppCompatActivity() {
         Sheet.show(this, "Subtitles", labels, current) { which ->
             prefs.edit().putString(KEY_SUBS, if (which == 0) "" else subs[which - 1].languageTag).apply()
             play(player.currentPosition) // reload with the chosen language's track
+        }
+    }
+
+    /** Dubbed videos: pick the spoken language. Remembered for other videos that offer it. */
+    private fun showAudioPicker() {
+        val langs = audioLanguages(info ?: return)
+        if (langs.size < 2) {
+            toast("This video has only one audio language")
+            return
+        }
+        val labels = langs.map { st ->
+            val name = st.audioLocale!!.getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar { it.uppercase() }
+            name + when (st.audioTrackType) {
+                AudioTrackType.ORIGINAL -> " (original)"
+                AudioTrackType.DUBBED -> " (dubbed)"
+                AudioTrackType.DESCRIPTIVE -> " (described)"
+                else -> ""
+            }
+        }
+        val current = langs.indexOfFirst { it.audioTrackId == playingAudioTrack }.coerceAtLeast(0)
+        Sheet.show(this, "Audio language", labels, current) { which ->
+            val chosen = langs[which]
+            // Picking the original clears the choice, so other videos play in their own language.
+            prefs.edit().putString(KEY_AUDIO_LANG, if (isOriginal(chosen)) "" else chosen.audioLocale!!.language).apply()
+            freshLinks.clear()
+            play(player.currentPosition) // reload with the chosen language
         }
     }
 

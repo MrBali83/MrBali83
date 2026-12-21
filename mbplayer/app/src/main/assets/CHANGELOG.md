@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.6
+- Audio language: videos with several spoken languages (dubbed tracks) can now switch language in the player's ⚙ menu → Audio language, next to Subtitles. Your choice is remembered for other videos that offer it; picking "(original)" goes back to each video's own language. Downloads use the chosen language too.
+
 ## 15.5
 - WhatsApp voice messages: found the real cause in your 15.4 report. MBplayer paused, but its own "has the other app finished?" check counted its own sound too, so it thought WhatsApp was done right away and restarted the video. Fixed: the check starts after the pause, and the video only continues once the other app has been quiet for 1.5 s.
 
