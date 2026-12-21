@@ -131,7 +131,7 @@ class MainActivity : AppCompatActivity() {
             Sheet.Row.Action("Check for updates") { Updater.check(this, silent = false) },
             Sheet.Row.Action("Make MBplayer the default for YouTube links") { startLinkSetup() },
             Sheet.Row.Action("⚙  Settings categories  ›") { showCategories() },
-            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu() },
+            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu { showSettingsMenu() } },
         ), header = { close -> settingsHeader(version, close) })
     }
 
@@ -168,9 +168,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCategories() {
-        Sheet.menu(this, "Settings", listOf(
+        val back = { showCategories() }
+        Sheet.menu(this, "Settings", back = { showSettingsMenu() }, rows = listOf(
             Sheet.Row.Action("🎨  Visual Settings  ›") {
-                Sheet.menu(this, "Visual Settings", listOf(
+                Sheet.menu(this, "Visual Settings", back = back, rows = listOf(
                     Sheet.Row.Toggle("Buttons on video cards", Prefs.CARD_BUTTONS, "⊘ ↗ Subscribe under each preview"),
                     Sheet.Row.Toggle("Video length on previews", Prefs.SHOW_LENGTH),
                     Sheet.Row.Action("Reset preview size (undo pinch)") {
@@ -181,42 +182,42 @@ class MainActivity : AppCompatActivity() {
                 ))
             },
             Sheet.Row.Action("ℹ️  Video Information  ›") {
-                Sheet.menu(this, "Video Information", listOf(
+                Sheet.menu(this, "Video Information", back = back, rows = listOf(
                     Sheet.Row.Toggle("Upload date and time", Prefs.SHOW_DATE, "On previews and under the video"),
                     Sheet.Row.Toggle("View count", Prefs.SHOW_VIEWS, "Under the video"),
                 ))
             },
             Sheet.Row.Action("👍  Like / Dislike / Share  ›") {
-                Sheet.menu(this, "Like / Dislike / Share", listOf(
+                Sheet.menu(this, "Like / Dislike / Share", back = back, rows = listOf(
                     Sheet.Row.Toggle("Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
                     Sheet.Row.Toggle("Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
                     Sheet.Row.Toggle("Share button", Prefs.SHARE),
                 ))
             },
             Sheet.Row.Action("⏭  SponsorBlock  ›") {
-                Sheet.menu(this, "SponsorBlock", listOf(
+                Sheet.menu(this, "SponsorBlock", back = back, rows = listOf(
                     Sheet.Row.Toggle("Skip sponsors", Prefs.SKIP_SPONSOR, "Paid sponsor segments inside videos"),
                     Sheet.Row.Toggle("Skip intros", Prefs.SKIP_INTRO),
                     Sheet.Row.Toggle("Skip end cards / outros", Prefs.SKIP_OUTRO),
                 ))
             },
             Sheet.Row.Action("📢  Marketing Video Filtering  ›") {
-                Sheet.menu(this, "Marketing Video Filtering", listOf(
+                Sheet.menu(this, "Marketing Video Filtering", back = back, rows = listOf(
                     Sheet.Row.Toggle("Skip self-promotion", Prefs.SKIP_SELFPROMO, "Creator's own merch, products and ads"),
                     Sheet.Row.Toggle("Skip like / subscribe reminders", Prefs.SKIP_INTERACTION),
                 ))
             },
             Sheet.Row.Action("📱  Reels / Shorts Playback  ›") {
-                Sheet.menu(this, "Reels / Shorts Playback", listOf(
+                Sheet.menu(this, "Reels / Shorts Playback", back = back, rows = listOf(
                     Sheet.Row.Toggle("Open vertical short videos as Reels", Prefs.REELS_AUTO,
                         "Upright Shorts play full screen in Reels; normal videos play normally"),
                 ))
             },
-            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu() },
+            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu(back) },
         ))
     }
 
-    private fun showBackupMenu() {
+    private fun showBackupMenu(back: () -> Unit) {
         val google = if (CloudSync.isOn(this)) {
             val last = CloudSync.lastSync(this)
             val whenText = if (last == 0L) "not yet" else android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()
@@ -225,7 +226,7 @@ class MainActivity : AppCompatActivity() {
                 Sheet.Row.Action("☁  Sign out of Google (keeps data on this phone)") { CloudSync.signOut(this) },
             )
         } else listOf(Sheet.Row.Action("☁  Google Online Backup: sign in with Google") { signInGoogle() })
-        Sheet.menu(this, "Backup / Import / Export / Offline", listOf(
+        Sheet.menu(this, "Backup / Import / Export / Offline", back = back, rows = listOf(
             Sheet.Row.Action("⬆  Export backup to file (offline)") { exportFile.launch("mbplayer-backup.json") },
             Sheet.Row.Action("⬇  Import backup from file (offline)") {
                 importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))

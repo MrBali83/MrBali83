@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.2
+- Settings: pulling down a submenu (or pressing Back) returns to the previous menu.
+
 ## 13.1
 - Upright (portrait) videos of any length now open as Reels, not only Shorts under 3 minutes.
 

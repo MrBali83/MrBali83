@@ -99,9 +99,13 @@ object Sheet {
      * Settings-style menu. [header] (optional) replaces the plain title, e.g. a line with
      * several tappable parts. Actions close the sheet first; switches stay and save at once.
      */
-    fun menu(ctx: Context, title: String?, rows: List<Row>, header: ((close: () -> Unit) -> View)? = null) {
+    fun menu(ctx: Context, title: String?, rows: List<Row>, header: ((close: () -> Unit) -> View)? = null,
+             back: (() -> Unit)? = null) {
         fun dp(v: Int) = dp(ctx, v)
         val dialog = BottomSheetDialog(ctx)
+        // Pull down (or Back / tap outside) in a submenu returns to the menu it came from.
+        // Choosing an item uses dismiss(), which doesn't count as going back.
+        if (back != null) dialog.setOnCancelListener { back() }
         val list = body(ctx, if (header == null) title else null)
         if (header != null) list.addView(header { dialog.dismiss() })
         val ripple = TypedValue().also {
