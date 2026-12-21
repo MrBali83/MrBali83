@@ -109,6 +109,7 @@ object ErrorLog {
             Auto-recovered: ${stat(ctx, "recovered")}
             Bot-check limits: ${stat(ctx, "bot")}
             Reels watched: ${stat(ctx, "reels")}
+            Reels skipped (not available to other apps): ${stat(ctx, "reels_skipped")}
             App crashes: ${stat(ctx, "crashes")}
         """.trimIndent() + if (YtLimit.blocked()) "\n\n⚠ Right now: YouTube is limiting this connection." else ""
     }

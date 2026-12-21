@@ -100,6 +100,17 @@ class ReelsActivity : AppCompatActivity() {
     private var backIndex = -1
     private val infos = HashMap<String, StreamInfo>()
     private val fetching = HashSet<String>()
+
+    /** "This video is not available" (made for kids, region, private…): YouTube won't hand it
+     *  to other apps, so trying again never helps. Not a connection problem. */
+    private fun isUnplayable(e: Throwable?) =
+        e is org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException && !YtLimit.isBotBlock(e)
+
+    /** Takes a reel YouTube refuses out of the feed ahead, so swiping never lands on it. */
+    private fun dropAhead(url: String) {
+        val p = reels.indexOfFirst { it.url == url }
+        if (p > index && p != preIndex) reels.removeAt(p)
+    }
     private lateinit var playerView: PlayerView
     private lateinit var loading: ProgressBar
     private lateinit var thumb: android.widget.ImageView
@@ -619,6 +630,12 @@ class ReelsActivity : AppCompatActivity() {
             val info = result.getOrNull()
             runOnUiThread {
                 if (isDestroyed || token != loadToken) return@runOnUiThread
+                if (info == null && isUnplayable(result.exceptionOrNull())) {
+                    // Skip quietly; it doesn't count as a loading failure.
+                    ErrorLog.count(this, "reels_skipped")
+                    next()
+                    return@runOnUiThread
+                }
                 if (info == null) {
                     loading.visibility = View.GONE
                     ErrorLog.add(this, "Reels", result.exceptionOrNull(), video.url)
@@ -671,6 +688,12 @@ class ReelsActivity : AppCompatActivity() {
                 val info = result.getOrNull()
                 runOnUiThread {
                     fetching.remove(v.url)
+                    if (!isDestroyed && info == null && isUnplayable(result.exceptionOrNull())) {
+                        ErrorLog.count(this, "reels_skipped")
+                        dropAhead(v.url)
+                        prefetchAhead() // keep 3 playable reels looked up ahead
+                        return@runOnUiThread
+                    }
                     if (isDestroyed || info == null) return@runOnUiThread
                     infos[v.url] = info
                     prepareNext()
