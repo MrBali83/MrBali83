@@ -253,6 +253,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private var pickingNext = false
+    private var autoNext = false       // the current video was chosen by ⏭ / end of video
     private var openedAt = 0L          // when this video was asked for (start-time stat)
     private var startCounted = false
 
@@ -266,6 +267,7 @@ class PlayerActivity : AppCompatActivity() {
             val next = list.getOrNull(i + 1)?.let { YoutubeLink.parse(it.url) }
             if (next != null) {
                 flash("Next in $name")
+                autoNext = true
                 videoUrl = next.url
                 info = null
                 retries = 0
@@ -306,6 +308,7 @@ class PlayerActivity : AppCompatActivity() {
                 videoUrl = link.url
                 info = null
                 retries = 0
+                autoNext = true
                 loadVideo(0L)
             }
         }
@@ -814,6 +817,8 @@ class PlayerActivity : AppCompatActivity() {
         loading.visibility = if (resuming) View.GONE else View.VISIBLE
         lastUrl = videoUrl
         val firstLoad = info == null
+        val auto = autoNext // picked automatically? (read once; the next load is yours again)
+        autoNext = false
         if (!resuming && retries == 0) { openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened") }
         thread {
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
@@ -824,7 +829,9 @@ class PlayerActivity : AppCompatActivity() {
                 if (isDestroyed || owner !== this) return@runOnUiThread
                 loading.visibility = View.GONE
                 result.onSuccess {
-                    if (firstLoad && !resuming && playlistName == null && isVerticalShort(it) &&
+                    // Only for a video you opened yourself: an automatic "next" (end of video, lock
+                    // screen ⏭) must never leave the player, it would close it in the background.
+                    if (firstLoad && !resuming && !auto && playlistName == null && isVerticalShort(it) &&
                         Prefs.on(this, Prefs.REELS_AUTO)) {
                         // Upright short video: play it as a Reel (full screen, swipe for more).
                         openInReels("https://www.youtube.com/shorts/" + (YoutubeLink.parse(videoUrl)?.id ?: ""))

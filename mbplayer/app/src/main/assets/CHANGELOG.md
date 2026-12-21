@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.5
+- Fix: ⏭ on the lock screen / notification could close the player when the next video was an upright one (it tried to open Reels in the background). Automatic next videos now always stay in the player.
+- App crashes are now saved to the problem report (Error monitoring & stats), with a crash count.
+
 ## 14.4
 - While a video plays: slimmer search bar and tabs above it, so the video sits higher and more videos show below. Tap the search bar and it smoothly grows to full size.
 

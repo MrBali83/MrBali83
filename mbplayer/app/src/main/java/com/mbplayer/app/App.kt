@@ -14,6 +14,12 @@ class App : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         NewPipe.init(OkDownloader)
+        // A crash is written to the problem report before the app closes, so it shows up there.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { ErrorLog.crash(this, e) }
+            previous?.uncaughtException(t, e)
+        }
     }
 
     /**

@@ -48,6 +48,20 @@ object ErrorLog {
         p.edit().putString("log", out.toString()).apply()
     }
 
+    /** The app crashed: save it right now (the process is about to end). */
+    @Synchronized
+    fun crash(ctx: Context, e: Throwable) {
+        if (!Prefs.on(ctx, Prefs.LOG_ERRORS)) return
+        val p = prefs(ctx.applicationContext)
+        val arr = runCatching { JSONArray(p.getString("log", "[]")) }.getOrDefault(JSONArray())
+        val where = e.stackTrace.firstOrNull { it.className.startsWith("com.mbplayer") }?.let { "${it.fileName}:${it.lineNumber}" } ?: "?"
+        val entry = JSONObject().put("t", System.currentTimeMillis()).put("where", "CRASH")
+            .put("what", "${e.javaClass.simpleName} at $where").put("detail", (e.message ?: "").take(300))
+        val out = JSONArray().put(entry)
+        for (i in 0 until minOf(arr.length(), MAX - 1)) out.put(arr.get(i))
+        p.edit().putString("log", out.toString()).putLong("s_crashes", p.getLong("s_crashes", 0) + 1).commit()
+    }
+
     fun text(ctx: Context): String {
         val arr = runCatching { JSONArray(prefs(ctx).getString("log", "[]")) }.getOrDefault(JSONArray())
         if (arr.length() == 0) return "No problems recorded."
@@ -90,6 +104,7 @@ object ErrorLog {
             Auto-recovered: ${stat(ctx, "recovered")}
             Bot-check limits: ${stat(ctx, "bot")}
             Reels watched: ${stat(ctx, "reels")}
+            App crashes: ${stat(ctx, "crashes")}
         """.trimIndent() + if (YtLimit.blocked()) "\n\n⚠ Right now: YouTube is limiting this connection." else ""
     }
 
