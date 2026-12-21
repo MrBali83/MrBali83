@@ -576,9 +576,27 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
 
     fun submit(newItems: List<Video>) {
         val ctx = appContext
-        items = if (ctx == null) newItems else newItems.filterNot { Library.isHidden(ctx, it) }
-        notifyDataSetChanged()
+        val next = if (ctx == null) newItems else newItems.filterNot { Library.isHidden(ctx, it) }
+        val old = items
+        items = next
+        // A different list (new tab or search): plain redraw, nothing to animate.
+        if (old.isEmpty() || next.isEmpty() || old[0].url != next[0].url) {
+            notifyDataSetChanged()
+            return
+        }
+        // Same list grown or trimmed (next page, ⊘ on a card): only changed rows are rebound.
+        androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = next.size
+            override fun areItemsTheSame(o: Int, n: Int) = old[o].url == next[n].url
+            override fun areContentsTheSame(o: Int, n: Int) = old[o] == next[n]
+        }, false).dispatchUpdatesTo(this)
+        // Subscribe/hidden state may have changed elsewhere: refresh the visible cards in place
+        // (with a payload: no fade animation and the thumbnail is not loaded again).
+        if (next.isNotEmpty()) notifyItemRangeChanged(0, next.size, REFRESH)
     }
+
+    companion object { private const val REFRESH = "refresh" }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         appContext = recyclerView.context.applicationContext
@@ -595,11 +613,19 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_video, parent, false))
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_video, parent, false).apply {
+            clipToOutline = true // thumbnail follows the card's rounded corners
+        })
 
     override fun getItemCount() = items.size
 
-    override fun onBindViewHolder(holder: Holder, position: Int) {
+    override fun onBindViewHolder(holder: Holder, position: Int) = bind(holder, position, withThumb = true)
+
+    /** A refresh (payload) only updates text and buttons; the thumbnail stays as it is. */
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) =
+        bind(holder, position, withThumb = payloads.isEmpty())
+
+    private fun bind(holder: Holder, position: Int, withThumb: Boolean) {
         val item = items[position]
         holder.title.text = item.title
         val ctx0 = holder.itemView.context
@@ -612,14 +638,13 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
         holder.buttons.visibility = if (buttons) View.VISIBLE else View.GONE
         holder.nope.visibility = if (buttons && Prefs.on(ctx0, Prefs.NOPE)) View.VISIBLE else View.GONE
         holder.share.visibility = if (buttons && Prefs.on(ctx0, Prefs.SHARE)) View.VISIBLE else View.GONE
-        holder.thumb.load(item.thumb)
+        if (withThumb) holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }
         holder.itemView.setOnLongClickListener { onLongClick(item); true }
         holder.share.setOnClickListener { shareVideo(it.context, item.url, item.title) }
         holder.nope.setOnClickListener { v ->
             Library.notInterested(v.context, item.url, item.uploaderUrl, item.uploader)
-            items = items.filterNot { Library.isHidden(v.context, it) }
-            notifyDataSetChanged()
+            submit(items)
             android.widget.Toast.makeText(v.context, "Not interested: you'll see less like this", android.widget.Toast.LENGTH_SHORT).show()
             onHidden?.invoke()
         }
@@ -630,7 +655,7 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
             val ctx = holder.itemView.context
             fun render(subscribed: Boolean) {
                 holder.subscribe.text = if (subscribed) "Subscribed" else "Subscribe"
-                holder.subscribe.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+                holder.subscribe.setBackgroundResource(if (subscribed) R.drawable.pill_subscribed else R.drawable.pill_subscribe)
             }
             render(Library.isSubscribed(ctx, channelUrl, item.uploader))
             holder.subscribe.visibility = View.VISIBLE

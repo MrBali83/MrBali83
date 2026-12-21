@@ -46,11 +46,16 @@ object Prefs {
     )
 
     /** "3 days ago · 17 Dec 2026, 14:05" */
+    private val exactFormat by lazy { java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
+
     fun dateText(ms: Long): String? {
         if (ms <= 0) return null
         val ago = android.text.format.DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(),
             android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
-        val exact = java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+        val exact = exactFormat.format(java.util.Date(ms))
+        // Older than a week Android already writes the date itself ("30 Sept 2026"):
+        // show the date once, with the time, instead of the same date twice.
+        if (System.currentTimeMillis() - ms >= android.text.format.DateUtils.WEEK_IN_MILLIS) return exact
         return "$ago · $exact"
     }
 

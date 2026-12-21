@@ -10,11 +10,29 @@ import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.util.concurrent.TimeUnit
 
-class App : Application() {
+class App : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         NewPipe.init(OkDownloader)
     }
+
+    /**
+     * One image loader for all thumbnails: shares the app's HTTP connections, keeps thumbnails
+     * on disk across app starts (YouTube's short cache headers are ignored), and decodes them
+     * as RGB_565 (half the memory of ARGB_8888; thumbnails have no transparency).
+     */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .okHttpClient { OkDownloader.client }
+        .allowRgb565(true)
+        .respectCacheHeaders(false)
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.20).build() }
+        .diskCache {
+            coil.disk.DiskCache.Builder()
+                .directory(cacheDir.resolve("thumbs"))
+                .maxSizeBytes(150L * 1024 * 1024)
+                .build()
+        }
+        .build()
 }
 
 const val USER_AGENT =

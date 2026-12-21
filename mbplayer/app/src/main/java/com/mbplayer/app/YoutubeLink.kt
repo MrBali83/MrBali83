@@ -15,9 +15,10 @@ data class YoutubeLink(val id: String, val startMs: Long) {
             Regex("/(?:shorts|live|embed|v|e)/$ID"),
         )
         private val time = Regex("[?&#](?:t|start)=([0-9hms]+)")
+        private val firstUrl = Regex("https?://\\S+")
 
         fun parse(text: String): YoutubeLink? {
-            val link = Regex("https?://\\S+").find(text)?.value ?: text
+            val link = firstUrl.find(text)?.value ?: text
             if (!link.contains("youtu")) return null
             val id = patterns.firstNotNullOfOrNull { it.find(link)?.groupValues?.get(1) } ?: return null
             return YoutubeLink(id, parseTime(time.find(link)?.groupValues?.get(1)))

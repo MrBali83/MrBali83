@@ -1,6 +1,13 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.0
+- Fix: upload date was written twice ("30 Sept 2026 · 30 Sept 2026, 18:05"). Older videos now show the date once, with the time.
+- New look: rounded video cards, bolder titles, round Subscribe pill, bigger ⊘ ↗ buttons (easier to tap).
+- Faster lists: only changed cards redraw when more videos load or one is hidden; refreshes keep the thumbnails.
+- Thumbnails use half the memory and stay cached on the phone between app starts (150 MB).
+- Images, video info and Google sync share one internet connection pool.
+
 ## 13.5
 - Settings main page: Backup removed (it's inside Settings categories).
 - ⚙ in the player opens Settings over the video; the video keeps playing full size.

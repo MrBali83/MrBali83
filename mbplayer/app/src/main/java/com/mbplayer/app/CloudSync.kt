@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
 object CloudSync {
     private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
     private const val FILE = "mbplayer-sync.json"
-    private val http = OkHttpClient()
+    private val http: OkHttpClient by lazy { OkDownloader.client.newBuilder().build() } // shares connections/threads
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("cloud", Context.MODE_PRIVATE)

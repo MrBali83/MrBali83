@@ -878,7 +878,7 @@ class PlayerActivity : AppCompatActivity() {
         val button = findViewById<TextView>(R.id.subscribe)
         fun render(subscribed: Boolean) {
             button.text = if (subscribed) "Subscribed" else "Subscribe"
-            button.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+            button.setBackgroundResource(if (subscribed) R.drawable.pill_subscribed else R.drawable.pill_subscribe)
         }
         render(Library.isSubscribed(this, channelUrl, info.uploaderName))
         button.visibility = View.VISIBLE

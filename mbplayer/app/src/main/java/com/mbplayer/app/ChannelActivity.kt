@@ -50,7 +50,7 @@ class ChannelActivity : AppCompatActivity() {
         val subscribe = findViewById<TextView>(R.id.channelSubscribe)
         fun render(subscribed: Boolean) {
             subscribe.text = if (subscribed) "Subscribed" else "Subscribe"
-            subscribe.setBackgroundColor(if (subscribed) 0xFF272727.toInt() else 0xFFE53935.toInt())
+            subscribe.setBackgroundResource(if (subscribed) R.drawable.pill_subscribed else R.drawable.pill_subscribe)
         }
         render(Library.isSubscribed(this, url, name))
         subscribe.setOnClickListener { render(Library.toggleSubscription(this, Channel(url, name))) }

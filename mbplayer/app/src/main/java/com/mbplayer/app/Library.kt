@@ -81,8 +81,9 @@ object Library {
         read(ctx, "subs").map { Channel(it.getString("url"), it.getString("name")) }
 
     /** Same channel even if one link is youtube.com/channel/UC… and the other m.youtube.com/channel/UC…/ */
+    private val channelIdRegex = Regex("/channel/(UC[\\w-]{22})")
     private fun channelKey(url: String) =
-        Regex("/channel/(UC[\\w-]{22})").find(url)?.groupValues?.get(1) ?: url.trimEnd('/').substringAfter("youtube.com").lowercase()
+        channelIdRegex.find(url)?.groupValues?.get(1) ?: url.trimEnd('/').substringAfter("youtube.com").lowercase()
 
     /**
      * Matches by channel link, or by channel name when the link comes in another form
