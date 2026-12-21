@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.1
+- Videos start sooner: the stream is prepared in the background and starts before the title, list and thumbnails are drawn.
+- Playback starts with 1 s of video ready (was 2 s).
+- Jumping to a random minute is quicker: it lands on the nearest chunk start (within 2 s) instead of decoding up to the exact frame.
+
 ## 14.0
 - Fix: upload date was written twice ("30 Sept 2026 · 30 Sept 2026, 18:05"). Older videos now show the date once, with the time.
 - New look: rounded video cards, bolder titles, round Subscribe pill, bigger ⊘ ↗ buttons (easier to tap).

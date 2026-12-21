@@ -788,6 +788,9 @@ class PlayerActivity : AppCompatActivity() {
         val firstLoad = info == null
         thread {
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
+            // Build the stream (DASH manifest XML work) here, off the screen thread, so the
+            // video starts loading the moment the info arrives.
+            val built = if (resuming) null else result.getOrNull()?.let { runCatching { buildSource(it) }.getOrNull() }
             runOnUiThread {
                 if (isDestroyed || owner !== this) return@runOnUiThread
                 loading.visibility = View.GONE
@@ -802,12 +805,13 @@ class PlayerActivity : AppCompatActivity() {
                     }
                     info = it
                     wasLive = it.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
+                    // Start the video first; the screen (title, list, thumbnails) fills in after.
+                    if (resuming) resuming = false else play(position, built)
                     if (firstLoad) showInfo(it)
                     setUpDownloads(it)
                     resetRelated(it.relatedItems.filterIsInstance<StreamInfoItem>().map { r -> r.toVideo() })
                     loadSponsorSegments()
                     setUpSeekPreview(it)
-                    if (resuming) resuming = false else play(position)
                 }.onFailure { e ->
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
                     if (wasLive) {
@@ -1344,14 +1348,15 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun play(requested: Long) {
+    private fun play(requested: Long, prebuilt: Pair<MediaSource?, MediaSource?>? = null) {
         val info = info ?: return
         savePos() // the video that was playing before this one
         // No time in the link: continue where you stopped last time.
         val position = if (requested > 0) requested
             else if (wasLive) 0L else Library.savedPosition(this, videoUrl)
         posUrl = videoUrl
-        val source = buildSource(info)
+        val (source, fb) = prebuilt ?: buildSource(info)
+        fallback = fb
         if (source == null) {
             offerWebPlayer("YouTube sent no stream MBplayer can play for this video.")
             return
@@ -1526,7 +1531,8 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildSource(info: StreamInfo): MediaSource? {
+    /** The stream to play and, for DASH, the single-file fallback. Safe to call off the main thread. */
+    private fun buildSource(info: StreamInfo): Pair<MediaSource?, MediaSource?> {
         // Live streams (youtube.com/live/… links): play YouTube's live HLS/DASH feed directly.
         val live = info.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM ||
             info.streamType == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM
@@ -1534,11 +1540,11 @@ class PlayerActivity : AppCompatActivity() {
             ?: (info.videoStreams + info.videoOnlyStreams)
                 .firstOrNull { it.isUrl && it.deliveryMethod == DeliveryMethod.HLS }?.content
         if (hls != null && (live || info.videoOnlyStreams.none(::usable))) {
-            return HlsMediaSource.Factory(liveDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(mediaItem(info, hls))
+            return HlsMediaSource.Factory(liveDataSource).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(mediaItem(info, hls)) to null
         }
         if (live && !info.dashMpdUrl.isNullOrEmpty()) {
             return androidx.media3.exoplayer.dash.DashMediaSource.Factory(liveDataSource).setLoadErrorHandlingPolicy(retryPolicy)
-                .createMediaSource(mediaItem(info, info.dashMpdUrl))
+                .createMediaSource(mediaItem(info, info.dashMpdUrl)) to null
         }
 
         val muxed = info.videoStreams
@@ -1550,15 +1556,14 @@ class PlayerActivity : AppCompatActivity() {
         val audio = bestAudio(info)
 
         if (videos.isNotEmpty() && audio != null) {
-            fallback = muxed
-            return runCatching { dash(info, videos, audio) }.getOrElse {
+            return (runCatching { dash(info, videos, audio) }.getOrElse {
                 // Manifest failed: play best single quality as plain downloads.
                 val h = prefs.getInt(KEY_QUALITY, 0).let { if (it == 0) 1080 else it }
                 val v = videos.firstOrNull { it.height <= h } ?: videos.last()
                 MergingMediaSource(progressive(info, v), progressive(info, audio))
-            }
+            }) to muxed
         }
-        return muxed
+        return muxed to null
     }
 
     // ---- Subtitles ----

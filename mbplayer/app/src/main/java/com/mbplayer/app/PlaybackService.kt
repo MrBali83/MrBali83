@@ -33,7 +33,9 @@ object PlayerHolder {
         val bytes = (Runtime.getRuntime().maxMemory() / 3)
             .coerceIn(32L * 1024 * 1024, 200L * 1024 * 1024).toInt()
         return DefaultLoadControl.Builder()
-            .setBufferDurationsMs(60_000, 300_000, 2_000, 4_000)
+            // Start (and resume after a jump) with 1 s of video ready instead of 2 s; after a
+            // stall wait for 2.5 s so it doesn't stutter again right away.
+            .setBufferDurationsMs(60_000, 300_000, 1_000, 2_500)
             .setTargetBufferBytes(bytes)
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
@@ -59,6 +61,9 @@ object PlayerHolder {
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .setLoadControl(bigBuffer())
+        // A jump on the seek bar may land up to 2 s from the exact spot, at the start of the next
+        // chunk: no need to download and decode the part before it, so the jump plays sooner.
+        .setSeekParameters(androidx.media3.exoplayer.SeekParameters(2_000_000L, 2_000_000L))
         .setTrackSelector(
             androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context.applicationContext, CappedSelection.Factory())
         )
