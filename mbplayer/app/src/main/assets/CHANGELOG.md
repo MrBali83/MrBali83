@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.2
+- Fix: while a WhatsApp voice message plays, the video kept restarting every second (a "play" sent by the Bluetooth speaker / system), which held WhatsApp silent. Those automatic play commands are now ignored until the other app is done. The play button inside MBplayer still works.
+
 ## 15.1
 - WhatsApp voice messages are now recognised (Android reports them as "unknown" sound), so MBplayer pauses the moment one starts and continues after it ends.
 

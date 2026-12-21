@@ -76,6 +76,14 @@ object PlayerHolder {
      * fighting over audio focus, which made WhatsApp wait ~15 s before it could start.
      */
     private var pausedForOtherApp = false
+    /** Another app is making sound while ours is paused for it. */
+    @Volatile private var othersPlaying = false
+
+    fun blockAutoPlay(ctx: Context): Boolean {
+        if (!(pausedForOtherApp && othersPlaying)) return false
+        ErrorLog.add(ctx, "Other app", "Ignored a play command (Bluetooth/notification) while another app plays")
+        return true
+    }
     private var baseline = -1
     private var lastDesc = ""
     private var watching = false
@@ -109,7 +117,9 @@ object PlayerHolder {
                     baseline = -1
                     p.pause()
                     ErrorLog.add(ctx, "Other app", "Paused while another app played sound")
-                } else if (pausedForOtherApp && !p.playWhenReady) {
+                }
+                othersPlaying = !p.isPlaying && sounds > 0
+                if (pausedForOtherApp && !p.playWhenReady) {
                     // First report after pausing = "other app still playing" (phones differ in
                     // whether our paused player is still listed). Fewer than that = it finished.
                     if (baseline < 0 && sounds > 0) baseline = sounds
@@ -221,6 +231,15 @@ class PlaybackService : MediaSessionService() {
             override fun hasNextMediaItem() = true
             override fun seekToNext() { PlayerHolder.onNext?.invoke() }
             override fun seekToNextMediaItem() { PlayerHolder.onNext?.invoke() }
+
+            // A Bluetooth speaker often sends "play" by itself when another app's sound starts.
+            // That restarted the video over a WhatsApp voice message again and again; ignore it
+            // while another app is playing (the in-app play button still works).
+            override fun play() { if (!PlayerHolder.blockAutoPlay(this@PlaybackService)) super.play() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) {
+                if (playWhenReady && PlayerHolder.blockAutoPlay(this@PlaybackService)) return
+                super.setPlayWhenReady(playWhenReady)
+            }
         }
         session = MediaSession.Builder(this, withNext)
             .setSessionActivity(open)
