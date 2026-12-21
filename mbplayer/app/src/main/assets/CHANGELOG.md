@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.8
+- Gestures: swiping up to leave the app (Home) now sends the video straight to the background, playing on in the notification, without a floating window. Pulling the video down in the player opens the floating window as before. Tabs and search in the player still shrink it into the window.
+
 ## 15.7
 - Channel links (youtube.com/@name, /channel/, /c/, /user/, also m.youtube.com) now open MBplayer's channel page, from WhatsApp, the browser or Share. Subscribe there uses the channel's real name.
 

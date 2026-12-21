@@ -529,7 +529,9 @@ class PlayerActivity : AppCompatActivity() {
             Rational(size.width, size.height).coerceIn(Rational(100, 239), Rational(239, 100))
         else Rational(16, 9)
         val builder = PictureInPictureParams.Builder().setAspectRatio(ratio).setActions(pipActions())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(player.isPlaying)
+        // Swipe up (Home) = sound keeps playing in the notification, no floating window.
+        // Only going to the list from inside the player shrinks it into the window.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(pipOnLeave && player.isPlaying)
         return builder.build()
     }
 
@@ -693,10 +695,14 @@ class PlayerActivity : AppCompatActivity() {
         onResetGrid = { findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).useVideoGrid() },
     )
 
+    /** Leaving now should shrink to the floating window (set only when going to the list in-app). */
+    private var pipOnLeave = false
+
     private fun goToList(tab: String?, query: String?) {
         MainActivity.pendingTab = tab
         MainActivity.pendingQuery = query
         playingBeforePip = player.playWhenReady
+        pipOnLeave = true
         // Open the list first; leaving this screen then shrinks the video into the floating
         // window the same way the Home button does (asking for the window first sometimes made
         // the phone/tablet drop the list).
@@ -742,7 +748,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (::player.isInitialized && owner === this) playingBeforePip = player.playWhenReady
-        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && player.isPlaying &&
+        if (pipOnLeave && Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && player.isPlaying &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         ) {
             runCatching { enterPictureInPictureMode(pipParams()!!) }
@@ -780,6 +786,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         leftPip = false
+        if (pipOnLeave) { pipOnLeave = false; updatePip() }
     }
 
     /**
