@@ -154,6 +154,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Every version's changes, from the changelog bundled in the app. */
+    /**
+     * One-tap setup. Android only lets the user change link defaults, so this walks through
+     * both screens automatically: enable links for MBplayer, then disable them for YouTube.
+     */
+    private var setupStep = 0
+    private val youtubeHosts = listOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+    private val youtubePkg = "com.google.android.youtube"
+
+    private fun linksEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val state = getSystemService(DomainVerificationManager::class.java)
+            ?.getDomainVerificationUserState(packageName) ?: return false
+        return youtubeHosts.all { state.hostToStateMap[it] != null && state.hostToStateMap[it] != DomainVerificationUserState.DOMAIN_STATE_NONE }
+    }
+
+    private fun youtubeInstalled() = runCatching { packageManager.getPackageInfo(youtubePkg, 0) }.isSuccess
+
     private fun startLinkSetup() {
         if (!linksEnabled()) {
             setupStep = 1
