@@ -74,6 +74,17 @@ object PlayerHolder {
         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
         .build()
     private var pausedForOtherApp = false
+    private var pausedAt = 0L
+
+    /** A play command from outside the app (speaker, lock screen, system) while we stepped aside
+     *  for another app. The 15.3 report showed one arriving each time WhatsApp started, which
+     *  took the sound back and stopped WhatsApp. The in-app play button doesn't come this way. */
+    fun blockOutsidePlay(ctx: Context): Boolean {
+        if (!pausedForOtherApp) return false
+        if (android.os.SystemClock.elapsedRealtime() - pausedAt > 10 * 60_000L) { pausedForOtherApp = false; return false }
+        ErrorLog.add(ctx, "Other app", "Ignored an outside play command while the other app has the sound")
+        return true
+    }
 
     // Step aside fully: silence at once, give the sound focus away so the other app (WhatsApp)
     // gets it immediately, then pause.
@@ -120,6 +131,7 @@ object PlayerHolder {
                 if (p.isPlaying && sounds >= 2) {
                     // Ours + another one: step aside.
                     pausedForOtherApp = true
+                    pausedAt = android.os.SystemClock.elapsedRealtime()
                     baseline = -1
                     stepAside(p)
                     ErrorLog.add(ctx, "Other app", "Muted, gave sound to the other app and paused")
@@ -240,6 +252,11 @@ class PlaybackService : MediaSessionService() {
             override fun hasNextMediaItem() = true
             override fun seekToNext() { PlayerHolder.onNext?.invoke() }
             override fun seekToNextMediaItem() { PlayerHolder.onNext?.invoke() }
+            override fun play() { if (!PlayerHolder.blockOutsidePlay(this@PlaybackService)) super.play() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) {
+                if (playWhenReady && PlayerHolder.blockOutsidePlay(this@PlaybackService)) return
+                super.setPlayWhenReady(playWhenReady)
+            }
 
         }
         session = MediaSession.Builder(this, withNext)

@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.4
+- WhatsApp voice messages: your 15.3 report showed an outside "play" command (speaker or system) restarting the video every time WhatsApp began, which stopped WhatsApp. While MBplayer has stepped aside for another app, outside play commands are now ignored. The play button inside MBplayer still works.
+
 ## 15.3
 - WhatsApp voice messages: MBplayer now goes silent and hands the sound over to the other app the moment it starts, then pauses. When the message ends, the video takes the sound back and continues.
 - Removed the 15.2 block on play commands (your own taps were being counted as automatic plays).
