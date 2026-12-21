@@ -78,27 +78,13 @@ class MainActivity : AppCompatActivity() {
     private var tab = Tab.HOME
     private var loadId = 0
 
-    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri ?: return@registerForActivityResult
-        runCatching {
-            contentResolver.openOutputStream(uri)!!.use { it.write(Library.exportJson(this).toByteArray()) }
-        }.onSuccess { toast("Backup saved") }.onFailure { toast("Export failed: ${it.message}") }
-    }
-
-    private val googleConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        CloudSync.onResult(this, r.data)
-    }
-
-    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@registerForActivityResult
-        runCatching {
-            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-            Library.importJson(this, text)
-        }.onSuccess { (subs, videos) ->
-            toast("Imported $subs channels, $videos videos")
-            if (tab != Tab.SEARCH) show(tab)
-        }.onFailure { toast("Not a valid MBplayer backup") }
-    }
+    /** Settings sheets (shared with the player, so its video keeps playing full size). */
+    private val settingsMenu = SettingsMenu(
+        this,
+        onLinkSetup = { startLinkSetup() },
+        onImported = { if (tab != Tab.SEARCH) show(tab) },
+        onResetGrid = { findViewById<RecyclerView>(R.id.results).useVideoGrid() },
+    )
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -125,116 +111,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showSettingsMenu() {
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
-        Sheet.menu(this, null, listOf(
-            Sheet.Row.Action("Check for updates") { Updater.check(this, silent = false) },
-            Sheet.Row.Action("Make MBplayer the default for YouTube links") { startLinkSetup() },
-            Sheet.Row.Action("⚙  Settings categories  ›") { showCategories() },
-            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu { showSettingsMenu() } },
-        ), header = { close -> settingsHeader(version, close) })
-    }
-
-    /** "Settings [V13.0] by: MrBali83.eu" with each part tappable on its own. */
-    private fun settingsHeader(version: String, close: () -> Unit): View {
-        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-        val text = android.text.SpannableStringBuilder()
-        fun part(label: String, color: Int, bold: Boolean, onTap: () -> Unit) {
-            val start = text.length
-            text.append(label)
-            text.setSpan(object : android.text.style.ClickableSpan() {
-                override fun onClick(widget: View) { close(); onTap() }
-                override fun updateDrawState(ds: android.text.TextPaint) { ds.color = color; ds.isUnderlineText = false }
-            }, start, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (bold) text.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, text.length, 0)
-        }
-        part("Settings", 0xFFFFFFFF.toInt(), true) { showCategories() }
-        text.append("  ")
-        part("[V$version]", 0xFFE53935.toInt(), true) { showVersionHistory() }
-        text.append("  by: ")
-        part("MrBali83.eu", 0xFF64B5F6.toInt(), false) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
-                .onFailure { toast("Visit MrBali83.eu") }
-        }
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(0xFFBBBBBB.toInt())
-            textSize = 18f
-            maxLines = 2
-            movementMethod = android.text.method.LinkMovementMethod.getInstance()
-            highlightColor = 0x33FFFFFF
-            setPadding(dp(20), dp(4), dp(20), dp(10))
-        }
-    }
-
-    private fun showCategories() {
-        val back = { showCategories() }
-        Sheet.menu(this, "Settings", back = { showSettingsMenu() }, rows = listOf(
-            Sheet.Row.Action("🎨  Display & buttons  ›") { showDisplayMenu(back) },
-            Sheet.Row.Action("⏭  Skip sponsors & marketing  ›") { showSkipMenu(back) },
-            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu(back) },
-        ))
-    }
-
-    /** Every on/off for what you see: previews, video info, buttons and Reels, in one list. */
-    private fun showDisplayMenu(back: () -> Unit) {
-        Sheet.menu(this, "Display & buttons", back = back, rows = listOf(
-            Sheet.Row.Toggle("Upload date and time", Prefs.SHOW_DATE, "On previews and under the video"),
-            Sheet.Row.Toggle("View count", Prefs.SHOW_VIEWS, "Under the video"),
-            Sheet.Row.Toggle("Video length on previews", Prefs.SHOW_LENGTH),
-            Sheet.Row.Toggle("Buttons on video cards", Prefs.CARD_BUTTONS, "⊘ ↗ Subscribe under each preview"),
-            Sheet.Row.Toggle("👍 Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
-            Sheet.Row.Toggle("👎 Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
-            Sheet.Row.Toggle("↗ Share button", Prefs.SHARE),
-            Sheet.Row.Toggle("⊘ Don't show content like this", Prefs.NOPE, "Button on previews and under the video"),
-            Sheet.Row.Toggle("Open vertical videos as Reels", Prefs.REELS_AUTO,
-                "Upright videos play full screen in Reels; normal videos play normally"),
-            Sheet.Row.Action("Reset preview size (undo pinch)") {
-                getSharedPreferences("grid", MODE_PRIVATE).edit().clear().apply()
-                findViewById<RecyclerView>(R.id.results).useVideoGrid()
-                toast("Preview size reset")
-            },
-        ))
-    }
-
-    /** SponsorBlock: every kind of segment to skip inside videos, in one list. */
-    private fun showSkipMenu(back: () -> Unit) {
-        Sheet.menu(this, "Skip sponsors & marketing", back = back, rows = listOf(
-            Sheet.Row.Toggle("Sponsors", Prefs.SKIP_SPONSOR, "Paid sponsor segments"),
-            Sheet.Row.Toggle("Self-promotion / marketing", Prefs.SKIP_SELFPROMO, "Creator's own merch, products and ads"),
-            Sheet.Row.Toggle("Like / subscribe reminders", Prefs.SKIP_INTERACTION),
-            Sheet.Row.Toggle("Intros", Prefs.SKIP_INTRO),
-            Sheet.Row.Toggle("End cards / outros", Prefs.SKIP_OUTRO),
-        ))
-    }
-
-    private fun showBackupMenu(back: () -> Unit) {
-        val google = if (CloudSync.isOn(this)) {
-            val last = CloudSync.lastSync(this)
-            val whenText = if (last == 0L) "not yet" else android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()
-            listOf(
-                Sheet.Row.Action("☁  Google Online Backup: ON · Sync now ($whenText)") { CloudSync.sync(this, force = true) },
-                Sheet.Row.Action("☁  Sign out of Google (keeps data on this phone)") { CloudSync.signOut(this) },
-            )
-        } else listOf(Sheet.Row.Action("☁  Google Online Backup: sign in with Google") { signInGoogle() })
-        Sheet.menu(this, "Backup / Import / Export / Offline", back = back, rows = listOf(
-            Sheet.Row.Action("⬆  Export backup to file (offline)") { exportFile.launch("mbplayer-backup.json") },
-            Sheet.Row.Action("⬇  Import backup from file (offline)") {
-                importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-            },
-        ) + google)
-    }
-
     /** A switch in Settings changed: redraw the cards right away. */
     private val prefsChanged: () -> Unit = { adapter.notifyDataSetChanged() }
 
     override fun onDestroy() {
         Prefs.listeners -= prefsChanged
         super.onDestroy()
-    }
-
-    private fun signInGoogle() = CloudSync.signIn(this) { sender ->
-        googleConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
     }
 
     /** A YouTube link pasted into search opens directly: video, Short, live, channel or playlist. */
@@ -272,37 +154,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Every version's changes, from the changelog bundled in the app. */
-    private fun showVersionHistory() {
-        val text = runCatching { assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrDefault("")
-            .lines()
-            .filterNot { it.startsWith("# ") || it.startsWith("<!--") }
-            .joinToString("\n") { line ->
-                when {
-                    line.startsWith("## ") -> "Version " + line.removePrefix("## ").trim()
-                    line.startsWith("- ") -> "• " + line.removePrefix("- ")
-                    else -> line
-                }
-            }.trim()
-        Sheet.message(this, "What's new", text.ifEmpty { "No version notes found." })
-    }
-
-    /**
-     * One-tap setup. Android only lets the user change link defaults, so this walks through
-     * both screens automatically: enable links for MBplayer, then disable them for YouTube.
-     */
-    private var setupStep = 0
-    private val youtubeHosts = listOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
-    private val youtubePkg = "com.google.android.youtube"
-
-    private fun linksEnabled(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        val state = getSystemService(DomainVerificationManager::class.java)
-            ?.getDomainVerificationUserState(packageName) ?: return false
-        return youtubeHosts.all { state.hostToStateMap[it] != null && state.hostToStateMap[it] != DomainVerificationUserState.DOMAIN_STATE_NONE }
-    }
-
-    private fun youtubeInstalled() = runCatching { packageManager.getPackageInfo(youtubePkg, 0) }.isSuccess
-
     private fun startLinkSetup() {
         if (!linksEnabled()) {
             setupStep = 1
@@ -436,7 +287,7 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
-        findViewById<TextView>(R.id.tabBackup).setOnClickListener { showSettingsMenu() }
+        findViewById<TextView>(R.id.tabBackup).setOnClickListener { settingsMenu.show() }
         homeTab.setOnClickListener {
             if (tab == Tab.HOME) homeCache = null // tap Home again = fresh suggestions
             show(Tab.HOME)
@@ -495,7 +346,8 @@ class MainActivity : AppCompatActivity() {
             "SUBS" -> tab = Tab.SUBS
             "HISTORY" -> tab = Tab.HISTORY
             "SAVED" -> showPlaylistPicker()
-            "SETTINGS" -> showSettingsMenu()
+            "SETTINGS" -> settingsMenu.show()
+            "LINKSETUP" -> startLinkSetup()
             "REELS" -> reelsLauncher.launch(Intent(this, ReelsActivity::class.java))
         }
         // Refresh after coming back from the player (new history / subscriptions).

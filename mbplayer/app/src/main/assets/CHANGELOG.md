@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.5
+- Settings main page: Backup removed (it's inside Settings categories).
+- ⚙ in the player opens Settings over the video; the video keeps playing full size.
+
 ## 13.4
 - Video cards: channel · length · date now has its own line, buttons sit below (no more ".." on 2-column grids).
 - Settings: all on/off switches merged into one "Display & buttons" menu.

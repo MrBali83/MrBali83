@@ -606,8 +606,10 @@ class PlayerActivity : AppCompatActivity() {
     /** Search and tabs above the video: the video shrinks to the floating window and the list opens. */
     private fun setUpTopBar() {
         mapOf(R.id.pTabHome to "HOME", R.id.pTabReels to "REELS", R.id.pTabSubs to "SUBS",
-            R.id.pTabHistory to "HISTORY", R.id.pTabSaved to "SAVED", R.id.pTabSettings to "SETTINGS"
+            R.id.pTabHistory to "HISTORY", R.id.pTabSaved to "SAVED"
         ).forEach { (id, name) -> findViewById<View>(id).setOnClickListener { goToList(name, null) } }
+        // Settings opens right here over the video; the video keeps playing full size.
+        findViewById<View>(R.id.pTabSettings).setOnClickListener { settingsMenu.show() }
         val searchBox = findViewById<android.widget.AutoCompleteTextView>(R.id.playerSearch)
         SearchSuggest.attach(searchBox) { q ->
             getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -627,6 +629,13 @@ class PlayerActivity : AppCompatActivity() {
             true
         }
     }
+
+    /** ⚙ Settings sheets, shared with the list screen. Link setup needs the list screen. */
+    private val settingsMenu = SettingsMenu(
+        this,
+        onLinkSetup = { goToList("LINKSETUP", null) },
+        onResetGrid = { findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.related).useVideoGrid() },
+    )
 
     private fun goToList(tab: String?, query: String?) {
         MainActivity.pendingTab = tab
