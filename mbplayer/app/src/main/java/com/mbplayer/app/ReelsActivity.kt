@@ -173,7 +173,7 @@ class ReelsActivity : AppCompatActivity() {
     private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(this)
         .setPriorityTaskManager(priorities)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true) // pauses for calls etc.
+            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true) // pauses for calls, voice messages etc.
         // Start after half a second of video instead of 2.5 s.
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(5_000, 20_000, 300, 800).build())

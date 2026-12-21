@@ -54,7 +54,9 @@ object PlayerHolder {
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                // "Speech" makes the player PAUSE (not just get quieter) while another app plays
+                // a short sound like a WhatsApp voice message, and resume right after it.
+                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                 .build(),
             true
         )
