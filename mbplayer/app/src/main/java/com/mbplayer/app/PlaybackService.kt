@@ -77,6 +77,7 @@ object PlayerHolder {
      */
     private var pausedForOtherApp = false
     private var baseline = -1
+    private var lastDesc = ""
     private var watching = false
     private fun watchOtherApps(ctx: Context) {
         if (watching || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
@@ -85,6 +86,17 @@ object PlayerHolder {
         am.registerAudioPlaybackCallback(object : android.media.AudioManager.AudioPlaybackCallback() {
             override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>) {
                 val p = player ?: return
+                // Diagnostics for the problem report: what Android says is playing right now.
+                if (p.mediaItemCount > 0) {
+                    val desc = configs.joinToString { c ->
+                        val a = c.audioAttributes
+                        "usage ${a.usage}/type ${a.contentType}"
+                    }.ifEmpty { "nothing" }
+                    if (desc != lastDesc) {
+                        lastDesc = desc
+                        ErrorLog.add(ctx, "Sound check", "Playing on phone: $desc", "MBplayer playing=${p.isPlaying}")
+                    }
+                }
                 val sounds = configs.count {
                     val u = it.audioAttributes.usage
                     u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION ||

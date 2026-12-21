@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.0
+- Problem report now also notes what Android says is playing ("Sound check") while a video is open, to track down the WhatsApp voice message issue.
+
 ## 14.9
 - WhatsApp voice messages play immediately again: MBplayer no longer competes for the sound, it simply pauses as soon as another app plays and continues when it's done.
 
