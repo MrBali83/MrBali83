@@ -103,6 +103,7 @@ object PlayerHolder {
     private var baseline = -1
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var audioManager: android.media.AudioManager? = null
+    @androidx.annotation.RequiresApi(26)
     private fun countSounds(configs: List<android.media.AudioPlaybackConfiguration>) = configs.count {
         val u = it.audioAttributes.usage
         // WhatsApp voice messages show up as "unknown" (usage 0), so count those too.
@@ -111,6 +112,7 @@ object PlayerHolder {
     }
     private val resumeIfDone = Runnable {
         val p = player ?: return@Runnable
+        if (android.os.Build.VERSION.SDK_INT < 26) return@Runnable
         val now = audioManager?.activePlaybackConfigurations?.let { countSounds(it) } ?: 0
         if (pausedForOtherApp && !p.playWhenReady && now < baseline) {
             pausedForOtherApp = false
