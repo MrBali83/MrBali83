@@ -412,6 +412,7 @@ class PlayerActivity : AppCompatActivity() {
         updatePanel(resources.configuration)
         onBackPressedDispatcher.addCallback(this, backToList)
         setUpTopBar()
+        Prefs.listeners += prefsChanged
 
         // Connecting starts the background service (media notification, background play).
         controllerFuture = MediaController.Builder(
@@ -434,6 +435,15 @@ class PlayerActivity : AppCompatActivity() {
         if (intent.action == ACTION_RESUME) return null
         return (intent.getStringExtra(EXTRA_URL) ?: intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
             ?.takeIf { it.contains("/shorts/") && YoutubeLink.parse(it) != null }
+    }
+
+    /** A Short, or any upright video of up to 3 minutes. Normal (landscape) videos stay here. */
+    private fun isVerticalShort(i: StreamInfo): Boolean {
+        if (i.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM) return false
+        if (i.isShortFormContent) return true
+        if (i.duration !in 1..180) return false
+        val v = (i.videoOnlyStreams + i.videoStreams).maxByOrNull { it.height } ?: return false
+        return v.width in 1 until v.height
     }
 
     private fun openInReels(link: String) {
@@ -766,6 +776,14 @@ class PlayerActivity : AppCompatActivity() {
                 if (isDestroyed || owner !== this) return@runOnUiThread
                 loading.visibility = View.GONE
                 result.onSuccess {
+                    if (firstLoad && !resuming && playlistName == null && isVerticalShort(it) &&
+                        Prefs.on(this, Prefs.REELS_AUTO)) {
+                        // Upright short video: play it as a Reel (full screen, swipe for more).
+                        openInReels("https://www.youtube.com/shorts/" + (YoutubeLink.parse(videoUrl)?.id ?: ""))
+                        if (owner === this || owner == null) { player.stop(); player.clearMediaItems() }
+                        finish()
+                        return@runOnUiThread
+                    }
                     info = it
                     wasLive = it.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
                     if (firstLoad) showInfo(it)
@@ -837,10 +855,9 @@ class PlayerActivity : AppCompatActivity() {
                 relatedList.firstOrNull()?.let { next -> playHere(next) }
             }
         }
-        findViewById<TextView>(R.id.share).apply {
-            visibility = View.VISIBLE
-            setOnClickListener { shareVideo(this@PlayerActivity, videoUrl, info.name) }
-        }
+        findViewById<TextView>(R.id.share).setOnClickListener { shareVideo(this@PlayerActivity, videoUrl, info.name) }
+        setUpLikes(info)
+        applyInfoPrefs()
         val channelUrl = info.uploaderUrl ?: return
         val button = findViewById<TextView>(R.id.subscribe)
         fun render(subscribed: Boolean) {
@@ -856,6 +873,75 @@ class PlayerActivity : AppCompatActivity() {
         // Subscribing from a card below updates this button too.
         relatedAdapter.onSubscribeChanged = { render(Library.isSubscribed(this, channelUrl, info.uploaderName)) }
     }
+
+    // ---- Video information + 👍 👎 (Settings → Video Information / Like / Dislike / Share) ----
+    private var likeCount = -1L
+    private var dislikeCount = -1L
+
+    /** Shows or hides the date, views, 👍, 👎 and ↗ as the switches in Settings say. */
+    private fun applyInfoPrefs() {
+        val info = info ?: return
+        val meta = findViewById<TextView>(R.id.videoMeta)
+        val date = runCatching { info.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() }.getOrNull() ?: 0L
+        meta.text = listOfNotNull(
+            if (Prefs.on(this, Prefs.SHOW_VIEWS) && info.viewCount >= 0) Prefs.shortCount(info.viewCount) + " views" else null,
+            if (Prefs.on(this, Prefs.SHOW_DATE)) (Prefs.dateText(date) ?: info.textualUploadDate) else null,
+        ).joinToString(" · ")
+        fun show(id: Int, on: Boolean) { findViewById<View>(id).visibility = if (on) View.VISIBLE else View.GONE }
+        show(R.id.like, Prefs.on(this, Prefs.LIKE))
+        show(R.id.dislike, Prefs.on(this, Prefs.DISLIKE))
+        show(R.id.share, Prefs.on(this, Prefs.SHARE))
+        renderLikes()
+    }
+
+    private fun renderLikes() {
+        val url = videoUrl
+        findViewById<TextView>(R.id.like).apply {
+            text = "👍 " + Prefs.shortCount(likeCount)
+            alpha = if (Library.isLiked(this@PlayerActivity, url)) 1f else 0.75f
+            setTextColor(if (Library.isLiked(this@PlayerActivity, url)) 0xFF64B5F6.toInt() else 0xFFFFFFFF.toInt())
+        }
+        findViewById<TextView>(R.id.dislike).apply {
+            text = "👎 " + Prefs.shortCount(dislikeCount)
+            setTextColor(if (Library.isDisliked(this@PlayerActivity, url)) 0xFFE53935.toInt() else 0xFFFFFFFF.toInt())
+        }
+    }
+
+    private fun setUpLikes(info: StreamInfo) {
+        likeCount = info.likeCount
+        dislikeCount = -1L
+        val url = videoUrl
+        findViewById<TextView>(R.id.like).setOnClickListener {
+            if (Library.isLiked(this, url)) {
+                Library.removeFromPlaylist(this, Library.LIKED, url)
+                toast("Removed from Liked videos")
+            } else {
+                Library.addToPlaylist(this, Library.LIKED, Video(info.url, info.name, info.uploaderName,
+                    info.thumbnails.maxByOrNull { it.height }?.url, info.duration, uploaderUrl = info.uploaderUrl))
+                toast("👍 Saved to Liked videos (in Saved)")
+            }
+            renderLikes()
+        }
+        findViewById<TextView>(R.id.dislike).setOnClickListener {
+            val now = Library.toggleDislike(this, url)
+            toast(if (now) "👎 You won't see this video in suggestions" else "Dislike removed")
+            renderLikes()
+        }
+        // Dislike counts come from the public Return YouTube Dislike service.
+        val id = YoutubeLink.parse(url)?.id ?: return
+        if (!Prefs.on(this, Prefs.DISLIKE)) return
+        thread {
+            val n = runCatching {
+                OkDownloader.client.newCall(okhttp3.Request.Builder()
+                    .url("https://returnyoutubedislikeapi.com/votes?videoId=$id").build()).execute().use { r ->
+                    if (!r.isSuccessful) -1L else org.json.JSONObject(r.body!!.string()).optLong("dislikes", -1L)
+                }
+            }.getOrDefault(-1L)
+            runOnUiThread { if (!isDestroyed && url == videoUrl) { dislikeCount = n; renderLikes() } }
+        }
+    }
+
+    private val prefsChanged: () -> Unit = { applyInfoPrefs() }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -1629,12 +1715,12 @@ class PlayerActivity : AppCompatActivity() {
         segments = emptyList()
         skipped.clear()
         handler.removeCallbacks(sponsorCheck)
-        if (!prefs.getBoolean(KEY_SPONSORBLOCK, true)) return
+        if (Prefs.skipCategories(this).isEmpty()) return
         val id = YoutubeLink.parse(videoUrl)?.id ?: return
         val url = videoUrl
         thread {
             val found = runCatching {
-                val cats = Uri.encode("[\"sponsor\",\"selfpromo\",\"interaction\"]")
+                val cats = Uri.encode(org.json.JSONArray(Prefs.skipCategories(this)).toString())
                 val req = okhttp3.Request.Builder()
                     .url("https://sponsor.ajay.app/api/skipSegments?videoID=$id&categories=$cats")
                     .build()
@@ -1710,6 +1796,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        Prefs.listeners -= prefsChanged
         if (!::player.isInitialized) return
         player.removeListener(errorListener)
         player.removeAnalyticsListener(dropListener)

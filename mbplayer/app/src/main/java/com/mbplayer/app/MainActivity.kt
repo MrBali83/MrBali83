@@ -127,46 +127,122 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSettingsMenu() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
-        Sheet.show(
-            this, "Settings · v$version",
-            listOf(
-                "Check for updates", "Make MBplayer the default for YouTube links",
-                "Skip sponsors (SponsorBlock): " + if (sponsorBlock) "ON" else "OFF",
-                if (CloudSync.isOn(this)) "☁ Google sync: ON · Sync now" else "☁ Sign in with Google to sync",
-                "Backup file: export or import",
-                "What's new (version history)",
-                "Developed by MrBali83 · MrBali83.eu"
-            )
-        ) { which ->
-            when (which) {
-                0 -> Updater.check(this, silent = false)
-                1 -> startLinkSetup()
-                2 -> {
-                    settings.edit().putBoolean(PlayerActivity.KEY_SPONSORBLOCK, !sponsorBlock).apply()
-                    toast("Skip sponsors: " + if (sponsorBlock) "ON" else "OFF")
-                }
-                3 -> if (CloudSync.isOn(this)) showSyncMenu() else signInGoogle()
-                4 -> Sheet.show(this, "Backup file", listOf("Export backup to file", "Import backup from file")) {
-                    if (it == 0) exportFile.launch("mbplayer-backup.json")
-                    else importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                }
-                5 -> showVersionHistory()
-                else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
-                    .onFailure { toast("Visit MrBali83.eu") }
-            }
+        Sheet.menu(this, null, listOf(
+            Sheet.Row.Action("Check for updates") { Updater.check(this, silent = false) },
+            Sheet.Row.Action("Make MBplayer the default for YouTube links") { startLinkSetup() },
+            Sheet.Row.Action("⚙  Settings categories  ›") { showCategories() },
+            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu() },
+        ), header = { close -> settingsHeader(version, close) })
+    }
+
+    /** "Settings [V13.0] by: MrBali83.eu" with each part tappable on its own. */
+    private fun settingsHeader(version: String, close: () -> Unit): View {
+        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+        val text = android.text.SpannableStringBuilder()
+        fun part(label: String, color: Int, bold: Boolean, onTap: () -> Unit) {
+            val start = text.length
+            text.append(label)
+            text.setSpan(object : android.text.style.ClickableSpan() {
+                override fun onClick(widget: View) { close(); onTap() }
+                override fun updateDrawState(ds: android.text.TextPaint) { ds.color = color; ds.isUnderlineText = false }
+            }, start, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (bold) text.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, text.length, 0)
         }
+        part("Settings", 0xFFFFFFFF.toInt(), true) { showCategories() }
+        text.append("  ")
+        part("[V$version]", 0xFFE53935.toInt(), true) { showVersionHistory() }
+        text.append("  by: ")
+        part("MrBali83.eu", 0xFF64B5F6.toInt(), false) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mrbali83.eu"))) }
+                .onFailure { toast("Visit MrBali83.eu") }
+        }
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(0xFFBBBBBB.toInt())
+            textSize = 18f
+            maxLines = 2
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+            highlightColor = 0x33FFFFFF
+            setPadding(dp(20), dp(4), dp(20), dp(10))
+        }
+    }
+
+    private fun showCategories() {
+        Sheet.menu(this, "Settings", listOf(
+            Sheet.Row.Action("🎨  Visual Settings  ›") {
+                Sheet.menu(this, "Visual Settings", listOf(
+                    Sheet.Row.Toggle("Buttons on video cards", Prefs.CARD_BUTTONS, "⊘ ↗ Subscribe under each preview"),
+                    Sheet.Row.Toggle("Video length on previews", Prefs.SHOW_LENGTH),
+                    Sheet.Row.Action("Reset preview size (undo pinch)") {
+                        getSharedPreferences("grid", MODE_PRIVATE).edit().clear().apply()
+                        findViewById<RecyclerView>(R.id.results).useVideoGrid()
+                        toast("Preview size reset")
+                    },
+                ))
+            },
+            Sheet.Row.Action("ℹ️  Video Information  ›") {
+                Sheet.menu(this, "Video Information", listOf(
+                    Sheet.Row.Toggle("Upload date and time", Prefs.SHOW_DATE, "On previews and under the video"),
+                    Sheet.Row.Toggle("View count", Prefs.SHOW_VIEWS, "Under the video"),
+                ))
+            },
+            Sheet.Row.Action("👍  Like / Dislike / Share  ›") {
+                Sheet.menu(this, "Like / Dislike / Share", listOf(
+                    Sheet.Row.Toggle("Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
+                    Sheet.Row.Toggle("Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
+                    Sheet.Row.Toggle("Share button", Prefs.SHARE),
+                ))
+            },
+            Sheet.Row.Action("⏭  SponsorBlock  ›") {
+                Sheet.menu(this, "SponsorBlock", listOf(
+                    Sheet.Row.Toggle("Skip sponsors", Prefs.SKIP_SPONSOR, "Paid sponsor segments inside videos"),
+                    Sheet.Row.Toggle("Skip intros", Prefs.SKIP_INTRO),
+                    Sheet.Row.Toggle("Skip end cards / outros", Prefs.SKIP_OUTRO),
+                ))
+            },
+            Sheet.Row.Action("📢  Marketing Video Filtering  ›") {
+                Sheet.menu(this, "Marketing Video Filtering", listOf(
+                    Sheet.Row.Toggle("Skip self-promotion", Prefs.SKIP_SELFPROMO, "Creator's own merch, products and ads"),
+                    Sheet.Row.Toggle("Skip like / subscribe reminders", Prefs.SKIP_INTERACTION),
+                ))
+            },
+            Sheet.Row.Action("📱  Reels / Shorts Playback  ›") {
+                Sheet.menu(this, "Reels / Shorts Playback", listOf(
+                    Sheet.Row.Toggle("Open vertical short videos as Reels", Prefs.REELS_AUTO,
+                        "Upright Shorts play full screen in Reels; normal videos play normally"),
+                ))
+            },
+            Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu() },
+        ))
+    }
+
+    private fun showBackupMenu() {
+        val google = if (CloudSync.isOn(this)) {
+            val last = CloudSync.lastSync(this)
+            val whenText = if (last == 0L) "not yet" else android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()
+            listOf(
+                Sheet.Row.Action("☁  Google Online Backup: ON · Sync now ($whenText)") { CloudSync.sync(this, force = true) },
+                Sheet.Row.Action("☁  Sign out of Google (keeps data on this phone)") { CloudSync.signOut(this) },
+            )
+        } else listOf(Sheet.Row.Action("☁  Google Online Backup: sign in with Google") { signInGoogle() })
+        Sheet.menu(this, "Backup / Import / Export / Offline", listOf(
+            Sheet.Row.Action("⬆  Export backup to file (offline)") { exportFile.launch("mbplayer-backup.json") },
+            Sheet.Row.Action("⬇  Import backup from file (offline)") {
+                importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            },
+        ) + google)
+    }
+
+    /** A switch in Settings changed: redraw the cards right away. */
+    private val prefsChanged: () -> Unit = { adapter.notifyDataSetChanged() }
+
+    override fun onDestroy() {
+        Prefs.listeners -= prefsChanged
+        super.onDestroy()
     }
 
     private fun signInGoogle() = CloudSync.signIn(this) { sender ->
         googleConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
-    }
-
-    private fun showSyncMenu() {
-        val last = CloudSync.lastSync(this)
-        val whenText = if (last == 0L) "not yet" else android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()
-        Sheet.show(this, "Google sync · last synced $whenText", listOf("Sync now", "Sign out (keeps data on this phone)")) {
-            if (it == 0) CloudSync.sync(this, force = true) else CloudSync.signOut(this)
-        }
     }
 
     /** A YouTube link pasted into search opens directly: video, Short, live, channel or playlist. */
@@ -331,6 +407,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Prefs.listeners += prefsChanged
         if (savedInstanceState == null) Updater.check(this, silent = true)
         loading = findViewById(R.id.loading)
         empty = findViewById(R.id.empty)
@@ -663,7 +740,15 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
         holder.title.text = item.title
-        holder.meta.text = listOfNotNull(item.uploader, formatDuration(item.duration)).joinToString(" · ")
+        val ctx0 = holder.itemView.context
+        holder.meta.text = listOfNotNull(
+            item.uploader,
+            formatDuration(item.duration).takeIf { Prefs.on(ctx0, Prefs.SHOW_LENGTH) },
+            Prefs.dateText(item.date)?.substringBefore(" · ").takeIf { Prefs.on(ctx0, Prefs.SHOW_DATE) },
+        ).joinToString(" · ")
+        val buttons = Prefs.on(ctx0, Prefs.CARD_BUTTONS)
+        holder.nope.visibility = if (buttons) View.VISIBLE else View.GONE
+        holder.share.visibility = if (buttons && Prefs.on(ctx0, Prefs.SHARE)) View.VISIBLE else View.GONE
         holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }
         holder.itemView.setOnLongClickListener { onLongClick(item); true }
@@ -676,7 +761,7 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
             onHidden?.invoke()
         }
         val channelUrl = item.uploaderUrl
-        if (channelUrl.isNullOrEmpty()) {
+        if (channelUrl.isNullOrEmpty() || !buttons) {
             holder.subscribe.visibility = View.GONE
         } else {
             val ctx = holder.itemView.context

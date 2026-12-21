@@ -264,6 +264,27 @@ object Library {
             .putLong("changed_at", System.currentTimeMillis()).apply()
     }
 
+    const val LIKED = "Liked videos"
+
+    /** 👎: hides just this video from suggestions (not the whole channel). Returns true if now disliked. */
+    @Synchronized
+    fun toggleDislike(ctx: Context, url: String): Boolean {
+        loadHidden(ctx)
+        val id = YoutubeLink.parse(url)?.id ?: return false
+        val now = if (hiddenIds!!.remove(id)) false else { hiddenIds!!.add(id); true }
+        prefs(ctx).edit().putStringSet("hidden_ids", hiddenIds!!.toSet())
+            .putLong("changed_at", System.currentTimeMillis()).apply()
+        return now
+    }
+
+    @Synchronized
+    fun isDisliked(ctx: Context, url: String): Boolean {
+        loadHidden(ctx)
+        return YoutubeLink.parse(url)?.id in hiddenIds!!
+    }
+
+    fun isLiked(ctx: Context, url: String) = playlist(ctx, LIKED).any { it.url == url }
+
     @Synchronized
     fun isHidden(ctx: Context, v: Video): Boolean {
         loadHidden(ctx)

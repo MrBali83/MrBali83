@@ -89,6 +89,65 @@ object Sheet {
         open(ctx, dialog, list)
     }
 
+    /** One line of a settings menu: a tappable action, or a switch that saves itself. */
+    sealed class Row {
+        class Action(val label: String, val run: () -> Unit) : Row()
+        class Toggle(val label: String, val key: String, val hint: String? = null) : Row()
+    }
+
+    /**
+     * Settings-style menu. [header] (optional) replaces the plain title, e.g. a line with
+     * several tappable parts. Actions close the sheet first; switches stay and save at once.
+     */
+    fun menu(ctx: Context, title: String?, rows: List<Row>, header: ((close: () -> Unit) -> View)? = null) {
+        fun dp(v: Int) = dp(ctx, v)
+        val dialog = BottomSheetDialog(ctx)
+        val list = body(ctx, if (header == null) title else null)
+        if (header != null) list.addView(header { dialog.dismiss() })
+        val ripple = TypedValue().also {
+            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+        }.resourceId
+        rows.forEach { row ->
+            when (row) {
+                is Row.Action -> list.addView(TextView(ctx).apply {
+                    text = row.label
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 16f
+                    setPadding(dp(20), dp(14), dp(20), dp(14))
+                    setBackgroundResource(ripple)
+                    setOnClickListener { dialog.dismiss(); row.run() }
+                })
+                is Row.Toggle -> {
+                    val sw = com.google.android.material.switchmaterial.SwitchMaterial(ctx).apply {
+                        isChecked = Prefs.on(ctx, row.key)
+                        setOnCheckedChangeListener { _, on -> Prefs.set(ctx, row.key, on) }
+                    }
+                    val line = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(20), dp(6), dp(12), dp(6))
+                        setBackgroundResource(ripple)
+                        setOnClickListener { sw.toggle() }
+                    }
+                    val texts = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    texts.addView(TextView(ctx).apply {
+                        text = row.label; setTextColor(0xFFFFFFFF.toInt()); textSize = 16f
+                    })
+                    if (row.hint != null) texts.addView(TextView(ctx).apply {
+                        text = row.hint; setTextColor(0xFF9E9E9E.toInt()); textSize = 13f
+                    })
+                    line.addView(texts)
+                    line.addView(sw)
+                    list.addView(line)
+                }
+            }
+        }
+        open(ctx, dialog, list)
+    }
+
     fun show(ctx: Context, title: String?, items: List<String>, checked: Int = -1, onPick: (Int) -> Unit) {
         fun dp(v: Int) = dp(ctx, v)
         val dialog = BottomSheetDialog(ctx)

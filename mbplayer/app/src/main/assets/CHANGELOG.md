@@ -1,6 +1,13 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.0
+- New Settings: header "Settings [V13.0] by: MrBali83.eu" (each part tappable), Settings categories with on/off switches, and one Backup / Import / Export / Offline menu with Google Online Backup inside.
+- Video Information: upload date & time and view count under the video and on previews (on/off).
+- 👍 Like (saves to Liked videos) and 👎 Dislike (hides the video from suggestions) with counts, plus Share on/off.
+- SponsorBlock and Marketing filtering switches: sponsors, self-promotion, like/subscribe reminders, intros, outros.
+- Reels / Shorts: upright short videos open as Reels automatically; normal videos play normally (on/off).
+
 ## 12.0
 - Pinch video lists like a gallery: pinch in for smaller previews (more per row), pinch out for bigger ones. Your choice is remembered.
 
