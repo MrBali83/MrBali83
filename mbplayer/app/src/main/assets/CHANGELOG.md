@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.1
+- WhatsApp voice messages are now recognised (Android reports them as "unknown" sound), so MBplayer pauses the moment one starts and continues after it ends.
+
 ## 15.0
 - Problem report now also notes what Android says is playing ("Sound check") while a video is open, to track down the WhatsApp voice message issue.
 

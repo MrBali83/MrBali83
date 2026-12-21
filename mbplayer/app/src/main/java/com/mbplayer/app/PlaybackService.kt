@@ -99,8 +99,9 @@ object PlayerHolder {
                 }
                 val sounds = configs.count {
                     val u = it.audioAttributes.usage
+                    // WhatsApp voice messages show up as "unknown" (usage 0), so count those too.
                     u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION ||
-                        u == android.media.AudioAttributes.USAGE_GAME
+                        u == android.media.AudioAttributes.USAGE_GAME || u == android.media.AudioAttributes.USAGE_UNKNOWN
                 }
                 if (p.isPlaying && sounds >= 2) {
                     // Ours + another one: step aside.
