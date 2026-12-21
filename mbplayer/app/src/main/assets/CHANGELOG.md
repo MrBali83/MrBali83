@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.3
+- New switch in Like / Dislike / Share: hide the ⊘ "Don't show content like this" button.
+
 ## 13.2
 - Settings: pulling down a submenu (or pressing Back) returns to the previous menu.
 

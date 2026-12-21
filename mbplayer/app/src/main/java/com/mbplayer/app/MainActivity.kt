@@ -192,6 +192,7 @@ class MainActivity : AppCompatActivity() {
                     Sheet.Row.Toggle("Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
                     Sheet.Row.Toggle("Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
                     Sheet.Row.Toggle("Share button", Prefs.SHARE),
+                    Sheet.Row.Toggle("⊘ Don't show content like this", Prefs.NOPE, "Button on previews and under the video"),
                 ))
             },
             Sheet.Row.Action("⏭  SponsorBlock  ›") {
@@ -748,7 +749,7 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
             Prefs.dateText(item.date)?.substringBefore(" · ").takeIf { Prefs.on(ctx0, Prefs.SHOW_DATE) },
         ).joinToString(" · ")
         val buttons = Prefs.on(ctx0, Prefs.CARD_BUTTONS)
-        holder.nope.visibility = if (buttons) View.VISIBLE else View.GONE
+        holder.nope.visibility = if (buttons && Prefs.on(ctx0, Prefs.NOPE)) View.VISIBLE else View.GONE
         holder.share.visibility = if (buttons && Prefs.on(ctx0, Prefs.SHARE)) View.VISIBLE else View.GONE
         holder.thumb.load(item.thumb)
         holder.itemView.setOnClickListener { onClick(item) }

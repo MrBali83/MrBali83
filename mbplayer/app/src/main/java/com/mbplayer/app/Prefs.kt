@@ -11,6 +11,7 @@ object Prefs {
     const val LIKE = "btn_like"
     const val DISLIKE = "btn_dislike"
     const val SHARE = "btn_share"
+    const val NOPE = "btn_nope"                // ⊘ Don't show content like this
     const val SKIP_SPONSOR = PlayerActivity.KEY_SPONSORBLOCK
     const val SKIP_SELFPROMO = "skip_selfpromo"     // "marketing": self-promotion, merch, own products
     const val SKIP_INTERACTION = "skip_interaction" // "marketing": like / subscribe reminders
@@ -20,7 +21,7 @@ object Prefs {
 
     private val defaults = mapOf(
         SHOW_DATE to true, SHOW_VIEWS to true, SHOW_LENGTH to true, CARD_BUTTONS to true,
-        LIKE to true, DISLIKE to true, SHARE to true,
+        LIKE to true, DISLIKE to true, SHARE to true, NOPE to true,
         SKIP_SPONSOR to true, SKIP_SELFPROMO to true, SKIP_INTERACTION to true,
         SKIP_INTRO to false, SKIP_OUTRO to false, REELS_AUTO to true,
     )

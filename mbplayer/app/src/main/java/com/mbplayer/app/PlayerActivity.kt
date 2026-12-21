@@ -898,6 +898,7 @@ class PlayerActivity : AppCompatActivity() {
         show(R.id.like, Prefs.on(this, Prefs.LIKE))
         show(R.id.dislike, Prefs.on(this, Prefs.DISLIKE))
         show(R.id.share, Prefs.on(this, Prefs.SHARE))
+        show(R.id.nope, Prefs.on(this, Prefs.NOPE))
         renderLikes()
     }
 
