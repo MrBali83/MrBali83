@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.9
+- WhatsApp voice messages play immediately again: MBplayer no longer competes for the sound, it simply pauses as soon as another app plays and continues when it's done.
+
 ## 14.8
 - Fix: a WhatsApp voice message (or any short sound from another app) no longer plays on top of the video. MBplayer pauses while it plays and continues right after.
 

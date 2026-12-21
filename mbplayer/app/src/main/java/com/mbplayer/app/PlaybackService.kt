@@ -54,9 +54,7 @@ object PlayerHolder {
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
-                // "Speech" makes the player PAUSE (not just get quieter) while another app plays
-                // a short sound like a WhatsApp voice message, and resume right after it.
-                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(),
             true
         )
@@ -70,7 +68,52 @@ object PlayerHolder {
             androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context.applicationContext, CappedSelection.Factory())
         )
         .build()
-        .also { player = it }
+        .also { player = it; watchOtherApps(context.applicationContext) }
+
+    /**
+     * Another app starts playing (e.g. a WhatsApp voice message): pause right away and let it
+     * play at once; continue when it has finished. Done by watching what is playing instead of
+     * fighting over audio focus, which made WhatsApp wait ~15 s before it could start.
+     */
+    private var pausedForOtherApp = false
+    private var baseline = -1
+    private var watching = false
+    private fun watchOtherApps(ctx: Context) {
+        if (watching || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
+        watching = true
+        val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        am.registerAudioPlaybackCallback(object : android.media.AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>) {
+                val p = player ?: return
+                val sounds = configs.count {
+                    val u = it.audioAttributes.usage
+                    u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION ||
+                        u == android.media.AudioAttributes.USAGE_GAME
+                }
+                if (p.isPlaying && sounds >= 2) {
+                    // Ours + another one: step aside.
+                    pausedForOtherApp = true
+                    baseline = -1
+                    p.pause()
+                    ErrorLog.add(ctx, "Other app", "Paused while another app played sound")
+                } else if (pausedForOtherApp && !p.playWhenReady) {
+                    // First report after pausing = "other app still playing" (phones differ in
+                    // whether our paused player is still listed). Fewer than that = it finished.
+                    if (baseline < 0 && sounds > 0) baseline = sounds
+                    else if (sounds < baseline || sounds == 0) {
+                        pausedForOtherApp = false
+                        p.play()
+                    }
+                }
+            }
+        }, android.os.Handler(android.os.Looper.getMainLooper()))
+        // If you press play or pause yourself, it's your choice again.
+        player?.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST && playWhenReady) pausedForOtherApp = false
+            }
+        })
+    }
 
     fun clear() {
         player = null
