@@ -99,15 +99,32 @@ object PlayerHolder {
         p.setAudioAttributes(attrs, true)
         p.volume = 1f
     }
-    /** Another app is making sound while ours is paused for it. */
 
     private var baseline = -1
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var audioManager: android.media.AudioManager? = null
+    private fun countSounds(configs: List<android.media.AudioPlaybackConfiguration>) = configs.count {
+        val u = it.audioAttributes.usage
+        // WhatsApp voice messages show up as "unknown" (usage 0), so count those too.
+        u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION ||
+            u == android.media.AudioAttributes.USAGE_GAME || u == android.media.AudioAttributes.USAGE_UNKNOWN
+    }
+    private val resumeIfDone = Runnable {
+        val p = player ?: return@Runnable
+        val now = audioManager?.activePlaybackConfigurations?.let { countSounds(it) } ?: 0
+        if (pausedForOtherApp && !p.playWhenReady && now < baseline) {
+            pausedForOtherApp = false
+            takeBack(p)
+            p.play()
+        }
+    }
     private var lastDesc = ""
     private var watching = false
     private fun watchOtherApps(ctx: Context) {
         if (watching || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
         watching = true
         val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        audioManager = am
         am.registerAudioPlaybackCallback(object : android.media.AudioManager.AudioPlaybackCallback() {
             override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>) {
                 val p = player ?: return
@@ -122,12 +139,7 @@ object PlayerHolder {
                         ErrorLog.add(ctx, "Sound check", "Playing on phone: $desc", "MBplayer playing=${p.isPlaying}")
                     }
                 }
-                val sounds = configs.count {
-                    val u = it.audioAttributes.usage
-                    // WhatsApp voice messages show up as "unknown" (usage 0), so count those too.
-                    u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION ||
-                        u == android.media.AudioAttributes.USAGE_GAME || u == android.media.AudioAttributes.USAGE_UNKNOWN
-                }
+                val sounds = countSounds(configs)
                 if (p.isPlaying && sounds >= 2) {
                     // Ours + another one: step aside.
                     pausedForOtherApp = true
@@ -135,19 +147,23 @@ object PlayerHolder {
                     baseline = -1
                     stepAside(p)
                     ErrorLog.add(ctx, "Other app", "Muted, gave sound to the other app and paused")
+                    // Bug in 15.1–15.4: this same report (which still listed our own sound) set the
+                    // "other app playing" count to 2, so the next report (WhatsApp alone = 1) looked
+                    // like it had finished and the video restarted at once. Count from the next report.
+                    return
                 }
                 if (pausedForOtherApp && !p.playWhenReady) {
                     // First report after pausing = "other app still playing" (phones differ in
-                    // whether our paused player is still listed). Fewer than that = it finished.
+                    // whether our paused player is still listed). Fewer than that = it finished,
+                    // but only if it stays that way for 1.5 s (streams blink while starting).
                     if (baseline < 0 && sounds > 0) baseline = sounds
-                    else if (sounds < baseline || sounds == 0) {
-                        pausedForOtherApp = false
-                        takeBack(p)
-                        p.play()
+                    else if (baseline > 0 && sounds < baseline) {
+                        main.removeCallbacks(resumeIfDone)
+                        main.postDelayed(resumeIfDone, 1500)
                     }
                 }
             }
-        }, android.os.Handler(android.os.Looper.getMainLooper()))
+        }, main)
         // If you press play or pause yourself, it's your choice again.
         player?.addListener(object : androidx.media3.common.Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

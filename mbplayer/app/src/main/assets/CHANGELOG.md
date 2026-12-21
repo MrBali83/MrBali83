@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.5
+- WhatsApp voice messages: found the real cause in your 15.4 report. MBplayer paused, but its own "has the other app finished?" check counted its own sound too, so it thought WhatsApp was done right away and restarted the video. Fixed: the check starts after the pause, and the video only continues once the other app has been quiet for 1.5 s.
+
 ## 15.4
 - WhatsApp voice messages: your 15.3 report showed an outside "play" command (speaker or system) restarting the video every time WhatsApp began, which stopped WhatsApp. While MBplayer has stepped aside for another app, outside play commands are now ignored. The play button inside MBplayer still works.
 
