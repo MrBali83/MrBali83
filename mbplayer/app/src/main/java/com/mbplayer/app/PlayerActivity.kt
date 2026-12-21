@@ -626,10 +626,23 @@ class PlayerActivity : AppCompatActivity() {
         // Settings opens right here over the video; the video keeps playing full size.
         findViewById<View>(R.id.pTabSettings).setOnClickListener { settingsMenu.show() }
         val searchBox = findViewById<android.widget.AutoCompleteTextView>(R.id.playerSearch)
+        // Slim while the video plays; grows smoothly to full size when you tap it.
+        searchBox.setOnFocusChangeListener { v, focused ->
+            val d = resources.displayMetrics.density
+            val from = v.layoutParams.height
+            val to = ((if (focused) 44 else 34) * d).toInt()
+            android.animation.ValueAnimator.ofInt(from, to).apply {
+                duration = 160
+                addUpdateListener { a -> v.layoutParams = v.layoutParams.also { it.height = a.animatedValue as Int } }
+                start()
+            }
+            (v as TextView).textSize = if (focused) 16f else 14f
+        }
         SearchSuggest.attach(searchBox) { q ->
             getSystemService(android.view.inputmethod.InputMethodManager::class.java)
                 .hideSoftInputFromWindow(searchBox.windowToken, 0)
             searchBox.setText("")
+            searchBox.clearFocus()
             goToList(null, q)
         }
         searchBox.setOnEditorActionListener { v, actionId, _ ->

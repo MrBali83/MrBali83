@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.4
+- While a video plays: slimmer search bar and tabs above it, so the video sits higher and more videos show below. Tap the search bar and it smoothly grows to full size.
+
 ## 14.3
 - Settings → Settings categories → 🩺 Error monitoring & stats: copy a ready-made report (device, network, stats, last problems), run a connection test, view usage stats (videos opened/started, average start time, loading waits, errors, auto-recoveries, YouTube limits), problem list, on/off switches for recording problems and counting stats, and Clear. Everything stays on the phone.
 - "Couldn't play" box now has a Copy report button.
