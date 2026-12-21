@@ -233,6 +233,21 @@ class PlayerActivity : AppCompatActivity() {
             if (owner === this@PlayerActivity) updatePip()
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // A pause you didn't ask for (another app took the sound, headphones out…): note why.
+            if (!playWhenReady && owner === this@PlayerActivity &&
+                reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
+                reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                val why = when (reason) {
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "another app took the sound"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "headphones/speaker disconnected"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "paused from notification/lock screen"
+                    else -> "system reason $reason"
+                }
+                ErrorLog.add(this@PlayerActivity, "Paused at ${player.currentPosition / 1000}s", "Paused: $why", video = videoUrl)
+            }
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             if (owner === this@PlayerActivity) {
                 if (state == Player.STATE_READY && !startCounted && openedAt > 0) {
@@ -671,6 +686,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun goToList(tab: String?, query: String?) {
         MainActivity.pendingTab = tab
         MainActivity.pendingQuery = query
+        playingBeforePip = player.playWhenReady
         // Open the list first; leaving this screen then shrinks the video into the floating
         // window the same way the Home button does (asking for the window first sometimes made
         // the phone/tablet drop the list).
@@ -690,7 +706,17 @@ class PlayerActivity : AppCompatActivity() {
         }, 900)
     }
 
+    /** Was the video playing when it was shrunk? Then it must keep playing in the small window. */
+    private var playingBeforePip = false
+    private val keepPlayingInPip = Runnable {
+        if (inPip && playingBeforePip && owner === this && !player.playWhenReady) {
+            ErrorLog.add(this, "Floating window", "Paused while shrinking: resumed automatically", video = videoUrl)
+            player.play()
+        }
+    }
+
     private fun minimize() {
+        playingBeforePip = player.playWhenReady
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             runCatching { enterPictureInPictureMode(pipParams()!!) }.getOrDefault(false)
@@ -705,6 +731,7 @@ class PlayerActivity : AppCompatActivity() {
     /** Home button while playing = shrink into a floating window. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        if (::player.isInitialized && owner === this) playingBeforePip = player.playWhenReady
         if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && player.isPlaying &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         ) {
@@ -728,6 +755,12 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         inPip = isInPip
+        if (isInPip) {
+            // Some phones pause the video while it shrinks: carry on playing (checked twice,
+            // because the pause can arrive just after the window appears).
+            handler.post(keepPlayingInPip)
+            handler.postDelayed(keepPlayingInPip, 700)
+        }
         resetZoom()
         VideoCap.set(if (isInPip) 480 else Int.MAX_VALUE) // small window: no need for more than 480p
         if (isInPip) backToList.isEnabled = true

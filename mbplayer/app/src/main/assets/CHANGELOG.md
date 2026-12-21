@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.6
+- Fix: video could pause when shrinking to the floating window. If it was playing, it now keeps playing.
+- Pauses you didn't ask for (another app took the sound, headphones out…) are written to the problem report with the reason.
+
 ## 14.5
 - Fix: ⏭ on the lock screen / notification could close the player when the next video was an upright one (it tried to open Reels in the background). Automatic next videos now always stay in the player.
 - App crashes are now saved to the problem report (Error monitoring & stats), with a crash count.
