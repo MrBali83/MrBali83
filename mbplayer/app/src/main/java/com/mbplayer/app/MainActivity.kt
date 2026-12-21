@@ -170,51 +170,41 @@ class MainActivity : AppCompatActivity() {
     private fun showCategories() {
         val back = { showCategories() }
         Sheet.menu(this, "Settings", back = { showSettingsMenu() }, rows = listOf(
-            Sheet.Row.Action("🎨  Visual Settings  ›") {
-                Sheet.menu(this, "Visual Settings", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Buttons on video cards", Prefs.CARD_BUTTONS, "⊘ ↗ Subscribe under each preview"),
-                    Sheet.Row.Toggle("Video length on previews", Prefs.SHOW_LENGTH),
-                    Sheet.Row.Action("Reset preview size (undo pinch)") {
-                        getSharedPreferences("grid", MODE_PRIVATE).edit().clear().apply()
-                        findViewById<RecyclerView>(R.id.results).useVideoGrid()
-                        toast("Preview size reset")
-                    },
-                ))
-            },
-            Sheet.Row.Action("ℹ️  Video Information  ›") {
-                Sheet.menu(this, "Video Information", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Upload date and time", Prefs.SHOW_DATE, "On previews and under the video"),
-                    Sheet.Row.Toggle("View count", Prefs.SHOW_VIEWS, "Under the video"),
-                ))
-            },
-            Sheet.Row.Action("👍  Like / Dislike / Share  ›") {
-                Sheet.menu(this, "Like / Dislike / Share", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
-                    Sheet.Row.Toggle("Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
-                    Sheet.Row.Toggle("Share button", Prefs.SHARE),
-                    Sheet.Row.Toggle("⊘ Don't show content like this", Prefs.NOPE, "Button on previews and under the video"),
-                ))
-            },
-            Sheet.Row.Action("⏭  SponsorBlock  ›") {
-                Sheet.menu(this, "SponsorBlock", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Skip sponsors", Prefs.SKIP_SPONSOR, "Paid sponsor segments inside videos"),
-                    Sheet.Row.Toggle("Skip intros", Prefs.SKIP_INTRO),
-                    Sheet.Row.Toggle("Skip end cards / outros", Prefs.SKIP_OUTRO),
-                ))
-            },
-            Sheet.Row.Action("📢  Marketing Video Filtering  ›") {
-                Sheet.menu(this, "Marketing Video Filtering", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Skip self-promotion", Prefs.SKIP_SELFPROMO, "Creator's own merch, products and ads"),
-                    Sheet.Row.Toggle("Skip like / subscribe reminders", Prefs.SKIP_INTERACTION),
-                ))
-            },
-            Sheet.Row.Action("📱  Reels / Shorts Playback  ›") {
-                Sheet.menu(this, "Reels / Shorts Playback", back = back, rows = listOf(
-                    Sheet.Row.Toggle("Open vertical short videos as Reels", Prefs.REELS_AUTO,
-                        "Upright Shorts play full screen in Reels; normal videos play normally"),
-                ))
-            },
+            Sheet.Row.Action("🎨  Display & buttons  ›") { showDisplayMenu(back) },
+            Sheet.Row.Action("⏭  Skip sponsors & marketing  ›") { showSkipMenu(back) },
             Sheet.Row.Action("💾  Backup / Import / Export / Offline  ›") { showBackupMenu(back) },
+        ))
+    }
+
+    /** Every on/off for what you see: previews, video info, buttons and Reels, in one list. */
+    private fun showDisplayMenu(back: () -> Unit) {
+        Sheet.menu(this, "Display & buttons", back = back, rows = listOf(
+            Sheet.Row.Toggle("Upload date and time", Prefs.SHOW_DATE, "On previews and under the video"),
+            Sheet.Row.Toggle("View count", Prefs.SHOW_VIEWS, "Under the video"),
+            Sheet.Row.Toggle("Video length on previews", Prefs.SHOW_LENGTH),
+            Sheet.Row.Toggle("Buttons on video cards", Prefs.CARD_BUTTONS, "⊘ ↗ Subscribe under each preview"),
+            Sheet.Row.Toggle("👍 Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
+            Sheet.Row.Toggle("👎 Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
+            Sheet.Row.Toggle("↗ Share button", Prefs.SHARE),
+            Sheet.Row.Toggle("⊘ Don't show content like this", Prefs.NOPE, "Button on previews and under the video"),
+            Sheet.Row.Toggle("Open vertical videos as Reels", Prefs.REELS_AUTO,
+                "Upright videos play full screen in Reels; normal videos play normally"),
+            Sheet.Row.Action("Reset preview size (undo pinch)") {
+                getSharedPreferences("grid", MODE_PRIVATE).edit().clear().apply()
+                findViewById<RecyclerView>(R.id.results).useVideoGrid()
+                toast("Preview size reset")
+            },
+        ))
+    }
+
+    /** SponsorBlock: every kind of segment to skip inside videos, in one list. */
+    private fun showSkipMenu(back: () -> Unit) {
+        Sheet.menu(this, "Skip sponsors & marketing", back = back, rows = listOf(
+            Sheet.Row.Toggle("Sponsors", Prefs.SKIP_SPONSOR, "Paid sponsor segments"),
+            Sheet.Row.Toggle("Self-promotion / marketing", Prefs.SKIP_SELFPROMO, "Creator's own merch, products and ads"),
+            Sheet.Row.Toggle("Like / subscribe reminders", Prefs.SKIP_INTERACTION),
+            Sheet.Row.Toggle("Intros", Prefs.SKIP_INTRO),
+            Sheet.Row.Toggle("End cards / outros", Prefs.SKIP_OUTRO),
         ))
     }
 
@@ -732,6 +722,7 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
         val subscribe: TextView = view.findViewById(R.id.itemSubscribe)
         val share: TextView = view.findViewById(R.id.itemShare)
         val nope: TextView = view.findViewById(R.id.itemNope)
+        val buttons: View = view.findViewById(R.id.itemButtons)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -749,6 +740,7 @@ class VideoAdapter(private val onLongClick: (Video) -> Unit = {}, private val on
             Prefs.dateText(item.date)?.substringBefore(" · ").takeIf { Prefs.on(ctx0, Prefs.SHOW_DATE) },
         ).joinToString(" · ")
         val buttons = Prefs.on(ctx0, Prefs.CARD_BUTTONS)
+        holder.buttons.visibility = if (buttons) View.VISIBLE else View.GONE
         holder.nope.visibility = if (buttons && Prefs.on(ctx0, Prefs.NOPE)) View.VISIBLE else View.GONE
         holder.share.visibility = if (buttons && Prefs.on(ctx0, Prefs.SHARE)) View.VISIBLE else View.GONE
         holder.thumb.load(item.thumb)

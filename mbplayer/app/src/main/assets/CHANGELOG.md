@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.4
+- Video cards: channel · length · date now has its own line, buttons sit below (no more ".." on 2-column grids).
+- Settings: all on/off switches merged into one "Display & buttons" menu.
+- All skip options (sponsors, marketing, reminders, intros, outros) merged into one "Skip sponsors & marketing" menu.
+
 ## 13.3
 - New switch in Like / Dislike / Share: hide the ⊘ "Don't show content like this" button.
 
