@@ -437,13 +437,20 @@ class PlayerActivity : AppCompatActivity() {
             ?.takeIf { it.contains("/shorts/") && YoutubeLink.parse(it) != null }
     }
 
-    /** A Short, or any upright video of up to 3 minutes. Normal (landscape) videos stay here. */
+    /** A Short, or any upright (portrait) video, whatever its length. Landscape videos stay here. */
     private fun isVerticalShort(i: StreamInfo): Boolean {
         if (i.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM) return false
         if (i.isShortFormContent) return true
-        if (i.duration !in 1..180) return false
-        val v = (i.videoOnlyStreams + i.videoStreams).maxByOrNull { it.height } ?: return false
-        return v.width in 1 until v.height
+        // Some streams report no width; the itag details usually still have it.
+        fun size(v: org.schabi.newpipe.extractor.stream.VideoStream): Pair<Int, Int> {
+            val w = v.width.takeIf { it > 0 } ?: v.itagItem?.width ?: 0
+            val h = v.height.takeIf { it > 0 } ?: v.itagItem?.height ?: 0
+            return w to h
+        }
+        val sized = (i.videoOnlyStreams + i.videoStreams).map(::size).filter { it.first > 0 && it.second > 0 }
+        if (sized.isEmpty()) return false
+        val portrait = sized.count { it.first < it.second }
+        return portrait * 2 > sized.size // most renditions are taller than wide
     }
 
     private fun openInReels(link: String) {

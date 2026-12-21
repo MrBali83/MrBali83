@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 13.1
+- Upright (portrait) videos of any length now open as Reels, not only Shorts under 3 minutes.
+
 ## 13.0
 - New Settings: header "Settings [V13.0] by: MrBali83.eu" (each part tappable), Settings categories with on/off switches, and one Backup / Import / Export / Offline menu with Google Online Backup inside.
 - Video Information: upload date & time and view count under the video and on previews (on/off).
