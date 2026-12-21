@@ -83,7 +83,9 @@ object ErrorLog {
     fun count(ctx: Context, key: String, by: Long = 1) {
         if (!Prefs.on(ctx, Prefs.USAGE_STATS)) return
         val p = prefs(ctx.applicationContext)
-        p.edit().putLong("s_$key", p.getLong("s_$key", 0) + by).apply()
+        val e = p.edit().putLong("s_$key", p.getLong("s_$key", 0) + by)
+        if (!p.contains("s_since")) e.putLong("s_since", System.currentTimeMillis())
+        e.apply()
     }
 
     private fun stat(ctx: Context, key: String) = prefs(ctx).getLong("s_$key", 0)
@@ -91,6 +93,8 @@ object ErrorLog {
     fun statsText(ctx: Context): String {
         val opened = stat(ctx, "opened"); val started = stat(ctx, "started")
         val avg = if (started > 0) stat(ctx, "start_ms") / started else 0
+        val infoN = stat(ctx, "info_n")
+        val infoAvg = if (infoN > 0) stat(ctx, "info_ms") / infoN else 0
         val since = prefs(ctx).getLong("s_since", 0L).takeIf { it > 0 }
             ?.let { java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "now"
         return """
@@ -98,6 +102,7 @@ object ErrorLog {
             Videos opened: $opened
             Videos started: $started
             Average start time: ${"%.1f".format(avg / 1000.0)} s
+              of which YouTube info: ${"%.1f".format(infoAvg / 1000.0)} s, loading video: ${"%.1f".format(maxOf(0L, avg - infoAvg) / 1000.0)} s
             Waits for loading (incl. after jumps): ${stat(ctx, "stalls")}
             Open failures: ${stat(ctx, "open_failed")}
             Playback errors: ${stat(ctx, "play_errors")}

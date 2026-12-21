@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.7
+- Stats now split the start time: how long YouTube takes to answer vs. how long the video takes to load. "Since" date fixed.
+- Faster recovery when YouTube refuses a stream (403): fresh links on the first refusal, quicker first retries, and twice as many quiet retries before reloading.
+
 ## 14.6
 - Fix: video could pause when shrinking to the floating window. If it was playing, it now keeps playing.
 - Pauses you didn't ask for (another app took the sound, headphones out…) are written to the problem report with the reason.

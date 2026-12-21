@@ -565,7 +565,7 @@ class PlayerActivity : AppCompatActivity() {
     // video (HTTP 403). The player loads ahead, so it meets this early but only noticed it when
     // playback reached the 1-minute mark, then stopped to reload. Now the first 403 quietly
     // fetches fresh links in the background and the next try uses them: no stop.
-    private val retryPolicy = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(10) {
+    private val retryPolicy = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(20) {
         override fun getRetryDelayMsFor(
             info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
         ): Long {
@@ -575,8 +575,9 @@ class PlayerActivity : AppCompatActivity() {
                 // if the failing stream still has none.
                 if (info.errorCount > 20) return C.TIME_UNSET
                 val itag = info.loadEventInfo.dataSpec.uri.getQueryParameter("itag")
-                refreshLinks(force = itag != null && !freshLinks.containsKey(itag))
-                return 2_000L
+                // First refusal: fetch fresh links straight away and retry quickly.
+                refreshLinks(force = info.errorCount == 1 || (itag != null && !freshLinks.containsKey(itag)))
+                return if (info.errorCount <= 2) 1_000L else 2_000L
             }
             return super.getRetryDelayMsFor(info)
         }
@@ -854,7 +855,12 @@ class PlayerActivity : AppCompatActivity() {
         autoNext = false
         if (!resuming && retries == 0) { openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened") }
         thread {
+            val infoStart = android.os.SystemClock.elapsedRealtime()
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
+            if (result.isSuccess && !resuming && retries == 0) {
+                ErrorLog.count(this, "info_n")
+                ErrorLog.count(this, "info_ms", android.os.SystemClock.elapsedRealtime() - infoStart)
+            }
             // Build the stream (DASH manifest XML work) here, off the screen thread, so the
             // video starts loading the moment the info arrives.
             val built = if (resuming) null else result.getOrNull()?.let { runCatching { buildSource(it) }.getOrNull() }
