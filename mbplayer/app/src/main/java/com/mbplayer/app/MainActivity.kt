@@ -550,7 +550,10 @@ class MainActivity : AppCompatActivity() {
                     onLoaded(it)
                     setItems(it, emptyText)
                 }
-                    .onFailure { setItems(emptyList(), "Couldn't load: ${it.message}") }
+                    .onFailure {
+                        ErrorLog.add(this, "Loading list", it)
+                        setItems(emptyList(), "Couldn't load: ${ErrorLog.reason(it)}\n\nSettings → Settings categories → Problem report has details and a connection test.")
+                    }
             }
         }
     }

@@ -620,6 +620,7 @@ class ReelsActivity : AppCompatActivity() {
                 if (isDestroyed || token != loadToken) return@runOnUiThread
                 if (info == null) {
                     loading.visibility = View.GONE
+                    ErrorLog.add(this, "Reels", result.exceptionOrNull(), video.url)
                     if (YtLimit.isBotBlock(result.exceptionOrNull())) {
                         // Don't keep trying reel after reel: that only makes the block last longer.
                         YtLimit.noteBlock()

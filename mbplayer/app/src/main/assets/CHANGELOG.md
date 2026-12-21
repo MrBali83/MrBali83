@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 14.2
+- New: Settings → Settings categories → 🩺 Problem report & connection test. Shows the last 40 playback/loading problems in plain words, with time and video, plus a one-tap test (internet, YouTube, video info). Report can be shared.
+- Error messages now say why (no internet, YouTube limiting, refused stream…) instead of a code.
+
 ## 14.1
 - Videos start sooner: the stream is prepared in the background and starts before the title, list and thumbnails are drawn.
 - Playback starts with 1 s of video ready (was 2 s).

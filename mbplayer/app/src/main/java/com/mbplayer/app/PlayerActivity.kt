@@ -173,6 +173,8 @@ class PlayerActivity : AppCompatActivity() {
     private val errorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             if (owner !== this@PlayerActivity) return
+            ErrorLog.add(this@PlayerActivity, "Playback at ${player.currentPosition / 1000}s",
+                "${error.errorCodeName}: ${ErrorLog.reason(error.cause ?: error)}", error.cause?.message, videoUrl)
             val position = player.currentPosition
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                 // Fell behind a live stream: jump back to live.
@@ -813,6 +815,7 @@ class PlayerActivity : AppCompatActivity() {
                     loadSponsorSegments()
                     setUpSeekPreview(it)
                 }.onFailure { e ->
+                    ErrorLog.add(this, "Opening video", e, videoUrl)
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
                     if (wasLive) {
                         // A live that just ended often can't be loaded again: go to the next video.
@@ -1319,7 +1322,7 @@ class PlayerActivity : AppCompatActivity() {
         val id = YoutubeLink.parse(videoUrl)?.id
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Couldn't play in MBplayer")
-            .setMessage(reason)
+            .setMessage("$reason\n\nDetails and a connection test: ⚙ → Settings categories → Problem report.")
             .setPositiveButton("Try again") { _, _ ->
                 retries = 0
                 loadVideo(player.currentPosition)
