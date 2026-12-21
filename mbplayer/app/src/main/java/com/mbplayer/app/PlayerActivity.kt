@@ -396,6 +396,12 @@ class PlayerActivity : AppCompatActivity() {
         }
         val link = linkFrom(intent) ?: resumeUrl?.let { YoutubeLink.parse(it) }
         if (link == null) {
+            // A shared channel link: open the channel page instead.
+            ChannelActivity.channelLink(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))?.let {
+                startActivity(Intent(this, ChannelActivity::class.java).putExtra(ChannelActivity.EXTRA_URL, it))
+                finish()
+                return
+            }
             // Notification tapped after the player screen was closed: nothing to show.
             if (intent.action != ACTION_RESUME) toast("Not a YouTube video link")
             finish()

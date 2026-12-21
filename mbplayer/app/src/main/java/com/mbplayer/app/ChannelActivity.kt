@@ -22,6 +22,12 @@ class ChannelActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "channel_url"
         const val EXTRA_NAME = "channel_name"
+
+        private val channelPath = Regex("https?://(?:www\\.|m\\.)?youtube\\.com/(@[^/?#\\s]+|channel/[^/?#\\s]+|c/[^/?#\\s]+|user/[^/?#\\s]+)")
+
+        /** "…youtube.com/@name?si=…" (also channel/, c/, user/) → plain channel URL, else null. */
+        fun channelLink(text: String?): String? =
+            text?.let { channelPath.find(it) }?.let { "https://www.youtube.com/" + it.groupValues[1] }
         private const val MAX_POPULAR = 1000
     }
 
@@ -43,8 +49,11 @@ class ChannelActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_channel)
-        val url = intent.getStringExtra(EXTRA_URL) ?: return finish()
-        val name = intent.getStringExtra(EXTRA_NAME) ?: ""
+        // From inside the app, or a channel link opened from WhatsApp/browser (m.youtube.com/@name…).
+        var url = intent.getStringExtra(EXTRA_URL)
+            ?: channelLink(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
+            ?: return finish()
+        var name = intent.getStringExtra(EXTRA_NAME) ?: ""
         findViewById<TextView>(R.id.channelTitle).text = name
 
         val subscribe = findViewById<TextView>(R.id.channelSubscribe)
@@ -75,6 +84,7 @@ class ChannelActivity : AppCompatActivity() {
                 val info = ChannelInfo.getInfo(ServiceList.YouTube, url)
                 val videos = info.tabs.firstOrNull { ChannelTabs.VIDEOS in it.contentFilters } ?: info.tabs.first()
                 val tabInfo = ChannelTabInfo.getInfo(ServiceList.YouTube, videos)
+                url = info.url ?: url
                 Triple(videos, tabInfo, info.name)
             }
             runOnUiThread {
@@ -82,7 +92,11 @@ class ChannelActivity : AppCompatActivity() {
                 loading = false
                 progress.visibility = View.GONE
                 result.onSuccess { (videos, tabInfo, channelName) ->
-                    if (!channelName.isNullOrEmpty()) findViewById<TextView>(R.id.channelTitle).text = channelName
+                    if (!channelName.isNullOrEmpty()) {
+                        findViewById<TextView>(R.id.channelTitle).text = channelName
+                        name = channelName
+                        render(Library.isSubscribed(this, url, name))
+                    }
                     tab = videos
                     nextPage = tabInfo.nextPage
                     add(tabInfo.relatedItems.filterIsInstance<StreamInfoItem>())

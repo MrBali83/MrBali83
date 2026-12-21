@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 15.7
+- Channel links (youtube.com/@name, /channel/, /c/, /user/, also m.youtube.com) now open MBplayer's channel page, from WhatsApp, the browser or Share. Subscribe there uses the channel's real name.
+
 ## 15.6
 - Audio language: videos with several spoken languages (dubbed tracks) can now switch language in the player's ⚙ menu → Audio language, next to Subtitles. Your choice is remembered for other videos that offer it; picking "(original)" goes back to each video's own language. Downloads use the chosen language too.
 
