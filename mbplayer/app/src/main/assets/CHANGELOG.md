@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.0
+- Reels faster: the reel after next is now buffered too (4 players: back, current, next, after next), and video details are looked up 4 reels ahead instead of 3 (still one at a time, so YouTube doesn't block). Quick double swipes start without waiting.
+
 ## 15.9
 - Reels: Shorts that YouTube refuses to other apps ("This video is not available", e.g. made for kids) are now skipped quietly and taken out of the feed ahead, instead of stopping Reels after 3 in a row. The report counts them as "Reels skipped".
 

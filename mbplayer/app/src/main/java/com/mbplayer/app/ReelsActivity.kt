@@ -95,6 +95,9 @@ class ReelsActivity : AppCompatActivity() {
     /** Second player that already buffers the next reel, so swiping starts it instantly. */
     private lateinit var pre: ExoPlayer
     private var preIndex = -1
+    /** Fourth player: the reel after next, also ready, so quick swipes don't wait. */
+    private lateinit var pre2: ExoPlayer
+    private var pre2Index = -1
     /** Third player that keeps the reel you just left, so swiping back is instant too. */
     private lateinit var back: ExoPlayer
     private var backIndex = -1
@@ -109,7 +112,10 @@ class ReelsActivity : AppCompatActivity() {
     /** Takes a reel YouTube refuses out of the feed ahead, so swiping never lands on it. */
     private fun dropAhead(url: String) {
         val p = reels.indexOfFirst { it.url == url }
-        if (p > index && p != preIndex) reels.removeAt(p)
+        if (p > index && p != preIndex && p != pre2Index) {
+            reels.removeAt(p)
+            if (p < pre2Index) { pre2.stop(); pre2Index = -1 }
+        }
     }
     private lateinit var playerView: PlayerView
     private lateinit var loading: ProgressBar
@@ -156,6 +162,7 @@ class ReelsActivity : AppCompatActivity() {
         player = newPlayer()
         pre = newPlayer()
         back = newPlayer()
+        pre2 = newPlayer()
         assignRoles()
         playerView.player = player
         playerView.useController = false
@@ -173,6 +180,7 @@ class ReelsActivity : AppCompatActivity() {
         player.setPriority(C.PRIORITY_PLAYBACK)
         pre.setPriority(C.PRIORITY_PLAYBACK_PRELOAD)
         back.setPriority(C.PRIORITY_PLAYBACK_PRELOAD)
+        pre2.setPriority(C.PRIORITY_PLAYBACK_PRELOAD)
     }
 
     private fun hideThumbSoon(p: Player, delay: Long) {
@@ -206,7 +214,7 @@ class ReelsActivity : AppCompatActivity() {
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     if (p !== player) {
-                        if (p === pre) preIndex = -1 else backIndex = -1
+                        when (p) { pre -> preIndex = -1; pre2 -> pre2Index = -1; else -> backIndex = -1 }
                         return
                     }
                     toast("Skipping: couldn't play this one")
@@ -551,6 +559,11 @@ class ReelsActivity : AppCompatActivity() {
             player = pre
             pre = spare
             preIndex = -1
+            // The reel after next was already buffering: it becomes the ready "next" one.
+            if (pre2Index == index + 1) {
+                val t = pre; pre = pre2; pre2 = t
+                preIndex = pre2Index; pre2Index = -1
+            }
             playerView.player = player
             assignRoles()
             player.playWhenReady = true
@@ -568,8 +581,10 @@ class ReelsActivity : AppCompatActivity() {
             val old = player
             old.playWhenReady = false
             old.seekTo(0)
-            val spare = pre
+            // The old "next" reel is now the one after next; the old after-next player is freed.
+            val spare = pre2
             spare.stop()
+            if (preIndex == index + 2) { pre2 = pre; pre2Index = preIndex } else { pre.stop(); pre2 = pre; pre2Index = -1 }
             pre = old // the reel you came from is now the ready "next" one
             preIndex = index + 1
             player = back
@@ -618,6 +633,7 @@ class ReelsActivity : AppCompatActivity() {
         player.stop()
         if (preIndex == index) preIndex = -1
         if (backIndex == index) backIndex = -1
+        if (pre2Index <= index) pre2Index = -1
         val cached = infos[video.url]
         if (cached != null) {
             start(cached)
@@ -677,8 +693,8 @@ class ReelsActivity : AppCompatActivity() {
     private var failures = 0
 
     private fun prefetchAhead() {
-        if (YtLimit.blocked()) { prepareNext(); return }
-        for (i in index + 1..index + 3) {
+        if (YtLimit.blocked()) { prepareNext(); prepareSecond(); return }
+        for (i in index + 1..index + 4) {
             val v = reels.getOrNull(i) ?: continue
             if (v.url in infos || !fetching.add(v.url)) continue
             if (lookups.isShutdown) return
@@ -696,11 +712,11 @@ class ReelsActivity : AppCompatActivity() {
                     }
                     if (isDestroyed || info == null) return@runOnUiThread
                     infos[v.url] = info
-                    prepareNext()
+                    prepareNext(); prepareSecond()
                 }
             }
         }
-        prepareNext()
+        prepareNext(); prepareSecond()
     }
 
     private fun prepareNext() {
@@ -716,6 +732,20 @@ class ReelsActivity : AppCompatActivity() {
         preIndex = i
     }
 
+    /** Also buffers the reel after next (only spare bandwidth, see assignRoles). */
+    private fun prepareSecond() {
+        val i = index + 2
+        if (preIndex != index + 1 || pre2Index == i) return
+        val info = reels.getOrNull(i)?.let { infos[it.url] } ?: return
+        if (!isVertical(info)) return
+        val source = buildSource(info) ?: return
+        pre2.stop()
+        pre2.setMediaSource(source)
+        pre2.playWhenReady = false
+        pre2.prepare()
+        pre2Index = i
+    }
+
     private fun renderSubscribe(video: Video) {
         findViewById<TextView>(R.id.reelNope).setOnClickListener {
             Library.notInterested(this, video.url, video.uploaderUrl, video.uploader)
@@ -726,6 +756,7 @@ class ReelsActivity : AppCompatActivity() {
             if (keep.size != ahead.size) {
                 ahead.clear(); ahead.addAll(keep)
                 preIndex = -1
+                pre2Index = -1
                 prefetchAhead()
             }
             next()
@@ -835,6 +866,7 @@ class ReelsActivity : AppCompatActivity() {
         player.release()
         pre.release()
         back.release()
+        pre2.release()
         lookups.shutdownNow()
         // Keep the feed for next time (only what's ahead plus a little history).
         if (reels.isNotEmpty()) {
