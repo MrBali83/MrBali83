@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.3
+- Other apps' sounds: only voice messages (WhatsApp) and calls pause the video now. Music, fitness apps (coach voice, beeps) and other media no longer stop MBplayer.
+- Pressing play yourself (notification, lock screen, headphones) during a voice message works again and is no longer ignored; the video then keeps playing.
+- The report shows which sound caused each pause.
+
 ## 16.2
 - Slow starts: if a video is still loading after 8 s, MBplayer now fetches fresh stream links and tries again on a new connection (once), instead of waiting. The report notes it with the measured speed.
 
