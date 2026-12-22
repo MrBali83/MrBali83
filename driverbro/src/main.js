@@ -10,16 +10,23 @@ const KM_SCALE = 8;         // odometer runs 8x so 1000 km is roughly an hour of
 const NEED_FIRST = 1000;    // total km -> Scorpion + Atlas
 const REPAIR_MS = 5 * 60000; // a totaled car; lighter damage takes its share of this
 const NEED_EACH = 500;      // km in EACH of those two -> Hauler
+const AT = { mazda: 100, bmw: 200, scorpion: NEED_FIRST, atlas: NEED_FIRST }; // total km that unlocks each car
+const DEEP = -9, WARN = -4.5; // metres out from the waterline: the engine drowns / a warning shows
 const $ = id => document.getElementById(id);
 
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
-const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira', 'bmw', 'mazda']; // cars you own from the start
-const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {} };
-try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { Object.assign(save, s); save.km = { ...each(0), ...s.km }; save.hp = { ...each(100), ...s.hp }; save.fix = { ...s.fix }; } } catch (e) {}
-const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} };
+const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
+const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {} };
+const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
+const parse = t => { try { return JSON.parse(t) || null; } catch (e) { return null; } }, sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
+{ let a = null, b = null; try { a = parse(localStorage.getItem(SAVE)); } catch (e) {} if (phone) b = parse(phone.load());
+  const s = a && b ? ((a.at || 0) > (b.at || 0) ? a : b) : a || b; // the newest copy wins
+  if (s) { Object.assign(save, s); save.km = { ...each(0), ...s.km }; save.hp = { ...each(100), ...s.hp }; save.fix = { ...s.fix }; }
+  if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
+const persist = () => { save.at = Date.now(); const t = JSON.stringify(save); try { localStorage.setItem(SAVE, t); } catch (e) {} if (phone) phone.save(t); };
 const total = () => Object.values(save.km).reduce((a, b) => a + b, 0);
-const unlocked = id => FREE.includes(id) ? true : id === 'hauler' ? unlocked('atlas') && save.km.scorpion >= NEED_EACH && save.km.atlas >= NEED_EACH : total() >= NEED_FIRST;
+const unlocked = id => FREE.includes(id) ? true : id === 'hauler' ? unlocked('atlas') && save.km.scorpion >= NEED_EACH && save.km.atlas >= NEED_EACH : total() >= AT[id];
 if (!unlocked(save.car)) save.car = 'nomad';
 
 /* ---------- damage ---------- */
@@ -34,6 +41,7 @@ function hurt(v, soft = 1) {
   if (save.hp[id] <= 0) explode(); else if (save.hp[id] < 30 && !hurt.w) { hurt.w = 1; toast('Badly damaged. Repair it in the garage.', 2600); } persist(); hud();
 }
 function explode() {
+  $('wreck').firstElementChild.textContent = 'Totaled'; delete save.wet[car.spec.id];
   wreck = .001; input.on = false; startFix(car.spec.id); A.boom(); shake = 1.6; car.vy = 8.5; car.ground = false; car.y += .3; car.w = (Math.random() < .5 ? -1 : 1) * 2.6; car.vx *= .4; car.vz *= .4;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); const j = () => Math.random() - .5;
   puff(8, 1.7);
@@ -42,7 +50,12 @@ function explode() {
   for (let i = 0; i < 9; i++) world.toss('part', car.x + j(), car.y + 1, car.z + j(), .6 + Math.random() * .7, j() * 20, 7 + Math.random() * 7, j() * 20);
   model.mats.forEach(m => m.color.setScalar(.035)); $('toast').classList.remove('on'); $('wreck').classList.add('on'); hud();
 }
-const heal = () => { wreck = 0; hurt.w = 0; $('wreck').classList.remove('on'); };
+function flood() { // drove into deep water: totaled, but it dies quietly instead of exploding
+  wreck = .001; input.on = false; save.hp[car.spec.id] = 0; save.wet[car.spec.id] = 1; startFix(car.spec.id); A.splash(); car.vx *= .3; car.vz *= .3; const j = () => Math.random() - .5;
+  for (let i = 0; i < 50; i++) dust.emit(car.x + j() * 3, .2, car.z + j() * 3, j() * 9, 4 + Math.random() * 7, j() * 9, .4, 2.6, 1, .8, 1);
+  flood.on = 1; $('toast').classList.remove('on'); $('wreck').firstElementChild.textContent = 'Flooded'; $('wreck').classList.add('on'); hud();
+}
+const heal = () => { wreck = 0; hurt.w = 0; flood.on = 0; $('wreck').classList.remove('on'); };
 
 /* ---------- renderer ---------- */
 const LEVELS = {
@@ -151,6 +164,8 @@ function physics(dt) {
   } else car.w *= Math.exp(-dt * .8);
   car.a = wrap(car.a + car.w * dt); car.slip = Math.min(1, Math.abs(vl) / 9);
   car.vx = fx * vf - fz * vl; car.vz = fz * vf + fx * vl;
+  if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
+  if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
   if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
   const ox = car.x, oz = car.z; let nx = car.x + car.vx * dt, nz = car.z + car.vz * dt, gr = groundAt(nx, nz, car.y);
   if (gr.wall) { // glance off the side of a ramp and slide along it
@@ -183,14 +198,15 @@ let since = 0;
 function odo(m) {
   const before = CARS.map(c => unlocked(c.id)); save.km[car.spec.id] += m * 1.4 / 1000 * KM_SCALE;
   CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); });
-  if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); if ((since += m) > 200) { since = 0; persist(); }
+  if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); if ((since += m) > 40) { since = 0; persist(); }
 }
 const unlockQ = [];
 function showUnlock() {
-  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'hauler' ? 'Both cars passed 500 km. The truck is yours.' : 'You drove 1000 km. Two new cars are in the garage.';
+  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'hauler' ? 'Scorpion and ML 550 both passed 500 km. The truck is yours.' : `You drove ${f0(AT[l[0].id])} km. ${l.length > 1 ? 'Two new cars are' : 'It is'} in the garage.`;
   $('unlock').classList.add('on'); A.chime(); persist(); clearTimeout(showUnlock.t); showUnlock.t = setTimeout(() => $('unlock').classList.remove('on'), 6500);
 }
 function next() { // [label, done, need]
+  for (const id of ['mazda', 'bmw']) if (!unlocked(id)) return [CARS.find(c => c.id === id).name, total(), AT[id]];
   if (!unlocked('atlas')) return ['2 new cars', total(), NEED_FIRST];
   if (!unlocked('hauler')) { const id = car.spec.id === 'atlas' && save.km.atlas < NEED_EACH ? 'atlas' : car.spec.id === 'scorpion' && save.km.scorpion < NEED_EACH ? 'scorpion' : save.km.scorpion < NEED_EACH ? 'scorpion' : 'atlas'; return [`Truck: ${CARS.find(c => c.id === id).name}`, save.km[id], NEED_EACH]; }
   return null;
@@ -230,7 +246,7 @@ function pose(dt) {
   }
   const hp = testing ? 100 : save.hp[s.id], fixing = mode === 'menu' && fixLeft(s.id) > 0; if (wreck || hp < 55 || fixing) {
     smokeAcc += dt * (wreck ? 26 : hp < 30 ? 22 : 9); const bx = wreck ? 0 : s.len * (s.id === 'scorpion' ? -.55 : .6), j = () => Math.random() - .5;
-    while (smokeAcc > 1) { smokeAcc--; const dark = wreck ? .05 : hp < 30 ? .25 : .9; dust.emit(car.x + fx * bx + j() * .5, car.y + 1.1, car.z + fz * bx + j() * .5, car.vx * .3 + j(), 2.2 + Math.random(), car.vz * .3 + j(), .5, 2.6 + (wreck ? 1.8 : 0), 1.3 + Math.random() * (wreck ? 1.6 : .8), .55, 2, dark); if ((wreck || hp < 15) && Math.random() < .5) dust.emit(car.x + fx * bx + j() * .8, car.y + .9, car.z + fz * bx + j() * .8, j(), 2.5, j(), .5, 1.3, .45, .95, 3); }
+    while (smokeAcc > 1) { smokeAcc--; if (save.wet[s.id] && hp <= 0) { dust.emit(car.x + j() * 2, .3, car.z + j() * 2, j(), 1.4, j(), .4, 1.8, .9, .35, 2, 1); continue; } const dark = wreck ? .05 : hp < 30 ? .25 : .9; dust.emit(car.x + fx * bx + j() * .5, car.y + 1.1, car.z + fz * bx + j() * .5, car.vx * .3 + j(), 2.2 + Math.random(), car.vz * .3 + j(), .5, 2.6 + (wreck ? 1.8 : 0), 1.3 + Math.random() * (wreck ? 1.6 : .8), .55, 2, dark); if ((wreck || hp < 15) && Math.random() < .5) dust.emit(car.x + fx * bx + j() * .8, car.y + .9, car.z + fz * bx + j() * .8, j(), 2.5, j(), .5, 1.3, .45, .95, 3); }
   }
   // tuned petrol engine: flames from the twin pipes when you lift off at speed
   if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = 2.45 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
@@ -303,8 +319,8 @@ function garage() {
   $('cName').textContent = c.name; $('cTag').textContent = c.tag; ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${c.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven';
   $('dots').innerHTML = CARS.map((k, i) => `<i class="${i === idx ? 'on' : ''}${unlocked(k.id) ? '' : ' lk'}"></i>`).join('');
   const left = ok ? fixLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !ok || left > 0; $('go').textContent = !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : 'Drive';
-  $('fix').hidden = !ok || left > 0 || hp >= 100; $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0) model.mats.forEach(m => m.color.setScalar(.035)); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
-  if (!ok) L.innerHTML = c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('Atlas 4x4', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), NEED_FIRST) + '<p>Drive 1000 km to unlock this car.</p>';
+  $('fix').hidden = !ok || left > 0 || hp >= 100; $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(.035)); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
+  if (!ok) L.innerHTML = c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
 function pickCar(d) { idx = (idx + d + CARS.length) % CARS.length; if (unlocked(CARS[idx].id)) { save.car = CARS[idx].id; persist(); } garage(); }
@@ -351,7 +367,7 @@ function report() {
   return ['DriverBro ' + VERSION + ' build ' + BUILD, 'Time: ' + new Date().toISOString(), 'Phone: ' + navigator.userAgent, 'GPU: ' + gpu(), 'WebGL: ' + t(() => g.getParameter(g.VERSION)) + ', max texture ' + t(() => g.getParameter(g.MAX_TEXTURE_SIZE)) + ', lost ' + g.isContextLost(),
     `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
     'Picture: ' + t(VIEW), `Scene: ${i.memory.geometries} geometries, ${i.memory.textures} textures, ${i.render.triangles} triangles, ${i.render.calls} calls`, `Car: ${car.spec.name} at ${car.x.toFixed(1)}, ${car.y.toFixed(1)}, ${car.z.toFixed(1)}, facing ${car.a.toFixed(2)}, ground ${car.ground}`, `Sky: ${save.time}, clock ${clock.toFixed(3)}, night ${U.uNight.value.toFixed(2)}`,
-    'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Sound: ' + save.sound, 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
+    'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Sound: ' + save.sound, 'Saved to: ' + (phone ? 'phone file, ' + (parse(phone.load()) ? 'ok' : 'FAILED') : 'browser'), 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
 }
 $('diag').onclick = async () => {
   const tx = $('diagTx'), r = report(); tx.value = r; tx.hidden = false; let ok = false; tx.focus(); tx.select(); tx.setSelectionRange(0, r.length); try { ok = document.execCommand('copy'); } catch (e) {} if (!ok) try { await navigator.clipboard.writeText(r); ok = true; } catch (e) {}
@@ -378,5 +394,6 @@ window.__back = () => { if (testing) return true; if ($('settings').classList.co
 /* ---------- start ---------- */
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); step(.016);
+persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
 window.DB = { pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

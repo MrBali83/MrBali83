@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
         });
         setContentView(web);
+        web.addJavascriptInterface(new Store(this), "PhoneStore");
         web.loadUrl("file:///android_asset/index.html");
         immersive();
     }
