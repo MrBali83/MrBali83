@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { U, height, inland, shore, setOrigin, makeGround, groundGeometry } from './terrain.js';
+import { U, height, inland, shore, paved, roadD, townX, setOrigin, makeGround, groundGeometry } from './terrain.js';
 import { CARS, buildCar } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
 import { readBackup } from './backup.js';
 import { cockpit, makeSky } from './cockpit.js';
+import { onRoad } from './town.js';
+import { Life } from './life.js';
 import { Weather, KINDS, fromReal, fetchReal, wmo } from './weather.js';
 import { World, CH, RAMP } from './world.js';
 import { Dust, Tracks, Gulls, Drips } from './fx.js';
@@ -120,6 +122,7 @@ const env = (() => { // tiny sky/sand reflection so paint looks like paint
   const p = new THREE.PMREMGenerator(R), t = p.fromScene(s, .03).texture; p.dispose(); return t;
 })();
 const world = new World(scene), dust = new Dust(scene), tracks = new Tracks(scene), gulls = new Gulls(scene), debris = new Debris(scene), drips = new Drips(scene), weather = new Weather(scene); weather.onThunder = d => A.thunder(d);
+const life = new Life(scene, world, (what, c, vn) => { if (mode !== 'drive' || testing) return; const near = 1 - Math.min(1, Math.hypot(c.x - car.x, c.z - car.z) / 60); if (what === 'horn') A.horn(near); else if (c.bend > .25 && clockT - (c.rang || -9) > .3) { c.rang = clockT; debris.burst('glass', 12, c.x, c.y + 1, c.z, c.vx * .5, c.vz * .5, 5, .8); } });
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.28, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 6; ring.visible = false; scene.add(ring);
 
 let Q, level = 'medium', fit = 1;
@@ -171,13 +174,13 @@ const deck = { x: 0, z: 0, r: null };
 const terrain = { // what the wheels and the body touch
   ground(x, z, y, o) {
     const h = height(x, z), r = world.rampAt(x, z); if (r && r.y >= h && r.y - y < .75) { const l = Math.hypot(RAMP.L, RAMP.H); o.y = r.y; o.nx = -r.r.cx * RAMP.H / l; o.nz = -r.r.cz * RAMP.H / l; o.ny = RAMP.L / l; o.s = 'deck'; return o; }
-    const e = .35, nx = h - height(x + e, z), nz = h - height(x, z + e), l = Math.hypot(nx, e, nz), d = inland(x, z); o.y = h; o.nx = nx / l; o.ny = e / l; o.nz = nz / l; o.s = d < .3 ? 'water' : d < 4 ? 'wet' : weather.white > .5 ? 'snow' : weather.wet > .45 ? 'damp' : 'sand'; return o;
+    const e = .35, nx = h - height(x + e, z), nz = h - height(x, z + e), l = Math.hypot(nx, e, nz), d = inland(x, z); o.y = h; o.nx = nx / l; o.ny = e / l; o.nz = nz / l; o.s = d < .3 ? 'water' : d < 4 ? 'wet' : d > 30 && d < 118 && weather.white < .5 && paved(x, z) ? weather.wet > .45 ? 'wroad' : 'road' : weather.white > .5 ? 'snow' : weather.wet > .45 ? 'damp' : 'sand'; return o;
   },
   wall(x, z, y) { // inside a ramp's footprint but well under its deck: push out through the nearest side
     const q = world.rampAt(x, z); if (!q || q.y - y < .75 || q.y < height(x, z)) return null; const r = q.r, u = (x - r.x) * r.cx + (z - r.z) * r.cz, v = -(x - r.x) * r.cz + (z - r.z) * r.cx, side = RAMP.W / 2 - Math.abs(v), back = RAMP.L - u; if (back < side) return { x: r.cx, z: r.cz, d: back }; const s = Math.sign(v) || 1; return { x: -r.cz * s, z: r.cx * s, d: side };
   },
   cols: () => world.cols,
-  smash(c, v, vn) { const t = world.break(c, v, debris); if (!t) return; const big = t === 'collapse'; if (mode === 'drive') { t === 'cactus' || t === 'palm' ? A.crack() : A.wood(big ? 1 : .5); shake = Math.max(shake, big ? .8 : .3); } for (let i = 0; i < (big ? 26 : 7); i++) dust.emit(c.x + (Math.random() - .5) * (big ? 6 : 2), v.y + .5 + Math.random() * (big ? 2 : 1), c.z + (Math.random() - .5) * (big ? 6 : 2), (Math.random() - .5) * 6 + v.vx * .2, 1.5, (Math.random() - .5) * 6 + v.vz * .2, 1, big ? 5.5 : 3.4, big ? 2 : 1.2, .4); if (big && mode === 'drive' && !testing) toast('Demolished!', 1300); },
+  smash(c, v, vn) { const t = world.break(c, v, debris); if (!t) return; const big = t === 'collapse'; if (mode === 'drive') { t === 'metal' || t === 'lamp' ? A.thud(.8) : t === 'cactus' || t === 'palm' ? A.crack() : A.wood(big ? 1 : .5); shake = Math.max(shake, big ? .8 : .3); } for (let i = 0; i < (big ? 26 : 7); i++) dust.emit(c.x + (Math.random() - .5) * (big ? 6 : 2), v.y + .5 + Math.random() * (big ? 2 : 1), c.z + (Math.random() - .5) * (big ? 6 : 2), (Math.random() - .5) * 6 + v.vx * .2, 1.5, (Math.random() - .5) * 6 + v.vz * .2, 1, big ? 5.5 : 3.4, big ? 2 : 1.2, .4); if (big && mode === 'drive' && !testing) toast('Demolished!', 1300); },
 };
 const car = new Vehicle(terrain); car.spec = CARS[0]; car.onHit = h => hits.push(h); const hits = [];
 car.onLand = (t, vy) => { land(-Math.min(0, vy), t); }; car.onFault = () => __log('physics reset'); let models = {}, model;
@@ -255,7 +258,7 @@ function pose(dt) {
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
   if (car.ground && sp > 2.5) {
-    const wet = d < .5, wetsand = d < 4.5; dustAcc += dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
+    const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.6, .02 + car.slip * .8) : 1) * dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
     while (dustAcc > 1) { dustAcc--; const w = Math.random() < .5 ? wl : wr, j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
       const x = w[0] + kx - car.vx * dt * Math.random(), z = w[1] + kz - car.vz * dt * Math.random();
       if (wet) dust.emit(x, .1, z, car.vx * .35 + j() * 6, 3 + Math.random() * 4.5, car.vz * .35 + j() * 6, .3, 1.7, .7, .75, 1);
@@ -270,7 +273,7 @@ function pose(dt) {
   }
   // tuned petrol engine: flames from the twin pipes when you lift off at speed
   if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = -model.geo.x0 + .1 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
-  tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z), world.ox, world.oz);
+  tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z) && (!paved(car.x, car.z) || car.slip > .4), world.ox, world.oz);
   const n = U.uNight.value, br = car.brake > .15 && sp > 1 ? 1 : 0;
   U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
 }
@@ -333,7 +336,7 @@ function camera(dt) {
   if (Math.abs(cam.fov - fov) > .01 || cam.userData.n !== cam.near) { cam.fov = fov; cam.userData.n = cam.near; cam.updateProjectionMatrix(); }
   cam.lookAt(look); if (W >= H && vr > 0) { cam.setViewOffset(W, H, W * .17 * vr, 0, W, H); } else if (cam.view) cam.clearViewOffset(); cam.updateMatrixWorld();
   const lo = mode === 'drive' && far(), sx = Math.round((lo ? cx + car.F.x * 26 : look.x) / 2) * 2, sz = Math.round((lo ? cz + car.F.z * 26 : look.z - 6 * (1 - vr)) / 2) * 2; sun.target.position.set(sx, 0, sz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
-  const st = ground.geometry.userData.step; ground.position.set(Math.round(cx / st) * st, 0, Math.round((cz - (far() ? 0 : 14)) / st) * st);
+  world.cull(cam, sunDir, dt); const st = ground.geometry.userData.step; ground.position.set(Math.round(cx / st) * st, 0, Math.round((cz - (far() ? 0 : 14)) / st) * st);
 }
 /* ---------- tow truck ---------- */
 const TOLD = { come: 'Tow truck on its way', lift: '', pull: '', away: 'Drive on!' }; let beepT = 0, told = 0;
@@ -353,7 +356,7 @@ function step(dt) {
   if (car.over > (mode === 'drive' ? 7 : 1.6) && !wreck) { // nobody called the truck: help comes anyway
     car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
   if (car.pin.t > 12 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
-  jobTick(dt); origin(); pose(dt); world.update(dt, clockT); weather.update(dt, testing ? 'clear' : save.weather, X.set(car.x - world.ox, car.y + 6, car.z - world.oz), world.ox, world.oz, { low: 350, medium: 700, high: 1100, ultra: 1500 }[level], lightC, !far()); A.weather(weather.rain, weather.wind, inNow, clockT); dust.wind = .9 + weather.wind * 4; dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt);
+  life.update(dt, car, { low: 4, medium: 5, high: 6, ultra: 7 }[level]); jobTick(dt); origin(); pose(dt); world.update(dt, clockT); weather.update(dt, testing ? 'clear' : save.weather, X.set(car.x - world.ox, car.y + 6, car.z - world.oz), world.ox, world.oz, { low: 350, medium: 700, high: 1100, ultra: 1500 }[level], lightC, !far()); A.weather(weather.rain, weather.wind, inNow, clockT); dust.wind = .9 + weather.wind * 4; dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt); life.draw(world.ox, world.oz);
   const press = input.on && mode === 'drive' && !low(); ring.visible = press; if (press) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
   const s01 = Math.hypot(car.vx, car.vz) / 36; A.drive(s01, Math.abs(car.thr), car.slip, !car.ground, inland(car.x, car.z), clockT, car.spec.id === 'hauler', mode === 'drive' && !testing && !wreck, car.rpm);
 }
@@ -509,7 +512,7 @@ window.__upd = (st, x) => { // news from the app while it updates
   else if (st === 'ready') { getting = false; ready = x; chip('Version ' + x + ' is ready', 'Tap to switch now'); say('Switch to ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It switches when you are back in the garage, or tap to switch now.' : 'It opens now or at the next start.') + ' Your km stay saved.'); later(); }
   else if (st === 'install') { getting = false; inst = x; chip('Version ' + x + ' is ready', 'Tap to install'); say('Install ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It installs when you are back in the garage, or tap to install now.' : 'Tap to install.') + ' Your km stay saved.'); later(); }
   else if (st === 'allow') say('Install ' + v, 'Allow DriverBro to install updates, then come back. Android asks this only once.'); else if (st === 'installing') { $('upd').textContent = 'Installing...'; $('updMsg').textContent = 'The game closes when it is done. Open it again and drive on.'; }
-  else if (st === 'error') { getting = false; __log('update: ' + x); if (manual) say('Try again', 'The update did not work: ' + x + '.'); manual = false; found = null; }
+  else if (st === 'error') { getting = false; __log('update: ' + x); if (manual) say('Try again', /VERIFICATION|not allowed|BLOCKED/i.test(x) ? 'Your phone\'s safety check (usually Google Play Protect) stopped this install. The game and your km are fine. Tap Try again, or get it from mrbali83.eu/store.' : /ABORTED|rejected|cancel/i.test(x) ? 'The install was cancelled. Tap Try again when you want it. Your km are fine.' : 'The update did not work: ' + x + '.'); manual = false; found = null; }
 };
 const chip = (a, b) => { $('newA').textContent = a; $('newB').textContent = b; $('new').hidden = false; };
 $('new').onclick = () => { if (ready) swap(); else if (found) install(); };
@@ -575,5 +578,5 @@ window.__back = () => { if (testing) return true; if ($('settings').classList.co
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { weather, KINDS, gulls, shore, inland, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
+window.DB = { life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; persist(); } if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

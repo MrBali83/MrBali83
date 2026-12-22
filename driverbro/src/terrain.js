@@ -10,8 +10,19 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const ph = (i, x, z) => K[i][0] * x + K[i][1] * z + K[i][2];
 export const shore = x => 14 * S(ph(0, x, 0)) + 6 * S(ph(1, x, 0)) + 2 * S(ph(2, x, 0));
 export const inland = (x, z) => z - shore(x);
+// ---- the coast road and the towns on it ----
+export const RD = 74, RH = 1.62, TOWN = 900; // the road keeps this distance from the water and this height
+const th = k => { let h = Math.imul(k ^ 0x5bd1e995, 2654435761); h ^= h >>> 15; return ((Math.imul(h, 1274126177) >>> 0) % 1000) / 1000; };
+export const townK = x => Math.round((x - 420) / TOWN), townX = k => k * TOWN + 420 + (th(k) - .5) * 160, townNear = x => townX(townK(x));
+export const slope = x => .154 * Math.cos(ph(0, x, 0)) + .186 * Math.cos(ph(1, x, 0)) + .166 * Math.cos(ph(2, x, 0));
+export const roadD = (x, z) => { const s = slope(x); return (inland(x, z) - RD) / Math.sqrt(1 + s * s); }; // signed distance from the centre line, positive inland
+export const inTown = (x, z, m = 0) => Math.abs(x - townNear(x)) < 78 + m && Math.abs(inland(x, z) - RD) < 44 + m;
+export function paved(x, z) { const r = Math.abs(roadD(x, z)); if (r < 4.2) return true; if (r > 39) return false; const t = Math.abs(x - townNear(x)); return t < 76 && r < 9 || Math.abs(t - 36) < 3.2; }
 export function height(x, z) {
-  const d = inland(x, z);
+  const d = inland(x, z), h = wild(x, z, d), q = Math.abs(d - RD); if (q > 92) return h;
+  const w = 6 + 38 * (1 - ss(82, 112, Math.abs(x - townNear(x)))), f = 1 - ss(w, w + (d > RD ? 46 : 28), q); return h + (RH - h) * f;
+}
+function wild(x, z, d) {
   if (d < 0) return Math.max(d * .07, -1.4);
   const m = ss(12, 85, d);
   const crest = s => Math.max(0, 1 - Math.sqrt(s * s + .03));
@@ -21,11 +32,10 @@ export function height(x, z) {
   return 1.7 * (1 - Math.exp(-d / 24)) + m * (a + b) + ss(6, 25, d) * c;
 }
 export const TERRAIN_GLSL = `
-uniform float uP[9]; uniform float uOz; uniform vec2 uOff; uniform float uTime;
+uniform float uP[9]; uniform float uOz; uniform vec2 uOff; uniform float uTime; uniform float uTown;
 float shoreL(float x){ return 14.*sin(.011*x+uP[0])+6.*sin(.031*x+uP[1])+2.*sin(.083*x+uP[2]); }
 float inlandL(vec2 p){ return p.y+uOz-shoreL(p.x); }
-float heightL(vec2 p){
-  float d=inlandL(p);
+float wildL(vec2 p,float d){
   if(d<0.) return max(d*.07,-1.4);
   float m=smoothstep(12.,85.,d);
   float s1=sin(.5*(dot(p,vec2(.030,.052))+uP[3])+.55*sin(dot(p,vec2(.017,-.023))+uP[4]));
@@ -33,16 +43,17 @@ float heightL(vec2 p){
   float a=12.5*max(0.,1.-sqrt(s1*s1+.03)), b=3.8*max(0.,1.-sqrt(s2*s2+.03));
   float c=.28*sin(dot(p,vec2(.21,.13))+uP[7])*sin(dot(p,vec2(-.14,.24))+uP[8]);
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
-}`;
+}
+float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.); if(q>92.) return h; float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); return mix(h,1.62,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }`;
 export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() },
-  uP: { value: new Float32Array(9) }, uOz: { value: 0 }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 },
+  uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uOz: { value: 0 }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 },
   uNoise: { value: null }, uCar: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector4() },
   uSunC: { value: new THREE.Color() }, uNight: { value: 0 }, uDetail: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
 };
 export function setOrigin(ox, oz) {
   const T = Math.PI * 2;
   K.forEach((k, i) => { U.uP.value[i] = (((k[0] * ox + k[1] * oz + k[2]) % T) + T) % T; });
-  U.uOz.value = oz;
+  U.uOz.value = oz; U.uTown.value = townNear(ox) - ox;
   U.uOff.value.set(((ox % 512) + 512) % 512, ((oz % 512) + 512) % 512);
 }
 export function makeNoise() {
@@ -71,7 +82,7 @@ export function makeGround() {
   U.uNoise.value = makeNoise();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    for (const k of ['uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC']) sh.uniforms[k] = U[k];
+    for (const k of ['uTown', 'uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -87,7 +98,7 @@ export function makeGround() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
-      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; uniform float uWet,uSnow,uCov,uRain; uniform vec3 uSkyC; float gPud;`)
+      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
       vec2 w=vL+uOff; float d=inlandL(vL);
       vec4 n1=texture2D(uNoise,w/256.), n2=texture2D(uNoise,w/32.), n3=texture2D(uNoise,vec2(w.x*3.+w.y,w.y*3.-w.x)/64.);
@@ -101,6 +112,13 @@ export function makeGround() {
       sand*=.93+.14*n2.r; sand*=1.+uDetail*(.20*(gr.b-.5)+.16*(n3.g-.5));
       gCloud=mix(.70,1.,smoothstep(.40,.56,texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r)); gCloud=mix(gCloud,.85,uCov);
       float wet=1.-smoothstep(0.,5.5,sd+1.8*(n2.a-.5)); sand=mix(sand,sand*vec3(.60,.55,.52),max(wet*.85,uWet*.8));
+      // coast road, town streets and pavements, with sand blown over them
+      { float sl=.154*cos(.011*vL.x+uP[0])+.186*cos(.031*vL.x+uP[1])+.166*cos(.083*vL.x+uP[2]), rd=(d-74.)/sqrt(1.+sl*sl), ar=abs(rd), tx=abs(vL.x-uTown), rag=.45*(n2.r-.5)+.3*(gr.r-.5);
+        float inT=1.-smoothstep(74.,77.,tx+rag), jx=abs(tx-36.), side=(1.-smoothstep(3.1,3.4,jx+rag*.5))*(1.-smoothstep(38.,41.,ar+rag)), mainR=1.-smoothstep(4.1,4.45,ar+rag*(1.-inT)); gRoad=max(mainR,side);
+        float walk=inT*(1.-gRoad)*(1.-smoothstep(8.8,9.1,ar)); vec2 tl=abs(fract(vec2(w.x,rd)*.8)-.5); vec3 pav=vec3(.50,.43,.34)*(.88+.2*gr.b)*(1.-.28*smoothstep(.46,.49,max(tl.x,tl.y))*uDetail); sand=mix(sand,pav*(1.-.35*uWet),walk); sand*=1.-.30*walk*smoothstep(4.75,4.45,ar);
+        vec3 as=vec3(.118,.112,.108)*(.80+.42*gr.b+.25*(n3.g-.5)); as*=1.-.22*exp(-((ar-1.95)*(ar-1.95)*1.21))*mainR; as*=1.-.4*smoothstep(.035,.0,abs(n1.g+.35*n2.g-.70))*uDetail; as*=1.-.4*uWet;
+        float cross=inT*step(abs(tx-29.),1.5)*mainR, dash=step(fract(w.x/8.),.46), open=1.-side; float mk=max(max(lineAt(ar-3.72,.07),lineAt(rd,.07)*dash)*open*(1.-cross),cross*smoothstep(.0,.06,.25-abs(fract(rd*.9)-.5))); as=mix(as,vec3(.80,.77,.68),mk*mainR*(.62+.3*gr.g));
+        float drift=smoothstep(.56,.80,n2.a*.7+n1.r*.4)*.55*(1.-uWet*.6)+.35*smoothstep(3.,4.3,ar)*mainR*(1.-inT); sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),gRoad); gRoad=max(gRoad*(1.-drift*.6),walk); }
       // puddles gather in the hollows, snow stays off them
       gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand*=1.-.35*gPud;
       sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
@@ -126,12 +144,12 @@ export function makeGround() {
       sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.5*uCov); diffuseColor.rgb=mix(sand,sea,gSea);`)
       .replace('#include <normal_fragment_maps>', `
       {
-        float land=uDetail*(1.-gSea)*smoothstep(5.,22.,d);
+        float land=uDetail*(1.-gSea)*smoothstep(5.,22.,d)*(1.-gRoad);
         // wind ripples: fine sharp ones over broad soft ones, broken up in patches
         float r1=6.28318*(w.x*215.+w.y*527.)/512.+11.*n2.r+16.*n1.a, r2=6.28318*(w.x*2.+w.y*5.)/16.+8.*n2.r+18.*n1.a;
         float c1=cos(r1); c1=c1*.6+c1*abs(c1)*.7;
         vec3 bump=vec3(215.,0.,527.)/569.*(c1*.20*(.25+.9*smoothstep(.35,.7,n2.a)))*land+vec3(2.,0.,5.)*(cos(r2)*.020*land);
-        bump+=vec3(n3.r-.5,0.,n3.a-.5)*.30*uDetail*(1.-gSea)+vec3(gr.g-.5,0.,gr.r-.5)*.30*uDetail*(1.-gSea);
+        bump+=vec3(n3.r-.5,0.,n3.a-.5)*.30*uDetail*(1.-gSea)+vec3(gr.g-.5,0.,gr.r-.5)*.30*uDetail*(1.-gSea); bump*=1.-.6*gRoad;
         vec3 wn=inverseTransformDirection(normal,viewMatrix);
         vec3 sn=normalize(vec3((m1.g-.5)*.7,1.,(m2.g-.5)*.7));
         wn=normalize(mix(wn+bump,sn,gSea));

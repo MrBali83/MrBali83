@@ -16,7 +16,7 @@ export const SETUP = {
   hauler: { m: 11.5, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .42, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4 },
 };
 // grip, rolling drag, slip at which the tyre peaks
-const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11] };
+const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15] };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, then falls slowly as the tyre slides
 const T = Array.from({ length: 12 }, () => new V3()), Q1 = new Quaternion();
@@ -158,13 +158,19 @@ export class Vehicle {
     const fl = Math.hypot(this.F.x, this.F.z) || 1, fx = this.F.x / fl, fz = this.F.z / fl, hx = (this.x1 - this.x0) / 2, mx = (this.x1 + this.x0) / 2, hw = this.geo.hw; const cs = this.world.cols();
     for (let i = cs.length - 1; i >= 0; i--) {
       const c = cs[i]; if (!c) continue; const dx = c.x - this.p.x, dz = c.z - this.p.z, R = c.r + hx + hw + 1; if (dx * dx + dz * dz > R * R) continue; const base = c.y ?? (c.y = height(c.x, c.z)); if (this.p.y - this.s.hc * .55 > base + c.h) continue;
-      const lx = dx * fx + dz * fz - mx, lz = -dx * fz + dz * fx, qx = clamp(lx, -hx, hx), qz = clamp(lz, -hw, hw); let ex = qx - lx, ez = qz - lz, d = Math.hypot(ex, ez), pen; if (d > c.r) continue;
-      let bx = qx, bz = qz; if (d < 1e-4) { const a = hx - Math.abs(lx), b = hw - Math.abs(lz); if (a < b) { ex = -Math.sign(lx) || -1; ez = 0; pen = a + c.r; bx = Math.sign(lx) * hx; } else { ex = 0; ez = -Math.sign(lz) || -1; pen = b + c.r; bz = Math.sign(lz) * hw; } } else { ex /= d; ez /= d; pen = c.r - d; }
-      const n = T[9].set(ex * fx - ez * fz, 0, ex * fz + ez * fx), r = T[0].set((bx + mx) * fx - bz * fz, clamp(base + Math.min(c.h * .6, .75) - this.p.y, -this.s.hc * .55, .25) * .5, (bx + mx) * fz + bz * fx), vn = -this.velAt(r, T[1]).dot(n);
-      if (vn <= 0) { if (!c.brk) this.p.addScaledVector(n, pen * .6); continue; }
-      const j = vn * (c.brk ? 1.05 : 1.16) / this.em(r, n);
+      if (!c.hx) { this.round(c, c.x, c.z, c.r, base, fx, fz, hx, mx, hw); continue; }
+      for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { // walls and other cars: a disc rolls along inside the box, next to the middle and each corner of the car
+        const px = this.p.x + (mx + a * hx) * fx - b * hw * fz - c.x, pz = this.p.z + (mx + a * hx) * fz + b * hw * fx - c.z, u = clamp(px * c.ca + pz * c.sa, c.pr - c.hx, c.hx - c.pr), v = clamp(-px * c.sa + pz * c.ca, c.pr - c.hz, c.hz - c.pr); this.round(c, c.x + u * c.ca - v * c.sa, c.z + u * c.sa + v * c.ca, c.pr, base, fx, fz, hx, mx, hw); }
+    }
+  }
+  round(c, X, Z, cr, base, fx, fz, hx, mx, hw) {
+      const dx = X - this.p.x, dz = Z - this.p.z;
+      const lx = dx * fx + dz * fz - mx, lz = -dx * fz + dz * fx, qx = clamp(lx, -hx, hx), qz = clamp(lz, -hw, hw); let ex = qx - lx, ez = qz - lz, d = Math.hypot(ex, ez), pen; if (d > cr) return;
+      let bx = qx, bz = qz; if (d < 1e-4) { const a = hx - Math.abs(lx), b = hw - Math.abs(lz); if (a < b) { ex = -Math.sign(lx) || -1; ez = 0; pen = a + cr; bx = Math.sign(lx) * hx; } else { ex = 0; ez = -Math.sign(lz) || -1; pen = b + cr; bz = Math.sign(lz) * hw; } } else { ex /= d; ez /= d; pen = cr - d; }
+      const n = T[9].set(ex * fx - ez * fz, 0, ex * fz + ez * fx), r = T[0].set((bx + mx) * fx - bz * fz, clamp(base + Math.min(c.h * .6, .75) - this.p.y, -this.s.hc * .55, .25) * .5, (bx + mx) * fz + bz * fx), vn = -this.velAt(r, T[1]).dot(n) + (c.push ? c.vx * n.x + c.vz * n.z : 0);
+      if (vn <= 0) { if (!c.brk) this.p.addScaledVector(n, pen * .6); return; }
+      const j = vn * (c.brk ? 1.05 : 1.16) / (this.em(r, n) + (c.push ? 1 / c.m : 0)); if (c.push) c.push(-n.x * j, -n.z * j, this.p.x + r.x, this.p.z + r.z, vn);
       if (c.brk && (j > c.J || c.J < .5)) { this.hitAt(r, n, Math.min(j, c.J), vn, 2 * (c.soft ?? 1), c.kind || 'wood', .2); this.world.smash(c, this, vn); }
       else { this.hitAt(r, n, j, vn, 1, c.kind || 'rock', .4); this.p.addScaledVector(n, pen * .8); }
-    }
   }
 }
