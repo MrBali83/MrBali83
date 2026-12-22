@@ -1,6 +1,13 @@
 // Floor map built while scanning, and the search for a race loop that fits it.
 export const UNKNOWN = 0, FLOOR = 1, BLOCKED = 2;
 
+// hw = half track widths to try, reach = how far the loop may extend, spot = radius used when placing by hand.
+export const SIZES = {
+  small: { hw: [0.11, 0.09, 0.07], reach: 0.5, spot: 0.55 },
+  medium: { hw: [0.16, 0.13, 0.1, 0.07], reach: 1, spot: 1 },
+  large: { hw: [0.21, 0.17, 0.14, 0.11, 0.08], reach: 2.3, spot: 1.5 },
+};
+
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -13,11 +20,12 @@ export function rng(seed) {
 
 export class FloorGrid {
   constructor(cx = 0, cz = 0) {
-    this.n = 90;          // 90 x 90 cells of 10 cm = 9 m square
-    this.c = 0.1;
+    this.n = 140;         // 140 x 140 cells of 5 cm = 7 m square
+    this.c = 0.05;
     this.cx = cx; this.cz = cz;
     this.floor = new Uint8Array(this.n * this.n);
     this.raised = new Uint8Array(this.n * this.n);
+    this.walls = new Uint8Array(this.n * this.n);
     this.planeBlocked = new Uint8Array(this.n * this.n);
     this.cell = new Uint8Array(this.n * this.n);
     this.dist = new Float32Array(this.n * this.n);
@@ -30,7 +38,6 @@ export class FloorGrid {
     const i = this.ix(x), j = this.iz(z);
     return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i;
   }
-  clearFloor() { this.floor.fill(0); this.raised.fill(0); }
 
   disc(x, z, r, fn) {
     for (let j = this.iz(z - r); j <= this.iz(z + r); j++)
@@ -39,7 +46,8 @@ export class FloorGrid {
         if (Math.hypot(this.x(i) - x, this.z(j) - z) <= r) fn(j * this.n + i);
       }
   }
-  paintFloor(x, z, r = 0.16) { this.disc(x, z, r, k => { this.floor[k] = 1; }); }
+  // Cells count how often they were seen as floor, so one bad reading cannot block or open a spot.
+  paintFloor(x, z, r = 0.14) { this.disc(x, z, r, k => { if (this.floor[k] < 250) this.floor[k]++; }); }
   paintRaised(x, z, r = 0.08) {
     this.disc(x, z, r, k => { if (this.raised[k] < 250) this.raised[k]++; });
   }
@@ -58,7 +66,7 @@ export class FloorGrid {
           const [ax, az] = poly[a], [bx, bz] = poly[b];
           if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
         }
-        if (inside) target[j * this.n + i] = 1;
+        if (inside) target[j * this.n + i] ||= 1;
       }
   }
   line(ax, az, bx, bz, target) {
@@ -71,18 +79,17 @@ export class FloorGrid {
 
   // Merge the evidence into cells, then measure each cell's distance to the nearest non-floor cell.
   update() {
-    const { n, cell, floor, raised, planeBlocked, dist, c } = this;
+    const { n, cell, floor, raised, planeBlocked, walls, dist, c } = this, on = k => (floor[k] ? 1 : 0);
     let area = 0;
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
-        let v = floor[k];
+        let v = on(k);
         if (!v && i && j && i < n - 1 && j < n - 1) {
-          const near = floor[k - 1] + floor[k + 1] + floor[k - n] + floor[k + n] +
-            floor[k - n - 1] + floor[k - n + 1] + floor[k + n - 1] + floor[k + n + 1];
+          const near = on(k - 1) + on(k + 1) + on(k - n) + on(k + n) + on(k - n - 1) + on(k - n + 1) + on(k + n - 1) + on(k + n + 1);
           if (near >= 5) v = 1; // close pinholes left by a quick scan
         }
-        if (planeBlocked[k] || raised[k] > 4) v = BLOCKED;
+        if (planeBlocked[k] || (walls[k] && floor[k] < 8) || (raised[k] > 6 && raised[k] > floor[k])) v = BLOCKED;
         cell[k] = v;
         if (v === FLOOR) area++;
         dist[k] = v === FLOOR ? 99 : 0;
@@ -107,12 +114,12 @@ export class FloorGrid {
 
 const ANGLES = 18;
 
-function radii(grid, x, z, need) {
+function radii(grid, x, z, need, reach, min) {
   const r = new Float32Array(ANGLES);
   for (let a = 0; a < ANGLES; a++) {
     const t = (a / ANGLES) * Math.PI * 2, s = Math.sin(t), c = Math.cos(t);
     let best = 0;
-    for (let d = 2.3; d >= 0.24; d -= 0.04)
+    for (let d = reach; d >= min; d -= 0.03)
       if (grid.clearance(x + s * d, z + c * d) >= need) { best = d; break; }
     if (!best) return null;
     r[a] = best;
@@ -190,12 +197,12 @@ export function sampleLoop(p, step = 0.03) {
 }
 
 // Largest loop the scanned floor can hold, before any extra bends. Null when there is no room yet.
-export function findRoom(grid) {
-  for (const hw of [0.21, 0.17, 0.14]) {
-    const need = hw + 0.02;
+export function findRoom(grid, size = SIZES.large) {
+  for (const hw of size.hw) {
+    const need = hw + 0.015;
     let best = null;
-    for (let j = 1; j < grid.n; j += 2) for (let i = 1; i < grid.n; i += 2) {
-      const x = grid.x(i), z = grid.z(j), r = radii(grid, x, z, need);
+    for (let j = 1; j < grid.n; j += 3) for (let i = 1; i < grid.n; i += 3) {
+      const x = grid.x(i), z = grid.z(j), r = radii(grid, x, z, need, size.reach, hw * 1.45);
       if (!r) continue;
       let area = 0;
       for (let a = 0; a < ANGLES; a++) area += r[a] * r[(a + 1) % ANGLES];
@@ -203,7 +210,7 @@ export function findRoom(grid) {
       if (polyClear(grid, polyPoints(x, z, r), need)) best = { area, x, z, r, hw, need };
     }
     if (best) {
-      const loop = sampleLoop(polyPoints(best.x, best.z, best.r));
+      const loop = sampleLoop(polyPoints(best.x, best.z, best.r), hw * 0.15);
       if (loop.length > hw * 11) return { ...best, loop };
     }
   }
@@ -222,7 +229,7 @@ export function makeCircuit(grid, room, seed) {
       const w = 0.5 + 0.5 * (0.7 * Math.sin(bumps * t + phase) + 0.3 * Math.sin((bumps + 1) * t + phase2));
       return Math.max(room.hw * 1.5, v * (1 - depth * w));
     });
-    const loop = sampleLoop(polyPoints(room.x, room.z, r));
+    const loop = sampleLoop(polyPoints(room.x, room.z, r), room.hw * 0.15);
     let ok = true, bend = 0;
     for (let i = 0; i < loop.m && ok; i += 2) {
       if (Math.abs(loop.k[i]) * room.hw > 0.95) ok = false;

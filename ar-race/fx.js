@@ -62,7 +62,7 @@ export class Marks {
       const o = (s * 0.057 + w) * k, x = t.x - S * 0.06 * k + C * o, z = t.z - C * 0.06 * k - S * o;
       now.e.push([x, world.height(x, z) + 0.0035, z]);
     }
-    if (prev && Math.hypot(prev.x - t.x, prev.z - t.z) < 0.15) {
+    if (prev && Math.hypot(prev.x - t.x, prev.z - t.z) < 0.15 * k + 0.03) {
       const p = this.geo.attributes.position;
       for (const s of [0, 2]) {
         [prev.e[s], prev.e[s + 1], now.e[s], now.e[s + 1]].forEach((v, q) => p.setXYZ(this.i * 4 + q, ...v));

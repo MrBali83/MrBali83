@@ -1,5 +1,5 @@
 // Raise VERSION with every release. The Android app's own version is in android/app/build.gradle.
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const BUILD_DATE = '22 Dec 2026';
 
 // The Android app opens the game with its version in the address, for example ?app=1.0.0&build=1.

@@ -85,7 +85,7 @@ export class Truck {
     else this.fuel = Math.min(1, this.fuel + dt * 0.12);
 
     const offTrack = world.trackDist(this.x, this.z) > world.hw * 1.15;
-    let top = TOP * k * (this.ai ? this.ai.pace : 1) * (this.boosting ? BOOST : 1) * (offTrack ? 0.62 : 1);
+    let top = TOP * k * (this.ai ? this.ai.pace : 1) * (this.boosting ? BOOST : 1) * (offTrack ? 0.62 : 1) * (input.pace ?? 1);
     let steer = clamp(input.steer, -1, 1), want = input.gas ? top : 0;
     if (this.backing > 0) { want = -0.4 * k; steer = -steer; }
     this.steer += (steer - this.steer) * Math.min(1, dt * 12);

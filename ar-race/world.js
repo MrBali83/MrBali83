@@ -66,7 +66,7 @@ export class World {
 
   // ---- sand -------------------------------------------------------------
   makeTerrain(seed) {
-    const { loop, grid, hw } = this, R = 0.05, pad = hw + 0.75;
+    const { loop, grid, hw, k } = this, R = Math.max(0.02, 0.05 * k), pad = hw + 0.75 * k;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let i = 0; i < loop.m; i++) {
       x0 = Math.min(x0, loop.x[i]); x1 = Math.max(x1, loop.x[i]);
@@ -84,16 +84,16 @@ export class World {
       for (let a = 0; a < loop.m; a += 2) d = Math.min(d, (loop.x[a] - x) ** 2 + (loop.z[a] - z) ** 2);
       d = Math.sqrt(d); this.td[q] = d;
       const room = grid.clearance(x, z);
-      const off = smooth(hw * 0.85, hw + 0.25, d);
-      const big = n(x * 2.6 + 40, z * 2.6 + 40), small = n(x * 9 + 90, z * 9 + 10);
-      const edge = smooth(0, 0.22, room);
+      const off = smooth(hw * 0.85, hw + 0.25 * k, d);
+      const big = n(x * 2.6 / k + 40, z * 2.6 / k + 40), small = n(x * 9 / k + 90, z * 9 / k + 10);
+      const edge = smooth(0, 0.22 * k, room);
       this.h[q] = (0.004 * small + off * (0.012 + 0.075 * big * big) * edge) * this.k;
       // Ragged outer edge, so the sand looks spilled on the floor. Always solid under the track.
-      const spill = Math.min(smooth(0, 0.09, room + (small - 0.5) * 0.05), 1 - smooth(hw + 0.42, hw + 0.7, d + (small - 0.5) * 0.25));
+      const spill = Math.min(smooth(0, 0.09 * k, room + (small - 0.5) * 0.05 * k), 1 - smooth(hw + 0.42 * k, hw + 0.7 * k, d + (small - 0.5) * 0.25 * k));
       const alpha = d < hw ? 1 : spill;
       pos.set([x, this.h[q] + 0.002, z], q * 3);
-      uv.set([x * 1.6, z * 1.6], q * 2);
-      c.copy(dune).lerp(low, smooth(0.35, 0.9, small) * 0.45).lerp(track, 1 - smooth(hw * 0.75, hw * 1.1, d + (small - 0.5) * 0.06));
+      uv.set([x * 1.6 / k, z * 1.6 / k], q * 2);
+      c.copy(dune).lerp(low, smooth(0.35, 0.9, small) * 0.45).lerp(track, 1 - smooth(hw * 0.75, hw * 1.1, d + (small - 0.5) * 0.06 * k));
       col.set([c.r, c.g, c.b, alpha], q * 4);
     }
     const idx = [];
@@ -244,12 +244,12 @@ export class World {
     for (let t = 0; t < 1400; t++) {
       const x = this.x0 + rand() * this.nx * this.R, z = this.z0 + rand() * this.nz * this.R;
       const d = this.trackDist(x, z), room = this.grid.clearance(x, z);
-      if (d < hw + 0.035 || d > hw + 0.5 || room < 0.04) continue;
+      if (d < hw + 0.035 * k || d > hw + 0.5 * k || room < 0.04 * k) continue;
       if (spots.length < 40) spots.push({ x, z, d, room });
       if (bush.length < 90 && rand() < 0.6) bush.push({ x, z, yaw: rand() * 6, s: (0.5 + rand() * 0.8) * k });
-      else if (rocks.length < 14 && d > hw + 0.07 && room > 0.08) {
+      else if (rocks.length < 14 && d > hw + 0.07 * k && room > 0.08 * k) {
         const s = (0.02 + rand() * 0.035) * k;
-        if (rocks.some(r => Math.hypot(r.x - x, r.z - z) < 0.16)) continue;
+        if (rocks.some(r => Math.hypot(r.x - x, r.z - z) < 0.16 * k)) continue;
         rocks.push({ x, z, yaw: rand() * 6, s, y: this.sandHeight(x, z) + s * 0.25 });
         this.solids.push({ x, z, r: s * 0.95 });
       }
@@ -270,7 +270,7 @@ export class World {
 
     // One windmill and one trailer, where there is room for them.
     const place = (r) => {
-      const s = spots.filter(q => q.d > hw + r + 0.02 && q.room > r && !this.solids.some(o => Math.hypot(o.x - q.x, o.z - q.z) < r + o.r));
+      const s = spots.filter(q => q.d > hw + r + 0.02 * k && q.room > r && !this.solids.some(o => Math.hypot(o.x - q.x, o.z - q.z) < r + o.r));
       if (!s.length) return null;
       const q = s.sort((a, b) => b.room - a.room)[0];
       this.solids.push({ x: q.x, z: q.z, r: r * 0.8 });

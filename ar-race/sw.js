@@ -1,5 +1,5 @@
 // Newest files when online, the last saved copy when offline.
-const CACHE = 'floor-rally', FILES = ['./', 'main.js', 'scan.js', 'world.js', 'truck.js', 'fx.js', 'version.js', 'vendor/three.min.js', 'vendor/anton.woff2', 'manifest.webmanifest', 'icon-192.png'];
+const CACHE = 'floor-rally', FILES = ['./', 'main.js', 'scan.js', 'world.js', 'truck.js', 'fx.js', 'version.js', 'vendor/three.min.js', 'vendor/anton.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
