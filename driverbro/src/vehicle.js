@@ -25,7 +25,7 @@ export const freshMech = () => ({ engine: 0, rad: 0, trans: 0, brake: 0, steer: 
 export class Vehicle {
   constructor(world) { // world: { ground(x,z,yRef,out), cols(), walls() }, hooks: onHit, onLand
     this.world = world; this.p = new V3(0, 5, 0); this.v = new V3(); this.q = new Quaternion(); this.om = new V3(); this.c = new V3(); this.F = new V3(1, 0, 0); this.U = new V3(0, 1, 0); this.R = new V3(0, 0, 1);
-    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.aids = true; this.power = 1; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
+    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.rev = false; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.aids = true; this.power = 1; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
   }
   setup(spec, geo) { // geo: { wheels: [[x, y, z, r]...] one per axle, x0, x1, hw }
     const s = this.s = SETUP[spec.id]; this.spec = spec; this.geo = geo; const ref = this.ref(new V3()), ax = geo.wheels, n = ax.length; this.m = s.m;
@@ -47,7 +47,7 @@ export class Vehicle {
   get vx() { return this.v.x; } set vx(v) { this.v.x = v; } get vy() { return this.v.y; } set vy(v) { this.v.y = v; } get vz() { return this.v.z; } set vz(v) { this.v.z = v; }
   get a() { return Math.atan2(this.F.z, this.F.x); } set a(v) { const r = this.ref(new V3()); this.q.setFromAxisAngle(T[1].set(0, 1, 0), -v); this.om.set(0, 0, 0); this.axes(); this.setRef(r.x, r.y, r.z); for (const w of this.wheels) w.comp = this.s.sag; }
   get w() { return -this.om.y; } set w(v) { this.om.set(0, -v, 0); }
-  stop() { this.v.set(0, 0, 0); this.om.set(0, 0, 0); this.gear = 1; this.steer = this.thr = this.brake = this.hb = 0; this.stuck = this.back = this.over = 0; for (const w of this.wheels) { w.u = 0; w.sx = w.sy = 0; } }
+  stop() { this.v.set(0, 0, 0); this.om.set(0, 0, 0); this.gear = 1; this.steer = this.thr = this.brake = this.hb = 0; this.stuck = this.back = this.over = 0; this.rev = false; for (const w of this.wheels) { w.u = 0; w.sx = w.sy = 0; } }
   // world-space inverse inertia applied to a torque
   inv(t, o) { Q1.copy(this.q).conjugate(); o.copy(t).applyQuaternion(Q1); o.x /= this.I.x; o.y /= this.I.y; o.z /= this.I.z; return o.applyQuaternion(this.q); }
   velAt(r, o) { return o.crossVectors(this.om, r).add(this.v); }
@@ -61,7 +61,12 @@ export class Vehicle {
     let thr = 0, brk = 0, hb = 0, st = 0; if (this.back > 0) this.back -= dt;
     if (go) {
       const dist = Math.hypot(tx, tz), e = wrap(Math.atan2(tz, tx) - this.a), ae = Math.abs(e); this.err = e;
-      if (dist > 2.2) {
+      // reverse goes in only from a standstill with the finger behind the car, and comes out only at the next standstill
+      if (sp < .9 && this.back <= 0) { if (!this.rev && ae > 1.9 && dist > 2.2) this.rev = true; else if (this.rev && ae < 1.5) this.rev = false; }
+      if (this.rev) {
+        const er = wrap(e - Math.PI), front = Math.abs(er) > 1.75; st = clamp(-er * 1.5, -.6, .6); this.stuck = 0;
+        if (dist < 2.2 || front) brk = front ? .9 : .5; else if (-vf > 9) thr = 0; else thr = -clamp((dist - 1.5) / 9, .4, 1) * (1 - .3 * clamp(Math.abs(er), 0, 1));
+      } else if (dist > 2.2) {
         const lim = Math.min(this.spec.turn, muG / Math.max(sp, 4) * 1.15), want = clamp(e * 3.4, -lim, lim);
         if (this.back > 0) { thr = -.8; st = clamp(-e * 1.4, -.6, .6); if (vf > 2) { brk = 1; thr = 0; } }
         else {
@@ -71,7 +76,7 @@ export class Vehicle {
           this.stuck = Math.abs(vf) < .8 && this.ground ? this.stuck + dt : 0; if (this.stuck > .8) { this.tries = this.t - (this.tried ?? -9) < 6 ? Math.min(this.tries + 1, 4) : 0; this.back = 1.1 + this.tries * .5; this.tried = this.t + this.back; this.stuck = 0; } // back out further each time
         }
       } else brk = .5;
-    } else { brk = sp > 1 ? .30 : .8; this.stuck = 0; this.back = 0; }
+    } else { brk = sp > 1 ? .30 : .8; this.stuck = 0; this.back = 0; if (sp < .9) this.rev = false; }
     const k = this.pin; if (!go || Math.hypot(this.p.x - k.x, this.p.z - k.z) > 3) { k.x = this.p.x; k.z = this.p.z; k.t = 0; } else if (Math.hypot(tx, tz) > 4) k.t += dt;
     st += mech.align * .22 * Math.min(1, sp / 8) + mech.steer * .10 * Math.sin(this.t * 7) * Math.min(1, sp / 10);
     const rate = this.s.steer * (1 - .75 * mech.steer) * dt; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb;
@@ -81,8 +86,8 @@ export class Vehicle {
     this.t = (this.t || 0) + dt; this.axes(); const { p, v, om, F, U, R, s, m, mech, g } = this, S = this.S, tq = T[7].set(0, 0, 0), fo = T[8].set(0, -G * m, 0), aids = this.aids;
     const vf = v.dot(F), sp = v.length();
     /* engine and gearbox */
-    let ud = 0; for (const w of this.wheels) if (w.drive) ud += w.u; ud /= this.nd; const rev = this.thr < -.05, gi = rev ? 0 : this.gear, r = Math.abs(ud) / S[gi]; const thr = dead ? 0 : Math.abs(this.thr);
-    if (this.shift > 0) this.shift -= dt; else if (!rev) { const top = Math.max(2, s.gears - Math.floor(mech.trans * 2.4)); if (r > (thr > .6 ? .95 : .72) && Math.abs(vf) > S[gi] * .68 && this.gear < top) { this.gear++; this.shift = (.13 + mech.trans * .5) * (m > 5 ? 1.8 : 1); this.onShift && this.onShift(); } else if (this.gear > 1 && (Math.abs(vf) < S[this.gear - 1] * .60 || this.gear > top)) { this.gear--; this.shift = .07; } }
+    let ud = 0; for (const w of this.wheels) if (w.drive) ud += w.u; ud /= this.nd; const rev = this.rev || this.thr < -.05, gi = rev ? 0 : this.gear, r = Math.abs(ud) / S[gi]; const thr = dead ? 0 : Math.abs(this.thr);
+    if (this.shift > 0) this.shift -= dt; else if (this.rev) this.gear = 1; else if (!rev) { const top = Math.max(2, s.gears - Math.floor(mech.trans * 2.4)); if (r > (thr > .6 ? .95 : .72) && Math.abs(vf) > S[gi] * .68 && this.gear < top) { this.gear++; this.shift = (.13 + mech.trans * .5) * (m > 5 ? 1.8 : 1); this.onShift && this.onShift(); } else if (this.gear > 1 && (Math.abs(vf) < S[this.gear - 1] * .60 || this.gear > top)) { this.gear--; this.shift = .07; } }
     const miss = mech.engine > .45 && Math.sin(this.t * 31) * Math.sin(this.t * 7.3) > 1.15 - mech.engine ? 0 : 1; // misfire
     this.boost += ((s.turbo ? thr * clamp((r - .25) * 3, 0, 1) : 1) - this.boost) * Math.min(1, dt * 3.5); const tur = s.turbo ? .72 + .42 * this.boost : 1;
     let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .16)) * thr * tur * (1 - .72 * mech.engine) * miss * this.power * (rev ? -.6 : 1);

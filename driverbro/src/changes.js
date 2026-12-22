@@ -1,0 +1,12 @@
+// What changed in each version, newest first. Shown when the version is tapped in Settings.
+export const CHANGES = [
+  ['1.4.3', '22 Dec 2026', ['Reverse stays in until the car has fully stopped, then first gear', 'The camera looks further ahead at speed and keeps the car in the middle when slow or reversing', 'Hold the bottom edge in the inside and behind views to brake, then reverse', 'Tap the version to see these details', 'Tapping Update while the game is already checking no longer downloads twice']],
+  ['1.4.2', '22 Dec 2026', ['Double tap the car to sit inside, double tap elsewhere to change the outside view', 'Updates download while you drive and open in the garage']],
+  ['1.4.1', '22 Dec 2026', ['The garage no longer freezes at "Repairing 0:01"']],
+  ['1.4.0', '22 Dec 2026', ['New driving physics: weight, suspension, grip and gears for every car', 'Crash damage: dents, broken glass, lost parts, and an Inspect view', 'Sheds, gates and fences you can smash', 'Garage: spin the car, pinch to zoom, double tap for doors, lights and hazards', 'Updates inside the game']],
+  ['1.3.1', '22 Dec 2026', ['Km are saved straight to the phone', 'Deep water totals the car', 'Mazda unlocks at 100 km, BMW at 200 km']],
+  ['1.3.0', '22 Dec 2026', ['Tuned blue Mazda 626 coupe']],
+  ['1.2.0', '22 Dec 2026', ['Red Yugo, ML 550 overlander, Opel Astra, Opel Zafira, BMW 320 and the Mercedes camper truck', 'Damage, explosions and 5 minutes of repair for a totaled car', 'Richer graphics, and the black ground at night is fixed', 'Copy diagnostic report']],
+  ['1.1.0', '22 Dec 2026', ['Update button, version details and credits in Settings']],
+  ['1.0.0', '22 Dec 2026', ['First version']],
+];

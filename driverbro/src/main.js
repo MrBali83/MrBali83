@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U, height, inland, shore, setOrigin, makeGround, groundGeometry } from './terrain.js';
 import { CARS, buildCar } from './cars.js';
+import { CHANGES } from './changes.js';
 import { cockpit, makeSky } from './cockpit.js';
 import { World, CH, RAMP } from './world.js';
 import { Dust, Tracks, Gulls, Drips } from './fx.js';
@@ -176,8 +177,8 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let tx = 0, tz = 0;
 function control() { // where the finger (or the demo driver) wants to go
   const go = (input.on && mode === 'drive' || demo) && !wreck; if (!go) return false;
-  if (demo) { const q = clockT * .55; tx = Math.cos(Math.sin(q) * 1.1) * 25; tz = (Math.sin(Math.sin(q) * 1.1) - (inland(car.x, car.z) - 34) * .03) * 25; } else if (low()) { // the camera turns with the car, so the finger sets how hard to turn; the bottom edge brakes
-    const q = Math.max(-1, Math.min(1, (input.x / W - .5) * 2.3)), e = Math.sign(q) * Math.abs(q) ** 1.4 * 1.5, l = input.y > H * .86 ? 1 : 32; tx = Math.cos(car.a + e) * l; tz = Math.sin(car.a + e) * l;
+  if (demo) { const q = clockT * .55; tx = Math.cos(Math.sin(q) * 1.1) * 25; tz = (Math.sin(Math.sin(q) * 1.1) - (inland(car.x, car.z) - 34) * .03) * 25; } else if (low()) { // the camera turns with the car, so the finger sets how hard to turn; the bottom edge brakes and, once stopped, reverses
+    const q = Math.max(-1, Math.min(1, (input.x / W - .5) * 2.3)), e = Math.sign(q) * Math.abs(q) ** 1.4 * 1.5, down = input.y > H * .86, back = down && (car.rev || car.v.length() < .9), a = back ? car.a + Math.PI - e * .7 : car.a + e, l = down && !back ? 1 : 32; tx = Math.cos(a) * l; tz = Math.sin(a) * l;
   } else [tx, tz] = aim(); return true;
 }
 function physics(dt, go) {
@@ -278,7 +279,9 @@ function sit(on) { if (on !== inNow) { inNow = on; for (const id in pits) pits[i
 function camera(dt) {
   const cx = car.x - world.ox, cz = car.z - world.oz, sp = Math.hypot(car.vx, car.vz), k = 1 - Math.exp(-dt * 2.6);
   view += ((mode === 'menu' ? 1 : 0) - view) * (1 - Math.exp(-dt * 3.4)); if (Math.abs(view - (mode === 'menu' ? 1 : 0)) < .0005) view = mode === 'menu' ? 1 : 0;
-  la.x += (car.vx * .27 - la.x) * k; la.y += (car.vz * .26 - la.y) * k; zoomS += (sp / 36 - zoomS) * (1 - Math.exp(-dt * 1.2));
+  { // look ahead: centred when slow or reversing, near the edge of the screen at full speed
+    const half = Math.tan(cam.fov * Math.PI / 360) * (60 + zoomS * 16) * fit, mx = Math.min(half * W / H * .58, 17), mz = half * (W < H ? .72 : .52), t = Math.min(1, Math.max(0, (sp - 3) / 19)), q = car.rev || car.back > 0 || sp < .5 ? 0 : t * t * (3 - 2 * t) / Math.hypot(car.vx / sp / mx, car.vz / sp / mz), kk = 1 - Math.exp(-dt * (q ? 1.7 : 2.4)); la.x += ((sp > .5 ? car.vx / sp * q : 0) - la.x) * kk; la.y += ((sp > .5 ? car.vz / sp * q : 0) - la.y) * kk; }
+  zoomS += (sp / 36 - zoomS) * (1 - Math.exp(-dt * 1.2));
   const isIn = seated(); sit(isIn); haze += ((far() ? 1 : 0) - haze) * (1 - Math.exp(-dt * 7)); if (blend === 1 && isIn) haze = 1; { const q = 1 / Math.max(haze, .01); scene.fog.near = 34 * q; scene.fog.far = 108 * q; dome.visible = haze > .02; }
   const D = (60 + zoomS * 16) * fit, el = .98, az = .10; const vr = view * view * (3 - 2 * view);
   X.set(cx + la.x + Math.sin(az) * Math.cos(el) * D, car.y + Math.sin(el) * D, cz + la.y + Math.cos(az) * Math.cos(el) * D); Y.set(cx + la.x, car.y, cz + la.y);
@@ -294,7 +297,7 @@ function camera(dt) {
   cam.position.copy(camP); if (!look0) { car.cy = car.y; look0 = true; } car.cy += (car.y - car.cy) * (1 - Math.exp(-dt * 3.5)); const dy = (car.cy - car.y) * (1 - vr); cam.position.y += dy; look.y += dy;
   shake *= Math.exp(-dt * 6); if (shake > .01) { cam.position.x += (Math.random() - .5) * shake * 1.1; cam.position.y += (Math.random() - .5) * shake * 1.1; }
   if (isIn) { // the driver's head: rides with the car but leans only part of the way with it
-    const P = pit(); P.turn(-car.steer * 4.2); P.gauges(kmh(), car.rpm, car.thr < -.05 ? 'R' : car.gear, save.hp[car.spec.id], U.uNight.value); model.root.updateMatrixWorld(true); eyeP.copy(P.eye); eyeP.x += Math.max(-.05, Math.min(.05, -car.brake * -.05 - car.thr * .02)); model.body.localToWorld(eyeP); const T = eyeL.set(P.eye.x + 6, P.eye.y - (W < H ? 1.25 : .8), P.eye.z + car.steer * 1.6 + .25); model.body.localToWorld(T); if (shake > .01) eyeP.y += (Math.random() - .5) * shake * .07; cam.position.copy(eyeP); look.copy(T); fov = W < H ? 78 : 58; UPV.copy(car.U); UPV.y += 1.3; cam.up.copy(UPV.normalize());
+    const P = pit(); P.turn(-car.steer * 4.2); P.gauges(kmh(), car.rpm, car.rev || car.thr < -.05 ? 'R' : car.gear, save.hp[car.spec.id], U.uNight.value); model.root.updateMatrixWorld(true); eyeP.copy(P.eye); eyeP.x += Math.max(-.05, Math.min(.05, -car.brake * -.05 - car.thr * .02)); model.body.localToWorld(eyeP); const T = eyeL.set(P.eye.x + 6, P.eye.y - (W < H ? 1.25 : .8), P.eye.z + car.steer * 1.6 + .25); model.body.localToWorld(T); if (shake > .01) eyeP.y += (Math.random() - .5) * shake * .07; cam.position.copy(eyeP); look.copy(T); fov = W < H ? 78 : 58; UPV.copy(car.U); UPV.y += 1.3; cam.up.copy(UPV.normalize());
   } else cam.up.set(0, 1, 0);
   if (Math.abs(cam.fov - fov) > .01 || cam.userData.n !== cam.near) { cam.fov = fov; cam.userData.n = cam.near; cam.updateProjectionMatrix(); }
   cam.lookAt(look); if (W >= H && vr > 0) { cam.setViewOffset(W, H, W * .17 * vr, 0, W, H); } else if (cam.view) cam.clearViewOffset(); cam.updateMatrixWorld();
@@ -319,7 +322,7 @@ function frame(t) {
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
 }
 function hud() {
-  if (mode !== 'drive') return; $('spd').textContent = Math.round(kmh()); $('gr').textContent = car.thr < -.05 ? 'R' : car.gear; $('rp').style.transform = `scaleX(${Math.min(1, car.rpm)})`; $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
+  if (mode !== 'drive') return; $('spd').textContent = Math.round(kmh()); $('gr').textContent = car.rev || car.thr < -.05 ? 'R' : car.gear; $('rp').style.transform = `scaleX(${Math.min(1, car.rpm)})`; $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
   const hp = save.hp[car.spec.id]; $('hpb').style.transform = `scaleX(${hp / 100})`; $('hpb').style.background = hp < 30 ? '#ff5a3c' : hp < 55 ? '#ffb648' : '#8fd17a';
   const n = next(); $('goal').hidden = !n; if (n) { $('gl').textContent = n[0]; $('gv').textContent = `${f0(n[1])} / ${f0(n[2])} km`; $('gb').style.transform = `scaleX(${Math.min(1, n[1] / n[2])})`; }
 }
@@ -396,11 +399,16 @@ document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { save.time
 $('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
 $('oAids').onclick = () => { save.aids = !save.aids; car.aids = save.aids; persist(); settings(); };
 $('tGo').onclick = phoneTest;
+$('verB').onclick = () => { // build details and the history of changes
+  const d = $('verD'), open = d.hidden; d.hidden = !open; $('verB').setAttribute('aria-expanded', open); $('verT').textContent = open ? 'Hide' : 'Details'; if (!open || d.firstChild) return;
+  const el = (t, x, to) => { const e = document.createElement(t); e.textContent = x; to.appendChild(e); return e; };
+  for (const [v, day, list] of CHANGES) { const h = el('h4', v === VERSION ? `New in ${v}` : v, d); el('span', v === VERSION ? `build ${BUILD}, ${day}` : day, h); const u = el('ul', '', d); for (const c of list) el('li', c, u); }
+};
 
 /* ---------- update from the app store ---------- */
 const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4'; // public read-only key, same as the store page
 const newer = (a, b) => { const p = v => String(v).replace(/^v/i, '').split('.').map(n => parseInt(n) || 0), x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-const app = window.PhoneApp; let found = null, ready = null, inst = null, manual = false, checked = 0; // the app can update itself; a plain browser only gets the download link
+const app = window.PhoneApp; let found = null, getting = false, ready = null, inst = null, manual = false, checked = 0; // the app can update itself; a plain browser only gets the download link
 const say = (b, m) => { $('upd').disabled = false; $('upd').textContent = b; $('updMsg').textContent = m; };
 async function check() { // -> { version, file } when the store has something newer
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
@@ -411,8 +419,9 @@ $('upd').onclick = async () => {
   $('upd').disabled = true; $('upd').textContent = 'Checking...'; $('updMsg').textContent = ''; manual = true;
   try { found = found || await check(); } catch (e) { say('Check for update', 'Could not reach the app store. Check your internet and try again.'); return; }
   if (!found) { say('Check for update', 'You have the newest version.'); return; }
-  if (app) { $('upd').disabled = true; $('upd').textContent = 'Downloading ' + found.version; $('updMsg').textContent = 'You can close this and keep driving.'; app.update(found.file, false); } else say('Download ' + found.version, 'New version found. Open the downloaded file to install it. Your km stay saved.');
+  if (app) { $('upd').disabled = true; $('upd').textContent = 'Downloading ' + found.version; $('updMsg').textContent = 'You can close this and keep driving.'; get(); } else say('Download ' + found.version, 'New version found. Open the downloaded file to install it. Your km stay saved.');
 };
+const get = () => { if (!getting) { getting = true; app.update(found.file, false); } }; // the quiet check and a tap can both get here: download once
 function swap() { persist(); document.body.classList.remove('ready'); $('upd').textContent = 'Switching...'; setTimeout(() => app.restart(), 250); }
 const install = () => { persist(); manual = true; $('upd').disabled = true; $('upd').textContent = 'Installing...'; $('newB').textContent = 'Installing...'; inst = null; app.update(found.file, true); };
 function later() { // a tapped update never interrupts a drive: it goes on as soon as the player is in the garage
@@ -420,14 +429,14 @@ function later() { // a tapped update never interrupts a drive: it goes on as so
 }
 window.__upd = (st, x) => { // news from the app while it updates
   const v = found ? found.version : x; if (st === 'progress') { if (manual) $('upd').textContent = `Downloading ${v}, ${x}%`; }
-  else if (st === 'ready') { ready = x; chip('Version ' + x + ' is ready', 'Tap to switch now'); say('Switch to ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It switches when you are back in the garage, or tap to switch now.' : 'It opens now or at the next start.') + ' Your km stay saved.'); later(); }
-  else if (st === 'install') { inst = x; chip('Version ' + x + ' is ready', 'Tap to install'); say('Install ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It installs when you are back in the garage, or tap to install now.' : 'Tap to install.') + ' Your km stay saved.'); later(); }
+  else if (st === 'ready') { getting = false; ready = x; chip('Version ' + x + ' is ready', 'Tap to switch now'); say('Switch to ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It switches when you are back in the garage, or tap to switch now.' : 'It opens now or at the next start.') + ' Your km stay saved.'); later(); }
+  else if (st === 'install') { getting = false; inst = x; chip('Version ' + x + ' is ready', 'Tap to install'); say('Install ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It installs when you are back in the garage, or tap to install now.' : 'Tap to install.') + ' Your km stay saved.'); later(); }
   else if (st === 'allow') say('Install ' + v, 'Allow DriverBro to install updates, then come back. Android asks this only once.'); else if (st === 'installing') { $('upd').textContent = 'Installing...'; $('updMsg').textContent = 'The game closes when it is done. Open it again and drive on.'; }
-  else if (st === 'error') { __log('update: ' + x); if (manual) say('Try again', 'The update did not work: ' + x + '.'); manual = false; found = null; }
+  else if (st === 'error') { getting = false; __log('update: ' + x); if (manual) say('Try again', 'The update did not work: ' + x + '.'); manual = false; found = null; }
 };
 const chip = (a, b) => { $('newA').textContent = a; $('newB').textContent = b; $('new').hidden = false; };
 $('new').onclick = () => { if (ready) swap(); else if (found) install(); };
-async function quietCheck() { if (!app || ready || found || testing || !navigator.onLine || Date.now() - checked < 20 * 60000) return; checked = Date.now(); try { found = await check(); if (found) app.update(found.file, false); } catch (e) {} } // in the background, never while driving
+async function quietCheck() { if (!app || ready || found || testing || !navigator.onLine || Date.now() - checked < 20 * 60000) return; checked = Date.now(); try { found = await check(); if (found) get(); } catch (e) {} } // in the background, never while driving
 setInterval(() => { if (mode === 'menu' && !document.hidden) quietCheck(); }, 4000); setInterval(() => { if (mode === 'menu' && !testing) later(); }, 700);
 /* ---------- diagnostic report ---------- */
 canvas.addEventListener('webglcontextlost', () => __log('WebGL context lost')); canvas.addEventListener('webglcontextrestored', () => __log('WebGL context restored'));
