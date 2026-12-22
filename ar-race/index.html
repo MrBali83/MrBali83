@@ -14,6 +14,8 @@ html, body { height: 100%; overflow: hidden; background: #d99a55; overscroll-beh
 body { font: 500 16px/1.4 system-ui, sans-serif; color: #fff8ea; user-select: none; -webkit-user-select: none; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #ui { position: fixed; inset: 0; --pad: max(16px, env(safe-area-inset-bottom)); }
+/* Keep buttons clear of the host's badge in the bottom right corner. */
+body:has(#nl-badge-frame) #ui { --pad: 70px; }
 #ui > * { position: absolute; }
 [hidden] { display: none !important; }
 #touch { inset: 0; touch-action: none; }
