@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
-const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira', 'bmw']; // cars you own from the start
+const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira', 'bmw', 'mazda']; // cars you own from the start
 const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { Object.assign(save, s); save.km = { ...each(0), ...s.km }; save.hp = { ...each(100), ...s.hp }; save.fix = { ...s.fix }; } } catch (e) {}
 const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} };
@@ -201,7 +201,7 @@ let toastT; function toast(s, ms = 2200) { const t = $('toast'); t.textContent =
 /* ---------- frame ---------- */
 let mode = 'menu', demo = false, testing = false, clockT = 0, shake = 0, originKey = '', camK = 0, view = 0; const camP = new THREE.Vector3(), look = new THREE.Vector3(), la = new THREE.Vector2();
 const M4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
-let zoomS = 0, dustAcc = 0, smokeAcc = 0, look0 = false;
+let zoomS = 0, dustAcc = 0, smokeAcc = 0, was = false, look0 = false;
 function origin(force) {
   const cx = Math.floor(car.x / CH), cz = Math.floor(car.z / CH), k = cx + ',' + cz; if (k === originKey && !force) return;
   const [px, pz] = originKey ? originKey.split(',').map(Number) : [NaN, NaN]; // hysteresis stops refills when weaving over a border
@@ -232,6 +232,8 @@ function pose(dt) {
     smokeAcc += dt * (wreck ? 26 : hp < 30 ? 22 : 9); const bx = wreck ? 0 : s.len * (s.id === 'scorpion' ? -.55 : .6), j = () => Math.random() - .5;
     while (smokeAcc > 1) { smokeAcc--; const dark = wreck ? .05 : hp < 30 ? .25 : .9; dust.emit(car.x + fx * bx + j() * .5, car.y + 1.1, car.z + fz * bx + j() * .5, car.vx * .3 + j(), 2.2 + Math.random(), car.vz * .3 + j(), .5, 2.6 + (wreck ? 1.8 : 0), 1.3 + Math.random() * (wreck ? 1.6 : .8), .55, 2, dark); if ((wreck || hp < 15) && Math.random() < .5) dust.emit(car.x + fx * bx + j() * .8, car.y + .9, car.z + fz * bx + j() * .8, j(), 2.5, j(), .5, 1.3, .45, .95, 3); }
   }
+  // tuned petrol engine: flames from the twin pipes when you lift off at speed
+  if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = 2.45 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
   tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z), world.ox, world.oz);
   const n = U.uNight.value, br = !input.on && sp > 1 ? 1 : 0; model.lampMat.color.setRGB(.75 + n * .6, .72 + n * .5, .6 + n * .3); model.tailMat.color.setRGB(.35 + n * .5 + br * .6, .03, .03);
   U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); U.uHead.value.set(fx, fz, 0, mode === 'menu' ? 0 : Math.max(0, n - .15) * 1.2);

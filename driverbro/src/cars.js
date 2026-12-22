@@ -6,6 +6,7 @@ export const CARS = [
   { id: 'astra', name: 'Opel Astra', tag: 'Blue 2002 hatchback, quick and neat', vmax: 32, acc: 16, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.74, .62, .63] },
   { id: 'zafira', name: 'Opel Zafira', tag: 'Seven seats, one desert', vmax: 30, acc: 14, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.66, .54, .67] },
   { id: 'bmw', name: 'BMW 320', tag: 'White 3 Series that likes to slide', vmax: 34, acc: 18, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.84, .7, .48] },
+  { id: 'mazda', name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 35, acc: 21, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.9, .84, .55] },
   { id: 'scorpion', name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 36, acc: 24, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.95, .95, .5] },
   { id: 'atlas', name: 'ML 550', tag: 'Overlander with a V8 and a roof tent', vmax: 33, acc: 19, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.8, .75, .95] },
   { id: 'hauler', name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 28, acc: 12, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.55, .45, .72] },
@@ -84,9 +85,14 @@ function opel(o) {
     b.push(box(wx[0] - wx[1] - wr * 2 - .2, .06, .025, seam, (wx[0] + wx[1]) / 2, .56, s * (hw + .032)), box(wx[0] - wx[1] - wr * 2 - .1, .05, .06, D, (wx[0] + wx[1]) / 2, .25, s * (hw - .01)));
     for (const x of o.doors) b.push(box(.012, K.y - .38, .012, seam, x, (K.y + .30) / 2, s * (hw + .025))); for (const x of o.handles) b.push(box(.17, .035, .035, C, x, K.y - .13, s * (hw + .022)), box(.17, .012, .02, seam, x, K.y - .155, s * (hw + .03)));
     b.push(paint(at(new THREE.SphereGeometry(.1, 10, 8).scale(.8, .75, 1.15), K.b1 - .2, K.y + .09, s * (hw + .1)), C), box(.012, .10, .15, '#93a4ad', K.b1 - .285, K.y + .09, s * (hw + .1)));
+    if (o.mz) { const y = o.lampY, e = hw * .93; // late-80s square lamps, side skirts, arch lips, twin pipes
+      for (const [xa, za, xb, zb] of [[.012, .42, -.012, .70], [-.012, .70, -.20, .925]]) lamp.push(plate([N + xa, y, s * hw * za], [N + xb, y, s * hw * zb], [N + xb - .045, y + .12, s * hw * zb], [N + xa - .045, y + .125, s * hw * za], .035, '#fff')); b.push(plate([N - .22, y, s * e], [N - .40, y + .01, s * hw * .965], [N - .42, y + .115, s * hw * .965], [N - .27, y + .12, s * e], .028, '#e79a2c'));
+      b.push(box(wx[0] - wx[1] - wr * 2 - .1, .12, .10, D, (wx[0] + wx[1]) / 2, .22, s * (hw + .02))); for (const x of wx) b.push(paint(at(new THREE.TorusGeometry(wr + .06, .035, 6, 18, Math.PI), x, wr + .01, s * (hw + .015)), C));
+      b.push(cyl(.06, .06, .22, CHR, R - .02, .27, s * .36, 0, 0, Math.PI / 2, 14), cyl(.045, .045, .225, D, R - .023, .27, s * .36, 0, 0, Math.PI / 2, 14), plate([K.t0 - .62, 1.0, s * .60], [K.t0 - .40, 1.0, s * .60], [K.t0 - .50, 1.24, s * .60], [K.t0 - .72, 1.24, s * .60], .03, D), box(.36, .16, .03, D, K.t0 - .60, 1.27, s * .78));
+      b.push(box(.42, .02, .26, D, 1.35, .905, s * .34, 0, 0, -.13)); for (let i = 0; i < 3; i++) b.push(box(.03, .03, .24, seam, 1.24 + i * .11, .925 - i * .014, s * .34, 0, 0, .3)); }
     if (o.bmw) { const y = o.lampY + .07, h = hw * .36, e = hw * .92; b.push(plate([N - .035, y - .08, s * h], [N - .26, y - .07, s * e], [N - .30, y + .07, s * e], [N - .085, y + .075, s * h], .02, '#2a2d33'), plate([N - .24, y - .07, s * e], [N - .40, y - .05, s * hw * .965], [N - .42, y + .06, s * hw * .965], [N - .28, y + .07, s * e], .022, '#e79a2c')); for (const [q, r] of [[.27, .062], [.72, .068]]) { const x = N - .035 - q * .20, z = h + (e - h) * q; lamp.push(cyl(r, r, .06, '#fff', x, y, s * z, 0, s * .42, Math.PI / 2, 14)); b.push(cyl(r + .014, r + .014, .045, CHR, x - .004, y, s * z, 0, s * .42, Math.PI / 2, 14)); } }
     // swept headlamps with amber corner, round fog lamps
-    const y = o.lampY, z1 = hw * .50, z2 = hw * .93; if (!o.bmw) lamp.push(plate([N - .02, y, s * z1], [N - .24, y + .01, s * z2], [N - .40, y + .15, s * z2], [N - .14, y + .15, s * z1], .035, '#fff')); if (!o.bmw) b.push(plate([N - .24, y + .02, s * z2], [N - .33, y + .03, s * hw * .955], [N - .47, y + .14, s * hw * .965], [N - .40, y + .14, s * z2], .03, '#e79a2c'));
+    const y = o.lampY, z1 = hw * .50, z2 = hw * .93; if (!o.bmw && !o.mz) for (const [xa, za, ya, xb, zb, yb, xt] of [[.012, .50, 0, -.012, .70, .004, -.10], [-.012, .70, .004, -.175, .945, .02, -.13]]) lamp.push(plate([N + xa, y + ya, s * hw * za], [N + xb, y + yb, s * hw * zb], [N + xb + xt, y + .15, s * hw * zb], [N + xa - .10, y + .145, s * hw * za], .035, '#fff')); if (!o.bmw && !o.mz) b.push(plate([N - .24, y + .02, s * z2], [N - .33, y + .03, s * hw * .955], [N - .47, y + .14, s * hw * .965], [N - .40, y + .14, s * z2], .03, '#e79a2c'));
     lamp.push(cyl(.06, .06, .04, '#fff', N - .05, .36, s * hw * .62, 0, 0, Math.PI / 2, 12)); b.push(cyl(.085, .085, .03, D, N - .055, .36, s * hw * .62, 0, 0, Math.PI / 2, 14));
     const [ty0, ty1, tz] = o.tailLamp; tail.push(plate([R + .0, ty0, s * tz], [R + .10, ty0, s * hw * .955], [R + .10 + o.tailLean, ty1, s * hw * .93], [R + .02 + o.tailLean, ty1, s * (tz + .05)], .03, '#fff'));
     b.push(rod([K.b1 + .07, K.y + .03, s * .38 - .16], [K.b1 - .16, K.y + .16, s * .38 + .16], .009, D, 4));
@@ -96,11 +102,16 @@ function opel(o) {
     const y = o.lampY + .07; for (const s of [-1, 1]) { b.push(plate([N - .02, y - .075, s * .035], [N - .035, y - .07, s * .25], [N - .10, y + .075, s * .26], [N - .085, y + .085, s * .03], .035, CHR), plate([N - .005, y - .055, s * .055], [N - .02, y - .05, s * .228], [N - .082, y + .06, s * .236], [N - .07, y + .066, s * .05], .032, D)); for (let i = 0; i < 5; i++) b.push(rod([N + .024, y - .05, s * (.075 + i * .034)], [N - .04, y + .06, s * (.075 + i * .036)], .006, CHR, 4));
       b.push(box(.5, .008, .012, seam, R + .32, 1.0, s * .66)); tail.push(plate([R - .0, o.tailLamp[0] + .08, s * .36], [R + .0, o.tailLamp[0] + .08, s * .56], [R + .03, o.tailLamp[1], s * .57], [R + .03, o.tailLamp[1], s * .36], .028, '#fff')); }
     b.push(cyl(.04, .04, .014, '#2f6fc4', N - .15, y + .125, 0, 0, 0, -.25, 14), cyl(.04, .04, .014, '#2f6fc4', R - .005, .90, 0, 0, 0, Math.PI / 2, 14), box(.012, .05, .2, '#55585e', R - .02, .90, .5), box(.012, .008, 1.24, seam, R + .01, .985, 0), box(.012, .01, 1.36, seam, K.b1 + .13, K.y + .035, 0));
+  } else if (o.mz) {
+    const y = o.lampY; b.push(plate([N + .012, y + .01, -hw * .40], [N + .012, y + .01, hw * .40], [N - .035, y + .12, hw * .40], [N - .035, y + .12, -hw * .40], .03, D), box(.03, .05, .15, CHR, N + .025, y + .07, 0));
+    b.push(box(.34, .035, 1.62, D, N - .10, .19, 0), box(.06, .16, 1.1, D, N - .03, .33, 0), box(.05, .10, .62, '#a9adb0', N - .005, .33, 0)); // splitter + intercooler
+    tail.push(box(.03, .13, 1.36, '#fff', R - .005, .80, 0)); b.push(box(.035, .02, 1.40, D, R - .006, .80, 0), box(.32, .03, 1.60, C, K.t0 - .60, 1.265, 0, 0, 0, .12), box(.30, .12, 1.3, D, R + .08, .24, 0)); // full-width lamps, wing, diffuser
+    b.push(box(.30, .09, .42, C, 1.0, .985, 0, 0, 0, -.08), box(.02, .06, .36, D, 1.155, .985, 0), box(.012, .008, 1.26, seam, R + .02, .985, 0));
   } else b.push(plate([N - .02, o.lampY + .0, -.33], [N - .02, o.lampY + .0, .33], [N - .11, o.lampY + .13, .36], [N - .11, o.lampY + .13, -.36], .03, D), box(.035, .035, .70, CHR, N - .03, o.lampY + .075, 0), paint(at(new THREE.TorusGeometry(.055, .012, 6, 18), N + .0, o.lampY + .075, 0, 0, Math.PI / 2, 0), CHR));
   b.push(box(.10, .13, .74, D, N - .05, .36, 0), box(.09, .05, hw * 1.7, seam, N - .07, .50, 0), box(.09, .06, hw * 1.72, seam, R + .02, .52, 0), box(.02, .10, .46, '#eef0f0', N + .012, .46, 0), box(.022, .055, .34, '#20242c', N + .013, .46, 0), box(.02, .10, .46, '#eef0f0', R - .02, o.plateY, 0), box(.022, .055, .34, '#20242c', R - .021, o.plateY, 0));
   b.push(rod([K.t0 + .25, K.h + .05, 0], [K.t0 - .05, K.h + .32, 0], .01, D, 4), cyl(.035, .035, .16, '#8b8d92', R + .02, .24, .42, 0, 0, Math.PI / 2));
   if (o.spoiler) b.push(box(.2, .03, K.wt * 1.75, C, K.t0 - .12, K.h + .015, 0, 0, 0, .1));
-  return { b, lamp, tail, scale: o.scale, wheels: wx.map(x => [x, wr + .005, hw - .09, wr, .21]), rim: '#c3c7cb', style: 'road' };
+  return { b, lamp, tail, scale: o.scale, wheels: wx.map(x => [x, wr + .005, hw - .09, wr, .21]), rim: o.mz ? '#e8e9ea' : '#c3c7cb', style: 'road' };
 }
 const astra = () => opel({ C: '#1748a8', seam: '#0b2350', scale: 1.1, nose: 2.05, tail: -2.03, hw: .84, wx: [1.31, -1.28], wr: .315, lampY: .60,
   deck: [[-2.03, .60], [-2.0, .84], [-1.92, .93], [-1.6, .955], [.95, .95], [1.1, .925], [1.6, .84], [1.9, .75], [2.05, .60]],
@@ -111,6 +122,9 @@ const zafira = () => opel({ C: '#8f999f', seam: '#4d5459', scale: 1.1, nose: 2.1
 const bmw = () => opel({ C: '#eef0ee', seam: '#8b9093', scale: 1.08, bmw: 1, nose: 2.24, tail: -2.22, hw: .855, wx: [1.45, -1.27], wr: .325, lampY: .62,
   deck: [[-2.22, .66], [-2.19, .95], [-2.1, 1.0], [-1.6, 1.005], [-1.3, .985], [.85, .965], [1.0, .945], [1.7, .87], [2.08, .79], [2.24, .64]],
   cab: { b0: -1.66, b1: .98, t0: -1.0, t1: .10, wb: .765, wt: .575, y: .975, h: 1.41 }, posts: [[.88, .99, .03, .12], [-.27, -.18, -.28, -.20, 1], [-1.66, -1.08, -1.0, -.90]], doors: [.80, -.22, -1.0], handles: [-.02, -.84], tailLamp: [.72, .92, .58], tailLean: .03, plateY: .76 });
+const mazda = () => opel({ C: '#1583d8', seam: '#0c3f6b', scale: 1.09, mz: 1, nose: 2.24, tail: -2.2, hw: .86, wx: [1.36, -1.22], wr: .335, lampY: .62,
+  deck: [[-2.2, .62], [-2.18, .93], [-2.1, .975], [-1.5, .985], [-1.2, .965], [.85, .945], [1.0, .925], [1.7, .85], [2.1, .78], [2.2, .74], [2.24, .60]],
+  cab: { b0: -1.72, b1: 1.0, t0: -.86, t1: .06, wb: .765, wt: .565, y: .955, h: 1.335 }, posts: [[.90, 1.01, -.01, .08], [-.52, -.42, -.50, -.42], [-1.72, -1.24, -.86, -.80]], doors: [.80, -.52], handles: [-.36], tailLamp: [.74, .87, .60], tailLean: .02, plateY: .60 });
 function ml550() {
   const C = '#59646b', D = '#17181b', T = '#b89a6a', O = '#e2661c', b = [], lamp = [], tail = [];
   b.push(shell({ deck: [[-2.36, 1.02], [-2.32, 1.24], [-2.2, 1.29], [.9, 1.29], [1.02, 1.265], [1.9, 1.2], [2.22, 1.12], [2.34, 1.0], [2.38, .86]], width: [[-2.36, .82], [-2.2, .92], [-1.4, .96], [1.4, .96], [2.0, .92], [2.25, .84], [2.38, .72]], sill: [[-2.36, .66], [-2.1, .56], [2.1, .56], [2.38, .66]], arches: [[1.47, .47, .56], [-1.44, .47, .56]], bulge: .035, belt: .5 }, C));
@@ -180,7 +194,7 @@ function explorer() {
   b.push(box(.16, .2, 2.3, D, -3.94, .86, 0), box(.03, .12, .46, '#eef0f0', -4.03, .88, 0), cyl(.07, .07, 1.9, D, 1.48, 2.3, -1.12, 0, 0, 0, 10), box(.2, .22, .18, D, 1.5, 3.3, -1.12));
   return { b, lamp, tail, wheels: [[2.55, .66, .98, .66, .42], [-1.35, .66, .98, .66, .42], [-2.8, .66, .98, .66, .42]], rim: '#8d8f86', style: 'offroad', decal: [2.3, .5, -1.9, 1.95, 1.285] };
 }
-const BUILD = { nomad: yugo, astra, zafira, bmw, scorpion, atlas: ml550, hauler: explorer };
+const BUILD = { nomad: yugo, astra, zafira, bmw, mazda, scorpion, atlas: ml550, hauler: explorer };
 function decal() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const g = c.getContext('2d'); g.fillStyle = '#3c4038'; g.font = '700 200px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('#MrBali83', 512, 178);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
