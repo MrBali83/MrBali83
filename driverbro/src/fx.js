@@ -7,27 +7,32 @@ export class Dust {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position;
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.a.usage = this.b.usage = THREE.DynamicDrawUsage; g.setAttribute('aP', this.a); g.setAttribute('aQ', this.b);
     const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uNoise: U.uNoise, uLight: { value: new THREE.Color(1, 1, 1) } },
+      transparent: true, depthWrite: false, uniforms: { uNoise: U.uNoise, uLight: { value: new THREE.Color(1, 1, 1) }, uSunV: { value: new THREE.Vector3(0, 1, 0) } },
       vertexShader: `attribute vec4 aP; attribute vec4 aQ; varying vec2 vU; varying vec4 vQ; varying vec2 vR;
       void main(){ vU=position.xy*2.; vQ=aQ; float c=cos(aQ.x),s=sin(aQ.x); vR=mat2(c,-s,s,c)*vU; vec4 mv=viewMatrix*vec4(aP.xyz,1.); mv.xy+=position.xy*aP.w; mv.z+=aP.w*.28; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform sampler2D uNoise; uniform vec3 uLight; varying vec2 vU; varying vec4 vQ; varying vec2 vR;
-      void main(){ float r=length(vU); if(r>1.) discard; vec4 n=texture2D(uNoise,vR*.13+vQ.xx*.37); float wet=step(1.5,vQ.z);
-        float a=(1.-smoothstep(.05,1.,r))*smoothstep(.16,.62,n.a*.65+.45*(1.-r)); 
-        vec3 dust=vec3(.95,.73,.46)*(.60+.56*(vU.y*.5+.5)+.45*(n.r-.5)); vec3 sp=vec3(.86,.92,.88);
-        a=mix(a,smoothstep(.55,.72,n.g*.7+.42*(1.-r)),wet); gl_FragColor=vec4(mix(dust,sp,wet)*uLight,a*vQ.y);
+      fragmentShader: `uniform sampler2D uNoise; uniform vec3 uLight; uniform vec3 uSunV; varying vec2 vU; varying vec4 vQ; varying vec2 vR;
+      void main(){ float r=length(vU); if(r>1.) discard; vec4 n=texture2D(uNoise,vR*.13+vQ.xx*.37); float kind=vQ.z;
+        float a=(1.-smoothstep(.05,1.,r))*smoothstep(.16,.62,n.a*.65+.45*(1.-r));
+        // light each puff like a little cloud, bright towards the sun
+        vec3 nv=normalize(vec3(vU+(n.rg-.5)*1.3,sqrt(max(0.,1.-r*r))+.25)); float li=.62+.55*dot(nv,uSunV);
+        vec3 col=vec3(.95,.74,.49)*(li+.25*(n.r-.5))*uLight;
+        if(kind>5.){ float h=clamp(1.25-vQ.w*1.5-.5*r+.5*(n.g-.5),0.,1.); col=mix(vec3(.10,.06,.05),mix(vec3(1.,.13,.01),vec3(1.,.60,.16),h*h),smoothstep(.05,.45,h)); a=smoothstep(.2,.5,n.g*.6+.6*(1.-r)); }
+        else if(kind>3.){ col=mix(vec3(.05),vec3(.34,.33,.33),vQ.w)*(.5+li*.6)*(uLight*.7+.15); }
+        else if(kind>1.){ col=vec3(.86,.92,.88)*uLight; a=smoothstep(.55,.72,n.g*.7+.42*(1.-r)); }
+        gl_FragColor=vec4(col,a*vQ.y);
         #include <colorspace_fragment>
       }`,
     });
     this.mat = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
   }
-  emit(x, y, z, vx, vy, vz, s0, s1, life, al, wet = 0) { const p = this.p[this.i]; this.i = (this.i + 1) % this.max; Object.assign(p, { x, y, z, vx, vy, vz, s0, s1, life, t: 0, al, wet, r: Math.random() * 6.28, vr: (Math.random() - .5) * .8 }); }
+  emit(x, y, z, vx, vy, vz, s0, s1, life, al, wet = 0, tone = 0) { const p = this.p[this.i]; this.i = (this.i + 1) % this.max; Object.assign(p, { x, y, z, vx, vy, vz, s0, s1, life, t: 0, al, wet, tone, r: Math.random() * 6.28, vr: (Math.random() - .5) * .8 }); }
   update(dt, ox, oz) {
     let n = 0; const A = this.a.array, B = this.b.array;
     for (let i = 0; i < this.max; i++) {
       const p = this.p[i]; if (p.t >= p.life) continue; p.t += dt; const k = p.t / p.life; if (k >= 1) { p.t = p.life; continue; }
-      const f = Math.exp(-dt * (p.wet ? .6 : 1.5)); p.vx = p.vx * f + (p.wet ? 0 : .9 * dt); p.vz *= f; p.vy = p.wet ? p.vy - 13 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
+      const f = Math.exp(-dt * (p.wet === 1 ? .6 : 1.5)); p.vx = p.vx * f + (p.wet === 1 ? 0 : .9 * dt); p.vz *= f; p.vy = p.wet === 1 ? p.vy - 13 * dt : p.wet === 2 ? p.vy + 1.2 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
       const s = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) ** 2), a = p.al * Math.min(1, k * 9) * (1 - k) ** 1.3, j = n * 4;
-      A[j] = p.x - ox; A[j + 1] = p.y; A[j + 2] = p.z - oz; A[j + 3] = s; B[j] = p.r; B[j + 1] = a; B[j + 2] = p.wet ? 2 : 0; n++;
+      A[j] = p.x - ox; A[j + 1] = p.y; A[j + 2] = p.z - oz; A[j + 3] = s; B[j] = p.r; B[j + 1] = a; B[j + 2] = p.wet * 2; B[j + 3] = p.wet === 2 ? p.tone : k; n++;
     }
     this.mesh.geometry.instanceCount = n; this.mesh.visible = n > 0; this.a.needsUpdate = this.b.needsUpdate = true;
   }

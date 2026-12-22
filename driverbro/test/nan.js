@@ -1,0 +1,7 @@
+// The 1.1.0 black-ground bug: emulate GPUs where pow(negative) is NaN, look behind the car at dusk
+const { chromium } = require('playwright');
+(async () => { for (const [n, f] of [['old', '/tmp/oldnan.html'], ['new', require('path').resolve(__dirname, '../dist/index.html')]]) {
+  if (!require('fs').existsSync(f)) continue; const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 412, height: 700 } }); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 500)));
+  await p.addInitScript(() => { window.DB_MANUAL = 1; localStorage.driverbro1 = JSON.stringify({ q: 'high', test: { q: 'high' }, seen: { hint: 1 } }); }); await p.goto('file://' + f); await p.waitForFunction('window.DB');
+  await p.evaluate(() => { DB.sky(.62); DB.setMode('drive'); for (let i = 0; i < 120; i++) DB.step(1 / 60); Object.assign(DB.input, { on: true, x: 330, y: 480 }); for (let i = 0; i < 200; i++) DB.step(1 / 60); DB.draw(); }); await p.screenshot({ path: `/tmp/shots/nan_${n}.png` });
+  console.log(n, 'black pixels %', await p.evaluate(() => { DB.draw(); const g = DB.R.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, a = new Uint8Array(w * h * 4); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, a); let k = 0; for (let i = 0; i < a.length; i += 4) if (a[i] + a[i + 1] + a[i + 2] < 6) k++; return (k / (w * h) * 100).toFixed(2); })); await b.close(); } })();

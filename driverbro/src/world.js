@@ -8,9 +8,9 @@ const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i
 export const RAMP = { L: 15, W: 7, H: 3.6 };
 
 function grassGeo() {
-  const P = [], N = [], C = [], r = rng(5, 9), a0 = new THREE.Color('#6b4d2c'), a1 = new THREE.Color('#e6c898');
-  for (let i = 0; i < 20; i++) {
-    const a = r() * 6.283, lean = .25 + r() * .75, h = .75 + r() * .75, R = r() * .32, w = .035 + r() * .03;
+  const P = [], N = [], C = [], r = rng(5, 9), a0 = new THREE.Color('#6b4a27'), a1 = new THREE.Color('#ecd3a2');
+  for (let i = 0; i < 38; i++) {
+    const a = r() * 6.283, lean = .2 + r() * .85, h = .45 + r() * .75, R = r() * .42, w = .016 + r() * .018;
     const cx = Math.cos(a), cz = Math.sin(a), bx = Math.cos(a + r() * 2) * R, bz = Math.sin(a + r() * 2) * R, px = -cz * w, pz = cx * w;
     const p = t => [bx + cx * lean * t * t * h, h * (t - .22 * t * t * lean), bz + cz * lean * t * t * h];
     const q0 = p(0), q1 = p(.55), q2 = p(1), v = [];
@@ -28,7 +28,7 @@ function rockGeo(seed) {
   for (let i = 0; i < p.count; i++) { const t = THREE.MathUtils.clamp(p.getY(i) + .5, 0, 1); col.set('#8d5f3c').lerp(new THREE.Color('#c79a70'), t); c.setXYZ(i, col.r, col.g, col.b); }
   return g;
 }
-const cactusGeo = () => { const c = '#5d7a3c', l = [], cap = (r, h, x, y, z, rz = 0) => paint(at(new THREE.CapsuleGeometry(r, h, 4, 9), x, y, z, 0, 0, rz), c); l.push(cap(.3, 3, 0, 1.6, 0), cap(.2, .6, .55, 1.6, 0, Math.PI / 2), cap(.2, 1.1, .92, 2.25, 0), cap(.18, .5, -.5, 2.1, 0, Math.PI / 2), cap(.18, .8, -.8, 2.55, 0)); return merge(l); };
+const cactusGeo = () => { const c = '#5f7f45', l = [], cap = (r, h, x, y, z, rz = 0) => { const g = new THREE.CapsuleGeometry(r, h, 5, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .10 * Math.cos(a * 10); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); return paint(at(g, x, y, z, 0, 0, rz), c); }; l.push(cap(.3, 3, 0, 1.6, 0), cap(.2, .6, .55, 1.6, 0, Math.PI / 2), cap(.2, 1.1, .92, 2.25, 0), cap(.18, .5, -.5, 2.1, 0, Math.PI / 2), cap(.18, .8, -.8, 2.55, 0)); return merge(l); };
 function palmGeo() {
   const l = [], pts = [[0, -.4, 0], [.25, 1.4, 0], [.65, 3, 0], [1.2, 4.6, 0], [1.9, 6.0, 0]];
   for (let i = 0; i < 4; i++) l.push(rod(pts[i], pts[i + 1], .2 - i * .025, i % 2 ? '#8a6a45' : '#7a5b39', 8));
@@ -94,9 +94,9 @@ export class World {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);');
     };
     const T = (n, geo, mat, cap, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = n !== 'grass'; m.count = 0; scene.add(m); this.types[n] = m; return m; };
-    T('grass', grassGeo(), grass, 4200); T('rock0', rockGeo(1), flat, 160); T('rock1', rockGeo(2), flat, 160); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
+    T('grass', grassGeo(), grass, 4200); T('rock0', rockGeo(1), flat, 200); T('rock1', rockGeo(2), flat, 200); T('pebble', (() => { const g = paint(new THREE.IcosahedronGeometry(1, 0), '#a87c55'); g.computeVertexNormals(); return g; })(), flat, 1100, false); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
     T('ramp', rampGeo(), std, 10); T('crate', crateGeo(), std, 120); T('flag', flagGeo(), dbl, 120); T('mill', millGeo(), std, 6); T('rotor', rotorGeo(), std, 6); T('trailer', trailerGeo(), std, 6); T('umbrella', umbrellaGeo(), dbl, 12); T('boat', boatGeo(), std, 6); T('pole', pole(), std, 30);
-    this.dyn = new THREE.InstancedMesh(this.types.crate.geometry, std, 48); this.dyn.frustumCulled = false; this.dyn.castShadow = true; this.dyn.count = 0; scene.add(this.dyn); this.live = [];
+    this.dyn = {}; for (const [k, g] of [['crate', this.types.crate.geometry], ['cactus', this.types.cactus.geometry], ['part', merge([box(.7, .05, .45, '#2a2624', 0, .5, 0), box(.2, .2, .2, '#4a4540', .3, .55, .1)])]]) { const m = this.dyn[k] = new THREE.InstancedMesh(g, std, 48); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } this.live = []; this.slot = new Map();
   }
   gen(cx, cz) {
     const key = cx + ',' + cz; let c = this.cache.get(key); if (c) return c;
@@ -111,50 +111,57 @@ export class World {
         for (let i = 1; i < 5; i++) for (const s of [-1, 1]) add('flag', x - cxr * i * 5 - czr * s * 4.4, z - czr * i * 5 + cxr * s * 4.4, { ry: r() * .5 });
       } else if (roll < .13) { add('mill', mx, mz, { ry: .5 + r() * .8 }); cols.push({ x: mx, z: mz, r: 1.7, h: 9 }); }
       else if (roll < .165) { const a = r() * 6.283; add('trailer', mx, mz, { ry: a }); for (const k of [-2.6, 0, 2.6]) cols.push({ x: mx + Math.cos(a) * k, z: mz - Math.sin(a) * k, r: 1.6, h: 3.4 }); for (let i = 0; i < 4; i++) add('crate', mx + Math.cos(a) * 6 + r() * 3, mz - Math.sin(a) * 6 + r() * 3, { s: .8 + r() * .5 }); }
-      else if (roll < .34) { const n = 2 + (r() * 4 | 0); for (let i = 0; i < n; i++) { const x = X + 6 + r() * 20, z = Z + 6 + r() * 20, s = .7 + r() * r() * 3.4; add('rock' + (i & 1), x, z, { s, dy: s * .12, rx: r() * .5 }); if (s > .9) cols.push({ x, z, r: s * .82, h: s * .8 }); } }
+      else if (roll < .42) { const n = 3 + (r() * 5 | 0); for (let i = 0; i < n; i++) { const x = X + 6 + r() * 20, z = Z + 6 + r() * 20, s = i ? .5 + r() * r() * 2.6 : 2 + r() * 3.2; add('rock' + (i & 1), x, z, { s, dy: s * .12, rx: r() * .5 }); if (s > .9) cols.push({ x, z, r: s * .82, h: s * .8 }); } }
     }
     if (md > 6 && md < 50 && r() < .5) { const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) { const x = X + 3 + r() * 26, z = Z + 3 + r() * 26, d = inland(x, z); if (d > 17 && d < 46 && free(x, z, 2) && !(Math.abs(x) < 14 && d < 30)) { const s = .85 + r() * .5; add('palm', x, z, { s }); cols.push({ x, z, r: .4, h: 6 }); } } }
     if (r() < .4) { const x = X + r() * 32, d = 6 + r() * 5, z = shore(x) + d; if (z >= Z && z < Z + CH && Math.abs(x) > 9) { if (r() < .75) { add('umbrella', x, z, { s: 1.05 }); cols.push({ x, z, r: .5, h: 2 }); } else { add('boat', x, z, { rx: .12 }); cols.push({ x, z, r: 1.5, h: 1 }); } } }
     // row of leaning telegraph poles running along the coast
     for (let k = 0; k < 2; k++) { const x = X + k * 16 + 8, z = 118 + 10 * Math.sin(x * .013); if (z >= Z && z < Z + CH && free(x, z, 1)) { add('pole', x, z, { ry: .1, rx: (r() - .5) * .16 }); cols.push({ x, z, r: .25, h: 7 }); } }
-    for (let i = 0; i < 5; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z), k = r(); if (d < 48 || near || !free(x, z, 1.5)) continue; if (k < .2) { const s = .7 + r() * .6; add('cactus', x, z, { s }); cols.push({ x, z, r: .5 * s, h: 3.5 }); } else if (k < .75) add('bush', x, z, { s: .8 + r() * .9 }); }
+    for (let i = 0; i < 5; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z), k = r(); if (d < 48 || near || !free(x, z, 1.5)) continue; if (k < .2) { const s = .7 + r() * .6; add('cactus', x, z, { s }); cols.push({ x, z, r: .5 * s, h: 3.5, brk: I[I.length - 1] }); } else if (k < .75) add('bush', x, z, { s: .8 + r() * .9 }); }
+    for (let i = 0; i < 46; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 2.5 || vn(x * .09 + 9, z * .09) < .5) continue; const s = .05 + r() * r() * .26, t = .75 + r() * .4; add('pebble', x, z, { s, sy: .7, dy: s * .15, rx: r() * 3, c: [t, t, t] }); }
     for (let i = 0; i < 420; i++) {
       const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 9) continue; const n = vn(x * .055, z * .11 + 50), n2 = vn(x * .3, z * .3);
       const band = Math.exp(-(((d - 21 - 5 * Math.sin(x * .05)) / 5.5) ** 2)) * (n > .34 ? 1 : 0), inl = n > .68 ? .5 : (n > .6 ? .10 : .006); const p = Math.max(band * .85, d > 24 ? inl : 0) * (.35 + n2);
-      if (r() < p && free(x, z, .5)) { const s = .75 + r() * .75, t = r(); add('grass', x, z, { s, sy: .8 + r() * .5, dy: -.04, c: [.78 + .3 * t, .70 + .28 * t, .62 + .26 * t] }); }
+      if (r() < p && free(x, z, .5)) { const s = .7 + r() * .8, t = r(); add('grass', x, z, { s, sy: .8 + r() * .5, dy: -.04, c: [.78 + .3 * t, .70 + .28 * t, .62 + .26 * t] }); }
     }
     c = { I, cols, ramps }; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
   }
   refill(cx, cz, R) {
-    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = [];
+    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear();
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     for (const k in this.types) n[k] = 0;
     for (let j = -3; j <= 2; j++) for (let i = -R; i <= R; i++) {
-      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols); this.ramps.push(...c.ramps);
+      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => !k.brk || !this.hit.has(k.brk.id))); this.ramps.push(...c.ramps);
       for (const o of c.I) {
         if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
         const m = this.types[o.t], k = n[o.t]; if (k >= m.instanceMatrix.count) continue;
         P.set(o.x - this.ox, o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); m.setMatrixAt(k, M.compose(P, Q, Sc));
-        const c3 = o.c || [1, 1, 1]; m.instanceColor.setXYZ(k, c3[0], c3[1], c3[2]); if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
+        const c3 = o.c || [1, 1, 1]; m.instanceColor.setXYZ(k, c3[0], c3[1], c3[2]); if (o.t === 'cactus') this.slot.set(o.id, k); if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
       }
     }
     for (const k in this.types) { const m = this.types[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   }
   rampAt(x, z) { for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.cx + dz * r.cz, v = -dx * r.cz + dz * r.cx; if (u > 0 && u < RAMP.L && Math.abs(v) < RAMP.W / 2) return { y: r.y + u / RAMP.L * RAMP.H, r }; } return null; }
+  toss(k, x, y, z, s, vx, vy, vz, ry = 0) { if (this.live.length >= 48) this.live.shift(); this.live.push({ k, piv: k === 'cactus' ? 1.7 : .5, x, y, z, s, vx, vy, vz, e: new THREE.Euler(0, ry, 0), w: [(Math.random() - .5) * 9, (Math.random() - .5) * 7, (Math.random() - .5) * 9], t: 0 }); }
+  breakCactus(c, car) {
+    const o = c.brk, k = this.slot.get(o.id); this.hit.add(o.id); this.cols.splice(this.cols.indexOf(c), 1);
+    if (k !== undefined) { this.types.cactus.setMatrixAt(k, new THREE.Matrix4().makeScale(0, 0, 0)); this.types.cactus.instanceMatrix.needsUpdate = true; }
+    this.toss('cactus', o.x, o.y, o.z, o.s, car.vx * .7, 5, car.vz * .7, o.ry);
+  }
   smash(car, R, onHit) {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (const c of this.crates) { if (c.gone) continue; const dx = c.x - car.x, dz = c.z - car.z; if (dx * dx + dz * dz > (R + .6) ** 2 || Math.abs(c.y - car.y) > 2) continue; c.gone = true; this.hit.add(c.id); this.types.crate.setMatrixAt(c.k, zero); this.types.crate.instanceMatrix.needsUpdate = true; const sp = Math.hypot(car.vx, car.vz), L = Math.hypot(dx, dz) || 1; if (this.live.length >= 48) this.live.shift(); this.live.push({ x: c.x, y: c.y + .1, z: c.z, s: c.s, vx: car.vx * .9 + dx / L * 5, vy: 4 + sp * .22 * Math.random() + 2, vz: car.vz * .9 + dz / L * 5, e: new THREE.Euler(0, c.ry, 0), w: [(Math.random() - .5) * 14, (Math.random() - .5) * 9, (Math.random() - .5) * 14], t: 0 }); onHit(c, sp); }
+    for (const c of this.crates) { if (c.gone) continue; const dx = c.x - car.x, dz = c.z - car.z; if (dx * dx + dz * dz > (R + .6) ** 2 || Math.abs(c.y - car.y) > 2) continue; c.gone = true; this.hit.add(c.id); this.types.crate.setMatrixAt(c.k, zero); this.types.crate.instanceMatrix.needsUpdate = true; const sp = Math.hypot(car.vx, car.vz), L = Math.hypot(dx, dz) || 1; if (this.live.length >= 48) this.live.shift(); this.live.push({ k: 'crate', piv: .5, x: c.x, y: c.y + .1, z: c.z, s: c.s, vx: car.vx * .9 + dx / L * 5, vy: 4 + sp * .22 * Math.random() + 2, vz: car.vz * .9 + dz / L * 5, e: new THREE.Euler(0, c.ry, 0), w: [(Math.random() - .5) * 14, (Math.random() - .5) * 9, (Math.random() - .5) * 14], t: 0 }); onHit(c, sp); }
     if (this.hit.size > 4000) this.hit.clear();
   }
   update(dt, t) {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
     this.mills.forEach((o, i) => { Q.setFromEuler(E.set(0, o.ry, 0)); P.set(1.25, 9.6, 0).applyQuaternion(Q); P.x += o.x - this.ox; P.y += o.y; P.z += o.z - this.oz; Q.multiply(new THREE.Quaternion().setFromEuler(E.set(t * 1.7 + i, 0, 0))); this.types.rotor.setMatrixAt(i, M.compose(P, Q, S.set(1, 1, 1))); });
     const ro = this.types.rotor; ro.count = this.mills.length; ro.visible = ro.count > 0; ro.instanceMatrix.needsUpdate = true;
-    this.live = this.live.filter(c => c.t < 9); this.live.forEach((c, i) => {
+    this.live = this.live.filter(c => c.t < 9); const cnt = { crate: 0, cactus: 0, part: 0 }; this.live.forEach(c => { const i = cnt[c.k]++;
       c.t += dt; c.vy -= 20 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; const g = height(c.x, c.z) + .02;
       if (c.y < g) { c.y = g; if (c.vy < -2) c.vy *= -.38; else c.vy = 0; const f = Math.exp(-dt * 14); c.vx *= f; c.vz *= f; c.w = c.w.map(v => v * f); }
-      c.e.x += c.w[0] * dt; c.e.y += c.w[1] * dt; c.e.z += c.w[2] * dt; const s = c.s * (c.t > 8 ? 9 - c.t : 1);
-      Q.setFromEuler(c.e); S.set(0, .5 * s, 0).applyQuaternion(Q); P.set(c.x - this.ox - S.x, c.y + .5 * s - S.y, c.z - this.oz - S.z); this.dyn.setMatrixAt(i, M.compose(P, Q, S.set(s, s, s)));
-    }); this.dyn.count = this.live.length; this.dyn.visible = this.live.length > 0; this.dyn.instanceMatrix.needsUpdate = true;
+      c.e.x += c.w[0] * dt; c.e.y += c.w[1] * dt; c.e.z += c.w[2] * dt; const s = c.s * (c.t > 8 ? Math.max(.001, 9 - c.t) : 1);
+      Q.setFromEuler(c.e); S.set(0, c.piv * s, 0).applyQuaternion(Q); P.set(c.x - this.ox - S.x, c.y + (c.k === 'cactus' ? .3 : .5) * s - S.y, c.z - this.oz - S.z); this.dyn[c.k].setMatrixAt(i, M.compose(P, Q, S.set(s, s, s)));
+    }); for (const k in cnt) { const m = this.dyn[k]; m.count = cnt[k]; m.visible = cnt[k] > 0; m.instanceMatrix.needsUpdate = true; }
   }
 }

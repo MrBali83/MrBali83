@@ -1,0 +1,8 @@
+const st = q => ({ q, km: { nomad: 1100, atlas: 510, scorpion: 520 }, test: { q: 'high', fps: 60, gpu: 'x' }, seen: { hint: 1 } });
+const go = (p, x, z) => p.evaluate(([x, z]) => Object.assign(DB.car, { x, z, y: 24, a: 0, vx: 20, vz: 0, vy: 0, gy: undefined }), [x, z]);
+Promise.all([
+ require('./shots.js')(async ({ p, shot, run }) => { await p.click('#go'); await run(1.5); await go(p, 420, 150); await run(3, 360, 420); await p.evaluate(() => { DB.save.hp.nomad = 5; const c = DB.car; let t; for (let i = 0; i < 60 && !t; i++) for (let j = 2; j < 9 && !t; j++) t = DB.world.gen(i, j).cols.find(k => k.brk); Object.assign(c, { x: t.x - 12, z: t.z, a: 0, vx: 26, vz: 0, vy: 0, gy: undefined, y: t.brk.y + 1 }); for (let i = 0; i < 60 && DB.save.hp.nomad > 0; i++) DB.step(1 / 60); }); await run(.4); await p.waitForTimeout(900); await shot('x0'); }, { store: st('high') }),
+ require('./shots.js')(async ({ p, shot, run }) => { await p.evaluate(() => DB.pick('atlas')); await p.click('#go'); await run(1.5); await p.evaluate(() => DB.sky(.62)); await go(p, 520, 200); await run(3.5, 360, 420); await shot('x1'); await p.evaluate(() => DB.sky(.12)); await go(p, 640, 230); await run(4, 330, 250); await shot('x2'); }, { store: st('ultra') }),
+ require('./shots.js')(async ({ p, shot, run }) => { await p.click('#go'); await run(1.5); await p.evaluate(() => DB.sky(.4)); await go(p, 900, 170); await run(4, 360, 420); await shot('x3'); }, { store: st('low') }),
+ require('./shots.js')(async ({ p, shot, run }) => { await p.evaluate(() => { DB.save.hp.nomad = 60; DB.garage(); }); await run(.6); await shot('y0'); }, { store: st('medium'), w: 892, h: 412 }),
+]);

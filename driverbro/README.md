@@ -5,4 +5,4 @@ One-finger desert driving game (three.js) wrapped in a small Android WebView app
 - `android/build.sh out.apk` makes the signed APK. Needs Android build-tools 35 and platform 35 (`SDK`) and the signing key (`KEYS`, kept outside git).
 - For an update raise versionCode/versionName in `android/AndroidManifest.xml` (the game reads both), and sign with the same key.
 - Tuning: `KM_SCALE`, `NEED_FIRST`, `NEED_EACH` at the top of `src/main.js`.
-- Tests: `node test/d.js` (unlocks, back key, soak), `node test/f.js` (first launch, touch, landscape).
+- Tests: run each file in `test/` with node: d (unlocks, soak), f (first launch, touch), w (damage, repair, pull-down), u (update), g (diagnostics), x (screenshots). nan compares with a saved old build and skips it if missing.
