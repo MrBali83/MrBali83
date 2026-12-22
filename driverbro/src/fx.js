@@ -3,7 +3,7 @@ import { U, height, inland, shore } from './terrain.js';
 import { merge, box, paint, taper, cyl } from './geo.js';
 export class Dust {
   constructor(scene, cap = 1100) {
-    this.cap = cap; this.n = 0; this.max = cap; this.p = Array.from({ length: cap }, () => ({ life: 0, t: 1 })); this.i = 0;
+    this.wind = .9; this.cap = cap; this.n = 0; this.max = cap; this.p = Array.from({ length: cap }, () => ({ life: 0, t: 1 })); this.i = 0;
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position;
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.a.usage = this.b.usage = THREE.DynamicDrawUsage; g.setAttribute('aP', this.a); g.setAttribute('aQ', this.b);
     const m = new THREE.ShaderMaterial({
@@ -30,7 +30,7 @@ export class Dust {
     let n = 0; const A = this.a.array, B = this.b.array;
     for (let i = 0; i < this.max; i++) {
       const p = this.p[i]; if (p.t >= p.life) continue; p.t += dt; const k = p.t / p.life; if (k >= 1) { p.t = p.life; continue; }
-      const f = Math.exp(-dt * (p.wet === 1 ? .6 : 1.5)); p.vx = p.vx * f + (p.wet === 1 ? 0 : .9 * dt); p.vz *= f; p.vy = p.wet === 1 ? p.vy - 13 * dt : p.wet === 2 ? p.vy + 1.2 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
+      const f = Math.exp(-dt * (p.wet === 1 ? .6 : 1.5)); p.vx = p.vx * f + (p.wet === 1 ? 0 : this.wind * dt); p.vz *= f; p.vy = p.wet === 1 ? p.vy - 13 * dt : p.wet === 2 ? p.vy + 1.2 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
       const s = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) ** 2), a = p.al * Math.min(1, k * 9) * (1 - k) ** 1.3, j = n * 4;
       A[j] = p.x - ox; A[j + 1] = p.y; A[j + 2] = p.z - oz; A[j + 3] = s; B[j] = p.r; B[j + 1] = a; B[j + 2] = p.wet * 2; B[j + 3] = p.wet === 2 ? p.tone : k; n++;
     }
@@ -63,8 +63,10 @@ export class Gulls {
     this.f = [{ x: -20, z: -6, dir: .2 }, { x: 60, z: 30, dir: 2.6 }];
   }
   update(dt, t, car, ox, oz, num) {
-    for (const f of this.f) { const sp = 9; f.dir += Math.sin(t * .23 + f.z) * .25 * dt; f.x += Math.cos(f.dir) * sp * dt; f.z += Math.sin(f.dir) * sp * dt; if (Math.hypot(f.x - car.x, f.z - car.z) > 95) { const a = Math.random() * 6.28; f.x = car.x + Math.cos(a) * 80; f.z = car.z + Math.sin(a) * 60; f.dir = a + Math.PI + (Math.random() - .5); } }
-    for (const b of this.b) { b.g.visible = b.k < num; if (!b.g.visible) continue; const f = this.f[b.fl], q = b.k % 4, bx = -q * 2.6, bz = (q % 2 ? 1 : -1) * q * 1.6 + Math.sin(t * .8 + b.ph) * .8, c = Math.cos(f.dir), s = Math.sin(f.dir), x = f.x + c * bx - s * bz, z = f.z + s * bx + c * bz; b.g.position.set(x - ox, 9 + Math.sin(t * .6 + b.ph) * 1.2 + Math.max(0, height(x, z) * .7), z - oz); b.g.rotation.y = -f.dir; const gl = .5 + .5 * Math.sin(t * .5 + b.ph), fl = Math.sin(t * 9 + b.ph) * (.15 + .55 * gl); for (const w of b.W) { w.a.rotation.x = -w.s * (fl + .12); w.t.rotation.x = -w.s * (fl * .6 - .25); } }
+    for (const f of this.f) { // sea birds: they stay along the beach and turn back to the water when they stray inland
+      const far = Math.hypot(f.x - car.x, f.z - car.z) > 95; if (far) { f.off = true; const x = car.x + (Math.random() - .5) * 150, z = shore(x) + (Math.random() - .6) * 24, d = Math.hypot(x - car.x, z - car.z); if (d > 58 && d < 92) { f.x = x; f.z = z; f.off = false; f.dir = Math.atan2(car.z - z, car.x - x) + (Math.random() - .5); } else continue; }
+      const sp = 9, back = inland(f.x, f.z) - 16; f.dir += Math.sin(t * .23 + f.z) * .25 * dt; if (back > 0) f.dir += Math.sin(-Math.PI / 2 - f.dir) * Math.min(1.4, back * .08) * dt; f.x += Math.cos(f.dir) * sp * dt; f.z += Math.sin(f.dir) * sp * dt; }
+    for (const b of this.b) { const f = this.f[b.fl]; b.g.visible = b.k < num && !f.off; if (!b.g.visible) continue; const q = b.k % 4, bx = -q * 2.6, bz = (q % 2 ? 1 : -1) * q * 1.6 + Math.sin(t * .8 + b.ph) * .8, c = Math.cos(f.dir), s = Math.sin(f.dir), x = f.x + c * bx - s * bz, z = f.z + s * bx + c * bz; b.g.position.set(x - ox, 9 + Math.sin(t * .6 + b.ph) * 1.2 + Math.max(0, height(x, z) * .7), z - oz); b.g.rotation.y = -f.dir; const gl = .5 + .5 * Math.sin(t * .5 + b.ph), fl = Math.sin(t * 9 + b.ph) * (.15 + .55 * gl); for (const w of b.W) { w.a.rotation.x = -w.s * (fl + .12); w.t.rotation.x = -w.s * (fl * .6 - .25); } }
   }
 }
 

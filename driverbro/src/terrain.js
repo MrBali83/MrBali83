@@ -34,7 +34,7 @@ float heightL(vec2 p){
   float c=.28*sin(dot(p,vec2(.21,.13))+uP[7])*sin(dot(p,vec2(-.14,.24))+uP[8]);
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
 }`;
-export const U = { uIn: { value: 0 },
+export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() },
   uP: { value: new Float32Array(9) }, uOz: { value: 0 }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 },
   uNoise: { value: null }, uCar: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector4() },
   uSunC: { value: new THREE.Color() }, uNight: { value: 0 }, uDetail: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
@@ -71,7 +71,7 @@ export function makeGround() {
   U.uNoise.value = makeNoise();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    for (const k of ['uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun']) sh.uniforms[k] = U[k];
+    for (const k of ['uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -87,7 +87,7 @@ export function makeGround() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
-      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam;`)
+      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; uniform float uWet,uSnow,uCov,uRain; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
       vec2 w=vL+uOff; float d=inlandL(vL);
       vec4 n1=texture2D(uNoise,w/256.), n2=texture2D(uNoise,w/32.), n3=texture2D(uNoise,vec2(w.x*3.+w.y,w.y*3.-w.x)/64.);
@@ -99,8 +99,11 @@ export function makeGround() {
       sand=mix(sand,vec3(.60,.36,.17),.55*smoothstep(.1,1.6,-vCv)); sand=mix(sand,vec3(.97,.80,.56),.65*smoothstep(.15,1.7,vCv));
       vec4 gr=texture2D(uNoise,w/4.);
       sand*=.93+.14*n2.r; sand*=1.+uDetail*(.20*(gr.b-.5)+.16*(n3.g-.5));
-      gCloud=mix(.70,1.,smoothstep(.40,.56,texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r));
-      float wet=1.-smoothstep(0.,5.5,sd+1.8*(n2.a-.5)); sand=mix(sand,sand*vec3(.60,.55,.52),wet*.85);
+      gCloud=mix(.70,1.,smoothstep(.40,.56,texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r)); gCloud=mix(gCloud,.85,uCov);
+      float wet=1.-smoothstep(0.,5.5,sd+1.8*(n2.a-.5)); sand=mix(sand,sand*vec3(.60,.55,.52),max(wet*.85,uWet*.8));
+      // puddles gather in the hollows, snow stays off them
+      gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand*=1.-.35*gPud;
+      sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
       // sea
       float dep=max(-sd,0.);
       float q=dep+16.*(n1.r-.5)*smoothstep(3.,30.,dep);
@@ -120,7 +123,7 @@ export function makeGround() {
       sea=mix(sea,vec3(.88,.92,.88),gFoam);
       vec4 g1=texture2D(uNoise,(w+vec2(uTime*.5,-uTime*.25))/11.636), g2=texture2D(uNoise,(w*3.+vec2(-uTime*.8,uTime*.9))/26.947);
       gGlint=smoothstep(.75,.82,g1.b*.5+g2.b*.5+.34*(n1.r-.5)+.24*(m1.a-.5))*smoothstep(1.,12.,dep);
-      diffuseColor.rgb=mix(sand,sea,gSea);`)
+      sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.5*uCov); diffuseColor.rgb=mix(sand,sea,gSea);`)
       .replace('#include <normal_fragment_maps>', `
       {
         float land=uDetail*(1.-gSea)*smoothstep(5.,22.,d);
@@ -137,7 +140,11 @@ export function makeGround() {
       .replace('#include <aomap_fragment>', `reflectedLight.directDiffuse*=mix(vSh,1.,gSea)*gCloud;
       #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
-      outgoingLight+=uSunC*gGlint*gSea*gCloud*.8;
+      outgoingLight+=uSunC*gGlint*gSea*gCloud*.8*(1.-.85*uCov);
+      if(uWet>.01){ // wet ground mirrors the sky, more at shallow angles; raindrops draw rings in the puddles
+        vec3 V=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 rn=normalize(mix(normal,up,gPud*.92)); float fr=clamp(1.-max(dot(V,rn),0.),0.,1.); fr=.04+.96*fr*fr*fr*fr;
+        vec2 rc=fract((vL+uOff)*.9), rq=floor((vL+uOff)*.9); float rh=fract(sin(dot(rq,vec2(12.98,78.23)))*43758.5), rt=fract(uTime*1.1+rh), rd=length(rc-.5); float ring=smoothstep(.05,.0,abs(rd-rt*.45))*(1.-rt)*uRain*gPud;
+        float mir=(1.-gSea)*(gPud*(.25+.75*fr)+uWet*fr*.45); outgoingLight=mix(outgoingLight,uSkyC,clamp(mir,0.,.85)); outgoingLight+=uSkyC*ring*.35; }
       if(uHead.w>0.){
         vec2 r=vL-uCar.xz; float al=dot(r,uHead.xy); float ac=dot(r,vec2(-uHead.y,uHead.x));
         float fw=max(al,0.); float wdt=.7+fw*.33;

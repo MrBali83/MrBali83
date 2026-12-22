@@ -2,7 +2,7 @@ const T = require('./shots.js'), assert = require('assert');
 const st = (km, x = {}) => ({ q: 'high', km: { nomad: 0, scorpion: 0, atlas: 0, hauler: 0, ...km }, test: { q: 'high', fps: 60, gpu: 'Adreno 740' }, seen: { hint: 1 }, ...x });
 (async () => {
   await T(async ({ p, shot, run }) => {
-    await p.evaluate(() => DB.pick('scorpion')); await run(1); await shot('e0'); assert(await p.isDisabled('#go'), 'locked car must not start');
+    await p.evaluate(() => DB.pick('atlas')); await run(1); await shot('e0'); assert(await p.isDisabled('#go'), 'locked car must not start');
     await p.evaluate(() => DB.pick('hauler')); await run(.5); await shot('e1'); await p.evaluate(() => DB.pick('nomad')); await p.click('#go'); await run(2);
     await p.evaluate(() => { const c = DB.car; c.x = 40; c.z = 90; c.y = DB.h(40, 90) + .5; }); await run(4, 330, 380); await run(1.2, 200, 700); await shot('e2');
     const r = await run(0); console.log('km', r.km); await p.waitForTimeout(300); await shot('e3');

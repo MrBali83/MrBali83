@@ -1,0 +1,20 @@
+// real weather option: permission, rounding of the position, fallbacks, and every weather code
+const T = require('./shots.js'), assert = require('assert');
+const st = { q: 'low', km: { nomad: 42 }, test: { q: 'low', fps: 60 }, seen: { hint: 1 } }, cur = (code, o) => ({ current: { time: 'x', interval: 900, temperature_2m: 11.6, weather_code: code, cloud_cover: 90, wind_speed_10m: 22, ...o } });
+const one = (name, loc, reply, check) => T(async ({ p, run }) => { let url = null;
+  await p.route('**/v1/forecast**', r => { url = r.request().url(); reply ? r.fulfill({ json: reply, headers: { 'access-control-allow-origin': '*' } }) : r.abort(); });
+  await p.addInitScript(l => { window.C = []; window.PhoneApp = { update() {}, restart() {}, started() {}, ...(l === 'old' ? {} : { locate(ask) { C.push(ask); setTimeout(() => window.__loc(l, 45.81543, 15.98192), 50); } }) }; }, loc); await p.reload(); await p.waitForFunction('window.DB');
+  assert.equal(await p.evaluate(() => C.length), 0, 'asked too early'); await p.click('#gear'); await p.click(name.startsWith('coast') ? '[data-r=coast]' : '[data-r=me]'); await p.waitForTimeout(700); await run(20);
+  const r = await p.evaluate(() => ({ msg: document.getElementById('wMsg').textContent, on: String(document.querySelector('[data-r].on') !== null), w: DB.save.weather, label: DB.weather.label(), asked: C, saved: JSON.stringify(DB.save) })); console.log(name, r.msg, '|', r.on, r.w, r.label, url); assert(!r.saved.includes('45.8') && !r.saved.includes('15.9'), 'position saved'); await check(r, url, p, run); }, { store: st });
+(async () => { await Promise.all([
+  one('rain', 'ok', cur(63), async (r, u, p, run) => { assert(u.includes('latitude=45.8&longitude=16.0&')); assert(r.msg.startsWith('Rain, 12 °C')); assert.equal(r.label, 'rain'); await p.evaluate(() => { document.getElementById('settings').scrollTop = 420; }); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/shots/l_set.jpg', type: 'jpeg' }); await p.click('[data-w=auto]'); await run(25); const e = await p.evaluate(() => [DB.save.weather, DB.save.real, DB.weather.label()]); assert.deepEqual(e.slice(0, 2), ['auto', null]); }),
+  one('coast', 'denied', cur(45), async (r, u, p, run) => { assert(u.includes('latitude=-22.7&longitude=14.5&')); assert.deepEqual(r.asked, [], 'no location for the coast'); assert(r.msg.includes('Swakopmund')); assert.equal(r.label, 'fog'); await p.click('[data-r=me]'); await p.waitForTimeout(500); const e = await p.evaluate(() => [DB.save.weather, C.length, document.getElementById('wMsg').textContent]); assert.equal(e[0], 'auto'); assert.equal(e[1], 1); assert(e[2].includes('not allowed')); }),
+  one('denied', 'denied', null, (r, u) => { assert.equal(u, null); assert.equal(r.on, 'false'); assert.equal(r.w, 'auto'); assert(r.msg.includes('not allowed')); }),
+  one('location off', 'off', null, r => { assert.equal(r.w, 'real'); assert(r.msg.includes('switched off')); assert.equal(r.label, 'clear'); }),
+  one('offline', 'ok', null, r => { assert(r.msg.includes('No connection')); assert.equal(r.label, 'clear'); }),
+  one('older app', 'old', null, r => assert(r.msg.includes('newest app'))),
+  one('thunder', 'ok', cur(95), r => assert.equal(r.label, 'storm')), one('snow', 'ok', cur(73), r => assert.equal(r.label, 'snow')), one('fog', 'ok', cur(45), r => assert.equal(r.label, 'fog')),
+]);
+  // grip: the same braking takes longer in rain and longest in snow
+  await T(async ({ p }) => { const r = await p.evaluate(() => { const O = {}; for (const [n, w, s] of [['dry', 0, 0], ['rain', 1, 0], ['snow', 0, 1]]) { DB.setMode('drive'); const c = DB.car; DB.save.weather = 'clear'; c.x = 20; c.z = 70; c.a = 0; c.y = DB.h(20, 70) + .05; c.stop(); c.vx = 22; let k = 0; const x = c.x; for (; k < 600 && c.v.length() > .6; k++) { DB.world.cols.length = 0; DB.weather.wet = w; DB.weather.white = s; c.thr = 0; c.brake = 1; c.steer = 0; c.step(1 / 60); } O[n] = +(c.x - x).toFixed(1); } return O; }); console.log('stopping metres', r); assert(r.rain > r.dry * 1.05 && r.snow > r.rain * 1.1); }, { store: st });
+})().catch(e => { console.error(e); process.exit(1); });

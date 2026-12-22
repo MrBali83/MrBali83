@@ -36,17 +36,20 @@ const wobble = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(z * 8.3 - y *
 function damageMat(o, glass) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn;
+    sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn; sh.uniforms.uRain = U.uRain; sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD; vO=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uIn; varying float vD; varying vec3 vO; float gScr;
+      uniform sampler2D uNoise; uniform float uIn,uRain,uTime; varying float vD; varying vec3 vO; float gScr;
       vec2 cell(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }`)
       .replace('#include <color_fragment>', glass ? `#include <color_fragment>
       gScr=0.; if(vD>.02){ // cracks: borders between random cells, finer near the impact
         vec2 q=vec2(vO.x*.8+vO.y*1.1,vO.z+vO.x*.35)*mix(7.,15.,vD); vec2 b=floor(q),f=fract(q); float d1=9.,d2=9.;
         for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ vec2 g=vec2(float(i),float(j)); vec2 r=g+cell(b+g)-f; float d=dot(r,r); if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d; }
         gScr=(1.-smoothstep(.0,.09,sqrt(d2)-sqrt(d1)))*smoothstep(.02,.35,vD); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.88),max(gScr,.18*vD)); }
-        diffuseColor.a=mix(1.,.07+.8*gScr,uIn);` : `#include <color_fragment>
+        diffuseColor.a=mix(1.,.07+.8*gScr,uIn);
+        if(uIn>.5&&uRain>.02){ // drops on the glass, some running down
+          vec2 q=vec2(vO.z,vO.y-vO.x*.6)*26.; float col=floor(q.x), sp=fract(sin(col*91.7)*437.5); q.y+=uTime*(.4+sp*2.4)*step(.55,sp); vec2 b=floor(q), f=fract(q); vec2 h=cell(b); float on=step(1.-uRain*.6,fract(h.x*7.3+h.y*3.1+floor(uTime*.35+h.x*5.)*.37)); float dr=1.-smoothstep(.10,.26,length((f-.25-.5*h)*vec2(1.,.75)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.50,.72),dr*on); diffuseColor.a=max(diffuseColor.a,dr*on*.5); }` : `#include <color_fragment>
       gScr=0.; if(vD>.01){ // scratches along the panel, then primer and bare metal
         float n=texture2D(uNoise,vec2(vO.x*.35+vO.z*.21,(vO.y+vO.z*.4)*3.1)).g, m=texture2D(uNoise,vec2(vO.x+vO.z*.7,vO.y*1.3+vO.z)*.9).a;
         float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);

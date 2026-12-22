@@ -16,7 +16,7 @@ export const SETUP = {
   hauler: { m: 11.5, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .42, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4 },
 };
 // grip, rolling drag, slip at which the tyre peaks
-const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], water: [.62, .10, .22], deck: [1.18, .010, .11] };
+const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11] };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, then falls slowly as the tyre slides
 const T = Array.from({ length: 12 }, () => new V3()), Q1 = new Quaternion();

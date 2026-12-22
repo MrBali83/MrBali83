@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Updater updater;
     private Backup backup;
+    private Place place;
 
     /** Called by the game page. */
     private final class Bridge {
@@ -32,6 +33,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void restart() { runOnUiThread(() -> web.loadUrl(updater.page())); }
         @JavascriptInterface public void saveBackup(String name, String json) { runOnUiThread(() -> backup.save(name, json)); }
         @JavascriptInterface public void openBackup() { runOnUiThread(() -> backup.open()); }
+        @JavascriptInterface public void locate(boolean ask) { runOnUiThread(() -> place.find(ask)); }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
@@ -68,6 +70,7 @@ public class MainActivity extends Activity {
         backup = new Backup(this, store, (state, detail) -> runOnUiThread(() -> tellBackup("window.__bak?(__bak(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + "),1):0", 40)));
         s.setAllowFileAccess(true); // a downloaded update is opened from the app's private folder
         updater = new Updater(this, (state, detail) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__upd&&__upd(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")", null); }));
+        place = new Place(this, (state, lat, lon) -> { if (web != null) web.evaluateJavascript("window.__loc&&__loc(" + JSONObject.quote(state) + "," + lat + "," + lon + ")", null); });
         web.addJavascriptInterface(new Bridge(), "PhoneApp");
         web.loadUrl(updater.page());
         immersive();
@@ -94,7 +97,8 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(js, r -> { if (!"1".equals(r) && tries > 0 && web != null) web.postDelayed(() -> tellBackup(js, tries - 1), 250); });
     }
     @Override protected void onActivityResult(int code, int result, Intent data) { if (code == Backup.SAVE || code == Backup.OPEN) backup.done(code, result, data); else super.onActivityResult(code, result, data); }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { if (code == Place.ASK) place.answered(results); }
+    @Override protected void onPause() { place.stop(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }
     @Override protected void onDestroy() { web.destroy(); web = null; super.onDestroy(); }
     @Override public void onBackPressed() {

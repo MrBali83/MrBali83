@@ -1,4 +1,4 @@
-let C, eng, sand, sea, master, on = true;
+let C, eng, sand, sea, rainN, windN, master, on = true;
 export function initAudio() {
   if (C) { C.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A();
   master = C.createGain(); master.gain.value = on ? .8 : 0; const cmp = C.createDynamicsCompressor(); master.connect(cmp); cmp.connect(C.destination);
@@ -6,7 +6,7 @@ export function initAudio() {
   const noise = (type, f, q) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(master); s.start(); return { b, g }; };
   const lp = C.createBiquadFilter(), g = C.createGain(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 2; g.gain.value = 0; lp.connect(g); g.connect(master);
   const os = [['sawtooth', 1, .5], ['square', .5, .35], ['sawtooth', 1.51, .18]].map(([t, m, v]) => { const o = C.createOscillator(), k = C.createGain(); o.type = t; k.gain.value = v; o.connect(k); k.connect(lp); o.start(); return { o, m }; });
-  eng = { os, lp, g }; sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); initAudio.nb = nb;
+  eng = { os, lp, g }; sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); rainN = noise('highpass', 2600, .3); windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (C) p ? C.suspend() : C.resume(); }
@@ -31,3 +31,5 @@ export function wood(v) { if (!C) return; for (let i = 0; i < 3 + v * 4; i++) bu
 export function beep() { if (!C) return; const n = C.currentTime, o = C.createOscillator(), g = C.createGain(); o.type = 'square'; o.frequency.value = 1180; g.gain.setValueAtTime(.035, n); g.gain.setValueAtTime(.035, n + .22); g.gain.exponentialRampToValueAtTime(.0004, n + .25); o.connect(g); g.connect(master); o.start(n); o.stop(n + .27); }
 export function winch(t) { if (!C) return; burst('bandpass', 420, 640, .3, t, 5); burst('bandpass', 1500, 1700, .08, t, 9); }
 export function click() { if (!C) return; burst('bandpass', 2600, 1900, .12, .03, 4); }
+export function weather(rain, wind, inside, t) { if (!C) return; const n = C.currentTime; rainN.g.gain.setTargetAtTime(rain * (inside ? .075 : .11), n, .5); rainN.b.frequency.setTargetAtTime(inside ? 1300 : 2600, n, .3); windN.g.gain.setTargetAtTime(Math.max(0, wind - .3) * (.10 + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3)), n, .4); windN.b.frequency.setTargetAtTime(300 + wind * 260 + 90 * Math.sin(t * .6), n, .4); }
+export function thunder(when) { if (!C) return; const v = .75 - when * .18; burst('lowpass', 900, 60, v, 2.6, .5, when); burst('lowpass', 260, 45, v * .8, 3.6, .7, when + .35); burst('bandpass', 1500, 200, v * .35, .5, .6, when); }

@@ -87,12 +87,12 @@ export class World {
     const std = new THREE.MeshLambertMaterial({ vertexColors: true }), flat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), dbl = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const grass = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     grass.onBeforeCompile = sh => {
-      sh.uniforms.uTime = U.uTime; sh.uniforms.uCar = U.uCar;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCar;')
+      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uCar = U.uCar;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind; uniform vec3 uCar;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
         { vec3 ip=instanceMatrix[3].xyz; float k=position.y*position.y; vec2 to=ip.xz-uCar.xz; float dd=length(to);
-          float g=sin(uTime*2.1+ip.x*.22+ip.z*.17)+.5*sin(uTime*4.7+ip.x*.9+ip.z*.6);
+          float g=sin(uTime*2.1+ip.x*.22+ip.z*.17)+.5*sin(uTime*4.7+ip.x*.9+ip.z*.6); g=g*uWind+max(0.,uWind-1.)*.9;
           vec3 off=vec3(.16+.13*g,0.,.05*g)*k;
           float pu=(1.-smoothstep(.8,3.1,dd))*(1.-smoothstep(.5,2.5,abs(ip.y-uCar.y))); vec2 dir=to/max(dd,.1);
           off+=vec3(dir.x,-.75,dir.y)*pu*position.y*1.1;
