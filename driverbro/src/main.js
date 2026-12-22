@@ -5,7 +5,7 @@ import { World, CH } from './world.js';
 import { Dust, Tracks, Gulls } from './fx.js';
 import * as A from './audio.js';
 
-const VERSION = '1.0.0';
+const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
 const KM_SCALE = 8;         // odometer runs 8x so 1000 km is roughly an hour of driving, not eight
 const NEED_FIRST = 1000;    // total km -> Scorpion + Atlas
 const NEED_EACH = 500;      // km in EACH of those two -> Hauler
@@ -283,13 +283,29 @@ function closeSheets() { $('settings').classList.remove('on'); }
 function settings() {
   document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === save.q)); document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === save.time));
   $('oSound').setAttribute('aria-checked', save.sound); $('oFps').setAttribute('aria-checked', save.fps);
-  $('qNow').textContent = save.q === 'auto' ? `Auto is using ${LEVELS[level].label}.` : 'Set by you.'; $('tLast').textContent = save.test ? `Last test: ${LEVELS[save.test.q].label}, ${save.test.fps} FPS, ${save.test.gpu}` : 'Not tested yet.'; $('ver').textContent = 'Version ' + VERSION; $('tot').textContent = f0(total()) + ' km';
+  $('qNow').textContent = save.q === 'auto' ? `Auto is using ${LEVELS[level].label}.` : 'Set by you.'; $('tLast').textContent = save.test ? `Last test: ${LEVELS[save.test.q].label}, ${save.test.fps} FPS, ${save.test.gpu}` : 'Not tested yet.'; $('ver').textContent = VERSION; $('bld').textContent = BUILD; $('tot').textContent = f0(total()) + ' km';
   $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
 }
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { save.time = b.dataset.t; persist(); settings(); });
 $('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
 $('tGo').onclick = phoneTest;
+
+/* ---------- update from the app store ---------- */
+const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4'; // public read-only key, same as the store page
+const newer = (a, b) => { const p = v => String(v).replace(/^v/i, '').split('.').map(n => parseInt(n) || 0), x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+let updUrl = null;
+$('upd').onclick = async () => {
+  if (updUrl) { persist(); location.href = updUrl; return; }
+  const b = $('upd'), m = $('updMsg'); b.disabled = true; b.textContent = 'Checking...'; m.textContent = '';
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
+  try {
+    const r = await fetch(STORE + '/rest/v1/apps?select=version,file_path&name=eq.DriverBro&limit=1', { headers: { apikey: KEY }, cache: 'no-store', signal: ac.signal }); if (!r.ok) throw 0; const a = (await r.json())[0];
+    if (a && a.file_path && newer(a.version, VERSION)) { updUrl = STORE + '/storage/v1/object/public/apks/' + encodeURIComponent(a.file_path); b.textContent = 'Download ' + a.version; m.textContent = 'New version found. Open the downloaded file to install it. Your km stay saved.'; }
+    else { b.textContent = 'Check for update'; m.textContent = 'You have the newest version.'; }
+  } catch (e) { b.textContent = 'Check for update'; m.textContent = 'Could not reach the app store. Check your internet and try again.'; }
+  clearTimeout(to); b.disabled = false;
+};
 $('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase all km'; return; } for (const k in save.km) save.km[k] = 0; save.car = 'nomad'; persist(); closeSheets(); setMode('menu'); };
 
 /* ---------- one finger ---------- */
