@@ -1,0 +1,66 @@
+name: Publish MRBALI83 AI SCALPER to MBS APK store
+
+# Copies the newest signed release of MrBali83/mrbali83-ai-scalper into the MBS APK store
+# (Supabase bucket "apks" + table "apps"), the same way the MBplayer workflow publishes.
+# Re-run it (push to this branch) after a new scalper release; it skips versions already listed.
+on:
+  push:
+    branches: ["claude/scalper-store"]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://cncvzoekquuegkclkbtg.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SRC_REPO: MrBali83/mrbali83-ai-scalper
+      APP: MRBALI83 AI SCALPER
+    steps:
+      - name: Download the newest signed scalper release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REL=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$SRC_REPO/releases?per_page=20")
+          echo "$REL" | jq '[.[] | select(any(.assets[]; .name=="MRBALI83_AI_SCALPER.apk"))][0]' > release.json
+          TAG=$(jq -r '.tag_name // empty' release.json)
+          [ -n "$TAG" ] || { echo "No signed release (MRBALI83_AI_SCALPER.apk) found"; exit 1; }
+          BASE="https://github.com/$SRC_REPO/releases/download/$TAG"
+          curl -fsSL -o MRBALI83_AI_SCALPER.apk "$BASE/MRBALI83_AI_SCALPER.apk"
+          curl -fsSL -o SHA256SUMS.txt "$BASE/SHA256SUMS.txt"
+          grep " MRBALI83_AI_SCALPER.apk$" SHA256SUMS.txt | sha256sum -c -
+          echo "VER=${TAG#v}" >> "$GITHUB_ENV"
+          if jq -r '.body // ""' release.json | grep -q "Per-build key"; then echo "PER_BUILD=1" >> "$GITHUB_ENV"; fi
+          ls -la MRBALI83_AI_SCALPER.apk
+
+      - name: Publish to MBS APK store
+        if: env.SUPABASE_SERVICE_KEY != ''
+        run: |
+          set -euo pipefail
+          APK=MRBALI83_AI_SCALPER.apk
+          H=(-H "apikey: $SUPABASE_SERVICE_KEY")
+          ROW="$SUPABASE_URL/rest/v1/apps?name=eq.$(jq -rn --arg a "$APP" '$a|@uri')"
+          CUR=$(curl -fsS "${H[@]}" "$ROW&select=version" | jq -r '.[0].version // empty')
+          if [ "$CUR" = "$VER" ]; then echo "Store already has v$VER, skipping."; exit 0; fi
+          FILE="$(date +%s%3N)-MRBALI83_AI_SCALPER_v$VER.apk"
+          curl -fsS -X POST "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$APK" "$SUPABASE_URL/storage/v1/object/apks/$FILE"
+          DESC=$(printf '%s\n' \
+            "Automated OKX crypto trading bot (spot, no leverage) – BETA." \
+            "• Paper trading on live OKX prices – no keys needed" \
+            "• OKX Demo and Live trading with exchange-side stop-loss / take-profit" \
+            "• Risk limits: 0.5% per trade, 2% daily loss stop, pause after 3 losses, emergency stop" \
+            "• Multi-timeframe signals (EMA, RSI, MACD, VWAP, ADX) and backtesting with out-of-sample check" \
+            "" \
+            "No profit is guaranteed. Start in Paper, then OKX Demo. Never give API keys withdraw permission. Not financial advice.")
+          if [ "${PER_BUILD:-}" = "1" ]; then DESC=$(printf '%s\n\nUpdating? Uninstall the old version first.' "$DESC"); fi
+          BODY=$(jq -n --arg v "$VER" --arg f "$FILE" --arg d "$DESC" --argjson s "$(stat -c%s "$APK")" \
+            '{version:$v, file_path:$f, size:$s, description:$d, created_at:(now|todate)}')
+          if [ -n "$CUR" ]; then
+            curl -fsS -X PATCH "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$ROW"
+          else
+            BODY=$(echo "$BODY" | jq --arg n "$APP" '. + {name:$n, category:"Productivity"}')
+            curl -fsS -X POST "${H[@]}" -H "Content-Type: application/json" -d "$BODY" "$SUPABASE_URL/rest/v1/apps"
+          fi
+          echo "Published v$VER to MBS APK as $FILE"
