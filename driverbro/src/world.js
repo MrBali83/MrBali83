@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import { box, cyl, prism, taper, rod, merge, paint, at } from './geo.js';
+import { U, height, inland, shore } from './terrain.js';
+export const CH = 32;
+const hash = (a, b, s) => { let h = (a * 374761393 + b * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const rng = (a, b) => { let s = 1; return () => hash(a, b, s++); };
+const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(i, j, 7) * (1 - u) + hash(i + 1, j, 7) * u) * (1 - v) + (hash(i, j + 1, 7) * (1 - u) + hash(i + 1, j + 1, 7) * u) * v; };
+export const RAMP = { L: 15, W: 7, H: 3.6 };
+
+function grassGeo() {
+  const P = [], N = [], C = [], r = rng(5, 9), a0 = new THREE.Color('#6b4d2c'), a1 = new THREE.Color('#e6c898');
+  for (let i = 0; i < 20; i++) {
+    const a = r() * 6.283, lean = .25 + r() * .75, h = .75 + r() * .75, R = r() * .32, w = .035 + r() * .03;
+    const cx = Math.cos(a), cz = Math.sin(a), bx = Math.cos(a + r() * 2) * R, bz = Math.sin(a + r() * 2) * R, px = -cz * w, pz = cx * w;
+    const p = t => [bx + cx * lean * t * t * h, h * (t - .22 * t * t * lean), bz + cz * lean * t * t * h];
+    const q0 = p(0), q1 = p(.55), q2 = p(1), v = [];
+    const L = (q, s) => [q[0] + px * s, q[1], q[2] + pz * s];
+    v.push(L(q0, 1), L(q0, -1), L(q1, .8), L(q1, .8), L(q0, -1), L(q1, -.8), L(q1, .8), L(q1, -.8), q2);
+    for (const k of v) { P.push(...k); N.push(cx * .35, .9, cz * .35); const c = a0.clone().lerp(a1, Math.min(1, k[1] / 1.1)); C.push(c.r, c.g, c.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}
+function rockGeo(seed) {
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  const pl = []; const r = rng(seed, 3); for (let i = 0; i < 13; i++) pl.push([new THREE.Vector3(r() - .5, (r() - .5) * .8, r() - .5).normalize(), .62 + r() * .26]);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of pl) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k); } p.setXYZ(i, v.x, v.y * .8, v.z); }
+  g.computeVertexNormals(); paint(g, '#fff'); const c = g.attributes.color, col = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const t = THREE.MathUtils.clamp(p.getY(i) + .5, 0, 1); col.set('#8d5f3c').lerp(new THREE.Color('#c79a70'), t); c.setXYZ(i, col.r, col.g, col.b); }
+  return g;
+}
+const cactusGeo = () => { const c = '#5d7a3c', l = [], cap = (r, h, x, y, z, rz = 0) => paint(at(new THREE.CapsuleGeometry(r, h, 4, 9), x, y, z, 0, 0, rz), c); l.push(cap(.3, 3, 0, 1.6, 0), cap(.2, .6, .55, 1.6, 0, Math.PI / 2), cap(.2, 1.1, .92, 2.25, 0), cap(.18, .5, -.5, 2.1, 0, Math.PI / 2), cap(.18, .8, -.8, 2.55, 0)); return merge(l); };
+function palmGeo() {
+  const l = [], pts = [[0, -.4, 0], [.25, 1.4, 0], [.65, 3, 0], [1.2, 4.6, 0], [1.9, 6.0, 0]];
+  for (let i = 0; i < 4; i++) l.push(rod(pts[i], pts[i + 1], .2 - i * .025, i % 2 ? '#8a6a45' : '#7a5b39', 8));
+  const top = pts[4];
+  for (let i = 0; i < 11; i++) {
+    const a = i / 11 * 6.283 + (i % 2) * .2, L = 3 + (i % 3) * .3, up = .5 - (i % 3) * .25, P = [], cx = Math.cos(a), cz = Math.sin(a), n = 6;
+    const q = t => [top[0] + cx * L * t, top[1] + up * Math.sin(t * 2.2) * 1.4 - 1.9 * t * t, top[2] + cz * L * t], wd = t => .42 * Math.sin(Math.min(1, t * 1.15 + .12) * Math.PI) + .02;
+    for (let j = 0; j < n; j++) for (const s of [-1, 1]) {
+      const A = q(j / n), B = q((j + 1) / n), wa = wd(j / n), wb = wd((j + 1) / n), e = (Q, w) => [Q[0] - cz * w * s, Q[1] - w * .5, Q[2] + cx * w * s];
+      const a1 = e(A, wa), b1 = e(B, wb); s > 0 ? P.push(...A, ...a1, ...B, ...B, ...a1, ...b1) : P.push(...A, ...B, ...a1, ...B, ...b1, ...a1);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); l.push(paint(g, i % 3 ? '#6d8a3a' : '#8c9444'));
+  }
+  l.push(cyl(.16, .16, .25, '#6b4a2a', top[0] + .2, top[1] - .2, .15), cyl(.16, .16, .25, '#6b4a2a', top[0] - .15, top[1] - .25, -.15)); return merge(l);
+}
+function rampGeo() {
+  const { L, W, H } = RAMP, s = [];
+  s.push(prism([[0, 0], [L, H], [L, -4], [0, -4]], W, '#cfc4ae', 0));
+  const sl = Math.atan2(H, L), ln = Math.hypot(L, H);
+  for (const k of [-1, 1]) s.push(box(ln, .03, .28, '#b5442b', L / 2, H / 2 + .02, k * (W / 2 - .2), 0, 0, sl));
+  for (let i = 1; i < 8; i++) s.push(box(.12, .03, W - .7, '#a2967d', L * i / 8, H * i / 8 + .015, 0, 0, 0, sl));
+  return merge(s);
+}
+const crateGeo = () => { const l = [box(1, 1, 1, '#a87843', 0, .5, 0)]; for (const y of [.06, .94]) for (const s of [-1, 1]) l.push(box(1.06, .12, .06, '#7a5229', 0, y, s * .5), box(.06, .12, 1.06, '#7a5229', s * .5, y, 0)); for (const a of [-1, 1]) for (const b of [-1, 1]) l.push(box(.1, 1.04, .1, '#7a5229', a * .49, .5, b * .49)); l.push(box(.9, .05, .1, '#7a5229', 0, 1.0, 0, 0, .785)); return merge(l); };
+const flagGeo = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.5, 0, 0, .95, 0, .75, 1.2, .1, .75, 1.2, .1, 0, .95, 0, 0, 1.5, 0], 3)); g.computeVertexNormals(); return merge([rod([0, -.3, 0], [0, 1.55, 0], .03, '#5b4632', 5), paint(g, '#c23a22')]); };
+function millGeo() {
+  const l = [], H = 9.5, c = '#77695a'; const P = (i, t) => { const a = i * Math.PI / 2 + Math.PI / 4, r = 1.6 * (1 - t) + .22 * t; return [Math.cos(a) * r, -.5 + (H + .5) * t, Math.sin(a) * r]; };
+  for (let i = 0; i < 4; i++) { l.push(rod(P(i, 0), P(i, 1), .07, c, 4)); for (let k = 0; k < 6; k++) { l.push(rod(P(i, k / 6), P(i + 1, (k + 1) / 6), .03, c, 4), rod(P(i, k / 6), P(i + 1, k / 6), .03, c, 4), rod(P(i + 1, k / 6), P(i, (k + 1) / 6), .03, c, 4)); } }
+  l.push(box(1.7, .1, .1, c, .3, H + .1, 0), box(1.1, .9, .04, '#b5442b', -1.6, H + .15, 0), rod([-1.2, H + .1, 0], [0, H + .1, 0], .05, c, 4), cyl(1.3, 1.4, 1.1, '#8f8372', 3.6, .4, 1.2, 0, 0, 0, 16), cyl(1.15, 1.15, .05, '#4c8c8c', 3.6, .93, 1.2, 0, 0, 0, 16)); return merge(l);
+}
+const rotorGeo = () => { const l = [cyl(.2, .2, .25, '#55493c', 0, 0, 0, 0, 0, Math.PI / 2)]; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, g = box(.03, 1.25, .38, i % 4 ? '#ddd5c4' : '#b5442b', 0, 1.25, 0, 0, .5, 0); l.push(at(g, 0, 0, 0, a, 0, 0)); } return merge(l); };
+function trailerGeo() {
+  const l = [], g = new THREE.CapsuleGeometry(1.35, 5.2, 5, 14); g.scale(1, 1, 1); l.push(paint(at(g, 0, 1.75, 0, 0, 0, Math.PI / 2), '#ccd0d2'));
+  l.push(box(6.6, .5, 2.2, '#8b8f92', 0, .6, 0), box(6.2, .08, 2.74, '#d08a3a', 0, 1.6, 0));
+  for (const s of [-1, 1]) { for (const x of [-2, .2, 2.2]) l.push(box(1.0, .6, .08, '#1a2328', x, 2.1, s * 1.27)); l.push(cyl(.42, .42, .25, '#17161a', -.6, .42, s * 1.05, Math.PI / 2, 0, 0, 14), cyl(.42, .42, .25, '#17161a', .4, .42, s * 1.05, Math.PI / 2, 0, 0, 14)); }
+  l.push(box(.8, 1.7, .06, '#e6e2d6', 1.25, 1.5, 1.32), box(1.0, .15, .5, '#6b4a2a', 1.25, .35, 1.7), box(.9, .25, .7, '#e8e4da', -.8, 3.15, 0), rod([-3.8, .5, 0], [-5.2, .45, 0], .07, '#55585e'));
+  l.push(box(3.0, .06, 2.0, '#d9773a', -.9, 2.5, 2.3, .22), rod([-2.3, 0, 3.2], [-2.3, 2.3, 3.2], .035, '#eee'), rod([.5, 0, 3.2], [.5, 2.3, 3.2], .035, '#eee')); return merge(l);
+}
+function umbrellaGeo() { const l = [rod([0, -.3, 0], [.25, 2.3, 0], .04, '#eee')]; const g = new THREE.ConeGeometry(1.5, .55, 12, 1, true).toNonIndexed(); paint(g, '#fff'); const c = g.attributes.color; for (let i = 0; i < c.count; i++) { const f = Math.floor(i / 6) % 2; f ? c.setXYZ(i, .75, .1, .05) : c.setXYZ(i, .9, .85, .75); } at(g, .27, 2.35, 0, 0, 0, -.12); l.push(g, box(1.8, .04, .75, '#2f8f8a', .3, .05, 1.1), box(1.8, .04, .75, '#d9a441', .3, .05, -1.1)); return merge(l); }
+const boatGeo = () => merge([prism([[-2.4, .1], [1.6, 0], [2.8, .75], [-2.5, .7]], 1.5, '#3f6f8c', .12), box(3.6, .06, 1.1, '#5d4128', -.4, .74, 0), box(.35, .08, 1.35, '#c79a70', .4, .84, 0), box(.35, .08, 1.35, '#c79a70', -1.2, .84, 0), box(5.0, .06, 1.56, '#efe8d6', .1, .66, 0, 0, 0, .012)]);
+const bushGeo = () => { const l = [], r = rng(8, 8); for (let i = 0; i < 13; i++) { const a = r() * 6.28, e = .4 + r() * .9, L = .6 + r() * .8, p = [Math.cos(a) * Math.cos(e) * L, Math.sin(e) * L, Math.sin(a) * Math.cos(e) * L]; l.push(rod([0, -.05, 0], p, .025, '#4f3a26', 3)); for (let k = 0; k < 3; k++) { const b = a + (r() - .5) * 2, q = .5 + k * .2; l.push(rod([p[0] * q, p[1] * q, p[2] * q], [p[0] * q + Math.cos(b) * .4, p[1] * q + .25, p[2] * q + Math.sin(b) * .4], .015, '#6b5034', 3)); } } return merge(l); };
+const pole = () => merge([rod([0, -.5, 0], [0, 7, 0], .11, '#4e3b2a', 6), box(.12, .14, 2.2, '#4e3b2a', 0, 6.4, 0), cyl(.06, .06, .2, '#9fb8b0', 0, 6.56, .9), cyl(.06, .06, .2, '#9fb8b0', 0, 6.56, -.9)]);
+
+export class World {
+  constructor(scene) {
+    this.scene = scene; this.cache = new Map(); this.types = {}; this.ox = this.oz = 0; this.cols = []; this.ramps = []; this.crates = []; this.hit = new Set(); this.mills = []; this.density = 1;
+    const std = new THREE.MeshLambertMaterial({ vertexColors: true }), flat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), dbl = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const grass = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    grass.onBeforeCompile = sh => {
+      sh.uniforms.uTime = U.uTime; sh.uniforms.uCar = U.uCar;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCar;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        { vec3 ip=instanceMatrix[3].xyz; float k=position.y*position.y; vec2 to=ip.xz-uCar.xz; float dd=length(to);
+          float g=sin(uTime*2.1+ip.x*.22+ip.z*.17)+.5*sin(uTime*4.7+ip.x*.9+ip.z*.6);
+          vec3 off=vec3(.16+.13*g,0.,.05*g)*k;
+          float pu=(1.-smoothstep(.8,3.1,dd))*(1.-smoothstep(.5,2.5,abs(ip.y-uCar.y))); vec2 dir=to/max(dd,.1);
+          off+=vec3(dir.x,-.75,dir.y)*pu*position.y*1.1;
+          mat3 im=mat3(instanceMatrix); transformed+=(off*im)/dot(im[0],im[0]); transformed.y=max(transformed.y,.02); }
+        #endif`)
+        // both faces share the up-tilted normal so blades never flip to black
+      ;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);');
+    };
+    const T = (n, geo, mat, cap, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = n !== 'grass'; m.count = 0; scene.add(m); this.types[n] = m; return m; };
+    T('grass', grassGeo(), grass, 4200); T('rock0', rockGeo(1), flat, 160); T('rock1', rockGeo(2), flat, 160); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
+    T('ramp', rampGeo(), std, 10); T('crate', crateGeo(), std, 120); T('flag', flagGeo(), dbl, 120); T('mill', millGeo(), std, 6); T('rotor', rotorGeo(), std, 6); T('trailer', trailerGeo(), std, 6); T('umbrella', umbrellaGeo(), dbl, 12); T('boat', boatGeo(), std, 6); T('pole', pole(), std, 30);
+    this.dyn = new THREE.InstancedMesh(this.types.crate.geometry, std, 48); this.dyn.frustumCulled = false; this.dyn.castShadow = true; this.dyn.count = 0; scene.add(this.dyn); this.live = [];
+  }
+  gen(cx, cz) {
+    const key = cx + ',' + cz; let c = this.cache.get(key); if (c) return c;
+    const r = rng(cx, cz), I = [], cols = [], ramps = []; const X = cx * CH, Z = cz * CH, near = Math.hypot(X + 16, Z + 16 - 10) < 46;
+    const add = (t, x, z, o = {}) => I.push({ t, x, y: o.y ?? height(x, z) + (o.dy || 0), z, ry: o.ry ?? r() * 6.283, s: o.s ?? 1, sy: o.sy ?? 1, rx: o.rx || 0, c: o.c, q: r(), id: key + ':' + I.length });
+    const free = (x, z, R) => cols.every(k => Math.hypot(k.x - x, k.z - z) > k.r + R) && ramps.every(k => Math.hypot(k.x + k.cx * 7 - x, k.z + k.cz * 7 - z) > 12 + R);
+    const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r();
+    if (md > 26 && !near) {
+      if (roll < .10) {
+        const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = height(x, z) - .05; ramps.push({ x, z, y, cx: cxr, cz: czr }); add('ramp', x, z, { ry: -a, y });
+        for (let i = 0; i < 6; i++) { const px = x + cxr * (RAMP.L + 9 + (i % 3) * 1.5) - czr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)), pz = z + czr * (RAMP.L + 9 + (i % 3) * 1.5) + cxr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)); add('crate', px, pz, { s: 1.05 + r() * .25 }); }
+        for (let i = 1; i < 5; i++) for (const s of [-1, 1]) add('flag', x - cxr * i * 5 - czr * s * 4.4, z - czr * i * 5 + cxr * s * 4.4, { ry: r() * .5 });
+      } else if (roll < .13) { add('mill', mx, mz, { ry: .5 + r() * .8 }); cols.push({ x: mx, z: mz, r: 1.7, h: 9 }); }
+      else if (roll < .165) { const a = r() * 6.283; add('trailer', mx, mz, { ry: a }); for (const k of [-2.6, 0, 2.6]) cols.push({ x: mx + Math.cos(a) * k, z: mz - Math.sin(a) * k, r: 1.6, h: 3.4 }); for (let i = 0; i < 4; i++) add('crate', mx + Math.cos(a) * 6 + r() * 3, mz - Math.sin(a) * 6 + r() * 3, { s: .8 + r() * .5 }); }
+      else if (roll < .34) { const n = 2 + (r() * 4 | 0); for (let i = 0; i < n; i++) { const x = X + 6 + r() * 20, z = Z + 6 + r() * 20, s = .7 + r() * r() * 3.4; add('rock' + (i & 1), x, z, { s, dy: s * .12, rx: r() * .5 }); if (s > .9) cols.push({ x, z, r: s * .82, h: s * .8 }); } }
+    }
+    if (md > 6 && md < 50 && r() < .5) { const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) { const x = X + 3 + r() * 26, z = Z + 3 + r() * 26, d = inland(x, z); if (d > 17 && d < 46 && free(x, z, 2) && !(Math.abs(x) < 14 && d < 30)) { const s = .85 + r() * .5; add('palm', x, z, { s }); cols.push({ x, z, r: .4, h: 6 }); } } }
+    if (r() < .4) { const x = X + r() * 32, d = 6 + r() * 5, z = shore(x) + d; if (z >= Z && z < Z + CH && Math.abs(x) > 9) { if (r() < .75) { add('umbrella', x, z, { s: 1.05 }); cols.push({ x, z, r: .5, h: 2 }); } else { add('boat', x, z, { rx: .12 }); cols.push({ x, z, r: 1.5, h: 1 }); } } }
+    // row of leaning telegraph poles running along the coast
+    for (let k = 0; k < 2; k++) { const x = X + k * 16 + 8, z = 118 + 10 * Math.sin(x * .013); if (z >= Z && z < Z + CH && free(x, z, 1)) { add('pole', x, z, { ry: .1, rx: (r() - .5) * .16 }); cols.push({ x, z, r: .25, h: 7 }); } }
+    for (let i = 0; i < 5; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z), k = r(); if (d < 48 || near || !free(x, z, 1.5)) continue; if (k < .2) { const s = .7 + r() * .6; add('cactus', x, z, { s }); cols.push({ x, z, r: .5 * s, h: 3.5 }); } else if (k < .75) add('bush', x, z, { s: .8 + r() * .9 }); }
+    for (let i = 0; i < 420; i++) {
+      const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 9) continue; const n = vn(x * .055, z * .11 + 50), n2 = vn(x * .3, z * .3);
+      const band = Math.exp(-(((d - 21 - 5 * Math.sin(x * .05)) / 5.5) ** 2)) * (n > .34 ? 1 : 0), inl = n > .68 ? .5 : (n > .6 ? .10 : .006); const p = Math.max(band * .85, d > 24 ? inl : 0) * (.35 + n2);
+      if (r() < p && free(x, z, .5)) { const s = .75 + r() * .75, t = r(); add('grass', x, z, { s, sy: .8 + r() * .5, dy: -.04, c: [.78 + .3 * t, .70 + .28 * t, .62 + .26 * t] }); }
+    }
+    c = { I, cols, ramps }; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
+  }
+  refill(cx, cz, R) {
+    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = [];
+    const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
+    for (const k in this.types) n[k] = 0;
+    for (let j = -3; j <= 2; j++) for (let i = -R; i <= R; i++) {
+      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols); this.ramps.push(...c.ramps);
+      for (const o of c.I) {
+        if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
+        const m = this.types[o.t], k = n[o.t]; if (k >= m.instanceMatrix.count) continue;
+        P.set(o.x - this.ox, o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); m.setMatrixAt(k, M.compose(P, Q, Sc));
+        const c3 = o.c || [1, 1, 1]; m.instanceColor.setXYZ(k, c3[0], c3[1], c3[2]); if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
+      }
+    }
+    for (const k in this.types) { const m = this.types[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  }
+  rampAt(x, z) { for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.cx + dz * r.cz, v = -dx * r.cz + dz * r.cx; if (u > 0 && u < RAMP.L && Math.abs(v) < RAMP.W / 2) return { y: r.y + u / RAMP.L * RAMP.H, r }; } return null; }
+  smash(car, R, onHit) {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const c of this.crates) { if (c.gone) continue; const dx = c.x - car.x, dz = c.z - car.z; if (dx * dx + dz * dz > (R + .6) ** 2 || Math.abs(c.y - car.y) > 2) continue; c.gone = true; this.hit.add(c.id); this.types.crate.setMatrixAt(c.k, zero); this.types.crate.instanceMatrix.needsUpdate = true; const sp = Math.hypot(car.vx, car.vz), L = Math.hypot(dx, dz) || 1; if (this.live.length >= 48) this.live.shift(); this.live.push({ x: c.x, y: c.y + .1, z: c.z, s: c.s, vx: car.vx * .9 + dx / L * 5, vy: 4 + sp * .22 * Math.random() + 2, vz: car.vz * .9 + dz / L * 5, e: new THREE.Euler(0, c.ry, 0), w: [(Math.random() - .5) * 14, (Math.random() - .5) * 9, (Math.random() - .5) * 14], t: 0 }); onHit(c, sp); }
+    if (this.hit.size > 4000) this.hit.clear();
+  }
+  update(dt, t) {
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
+    this.mills.forEach((o, i) => { Q.setFromEuler(E.set(0, o.ry, 0)); P.set(1.25, 9.6, 0).applyQuaternion(Q); P.x += o.x - this.ox; P.y += o.y; P.z += o.z - this.oz; Q.multiply(new THREE.Quaternion().setFromEuler(E.set(t * 1.7 + i, 0, 0))); this.types.rotor.setMatrixAt(i, M.compose(P, Q, S.set(1, 1, 1))); });
+    const ro = this.types.rotor; ro.count = this.mills.length; ro.visible = ro.count > 0; ro.instanceMatrix.needsUpdate = true;
+    this.live = this.live.filter(c => c.t < 9); this.live.forEach((c, i) => {
+      c.t += dt; c.vy -= 20 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; const g = height(c.x, c.z) + .02;
+      if (c.y < g) { c.y = g; if (c.vy < -2) c.vy *= -.38; else c.vy = 0; const f = Math.exp(-dt * 14); c.vx *= f; c.vz *= f; c.w = c.w.map(v => v * f); }
+      c.e.x += c.w[0] * dt; c.e.y += c.w[1] * dt; c.e.z += c.w[2] * dt; const s = c.s * (c.t > 8 ? 9 - c.t : 1);
+      Q.setFromEuler(c.e); S.set(0, .5 * s, 0).applyQuaternion(Q); P.set(c.x - this.ox - S.x, c.y + .5 * s - S.y, c.z - this.oz - S.z); this.dyn.setMatrixAt(i, M.compose(P, Q, S.set(s, s, s)));
+    }); this.dyn.count = this.live.length; this.dyn.visible = this.live.length > 0; this.dyn.instanceMatrix.needsUpdate = true;
+  }
+}
