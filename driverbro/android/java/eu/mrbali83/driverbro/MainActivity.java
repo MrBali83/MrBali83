@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -34,6 +35,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void saveBackup(String name, String json) { runOnUiThread(() -> backup.save(name, json)); }
         @JavascriptInterface public void openBackup() { runOnUiThread(() -> backup.open()); }
         @JavascriptInterface public void locate(boolean ask) { runOnUiThread(() -> place.find(ask)); }
+        @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
+        @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
@@ -74,6 +77,28 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "PhoneApp");
         web.loadUrl(updater.page());
         immersive();
+    }
+
+    /** The screen mode with today's resolution and the highest refresh rate. */
+    private Display.Mode fastest() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode(), best = now;
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+        return best;
+    }
+
+    /** Asks for a screen rate: up to hz. Android and the battery saver have the last word. */
+    private void rate(int hz) {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode(), pick = null;
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() < hz + 1 && (pick == null || m.getRefreshRate() > pick.getRefreshRate())) pick = m;
+        if (pick == null) return;
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredDisplayModeId = pick.getModeId();
+        p.preferredRefreshRate = pick.getRefreshRate();
+        getWindow().setAttributes(p);
     }
 
     private void immersive() {

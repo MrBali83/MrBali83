@@ -181,7 +181,7 @@ export class World {
   }
   rampAt(x, z) { for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.cx + dz * r.cz, v = -dx * r.cz + dz * r.cx; if (u > 0 && u < RAMP.L && Math.abs(v) < RAMP.W / 2) return { y: r.y + u / RAMP.L * RAMP.H, r }; } return null; }
   toss(k, x, y, z, s, vx, vy, vz, ry = 0) { if (this.live.length >= 48) this.live.shift(); this.live.push({ k, piv: k === 'cactus' ? 1.7 : k === 'gate' ? .8 : k === 'roof' ? .3 : k === 'part' ? .5 : .1, x, y, z, s, vx, vy, vz, e: new THREE.Euler(0, ry, 0), w: [(Math.random() - .5) * 9, (Math.random() - .5) * 7, (Math.random() - .5) * 9], t: 0 }); }
-  hide(o) { const k = this.slot.get(o.id); this.hit.add(o.id); if (k !== undefined) { this.types[o.t].rad[k] = 0; this.dirty = true; } if (o.pal) for (const e of o.pal) this.hide(e); }
+  hide(o) { const k = this.slot.get(o.id); this.hit.add(o.id); if (this.log) this.log.push(o.id); if (k !== undefined) { this.types[o.t].rad[k] = 0; this.dirty = true; } if (o.pal) for (const e of o.pal) this.hide(e); }
   // something gave way: remove it, throw the pieces. Returns what broke so the caller can add sound and dust.
   break(c, car, debris) {
     const o = c.brk, t = o.t; if (this.hit.has(o.id)) return null; this.hide(o); this.cols = this.cols.filter(k => k.brk !== o); const vx = car.vx, vz = car.vz;
