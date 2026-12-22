@@ -7,4 +7,4 @@ const one = (name, reply, btn, msg) => T(async ({ p }) => {
   await p.evaluate(() => { document.getElementById('settings').scrollTop = 9999; }); await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/shots/u_${name}.jpg`, type: 'jpeg' });
   if (btn.startsWith('Download')) { await p.click('#upd'); await p.waitForTimeout(500); assert(nav.endsWith('/apks/New%20v.apk'), nav); }
 }, { store: st });
-Promise.all([one('new', [{ version: '1.10.0', file_path: 'New v.apk' }], 'Download 1.10.0', 'New version'), one('same', [{ version: '1.4.0', file_path: 'x.apk' }], 'Check for update', 'newest'), one('offline', 'off', 'Check for update', 'Could not reach'), one('live', null, 'Check for update', 'newest')]).catch(e => { console.error(e); process.exit(1); });
+Promise.all([one('new', [{ version: '1.10.0', file_path: 'New v.apk' }], 'Download 1.10.0', 'New version'), one('same', [{ version: '1.4.1', file_path: 'x.apk' }], 'Check for update', 'newest'), one('offline', 'off', 'Check for update', 'Could not reach'), one('live', null, 'Check for update', 'newest')]).catch(e => { console.error(e); process.exit(1); });

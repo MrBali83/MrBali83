@@ -318,7 +318,7 @@ async function phoneTest() {
 
 /* ---------- screens ---------- */
 let idx = CARS.findIndex(c => c.id === save.car);
-setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id])) garage(); }, 500);
+setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id] || $('go').textContent.startsWith('Repairing'))) garage(); }, 500); // the frame loop may end the repair first, so the button is checked too
 function setMode(m) { heal(); $('toast').classList.remove('on'); orbit.idle = 9; orbit.ty = null; orbit.yaw = 0; orbit.pitch = .5; orbit.zoom = 1; inspect(false); for (const k in model.open) model.open[k] = 0; show.hazard = false; show.lights = null; if (m === 'menu') { if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); } const a = car.a; car.stop(); car.a = a; car.y = Math.max(car.y, height(car.x, car.z)); } mode = m; document.body.dataset.mode = m; input.on = false; if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
 function garage() {
   if (inspecting) inspect(false);
