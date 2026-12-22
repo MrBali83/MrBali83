@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.2
+- Slow starts: if a video is still loading after 8 s, MBplayer now fetches fresh stream links and tries again on a new connection (once), instead of waiting. The report notes it with the measured speed.
+
 ## 16.1
 - Problem report: a video that is still not playing after 15 s is now recorded ("Slow start", with what the player was doing and whether it was a live stream or premiere), and counted as "Stuck over 15 s". Before, such videos left no trace.
 - The report no longer fills up with "Sound check" lines when only MBplayer is playing; they appear only when another app's sound is involved.

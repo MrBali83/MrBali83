@@ -105,7 +105,7 @@ object ErrorLog {
               of which YouTube info: ${"%.1f".format(infoAvg / 1000.0)} s, loading video: ${"%.1f".format(maxOf(0L, avg - infoAvg) / 1000.0)} s
             Waits for loading (incl. after jumps): ${stat(ctx, "stalls")}
             Open failures: ${stat(ctx, "open_failed")}
-            Stuck over 15 s: ${stat(ctx, "stuck")}
+            Slow starts (over 8 s): ${stat(ctx, "stuck")}
             Playback errors: ${stat(ctx, "play_errors")}
             Auto-recovered: ${stat(ctx, "recovered")}
             Bot-check limits: ${stat(ctx, "bot")}

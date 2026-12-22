@@ -273,7 +273,8 @@ class PlayerActivity : AppCompatActivity() {
     private var openedAt = 0L          // when this video was asked for (start-time stat)
     private var startCounted = false
 
-    /** A video that silently never starts left no trace in the report: note it after 15 s. */
+    /** A video still loading after 8 s: note it, and once try again with fresh links on a new
+     *  connection (YouTube sometimes serves one stream link very slowly; a new link is usually fine). */
     private val stuckCheck = Runnable {
         if (owner !== this || startCounted || openedAt == 0L || isFinishing) return@Runnable
         val state = when (player.playbackState) {
@@ -281,9 +282,16 @@ class PlayerActivity : AppCompatActivity() {
             Player.STATE_READY -> "ready"; else -> "ended"
         }
         val kind = info?.streamType?.name?.lowercase() ?: "no video info yet"
-        ErrorLog.add(this, "Slow start", "Still not playing after 15 s",
-            "player=$state, type=$kind, retries=$retries", video = videoUrl)
+        val kbps = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+            .getSingletonInstance(this).bitrateEstimate / 1000
+        val retrying = retries == 0 && player.playbackState != Player.STATE_READY
+        ErrorLog.add(this, "Slow start", "Still not playing after 8 s" + if (retrying) ": retried with fresh links" else "",
+            "player=$state, type=$kind, measured speed ≈ $kbps kbit/s", video = videoUrl)
         ErrorLog.count(this, "stuck")
+        if (retrying) {
+            retries++
+            loadVideo(player.currentPosition)
+        }
     }
 
     /** Plays a random video from a subscribed channel (falls back to related videos). */
@@ -885,7 +893,7 @@ class PlayerActivity : AppCompatActivity() {
         if (!resuming && retries == 0) {
             openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened")
             handler.removeCallbacks(stuckCheck)
-            handler.postDelayed(stuckCheck, 15_000)
+            handler.postDelayed(stuckCheck, 8_000)
         }
         thread {
             val infoStart = android.os.SystemClock.elapsedRealtime()
