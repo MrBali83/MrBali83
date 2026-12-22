@@ -273,6 +273,19 @@ class PlayerActivity : AppCompatActivity() {
     private var openedAt = 0L          // when this video was asked for (start-time stat)
     private var startCounted = false
 
+    /** A video that silently never starts left no trace in the report: note it after 15 s. */
+    private val stuckCheck = Runnable {
+        if (owner !== this || startCounted || openedAt == 0L || isFinishing) return@Runnable
+        val state = when (player.playbackState) {
+            Player.STATE_IDLE -> "idle"; Player.STATE_BUFFERING -> "buffering"
+            Player.STATE_READY -> "ready"; else -> "ended"
+        }
+        val kind = info?.streamType?.name?.lowercase() ?: "no video info yet"
+        ErrorLog.add(this, "Slow start", "Still not playing after 15 s",
+            "player=$state, type=$kind, retries=$retries", video = videoUrl)
+        ErrorLog.count(this, "stuck")
+    }
+
     /** Plays a random video from a subscribed channel (falls back to related videos). */
     private fun playRandomNext() {
         if (pickingNext) return
@@ -869,7 +882,11 @@ class PlayerActivity : AppCompatActivity() {
         val firstLoad = info == null
         val auto = autoNext // picked automatically? (read once; the next load is yours again)
         autoNext = false
-        if (!resuming && retries == 0) { openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened") }
+        if (!resuming && retries == 0) {
+            openedAt = android.os.SystemClock.elapsedRealtime(); startCounted = false; ErrorLog.count(this, "opened")
+            handler.removeCallbacks(stuckCheck)
+            handler.postDelayed(stuckCheck, 15_000)
+        }
         thread {
             val infoStart = android.os.SystemClock.elapsedRealtime()
             val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }

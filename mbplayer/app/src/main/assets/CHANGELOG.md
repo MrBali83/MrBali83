@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.1
+- Problem report: a video that is still not playing after 15 s is now recorded ("Slow start", with what the player was doing and whether it was a live stream or premiere), and counted as "Stuck over 15 s". Before, such videos left no trace.
+- The report no longer fills up with "Sound check" lines when only MBplayer is playing; they appear only when another app's sound is involved.
+
 ## 16.0
 - Reels faster: the reel after next is now buffered too (4 players: back, current, next, after next), and video details are looked up 4 reels ahead instead of 3 (still one at a time, so YouTube doesn't block). Quick double swipes start without waiting.
 

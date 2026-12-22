@@ -136,10 +136,13 @@ object PlayerHolder {
                         val a = c.audioAttributes
                         "usage ${a.usage}/type ${a.contentType}"
                     }.ifEmpty { "nothing" }
-                    if (desc != lastDesc) {
-                        lastDesc = desc
+                    // Only worth a line when another app's sound is involved (keeps the report readable).
+                    val othersInvolved = configs.any { it.audioAttributes.usage != android.media.AudioAttributes.USAGE_MEDIA } ||
+                        lastDesc.contains("usage 0") || lastDesc.contains("usage 2")
+                    if (desc != lastDesc && othersInvolved) {
                         ErrorLog.add(ctx, "Sound check", "Playing on phone: $desc", "MBplayer playing=${p.isPlaying}")
                     }
+                    lastDesc = desc
                 }
                 val sounds = countSounds(configs)
                 if (p.isPlaying && sounds >= 2) {
