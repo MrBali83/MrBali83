@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 import { box, cyl, merge, paint } from './geo.js';
+import { cabin, doorTrim, bay, trunk } from './inside.js';
 import { U } from './terrain.js';
 // Turns a modelled car into separate panels that can open, dent, crack and fall off.
 // Boxes are in the modeller's units: door/hood/boot [x0, x1, y0, y1], bumpers [x limit, y limit].
@@ -8,7 +9,7 @@ const CUT = {
   nomad: { door: [-.30, .70, .30, .88], hood: [.86, 1.70, .74, .95], boot: [-9, -1.60, .52, .93], bf: [1.70, .52], br: [-1.70, .52] },
   astra: { door: [-.12, .86, .30, .94], hood: [1.14, 1.98, .66, 1], boot: [-9, -1.84, .56, 1.0], bf: [1.68, .50], br: [-1.70, .52] },
   zafira: { door: [-.08, .94, .30, .99], hood: [1.30, 2.08, .70, 1.05], boot: [-9, -1.98, .56, 1.06], bf: [1.78, .52], br: [-1.84, .52] },
-  bmw: { door: [-.22, .80, .30, .965], hood: [1.04, 2.14, .72, 1.02], boot: [-9, -1.70, .72, 1.1], bf: [1.86, .50], br: [-1.88, .52] },
+  bmw: { door: [-.22, .80, .30, .965], hood: [1.04, 1.93, .72, 1.02], boot: [-9, -1.70, .72, 1.1], bf: [1.86, .50], br: [-1.88, .52] },
   mazda: { door: [-.52, .80, .30, .945], hood: [1.06, 2.12, .72, 1.05], boot: [-9, -1.78, .72, 1.35], bf: [1.84, .50], br: [-1.86, .52] },
   scorpion: { bf: [1.80, 1.2], br: [-1.86, 1.0] },
   atlas: { door: [-.12, .86, .56, 1.265], hood: [1.06, 2.22, 1.0, 1.4], boot: [-9, -2.27, .78, 1.72], bf: [2.29, .84], br: [-2.3, .76] },
@@ -57,7 +58,7 @@ function damageMat(o, glass) {
 
 export function assemble(id, m, env, wheelGeo, decalMat) {
   const k = m.scale || 1, cut = CUT[id] || {}, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: 1.15 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), mats = [paintMat, glassMat];
+  const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: 1.15 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), innerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: env, envMapIntensity: .55, side: THREE.DoubleSide }), mats = [paintMat, glassMat, innerMat];
   const lampOn = new THREE.MeshBasicMaterial({ color: 0xfff2d0 }), tailMat = new THREE.MeshBasicMaterial({ color: 0x7a0d08 }), dead = new THREE.MeshStandardMaterial({ color: '#22262a', roughness: .35, metalness: .3 }), blinkMat = new THREE.MeshBasicMaterial({ color: 0x8a5312 });
   const all = new THREE.Box3(); m.b.forEach(g => { g.computeBoundingBox(); }); const sh = m.b.reduce((a, g) => { const s = g.boundingBox, v = (s.max.x - s.min.x) * (s.max.z - s.min.z) * (s.max.y - s.min.y); return v > a[0] && !g.userData.glass ? [v, s] : a; }, [0, null])[1]; const HW = Math.max(sh.max.z, 0.6);
   // mirrors stand clear of the doors
@@ -69,14 +70,14 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   }
   let B = rest, r;
   if (cut.door) { const [a, b, c, d] = cut.door; for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, s, s * HW * .72]]); put(s < 0 ? 'doorL' : 'doorR', r); } }
-  if (cut.hood) { const [a, b, c, d] = cut.hood; [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .86], [2, -1, HW * .86]]); const up = r.filter(t => (t[0][4] + t[1][4] + t[2][4]) / 3 > .3); B.push(...r.filter(t => !up.includes(t))); put('hood', up); }
+  if (cut.hood) { const [a, b, c, d] = cut.hood; [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .86], [2, -1, HW * .86]]); const ny = t => (t[0][4] + t[1][4] + t[2][4]) / 3, my = t => (t[0][1] + t[1][1] + t[2][1]) / 3, up = r.filter(t => ny(t) > .3 || ny(t) < -.3 && my(t) > c + .08); B.push(...r.filter(t => !up.includes(t))); put('hood', up);
+    if (id === 'nomad') { let q; [q, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c - .3], [1, -1, c + .02], [2, 1, -HW * .86], [2, -1, HW * .86]]); B.push(...q.filter(t => Math.abs(ny(t)) < .97)); } } // its body block has a flat lid at engine height
   if (cut.boot) { const [, b, c, d] = cut.boot; [r, B] = region(B, [[0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .84], [2, -1, HW * .84]]); put('boot', r); }
   if (cut.bf) { [r, B] = region(B, [[0, 1, cut.bf[0]], [1, -1, cut.bf[1]]]); put('bumperF', r); }
   if (cut.br) { [r, B] = region(B, [[0, -1, cut.br[0]], [1, -1, cut.br[1]]]); put('bumperR', r); }
   // what shows once a panel is open or gone: engine bay, seats, boot well, crash beams
-  const D = '#121316', inn = []; if (cut.hood) { const [a, b, c] = cut.hood, w = HW * 1.5; inn.push(box(b - a, .03, w, D, (a + b) / 2, c - .34, 0), box(.03, .34, w, D, a + .02, c - .18, 0), box(.03, .3, w, '#2a2c30', b - .05, c - .2, 0), box((b - a) * .42, .22, w * .34, '#5a5d62', (a + b) / 2, c - .2, .02), box((b - a) * .36, .05, w * .26, '#8f1d17', (a + b) / 2, c - .07, .02), box(.18, .16, .22, '#1c1d20', a + .22, c - .2, w * .32), cyl(.07, .07, .14, '#c9ccd0', a + .2, c - .16, -w * .33)); }
-  if (cut.door) { const [a, b, c, d] = cut.door, w = HW * 1.66, x = id === 'hauler' ? (a + b) / 2 - .1 : a + .22; inn.push(box(b - a + .9, .04, w, D, (a + b) / 2 - .3, c + .05, 0), box(.05, d - c, w, D, b + .06, (c + d) / 2, 0), box(.05, d - c, w, D, a - .75, (c + d) / 2, 0), box(.10, .14, w * .9, '#26282d', b - .06, d - .02, 0)); for (const s of [-1, 1]) inn.push(box(.46, .14, .46, '#3a332c', x + .12, c + .2, s * HW * .42), box(.13, .62, .44, '#3a332c', x - .16, c + .5, s * HW * .42, 0, 0, .16)); }
-  if (cut.boot) { const [, b, c, d] = cut.boot; inn.push(box(.05, d - c + .1, HW * 1.5, D, b + .14, (c + d) / 2, 0)); }
+  const inn = [], IN = {}; if (cut.hood) IN.bay = bay(id, cut, HW); if (cut.boot) IN.well = trunk(id, cut, HW);
+  if (cut.door) { const q = cabin(id, cut, HW); IN.cabin = q.rest; IN.dash = q.dash; for (const s of [-1, 1]) for (const g of doorTrim(id, cut, HW, s)) put(s < 0 ? 'doorL' : 'doorR', soup(g)); }
   if (cut.bf && cut.hood) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.bf[0] + .06, cut.bf[1] - .1, 0), box(.05, .2, HW * 1.1, '#2b2d31', cut.bf[0] - .02, cut.bf[1] - .12, 0)); if (cut.br && cut.boot) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.br[0] - .06, cut.br[1] - .1, 0));
   if (cut.door) { // the body's closed top under the windows is taken away while the player sits inside
     const [a, b, c, d] = cut.door, w = HW * .80; let t; [r, B] = region(B, [[0, 1, a - 1.1], [0, -1, b + .22], [1, 1, c + .1], [1, -1, d + .10], [2, 1, -w], [2, -1, w]]); t = r.filter(q => Math.abs(q[0][4] + q[1][4] + q[2][4]) / 3 > .45); B.push(...r.filter(q => !t.includes(q))); put('lid', t); }
@@ -86,14 +87,15 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
     for (const t of g2) { const n = [3, 4, 5].map(i => (t[0][i] + t[1][i] + t[2][i]) / 3); if (Math.abs(n[1]) > .93) continue; pg(n[0] > .35 ? 'winF' : n[0] < -.35 ? 'winB' : n[2] < 0 ? 'winL' : 'winR', t); } }
   const parts = {}, max = id === 'hauler' ? .34 : .17, hinge = { hood: cut.hood && [cut.hood[0], cut.hood[3] - .06, 0], boot: cut.boot && [cut.boot[1], cut.boot[3] - .04, 0], doorL: cut.door && [cut.door[1], cut.door[2], -HW], doorR: cut.door && [cut.door[1], cut.door[2], HW] };
   const add = (name, T, mat, group, kind, tess = max) => { const g = geoOf(T, tess), pv = (group && group.userData.pivot) || [0, 0, 0]; g.scale(k, k, k); g.translate(-pv[0], -pv[1], -pv[2]); const n = g.attributes.position.count; g.setAttribute('aD', new THREE.BufferAttribute(new Float32Array(n), 1)); const o = new THREE.Mesh(g, mat); o.castShadow = kind === 'paint'; o.receiveShadow = kind === 'paint' || kind === 'glass'; o.frustumCulled = false; (group || body).add(o); const c = new THREE.Vector3(); g.computeBoundingBox(); g.boundingBox.getCenter(c).add(new THREE.Vector3(...pv)); return parts[name] = { name, mesh: o, group, kind, pv, mat, base: g.attributes.position.array.slice(), baseN: g.attributes.normal.array.slice(), c }; };
+  const HATCH = ['nomad', 'astra', 'zafira', 'atlas'].includes(id); if (HATCH && G.winB && hinge.boot) { let t = null; for (const q of G.winB) for (const v of q) if (!t || v[1] > t[1]) t = v; hinge.boot = [t[0], t[1], 0]; } // the whole tailgate, glass included, swings from the roof
   const groups = {}; for (const n in S) { let gp = null; if (hinge[n]) { gp = groups[n] = new THREE.Group(); gp.userData.pivot = hinge[n].map(v => v * k); gp.position.fromArray(gp.userData.pivot); body.add(gp); } add(n, S[n], paintMat, gp, 'paint'); }
-  for (const n in G) add(n, G[n], glassMat, n === 'winDL' ? groups.doorL : n === 'winDR' ? groups.doorR : null, 'glass'); for (const s of ['L', 'R']) if (parts['mirror' + s] && groups['door' + s]) { const p = parts['mirror' + s], pv = groups['door' + s].userData.pivot; p.mesh.geometry.translate(-pv[0], -pv[1], -pv[2]); p.base = p.mesh.geometry.attributes.position.array.slice(); p.pv = pv; groups['door' + s].add(p.mesh); }
+  for (const n in G) add(n, G[n], glassMat, n === 'winDL' ? groups.doorL : n === 'winDR' ? groups.doorR : n === 'winB' && HATCH ? groups.boot : null, 'glass'); for (const n in IN) { const T = []; for (const g of IN[n]) T.push(...soup(g)); add(n, T, innerMat, null, 'inner', 0).mesh.receiveShadow = true; } for (const s of ['L', 'R']) if (parts['mirror' + s] && groups['door' + s]) { const p = parts['mirror' + s], pv = groups['door' + s].userData.pivot; p.mesh.geometry.translate(-pv[0], -pv[1], -pv[2]); p.base = p.mesh.geometry.attributes.position.array.slice(); p.pv = pv; groups['door' + s].add(p.mesh); }
   const side = (T, s) => T.filter(t => Math.sign(t[0][2] + t[1][2] + t[2][2]) === s); const L = soup(merge(m.lamp)), Q = soup(merge(m.tail));
   for (const [s, c] of [[-1, 'L'], [1, 'R']]) { const l = side(L, s), t = side(Q, s), a = side(amber, s); if (l.length) add('lamp' + c, l, lampOn, null, 'lamp', 0); if (t.length) add('tail' + c, t, tailMat, null, 'lamp', 0); if (a.length) add('blink' + c, a, blinkMat, null, 'lamp', 0); }
   if (decalMat) { const [w, h, x, y, z] = m.decal; mats.push(decalMat); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), decalMat); p.position.set((s < 0 ? x : -2.9) * k, y * k, s * z * k); if (s > 0) p.scale.setScalar(.8); if (s < 0) p.rotation.y = Math.PI; body.add(p); } }
   const wheels = []; m.wheels.forEach(([x, y, z, rr, w], i) => { const g = wheelGeo(rr, w); g.scale(k, k, k); const wm = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, roughness: .72, envMapIntensity: .6 }); mats.push(wm); for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x * k, y * k, s * z * k); steer.add(spin); root.add(steer); wheels.push({ steer, spin, r: rr * k, front: i === 0, y0: y * k, z0: s * z * k, side: s }); } });
   for (const p of Object.values(parts)) if (p.kind === 'paint') all.expandByObject(p.mesh); const last = m.wheels[m.wheels.length - 1];
-  const M = { k, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
+  const M = { k, hatch: HATCH, sw: {}, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
   M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); return M;
 }
 

@@ -24,11 +24,14 @@ public class MainActivity extends Activity {
     private static final String FILES = "https://cncvzoekquuegkclkbtg.supabase.co/storage/v1/object/public/apks/";
     private WebView web;
     private Updater updater;
+    private Backup backup;
 
     /** Called by the game page. */
     private final class Bridge {
         @JavascriptInterface public void update(String file, boolean install) { updater.fetch(FILES + Uri.encode(file), install); }
         @JavascriptInterface public void restart() { runOnUiThread(() -> web.loadUrl(updater.page())); }
+        @JavascriptInterface public void saveBackup(String name, String json) { runOnUiThread(() -> backup.save(name, json)); }
+        @JavascriptInterface public void openBackup() { runOnUiThread(() -> backup.open()); }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
@@ -60,7 +63,9 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
         });
         setContentView(web);
-        web.addJavascriptInterface(new Store(this), "PhoneStore");
+        Store store = new Store(this);
+        web.addJavascriptInterface(store, "PhoneStore");
+        backup = new Backup(this, store, (state, detail) -> runOnUiThread(() -> tellBackup("window.__bak?(__bak(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + "),1):0", 40)));
         s.setAllowFileAccess(true); // a downloaded update is opened from the app's private folder
         updater = new Updater(this, (state, detail) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__upd&&__upd(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")", null); }));
         web.addJavascriptInterface(new Bridge(), "PhoneApp");
@@ -83,6 +88,12 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
+    /** Android may have restarted the app while the file picker was open, so the page can still be loading: try again until it answers. */
+    private void tellBackup(String js, int tries) {
+        if (web == null) return;
+        web.evaluateJavascript(js, r -> { if (!"1".equals(r) && tries > 0 && web != null) web.postDelayed(() -> tellBackup(js, tries - 1), 250); });
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) { if (code == Backup.SAVE || code == Backup.OPEN) backup.done(code, result, data); else super.onActivityResult(code, result, data); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }
     @Override protected void onDestroy() { web.destroy(); web = null; super.onDestroy(); }
