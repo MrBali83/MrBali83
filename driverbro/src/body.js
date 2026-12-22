@@ -36,10 +36,10 @@ const wobble = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(z * 8.3 - y *
 function damageMat(o, glass) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn; sh.uniforms.uRain = U.uRain; sh.uniforms.uTime = U.uTime;
+    sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn; sh.uniforms.uRain = U.uRain; sh.uniforms.uTime = U.uTime; for (const k of ['uSkyT', 'uSkyH', 'uSun', 'uSunC']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD; vO=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uIn,uRain,uTime; varying float vD; varying vec3 vO; float gScr;
+      uniform sampler2D uNoise; uniform vec3 uSkyT,uSkyH,uSun,uSunC; uniform float uIn,uRain,uTime; varying float vD; varying vec3 vO; float gScr;
       vec2 cell(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }`)
       .replace('#include <color_fragment>', glass ? `#include <color_fragment>
       gScr=0.; if(vD>.02){ // cracks: borders between random cells, finer near the impact
@@ -55,7 +55,13 @@ function damageMat(o, glass) {
         float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);
         vec3 dull=diffuseColor.rgb*.62+vec3(.035,.032,.03); diffuseColor.rgb=mix(diffuseColor.rgb,dull,min(1.,vD*1.2)); // paint loses its shine
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.22,.215),s*.6*min(1.,vD*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.115,.105),bare*.85*min(1.,vD*1.6)); diffuseColor.rgb*=1.-.28*vD; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75,0.,1.));');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75,0.,1.));')
+      .replace('#include <opaque_fragment>', `{ // clear lacquer over the paint, and glass: a sharp mirror of the sky, the horizon and the sun as they are now
+        vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=.075+.925*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
+        vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
+        float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;
+        ${glass ? '' : 'vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine; }
+      #include <opaque_fragment>`);
   }; return m;
 }
 
@@ -99,7 +105,7 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   const wheels = []; m.wheels.forEach(([x, y, z, rr, w], i) => { const g = wheelGeo(rr, w); g.scale(k, k, k); const wm = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, roughness: .72, envMapIntensity: .6 }); mats.push(wm); for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x * k, y * k, s * z * k); steer.add(spin); root.add(steer); wheels.push({ steer, spin, r: rr * k, front: i === 0, y0: y * k, z0: s * z * k, side: s }); } });
   for (const p of Object.values(parts)) if (p.kind === 'paint') all.expandByObject(p.mesh); const last = m.wheels[m.wheels.length - 1];
   const M = { k, hatch: HATCH, sw: {}, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
-  M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); return M;
+  M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); for (const q of mats) q.userData.env = q.envMapIntensity; return M;
 }
 
 /* ---- denting ---- */
@@ -109,7 +115,7 @@ function push(q, h, geo) {
   const g = q.mesh.geometry, P = g.attributes.position.array, A = g.attributes.aD.array, B = q.base, [ox, oy, oz] = q.pv, [hx, hy, hz] = h.p, [dx, dy, dz] = h.d, big = geo.x1 > 3.5 ? 1.5 : 1, R = (.42 + h.s * 1.7) * big, R2 = R * R, cap = .62 * big; let hit = false;
   for (let i = 0; i < P.length; i += 3) {
     const x = B[i] + ox - hx, y = (B[i + 1] + oy - hy) * .8, z = B[i + 2] + oz - hz, d2 = x * x + y * y + z * z; if (d2 > R2) continue; hit = true; const f = (1 - d2 / R2) ** 2, n = wobble(B[i] + ox, B[i + 1] + oy, B[i + 2] + oz), s = h.s * f * (1 + .55 * n), c = h.s * f * .38;
-    let ex = P[i] - B[i] + dx * s + c * wobble(z * 2 + 3, x, y), ey = P[i + 1] - B[i + 1] + dy * s + c * .7 * n * (Math.abs(dy) > .6 ? .4 : 1), ez = P[i + 2] - B[i + 2] + dz * s + c * wobble(y * 2, z + 5, x); const l = Math.hypot(ex, ey, ez); if (l > cap) { ex *= cap / l; ey *= cap / l; ez *= cap / l; }
+    let ex = P[i] - B[i] + dx * s + c * wobble(z * 2 + 3, x, y), ey = P[i + 1] - B[i + 1] + dy * s + c * .7 * n * (Math.abs(dy) > .6 ? .4 : 1), ez = P[i + 2] - B[i + 2] + dz * s + c * wobble(y * 2, z + 5, x); if (h.s > .1) { const u = x * dx + y * dy + z * dz, a = Math.sin(u * 21 + n * 2.2) * h.s * f * .16; ey += a * (1 - Math.abs(dy)); if (Math.abs(dx) > Math.abs(dz)) ez += a * .7 * Math.sign(B[i + 2] + oz); else ex += a * .7; } const l = Math.hypot(ex, ey, ez); if (l > cap) { ex *= cap / l; ey *= cap / l; ez *= cap / l; }
     P[i] = B[i] + ex; P[i + 1] = B[i + 1] + ey; P[i + 2] = B[i + 2] + ez; A[i / 3] = Math.min(1, A[i / 3] + f * (.18 + h.s * 3.2));
   }
   if (hit) { g.attributes.position.needsUpdate = g.attributes.aD.needsUpdate = true; } return hit;

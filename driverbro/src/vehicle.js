@@ -20,12 +20,13 @@ const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .1
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, then falls slowly as the tyre slides
 const T = Array.from({ length: 12 }, () => new V3()), Q1 = new Quaternion();
+const on0 = c => c.on > 1 ? 1 : 0;
 export const freshMech = () => ({ engine: 0, rad: 0, trans: 0, brake: 0, steer: 0, align: 0, susp: [0, 0, 0, 0, 0, 0], tyre: [0, 0, 0, 0, 0, 0] });
 
 export class Vehicle {
   constructor(world) { // world: { ground(x,z,yRef,out), cols(), walls() }, hooks: onHit, onLand
     this.world = world; this.p = new V3(0, 5, 0); this.v = new V3(); this.q = new Quaternion(); this.om = new V3(); this.c = new V3(); this.F = new V3(1, 0, 0); this.U = new V3(0, 1, 0); this.R = new V3(0, 0, 1);
-    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.rev = false; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.aids = true; this.power = 1; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
+    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.hot = 0; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.rev = false; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.aids = true; this.power = 1; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
   }
   setup(spec, geo) { // geo: { wheels: [[x, y, z, r]...] one per axle, x0, x1, hw }
     const s = this.s = SETUP[spec.id]; this.spec = spec; this.geo = geo; const ref = this.ref(new V3()), ax = geo.wheels, n = ax.length; this.m = s.m;
@@ -47,7 +48,7 @@ export class Vehicle {
   get vx() { return this.v.x; } set vx(v) { this.v.x = v; } get vy() { return this.v.y; } set vy(v) { this.v.y = v; } get vz() { return this.v.z; } set vz(v) { this.v.z = v; }
   get a() { return Math.atan2(this.F.z, this.F.x); } set a(v) { const r = this.ref(new V3()); this.q.setFromAxisAngle(T[1].set(0, 1, 0), -v); this.om.set(0, 0, 0); this.axes(); this.setRef(r.x, r.y, r.z); for (const w of this.wheels) w.comp = this.s.sag; }
   get w() { return -this.om.y; } set w(v) { this.om.set(0, -v, 0); }
-  stop() { this.v.set(0, 0, 0); this.om.set(0, 0, 0); this.gear = 1; this.steer = this.thr = this.brake = this.hb = 0; this.stuck = this.back = this.over = 0; this.rev = false; for (const w of this.wheels) { w.u = 0; w.sx = w.sy = 0; } }
+  stop() { this.v.set(0, 0, 0); this.om.set(0, 0, 0); this.gear = 1; this.steer = this.thr = this.brake = this.hb = 0; this.stuck = this.back = this.over = 0; this.rev = false; this.hot = 0; for (const w of this.wheels) { w.u = 0; w.sx = w.sy = 0; } }
   // world-space inverse inertia applied to a torque
   inv(t, o) { Q1.copy(this.q).conjugate(); o.copy(t).applyQuaternion(Q1); o.x /= this.I.x; o.y /= this.I.y; o.z /= this.I.z; return o.applyQuaternion(this.q); }
   velAt(r, o) { return o.crossVectors(this.om, r).add(this.v); }
@@ -95,6 +96,7 @@ export class Vehicle {
     /* cooling: a holed radiator overheats, overheating wears the engine */
     this.temp += ((.45 + thr * .25 + mech.rad * (.35 + thr * .75) - Math.min(.12, sp * .004)) - this.temp) * dt * .06; if (this.temp > 1 && !dead) mech.engine = Math.min(1, mech.engine + (this.temp - 1) * dt * .05);
     const engBrk = (1 - thr) * m * 1.1 * S[1] / S[gi];
+    this.hot += (on0(this) * this.brake * Math.min(sp, 40) * (m > 5 ? .030 : .020) - this.hot * .085) * dt; const fade = 1 - clamp((this.hot - .9) * .55, 0, .38), float = 1 - .34 * clamp((sp - 19) / 13, 0, 1); // brakes that work hard get hot and weak; fast on a soaked road the tyres float
     /* wheels */
     let on = 0, slip = 0; const beta = Math.abs(vf) > 4 ? Math.atan2(v.dot(R), vf) : 0;
     for (let i = 0; i < this.wheels.length; i++) {
@@ -108,12 +110,12 @@ export class Vehicle {
       const P = T[9].set(wx, g.y, wz), rr = T[10].copy(P).sub(p), n = T[11].set(g.nx, g.ny, g.nz), [sg, roll, pk] = SURF[g.s];
       // wheel directions on the ground plane
       const ang = (w.front ? this.steer : (w.axle > 0 && this.wheels.length > 4 ? 0 : 0)) + (w.front ? mech.align * .05 * w.side : 0), ca = Math.cos(ang), sa = Math.sin(ang); const fd = T[1].copy(F).multiplyScalar(ca).addScaledVector(R, sa); fd.addScaledVector(n, -fd.dot(n)).normalize(); const sd2 = T[2].crossVectors(fd, n).normalize();
-      const pv = this.velAt(rr, T[3]), vx = pv.dot(fd), vy = pv.dot(sd2), den = Math.max(Math.abs(vx), 3.2), mu = s.mu * sg * (1 - .42 * flat) * (1.08 - .08 * N / w.N0), D = mu * N;
+      const pv = this.velAt(rr, T[3]), vx = pv.dot(fd), vy = pv.dot(sd2), den = Math.max(Math.abs(vx), 3.2), mu = s.mu * sg * (g.s === 'wroad' ? float : 1) * (1 - .42 * flat) * (1.08 - .08 * N / w.N0), D = mu * N;
       let Fd = w.drive ? Fe / this.nd : 0; if (w.drive) { const o = this.wheels[i ^ 1]; Fd += clamp((o.u - w.u) * m * 6 * s.lock, -this.Fmax * .5, this.Fmax * .5) * .5 - Math.sign(w.u) * Math.min(engBrk / this.nd, Math.abs(w.u) * m * .05 / dt); }
       if (s.tc && aids && w.drive && Math.abs(w.u - vx) > den * pk * 1.5) Fd *= .35; // traction control
       const cap = m / this.wheels.length / dt * .35 * den * pk, mw = m * .035 + .012, cl = Math.min(D * 2.7, cap) / (pk * den); // cap: no tyre may overshoot in one step
       let u = (w.u + dt / mw * (Fd + cl * vx)) / (1 + dt * cl / mw); // implicit while gripping
-      let Fb = this.brake * m * G * 1.05 * (w.front ? .62 : .38) / (this.wheels.length / 2) * .85 * (1 - .75 * mech.brake); if (s.abs && aids && Math.abs(vx) > 2.5 && w.u / vx < 1 - pk * 1.3) Fb *= .25; // anti-lock
+      let Fb = this.brake * m * G * 1.05 * (w.front ? .62 : .38) / (this.wheels.length / 2) * .85 * fade * (1 - .75 * mech.brake); if (s.abs && aids && Math.abs(vx) > 2.5 && w.u / vx < 1 - pk * 1.3) Fb *= .25; // anti-lock
       if (this.hb && !w.front) Fb = m * G; if (s.esc && aids && !this.hb && w.front && Math.abs(beta) > .16 && beta * w.side > 0) Fb += m * G * .35 * Math.min(1, (Math.abs(beta) - .16) * 4); // stability control brakes the outer front wheel
       Fb += (flat * .12 + sd * .05) * N; const db = Fb * dt / mw; u = Math.abs(u) < db && Fb > D * .2 && Math.abs(vx) > .4 ? 0 : u - Math.sign(u) * Math.min(Math.abs(u), db * (1 / (1 + dt * cl / mw)));
       let sx = (u - vx) / den / pk, sy = vy / den / (pk * 1.05), sl = Math.hypot(sx, sy); let f = sl > 1e-5 ? D * tyre(sl) / sl : D * 2.7; if (sl < 1 && f > cap) f = cap; let Fx = f * sx, Fy = -f * sy; if (Math.abs(sx) > 1) { u = w.u + dt / mw * (Fd - Fx); const b2 = Fb * dt / mw; u -= Math.sign(u) * Math.min(Math.abs(u), b2); }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { U } from './terrain.js';
 // Weather: a handful of 0..1 amounts that drift towards a target. Light, sky, sand, grip, dust, grass and sound all read them.
-const K = ['cloud', 'rain', 'snow', 'fog', 'wind', 'storm'];
-const of = o => ({ cloud: 0, rain: 0, snow: 0, fog: 0, wind: .3, storm: 0, ...o });
-export const KINDS = { clear: of({ cloud: .1 }), cloudy: of({ cloud: .75, wind: .45 }), rain: of({ cloud: .85, rain: .7, fog: .18, wind: .5 }), fog: of({ cloud: .55, fog: 1, wind: .1 }), storm: of({ cloud: 1, rain: 1, fog: .28, wind: 1, storm: 1 }) };
+const K = ['cloud', 'rain', 'snow', 'fog', 'wind', 'storm', 'sand'];
+const of = o => ({ cloud: 0, rain: 0, snow: 0, fog: 0, wind: .3, storm: 0, sand: 0, ...o });
+export const KINDS = { clear: of({ cloud: .1 }), cloudy: of({ cloud: .75, wind: .45 }), rain: of({ cloud: .85, rain: .7, fog: .18, wind: .5 }), fog: of({ cloud: .55, fog: 1, wind: .1 }), storm: of({ cloud: 1, rain: 1, fog: .28, wind: 1, storm: 1 }), sand: of({ cloud: .30, wind: 1, sand: 1 }) };
 export class Weather {
   constructor(scene) {
     Object.assign(this, KINDS.clear); this.wet = 0; this.white = 0; this.flash = 0; this.next = 60; this.t = 0; this.bolt = 9; this.auto = 'clear'; this.real = null; this.onThunder = null;
@@ -21,23 +21,23 @@ export class Weather {
   }
   target(mode) { return mode === 'real' ? this.real || KINDS.clear : mode === 'auto' ? KINDS[this.auto] : KINDS[mode] || KINDS.clear; }
   update(dt, mode, focus, ox, oz, amount, light, high) {
-    this.t += dt; if (mode === 'auto' && (this.next -= dt) < 0) { const r = Math.random(); this.auto = this.auto !== 'clear' && r < .7 ? 'clear' : ['clear', 'cloudy', 'rain', 'fog', 'storm'][r * 5 | 0]; this.next = (this.auto === 'clear' ? 150 : 60) + Math.random() * 60; }
+    this.t += dt; if (mode === 'auto' && (this.next -= dt) < 0) { const r = Math.random(); this.auto = this.auto !== 'clear' && r < .7 ? 'clear' : ['clear', 'cloudy', 'rain', 'fog', 'storm', 'sand'][r * 6 | 0]; this.next = (this.auto === 'clear' ? 150 : 60) + Math.random() * 60; }
     const T = this.target(mode), k = 1 - Math.exp(-dt * .35); for (const n of K) { this[n] += (T[n] - this[n]) * k; if (Math.abs(T[n] - this[n]) < .002) this[n] = T[n]; }
     this.wet += (Math.min(1, this.rain * 1.5) - this.wet) * (1 - Math.exp(-dt * (this.rain > this.wet * .6 ? .16 : .02))); this.white += (Math.min(1, this.snow * 1.4) - this.white) * (1 - Math.exp(-dt * .05)); // sand soaks fast and dries slowly
     this.flash *= Math.exp(-dt * 7); if (this.storm > .5 && (this.bolt -= dt) < 0) { this.bolt = 9 + Math.random() * 14; this.flash = 1; if (this.onThunder) this.onThunder(.4 + Math.random() * 2.2); }
-    U.uWet.value = this.wet; U.uSnow.value = this.white; U.uCov.value = this.cloud; U.uWind.value = .45 + this.wind * 1.5; U.uRain.value = this.rain;
-    const f = Math.max(this.rain, this.snow), m = this.mesh; m.visible = f > .02 && amount > 0; if (!m.visible) return; const q = this.mat.uniforms, sn = this.snow > this.rain ? 1 : 0; m.geometry.instanceCount = Math.min(this.cap, amount * (.25 + .75 * f)) | 0;
-    q.uSnowy.value = sn; q.uV.value.set(this.wind * (sn ? 3.5 : 9), sn ? -2.6 : -27, this.wind * (sn ? 1 : 2.5)); q.uT.value = this.t % 997; q.uLen.value = high ? 2.2 : 1.05; q.uW.value = high ? .0013 : .0011; q.uB.value.set(high ? 62 : 40, high ? 30 : 24, high ? 80 : 40); q.uC.value.copy(focus); this.off = [ox, oz]; q.uCol.value.copy(light).lerp(WHITE, .35); q.uA.value = sn ? .85 : .46 + .2 * f;
+    U.uWet.value = this.wet; U.uSnow.value = this.white; U.uCov.value = this.cloud; U.uWind.value = .45 + this.wind * 1.5; U.uRain.value = this.rain; U.uGust.value = Math.min(1, Math.max(0, this.wind - .38) * 1.6 + this.sand * .3) * (1 - this.rain);
+    const f = Math.max(this.rain, this.snow, this.sand), dry = this.sand > Math.max(this.rain, this.snow), m = this.mesh; m.visible = f > .02 && amount > 0; if (!m.visible) return; const q = this.mat.uniforms, sn = this.snow > this.rain ? 1 : 0; m.geometry.instanceCount = Math.min(this.cap, amount * (.25 + .75 * f)) | 0;
+    q.uSnowy.value = sn; dry ? q.uV.value.set(30, -1.6, 8) : q.uV.value.set(this.wind * (sn ? 3.5 : 9), sn ? -2.6 : -27, this.wind * (sn ? 1 : 2.5)); q.uT.value = this.t % 997; q.uLen.value = high ? 2.2 : 1.05; q.uW.value = high ? .0013 : .0011; q.uB.value.set(high ? 62 : 40, high ? 30 : 24, high ? 80 : 40); q.uC.value.copy(focus); this.off = [ox, oz]; dry ? q.uCol.value.copy(light).multiply(SAND) : q.uCol.value.copy(light).lerp(WHITE, .35); q.uA.value = dry ? .34 * f : sn ? .85 : .46 + .2 * f;
   }
-  label() { const s = this.storm > .5 ? 'storm' : this.snow > .2 ? 'snow' : this.rain > .15 ? 'rain' : this.fog > .5 ? 'fog' : this.cloud > .5 ? 'cloudy' : 'clear'; return s; }
+  label() { const s = this.storm > .5 ? 'storm' : this.snow > .2 ? 'snow' : this.rain > .15 ? 'rain' : this.sand > .4 ? 'sandstorm' : this.fog > .5 ? 'fog' : this.cloud > .5 ? 'cloudy' : 'clear'; return s; }
 }
-const WHITE = new THREE.Color('#dfe8f0');
+const WHITE = new THREE.Color('#dfe8f0'), SAND = new THREE.Color(1.0, .78, .50);
 /* ---------- real weather ---------- */
 // WMO weather code + cloud %, mm of rain per hour and km/h of wind -> our amounts
 export function fromReal(c) {
   const code = c.weather_code | 0, r = v => Math.min(1, Math.max(0, v)), w = of({ cloud: r((c.cloud_cover ?? 0) / 100), wind: r((c.wind_speed_10m ?? 8) / 55) });
   const level = { 51: .22, 53: .32, 55: .45, 56: .3, 57: .45, 61: .4, 63: .7, 65: 1, 66: .4, 67: .9, 80: .45, 81: .75, 82: 1, 95: .85, 96: .9, 97: 1, 99: 1 }[code], snow = { 71: .35, 73: .65, 75: 1, 77: .3, 85: .5, 86: 1 }[code];
-  if (level) { w.rain = level; w.cloud = Math.max(w.cloud, .7); w.fog = level * .25; } if (snow) { w.snow = snow; w.cloud = Math.max(w.cloud, .7); w.fog = snow * .35; } if (code === 45 || code === 48) { w.fog = 1; w.cloud = Math.max(w.cloud, .5); } if (code >= 95) { w.storm = 1; w.wind = Math.max(w.wind, .7); } return w;
+  if (level) { w.rain = level; w.cloud = Math.max(w.cloud, .7); w.fog = level * .25; } if (snow) { w.snow = snow; w.cloud = Math.max(w.cloud, .7); w.fog = snow * .35; } if (code === 45 || code === 48) { w.fog = 1; w.cloud = Math.max(w.cloud, .5); } if (code >= 95) { w.storm = 1; w.wind = Math.max(w.wind, .7); } if (!level && !snow && code < 45 && (c.wind_speed_10m ?? 0) > 45) w.sand = r((c.wind_speed_10m - 40) / 25); /* a strong dry wind lifts the desert */ return w;
 }
 export const wmo = c => c >= 95 ? 'Thunderstorm' : c >= 85 ? 'Snow showers' : c >= 80 ? 'Rain showers' : c >= 71 ? 'Snow' : c >= 61 ? 'Rain' : c >= 51 ? 'Drizzle' : c >= 45 ? 'Fog' : ['Clear', 'Mostly clear', 'Partly cloudy', 'Overcast'][c] || 'Clear';
 export async function fetchReal(lat, lon) { // the position is rounded to about 10 km before it leaves the phone

@@ -45,7 +45,7 @@ float wildL(vec2 p,float d){
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
 }
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.); if(q>92.) return h; float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); return mix(h,1.62,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }`;
-export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() },
+export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() }, uSkyT: { value: new THREE.Color() }, uSkyH: { value: new THREE.Color() }, uGust: { value: 0 },
   uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uOz: { value: 0 }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 },
   uNoise: { value: null }, uCar: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector4() },
   uSunC: { value: new THREE.Color() }, uNight: { value: 0 }, uDetail: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
@@ -82,7 +82,7 @@ export function makeGround() {
   U.uNoise.value = makeNoise();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    for (const k of ['uTown', 'uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC']) sh.uniforms[k] = U[k];
+    for (const k of ['uTown', 'uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -98,7 +98,7 @@ export function makeGround() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${TERRAIN_GLSL}
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
-      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain; uniform vec3 uSkyC; float gPud;`)
+      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
       vec2 w=vL+uOff; float d=inlandL(vL);
       vec4 n1=texture2D(uNoise,w/256.), n2=texture2D(uNoise,w/32.), n3=texture2D(uNoise,vec2(w.x*3.+w.y,w.y*3.-w.x)/64.);
@@ -119,6 +119,8 @@ export function makeGround() {
         vec3 as=vec3(.118,.112,.108)*(.80+.42*gr.b+.25*(n3.g-.5)); as*=1.-.22*exp(-((ar-1.95)*(ar-1.95)*1.21))*mainR; as*=1.-.4*smoothstep(.035,.0,abs(n1.g+.35*n2.g-.70))*uDetail; as*=1.-.4*uWet;
         float cross=inT*step(abs(tx-29.),1.5)*mainR, dash=step(fract(w.x/8.),.46), open=1.-side; float mk=max(max(lineAt(ar-3.72,.07),lineAt(rd,.07)*dash)*open*(1.-cross),cross*smoothstep(.0,.06,.25-abs(fract(rd*.9)-.5))); as=mix(as,vec3(.80,.77,.68),mk*mainR*(.62+.3*gr.g));
         float drift=smoothstep(.56,.80,n2.a*.7+n1.r*.4)*.55*(1.-uWet*.6)+.35*smoothstep(3.,4.3,ar)*mainR*(1.-inT); sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),gRoad); gRoad=max(gRoad*(1.-drift*.6),walk); }
+      if(uGust>.01){ // snakes of sand that the wind drives over the ground and the asphalt
+        vec2 q=vec2(w.x*.97+w.y*.26,w.y*.97-w.x*.26); float s1=texture2D(uNoise,vec2(q.x-uTime*11.,q.y*5.)/128.).g, s2=texture2D(uNoise,vec2(q.x-uTime*7.,q.y*3.+uTime*.6)/64.).a; float sn=smoothstep(.52,.74,s1*.62+s2*.42)*uGust*(1.-uWet); sand=mix(sand,vec3(.93,.74,.48),sn*(.30+.45*gRoad)); }
       // puddles gather in the hollows, snow stays off them
       gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand*=1.-.35*gPud;
       sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
@@ -176,4 +178,14 @@ export function makeGround() {
   mesh.receiveShadow = true; mesh.frustumCulled = false;
   return mesh;
 }
-export function groundGeometry(size, seg) { const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); g.userData.step = size / seg; return g; }
+// fine cells around the car, cells twice as wide further out; the seam shares its points, so there are no cracks
+export function groundGeometry(size, seg) {
+  const h = Math.round(seg / 4) * 2, s = size / (h * 2), f = Math.round(h / 4) * 2, id = new Map(), P = [], I = []; // f: half width of the fine part, in cells
+  const at = (i, j) => { const k = i * 4096 + j; let v = id.get(k); if (v === undefined) { v = P.length / 3; P.push(i * s, 0, j * s); id.set(k, v); } return v; };
+  for (let j = -f; j < f; j++) for (let i = -f; i < f; i++) { const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j); I.push(a, b, d, b, c, d); }
+  for (let j = -h; j < h; j += 2) for (let i = -h; i < h; i += 2) {
+    if (i >= -f && i < f && j >= -f && j < f) continue; const a = at(i, j), b = at(i, j + 2), c = at(i + 2, j + 2), d = at(i + 2, j), ins = j >= -f && j < f, jns = i >= -f && i < f;
+    if (ins && i === f) { const m = at(i, j + 1); I.push(d, a, m, d, m, b, d, b, c); } else if (ins && i + 2 === -f) { const m = at(i + 2, j + 1); I.push(a, b, c, a, c, m, a, m, d); }
+    else if (jns && j === f) { const m = at(i + 1, j); I.push(b, d, m, b, m, a, b, c, d); } else if (jns && j + 2 === -f) { const m = at(i + 1, j + 2); I.push(a, b, m, a, m, c, a, c, d); } else I.push(a, b, d, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = s * 2; return g;
+}

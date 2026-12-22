@@ -8,6 +8,7 @@ import { cockpit, makeSky } from './cockpit.js';
 import { onRoad } from './town.js';
 import { Life } from './life.js';
 import { Replay } from './replay.js';
+import { Post } from './post.js';
 import { Weather, KINDS, fromReal, fetchReal, wmo } from './weather.js';
 import { World, CH, RAMP } from './world.js';
 import { Dust, Tracks, Gulls, Drips } from './fx.js';
@@ -27,7 +28,7 @@ const $ = id => document.getElementById(id);
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
 const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
-const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, fov: 0, hz: true, weather: 'auto', src: 'me', real: null };
+const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, fov: 0, hz: true, fx: true, mb: false, dof: true, fxMax: 2, weather: 'auto', src: 'me', real: null };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const parse = t => { try { return JSON.parse(t) || null; } catch (e) { return null; } }, sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { let a = null, b = null; try { a = parse(localStorage.getItem(SAVE)); } catch (e) {} if (phone) b = parse(phone.load());
@@ -101,10 +102,10 @@ const heal = () => { wreck = 0; flood.on = 0; $('wreck').classList.remove('on');
 
 /* ---------- renderer ---------- */
 const LEVELS = {
-  low: { pr: 1, seg: 130, sh: 0, dens: .3, dust: 300, gulls: 3, detail: 0, label: 'Low' },
-  medium: { pr: 1.4, seg: 150, sh: 1024, dens: .55, dust: 520, gulls: 5, detail: 1, label: 'Medium' },
-  high: { pr: 2, seg: 180, sh: 2048, dens: .85, dust: 800, gulls: 7, detail: 1, label: 'High' },
-  ultra: { pr: 3, seg: 220, sh: 3072, dens: 1, dust: 1100, gulls: 7, detail: 1, label: 'Ultra' },
+  low: { pr: 1, seg: 130, sh: 0, dens: .3, dust: 300, gulls: 3, detail: 0, fx: 0, label: 'Low' },
+  medium: { pr: 1.4, seg: 150, sh: 1024, dens: .55, dust: 520, gulls: 5, detail: 1, fx: 0, label: 'Medium' },
+  high: { pr: 2, seg: 180, sh: 2048, dens: .85, dust: 800, gulls: 7, detail: 1, fx: 1, label: 'High' },
+  ultra: { pr: 3, seg: 220, sh: 3072, dens: 1, dust: 1100, gulls: 7, detail: 1, fx: 2, label: 'Ultra' },
 };
 const ORDER = ['low', 'medium', 'high', 'ultra'];
 const canvas = $('c');
@@ -113,6 +114,7 @@ try { R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'h
 catch (e) { $('nogl').hidden = false; throw e; }
 R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.16;
 R.shadowMap.type = THREE.PCFShadowMap;
+R.info.autoReset = false; const post = new Post(R); post.onDead = w => __log('effects off: ' + w);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 1, 420);
 scene.background = new THREE.Color('#caa877'); scene.fog = new THREE.Fog('#caa877', 900, 1000); const dome = makeSky(); scene.add(dome);
 const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1), sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -127,7 +129,7 @@ const env = (() => { // tiny sky/sand reflection so paint looks like paint
   const p = new THREE.PMREMGenerator(R), t = p.fromScene(s, .03).texture; p.dispose(); return t;
 })();
 const world = new World(scene), dust = new Dust(scene), tracks = new Tracks(scene), gulls = new Gulls(scene), debris = new Debris(scene), drips = new Drips(scene), weather = new Weather(scene); weather.onThunder = d => A.thunder(d);
-const life = new Life(scene, world, (what, c, vn) => { if (mode !== 'drive' || testing) return; const near = 1 - Math.min(1, Math.hypot(c.x - car.x, c.z - car.z) / 60); if (what === 'horn') A.horn(near); else if (c.bend > .25 && clockT - (c.rang || -9) > .3) { c.rang = clockT; debris.burst('glass', 12, c.x, c.y + 1, c.z, c.vx * .5, c.vz * .5, 5, .8); } });
+const life = new Life(scene, world, (what, c, vn) => { if (mode !== 'drive' || testing) return; const near = 1 - Math.min(1, Math.hypot(c.x - car.x, c.z - car.z) / 60); if (what === 'horn') A.horn(near); else if (what === 'roll') { A.thud(Math.min(1, vn * .25) * near); debris.burst('glass', 10, c.x, c.y + .7, c.z, c.vx * .5, c.vz * .5, 5, .8); for (let i = 0; i < 9; i++) dust.emit(c.x + (Math.random() - .5) * 3, c.y + .4, c.z + (Math.random() - .5) * 3, c.vx * .4 + (Math.random() - .5) * 4, 1.2, c.vz * .4 + (Math.random() - .5) * 4, .8, 3.6, 1.3, .42); } else if (c.bend > .25 && clockT - (c.rang || -9) > .3) { c.rang = clockT; debris.burst('glass', 12, c.x, c.y + 1, c.z, c.vx * .5, c.vz * .5, 5, .8); if (vn > 7) for (let i = 0; i < 1 + vn / 7; i++) world.toss('part', c.x + (Math.random() - .5) * 2, c.y + .8, c.z + (Math.random() - .5) * 2, .4 + Math.random() * .5, c.vx * .8 + (Math.random() - .5) * 9, 3 + Math.random() * 4, c.vz * .8 + (Math.random() - .5) * 9); } });
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.28, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 6; ring.visible = false; scene.add(ring);
 
 let Q, level = 'medium', fit = 1;
@@ -142,7 +144,7 @@ const blob = (() => { const c = document.createElement('canvas'); c.width = c.he
 let W = 1, H = 1;
 function resize() {
   W = innerWidth; H = innerHeight; cam.aspect = W / H; fit = W < H ? 1 : .74; cam.updateProjectionMatrix();
-  R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr) * rs); R.setSize(W, H, false);
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr) * rs); R.setSize(W, H, false); post.size(canvas.width, canvas.height, save.fx ? Math.min(Q.fx, save.fxMax ?? 2) : 0);
   const ext = W < H ? 50 : 62, s = sun.shadow.camera; s.left = s.bottom = -ext; s.right = s.top = ext; s.near = 10; s.far = 260; s.updateProjectionMatrix(); originKey = '';
 }
 addEventListener('resize', () => Q && resize());
@@ -163,6 +165,7 @@ const SKY = [ // t, sun, intensity, sky, ground, hemi, elevation, azimuth, night
 const FIX = { day: .12, sunset: .60, night: .86 };
 let clock = .08; const sunDir = new THREE.Vector3(), lightC = new THREE.Color();
 const GREY = new THREE.Color(), BLUE = new THREE.Color('#2f7fd6');
+let shineEnv = 1;
 function sky(dt) {
   if (save.time === 'cycle') clock = (clock + dt / 260) % 1; else { let d = FIX[save.time] - clock; clock += d * Math.min(1, dt * 2.5); }
   let i = 0; while (SKY[i + 1][0] < clock) i++; const a = SKY[i], b = SKY[i + 1], k = (clock - a[0]) / (b[0] - a[0]), L = j => a[j] + (b[j] - a[j]) * k;
@@ -170,7 +173,7 @@ function sky(dt) {
   { const c = weather.cloud, f = weather.flash * (1 - .4 * c); sun.intensity *= 1 - .80 * c; sun.shadow.intensity = .92 * (1 - .75 * c); hemi.intensity *= 1 + .30 * c - .25 * weather.storm; hemi.color.lerp(GREY.copy(hemi.color).multiplyScalar(.2).addScalar(.62 * (1 - .7 * L(8))), .75 * c); hemi.intensity += f * 2.2; dome.material.uniforms.uFl.value = f; }
   const el = L(6), az = L(7); sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)); U.uNight.value = L(8); U.uSun.value.copy(sunDir);
   U.uSunC.value.copy(sun.color).multiplyScalar(Math.min(1.5, sun.intensity * .5));
-  lightC.copy(sun.color).multiplyScalar(sun.intensity * .21).add(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * .32)); { const q = dome.material.uniforms, n = U.uNight.value, l = (1 - .86 * n) * Math.min(1, .45 + sun.intensity * .16); q.uTop.value.copy(hemi.color).lerp(BLUE, .8 - .3 * n).multiplyScalar(l * 1.05); q.uHor.value.copy(hemi.color).lerp(sun.color, .62).multiplyScalar(l * .92); q.uSunC.value.copy(sun.color).multiplyScalar(1 - .75 * n); q.uDir.value.copy(sunDir); { const c = weather.cloud, g = (q.uHor.value.r + q.uHor.value.g + q.uHor.value.b) / 3; GREY.setRGB(g * .80, g * .84, g * .90); q.uHor.value.lerp(GREY, .8 * c).multiplyScalar(1 - .22 * weather.storm); GREY.multiplyScalar(.86); q.uTop.value.lerp(GREY, .85 * c); } scene.fog.color.copy(q.uHor.value); U.uSkyC.value.copy(q.uHor.value).lerp(q.uTop.value, .45); }
+  lightC.copy(sun.color).multiplyScalar(sun.intensity * .21).add(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * .32)); { const q = dome.material.uniforms, n = U.uNight.value, l = (1 - .86 * n) * Math.min(1, .45 + sun.intensity * .16); q.uTop.value.copy(hemi.color).lerp(BLUE, .8 - .3 * n).multiplyScalar(l * 1.05); q.uHor.value.copy(hemi.color).lerp(sun.color, .62).multiplyScalar(l * .92); q.uSunC.value.copy(sun.color).multiplyScalar(1 - .75 * n); q.uDir.value.copy(sunDir); { const c = weather.cloud, g = (q.uHor.value.r + q.uHor.value.g + q.uHor.value.b) / 3; GREY.setRGB(g * .80, g * .84, g * .90); q.uHor.value.lerp(GREY, .8 * c).multiplyScalar(1 - .22 * weather.storm); GREY.multiplyScalar(.86); q.uTop.value.lerp(GREY, .85 * c); } scene.fog.color.copy(q.uHor.value); U.uSkyC.value.copy(q.uHor.value).lerp(q.uTop.value, .45); { const s = weather.sand, l = Math.max(q.uHor.value.r, .02); GREY.setRGB(l * .92, l * .66, l * .38); q.uHor.value.lerp(GREY, .92 * s); q.uTop.value.lerp(GREY, .85 * s); scene.fog.color.lerp(GREY, .92 * s); sun.intensity *= 1 - .45 * s; } U.uSkyT.value.copy(q.uTop.value); U.uSkyH.value.copy(q.uHor.value); shineEnv = Math.min(1, .30 + .22 * (hemi.intensity * .6 + sun.intensity * .75)); }
   dust.mat.uniforms.uLight.value.copy(lightC); dust.mat.uniforms.uSunV.value.copy(sunDir).transformDirection(cam.matrixWorldInverse);
 }
 
@@ -280,7 +283,7 @@ function pose(dt) {
   if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = -model.geo.x0 + .1 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
   tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z) && (!paved(car.x, car.z) || car.slip > .4), world.ox, world.oz);
   const n = U.uNight.value, br = car.brake > .15 && sp > 1 ? 1 : 0;
-  U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
+  for (const m of model.mats) if (m.userData.env) m.envMapIntensity = m.userData.env * shineEnv; U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
 }
 const show = { lights: null, hazard: false }; let tick = 0; // garage extras: null lights means automatic
 function lamps(dt, n, br, fx, fz) {
@@ -319,7 +322,7 @@ function camera(dt) {
   { // look ahead: centred when slow or reversing, near the edge of the screen at full speed
     const half = Math.tan(cam.fov * Math.PI / 360) * (60 + zoomS * 16) * fit, mx = Math.min(half * W / H * .58, 17), mz = half * (W < H ? .72 : .52), t = Math.min(1, Math.max(0, (sp - 3) / 19)), q = car.rev || car.back > 0 || sp < .5 ? 0 : t * t * (3 - 2 * t) / Math.hypot(car.vx / sp / mx, car.vz / sp / mz), kk = 1 - Math.exp(-dt * (q ? 1.7 : 2.4)); la.x += ((sp > .5 ? car.vx / sp * q : 0) - la.x) * kk; la.y += ((sp > .5 ? car.vz / sp * q : 0) - la.y) * kk; }
   zoomS += (sp / 36 - zoomS) * (1 - Math.exp(-dt * 1.2));
-  const isIn = seated(); sit(isIn); haze += ((far() ? 1 : 0) - haze) * (1 - Math.exp(-dt * 7)); if (blend === 1 && isIn) haze = 1; { const w = weather.fog; scene.fog.near = 1 / (haze / (34 - 31 * w) + (1 - haze) * (1 / 900 + w / 26)); scene.fog.far = 1 / (haze / (108 - 62 * w) + (1 - haze) * (1 / 1000 + w / 175)); dome.visible = haze > .02; }
+  const isIn = seated(); sit(isIn); haze += ((far() ? 1 : 0) - haze) * (1 - Math.exp(-dt * 7)); if (blend === 1 && isIn) haze = 1; { const w = Math.max(weather.fog, weather.sand * .9); scene.fog.near = 1 / (haze / (34 - 31 * w) + (1 - haze) * (1 / 900 + w / 26)); scene.fog.far = 1 / (haze / (108 - 62 * w) + (1 - haze) * (1 / 1000 + w / 175)); dome.visible = haze > .02; }
   const D = (60 + zoomS * 16) * fit, el = .98, az = .10; const vr = view * view * (3 - 2 * view);
   X.set(cx + la.x + Math.sin(az) * Math.cos(el) * D, car.y + Math.sin(el) * D, cz + la.y + Math.cos(az) * Math.cos(el) * D); Y.set(cx + la.x, car.y, cz + la.y);
   let fov = 38; const V = SHOTS[towed() ? 0 : save.view]; yawC += wrap(car.a - yawC) * (1 - Math.exp(-dt * 5.5));
@@ -348,6 +351,16 @@ function camera(dt) {
   const lo = mode === 'drive' && far(), sx = Math.round((lo ? cx + car.F.x * 26 : look.x) / 2) * 2, sz = Math.round((lo ? cz + car.F.z * 26 : look.z - 6 * (1 - vr)) / 2) * 2; sun.target.position.set(sx, 0, sz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
   world.cull(cam, sunDir, dt); const st = ground.geometry.userData.step; ground.position.set(Math.round(cx / st) * st, 0, Math.round((cz - (far() ? 0 : 14)) / st) * st);
 }
+/* ---------- wind ---------- */
+const devil = { t: -1, next: 25, x: 0, z: 0, a: 0, acc: 0 };
+function wind(dt) { // a dust devil now and then on hot dry ground, and a side wind that pushes tall light cars
+  const calm = !testing && weather.wet < .1 && weather.sand < .2 && U.uNight.value < .3 && weather.cloud < .6; if (devil.t < 0) { if (calm && mode === 'drive' && (devil.next -= dt) < 0) { const a = car.a + (Math.random() - .5) * 1.6, d = 34 + Math.random() * 22, x = car.x + Math.cos(a) * d, z = car.z + Math.sin(a) * d; devil.next = 6; if (inland(x, z) > 12 && Math.abs(roadD(x, z)) > 14 && Math.abs(x - townX(Math.round((x - 420) / 900))) > 110) Object.assign(devil, { t: 0, x, z, dir: Math.random() * 6.28, next: 45 + Math.random() * 50 }); } }
+  else { devil.t += dt; devil.dir += Math.sin(devil.t * .7) * dt; devil.x += Math.cos(devil.dir) * 2.4 * dt; devil.z += Math.sin(devil.dir) * 2.4 * dt; const k = Math.min(1, devil.t / 2) * Math.min(1, (16 - devil.t) / 3); if (devil.t > 16 || !calm) devil.t = -1; else { devil.acc += dt * 42 * (Q.dust / 1100 * .6 + .4) * k; while (devil.acc > 1) { devil.acc--; devil.a += 2.4; const h = Math.random(), r = .5 + h * 2.1, y = height(devil.x, devil.z) + h * 9; dust.emit(devil.x + Math.cos(devil.a) * r, y, devil.z + Math.sin(devil.a) * r, -Math.sin(devil.a) * 6, 2.6, Math.cos(devil.a) * 6, .7 + h * .7, 1.8 + h * 2.2, 1.1 + Math.random() * .5, .34 * k); } if (mode === 'drive' && car.ground && Math.hypot(car.x - devil.x, car.z - devil.z) < 3) { car.vx += Math.cos(clockT * 9) * 7 * dt / car.m; car.vz += Math.sin(clockT * 9) * 7 * dt / car.m; } } }
+  const w = weather.wind - .7; if (w > 0 && mode === 'drive' && !testing && Math.hypot(car.vx, car.vz) > 5) { const f = w * (1 + .6 * Math.sin(clockT * 1.7) * Math.sin(clockT * .9)) * car.s.h * car.spec.len / 4 / car.m * 2.2; car.vx += f * .96 * dt; car.vz += f * .27 * dt; }
+  if (weather.sand > .3 && mode === 'drive' && Math.random() < dt * 16 * weather.sand) { const a = Math.random() * 6.28, d = 6 + Math.random() * 20, x = car.x + Math.cos(a) * d - 8, z = car.z + Math.sin(a) * d; if (inland(x, z) > 3) dust.emit(x, height(x, z) + .6, z, 17, .3, 4.5, 2.4, 6.5, 1.5, .20 * weather.sand); }
+  if (car.hot > .95 && mode === 'drive' && !wreck) { if (!hotSaid) { hotSaid = 1; toast('Brakes are hot', 1500); } if (Math.random() < dt * 14 * (car.hot - .8)) { const w = car.wheels[(Math.random() * 2) | 0]; dust.emit(w.px, w.py + .4, w.pz, car.vx * .4, 1.3, car.vz * .4, .3, 1.3, .9, .3, 2, .8); } } else if (car.hot < .5) hotSaid = 0;
+}
+let hotSaid = 0;
 /* ---------- replay ---------- */
 const rep = new Replay({ dmg: () => dmgOf(car.spec.id), hp: () => save.hp[car.spec.id],
   dress: j => { const D = JSON.parse(j); rep.D = D; for (const k in model.open) model.open[k] = 0; model.shown = null; model.rebuild(D.hits); dress(model, D); model.mats.forEach(m => m.color.setScalar(1)); },
@@ -393,7 +406,7 @@ function step(dt) {
   if (car.over > (mode === 'drive' ? 7 : 1.6) && !wreck) { // nobody called the truck: help comes anyway
     car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
   if (car.pin.t > 12 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
-  life.update(dt, car, { low: 4, medium: 5, high: 6, ultra: 7 }[level]); jobTick(dt); if (mode === 'drive' && !testing && !tow.busy) rep.record(dt, car, life, save.hp[car.spec.id]); else if (tow.busy) rep.n = 0; scenery(dt, dt);
+  wind(dt); life.update(dt, car, { low: 4, medium: 5, high: 6, ultra: 7 }[level]); jobTick(dt); if (mode === 'drive' && !testing && !tow.busy) rep.record(dt, car, life, save.hp[car.spec.id]); else if (tow.busy) rep.n = 0; scenery(dt, dt);
   const press = input.on && mode === 'drive' && !low(); ring.visible = press; if (press) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
 }
 // Keeps the picture smooth by itself: first a slightly smaller picture, then a lower graphics level. A bigger picture comes back when there is room again.
@@ -402,15 +415,22 @@ function rate() { if (app && app.refresh) app.refresh(save.hz && !hzOff ? 120 : 
 function tune() {
   if (testing || mode !== 'drive' || rep.on) return; if (save.hz && !hzOff && maxHz() > 70) { mid = fps > 62 && fps < 98 ? mid + 1 : 0; if (mid > 8) { hzOff = 1; mid = 0; rate(); } } // an even 60 looks better than a wobbling 80
   if (save.q !== 'auto') return; if (fps < 52) { bad++; good = 0; } else { bad = 0; good++; }
-  if (bad > 3 && rs > .66 && !bound) { if (rs === 1) before2 = fps; bad = 0; rs = Math.max(.64, rs - .12); calm = Math.min(240, calm * 2); if (rs < .66 && fps < before2 * 1.1) { bound = true; rs = 1; } resize(); } // a smaller picture did not help: something else is the limit
+  if (bad > 3 && post.on) { bad = 0; save.fxMax = post.on - 1; resize(); persist(); } // the extra passes are the first thing to go
+  else if (bad > 3 && rs > .66 && !bound) { if (rs === 1) before2 = fps; bad = 0; rs = Math.max(.64, rs - .12); calm = Math.min(240, calm * 2); if (rs < .66 && fps < before2 * 1.1) { bound = true; rs = 1; } resize(); } // a smaller picture did not help: something else is the limit
   else if (bad > 7 && fps < 38 && level !== 'low') { bad = 0; rs = 1; bound = false; const l = ORDER[ORDER.indexOf(level) - 1]; save.autoQ = l; applyLevel(l); persist(); }
   else if (good > calm && rs < 1) { good = 0; rs = Math.min(1, rs + .12); resize(); }
 }
 let lastT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 60, running = true; const frameCbs = [];
+let ox0 = 0, oz0 = 0, focus = 8, open = 0;
+function draw(dt = 1 / 60) { // the finished picture, with the extra passes when they are on
+  R.info.reset(); if (!post.on) { R.setRenderTarget(null); R.render(scene, cam); return; } const g = car.geo, l = Math.hypot(car.F.x, car.F.z) || 1, film = rep.on || mode === 'menu', d = cam.position.distanceTo(X.set(car.x - world.ox, car.y + .6, car.z - world.oz)); focus += (d - focus) * (rep.on && rep.shotT > 2.4 ? 1 : Math.min(1, dt * 8)); open += ((film && save.dof && !inspecting && !testing ? 1 : 0) - open) * Math.min(1, dt * 5); const low0 = low() || rep.on, n = U.uNight.value;
+  post.render(scene, cam, { night: n, glow: .30 + .22 * n, heat: low0 ? Math.max(0, 1 - n * 2) * (1 - weather.cloud) * (1 - weather.wet) * (1 - weather.sand) : 0, refl: low0 || weather.wet > .05 || mode === 'menu' ? 1 : 0, blur: save.mb && (mode === 'drive' || rep.on) && !testing ? Math.min(1, 1 / 60 / Math.max(dt, .004)) * .55 : 0, focus, open: open < .02 ? 0 : open * (mode === 'menu' ? .55 : .8), box: [car.F.x / l, car.F.z / l, Math.max(g.x1, -g.x0) + .35, g.hw + .35], shift: [ox0 - world.ox, oz0 - world.oz], cut: seated() !== cut0 }); cut0 = seated(); ox0 = world.ox; oz0 = world.oz;
+}
+let cut0 = false;
 function frame(t) {
   if (!running) return; requestAnimationFrame(frame); const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; const dt = Math.min(raw, .05);
   if ($('settings').classList.contains('on')) { A.drive({ on: false, dt: raw, sea: 999, t: clockT }); return; } // paused behind Settings
-  step(dt); R.render(scene, cam); for (const f of frameCbs) f(raw);
+  step(dt); draw(raw); for (const f of frameCbs) f(raw);
   fpsN++; fpsT += raw; if (fpsT > .5) { fps = fpsN / fpsT; fpsN = fpsT = 0; tune(); }
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
 }
@@ -425,13 +445,13 @@ const gpu = () => { try { const g = R.getContext(), e = g.getExtension('WEBGL_de
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const measure = (skip, secs) => new Promise(res => { let n = 0, T = 0; const l = []; const f = dt => { if (n++ < skip) return; l.push(dt); T += dt; if (T >= secs || document.hidden) { frameCbs.splice(frameCbs.indexOf(f), 1); l.sort((a, b) => a - b); res({ fps: l.length / T, low: 1 / l[Math.min(l.length - 1, Math.floor(l.length * .95))] }); } }; frameCbs.push(f); });
 async function phoneTest() {
-  if (testing) return; const back = mode; testing = true; demo = true; closeSheets(); document.body.dataset.mode = 'test'; mode = 'drive'; $('test').classList.add('on'); $('tDone').hidden = true; $('tRun').hidden = false;
+  if (testing) return; const back = mode; testing = true; demo = true; closeSheets(); save.fxMax = 2; document.body.dataset.mode = 'test'; mode = 'drive'; $('test').classList.add('on'); $('tDone').hidden = true; $('tRun').hidden = false;
   const res = {}; let pick = 'low';
   for (const [i, l] of [...ORDER].reverse().entries()) {
-    $('tLvl').textContent = LEVELS[l].label; $('tBar').style.transform = `scaleX(${(i + .3) / 4})`; applyLevel(l); const m = await measure(14, 2.2); res[l] = Math.round(m.fps);
+    $('tLvl').textContent = LEVELS[l].label; $('tBar').style.transform = `scaleX(${(i + .3) / 4})`; applyLevel(l); let m = await measure(14, 2.2); while (post.on && !(m.fps >= 52 && m.low >= 30)) { save.fxMax = post.on - 1; resize(); m = await measure(10, 1.6); } res[l] = Math.round(m.fps);
     if (m.fps >= 52 && m.low >= 30) { pick = l; break; }
   }
-  $('tBar').style.transform = 'scaleX(1)'; rs = 1; bound = false; calm = 20; hzOff = 0; applyLevel(pick); save.autoQ = pick; save.q = 'auto';
+  $('tBar').style.transform = 'scaleX(1)'; rs = 1; /* fxMax was measured above */ bound = false; calm = 20; hzOff = 0; applyLevel(pick); save.autoQ = pick; save.q = 'auto';
   save.test = { q: pick, fps: res[pick], gpu: gpu(), res: `${R.domElement.width} × ${R.domElement.height}`, date: new Date().toISOString().slice(0, 10) }; persist();
   $('tRun').hidden = true; $('tDone').hidden = false; $('tRes').textContent = LEVELS[pick].label; $('tInfo').textContent = `${save.test.fps} FPS at ${save.test.res}`; $('tGpu').textContent = save.test.gpu;
   const verdict = { ultra: 'Top phone. Everything is switched on.', high: 'Strong phone. Full shadows, dust and grass.', medium: 'Good phone. Sharp picture with lighter grass and dust.', low: 'Smooth driving first. Shadows are simplified.' }; $('tSay').textContent = verdict[pick];
@@ -496,12 +516,12 @@ $('close').onclick = () => closeSheets(); $('unlock').onclick = () => $('unlock'
 function closeSheets() { $('settings').classList.remove('on'); }
 function settings() {
   document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === save.q)); document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === save.time));
-  $('oSound').setAttribute('aria-checked', save.sound); document.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === save.weather)); document.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', save.weather === 'real' && b.dataset.r === save.src)); $('wMsg').textContent = realText(); $('oFps').setAttribute('aria-checked', save.fps); $('oAids').setAttribute('aria-checked', save.aids); $('oHz').hidden = maxHz() < 70; $('oHz').setAttribute('aria-checked', save.hz); document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', +b.dataset.f === save.fov));
+  $('oSound').setAttribute('aria-checked', save.sound); document.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === save.weather)); document.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', save.weather === 'real' && b.dataset.r === save.src)); $('wMsg').textContent = realText(); $('oFps').setAttribute('aria-checked', save.fps); $('oAids').setAttribute('aria-checked', save.aids); for (const [b, k] of [['oFx', 'fx'], ['oMb', 'mb'], ['oDof', 'dof']]) $(b).setAttribute('aria-checked', save[k]); $('oMb').hidden = $('oDof').hidden = !save.fx; $('fxMsg').textContent = !save.fx ? '' : post.dead ? 'This phone cannot show the effects.' : Q.fx < 1 ? 'Effects need High or Ultra graphics.' : post.on < Q.fx ? 'Some effects are resting to keep the game smooth.' : ''; $('oHz').hidden = maxHz() < 70; $('oHz').setAttribute('aria-checked', save.hz); document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', +b.dataset.f === save.fov));
   $('qNow').textContent = save.q === 'auto' ? `Auto is using ${LEVELS[level].label}.` : 'Set by you.'; $('tLast').textContent = save.test ? `Last test: ${LEVELS[save.test.q].label}, ${save.test.fps} FPS, ${save.test.gpu}` : 'Not tested yet.'; $('ver').textContent = VERSION; $('bld').textContent = BUILD; $('tot').textContent = f0(total()) + ' km';
   $('diagTx').hidden = true; $('diagMsg').textContent = '';
   $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
 }
-document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; rs = 1; bound = false; hzOff = 0; rate(); applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; save.fxMax = 2; rs = 1; bound = false; hzOff = 0; rate(); applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
 /* ---------- weather, also the real one where the player is ---------- */
 const COAST = [-22.7, 14.5]; // Swakopmund, Namibia: a real town between the desert and the sea
 let realRun = 0, realBusy = false, realNote = '', locCb = null, realTry = 0;
@@ -522,7 +542,7 @@ setInterval(() => { if (save.weather === 'real' && !document.hidden && navigator
 document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { save.weather = b.dataset.w; realRun++; realBusy = false; save.real = null; weather.real = null; realNote = ''; weather.next = 40; persist(); settings(); });
 document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { if (save.weather !== 'real' || save.src !== b.dataset.r) { save.real = null; weather.real = null; } save.weather = 'real'; save.src = b.dataset.r; realNote = ''; persist(); settings(); realWeather(true); });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { save.time = b.dataset.t; persist(); settings(); });
-$('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; $('oHz').onclick = () => { save.hz = !save.hz; hzOff = 0; rate(); persist(); settings(); }; document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { save.fov = +b.dataset.f; persist(); settings(); }); $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
+$('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; for (const [b, k] of [['oFx', 'fx'], ['oMb', 'mb'], ['oDof', 'dof']]) $(b).onclick = () => { save[k] = !save[k]; if (k === 'fx') save.fxMax = 2; resize(); persist(); settings(); }; $('oHz').onclick = () => { save.hz = !save.hz; hzOff = 0; rate(); persist(); settings(); }; document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { save.fov = +b.dataset.f; persist(); settings(); }); $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
 $('oAids').onclick = () => { save.aids = !save.aids; car.aids = save.aids; persist(); settings(); };
 $('tGo').onclick = phoneTest;
 $('verB').onclick = () => { // build details and the history of changes
@@ -567,11 +587,11 @@ setInterval(() => { if (mode === 'menu' && !document.hidden) quietCheck(); }, 40
 /* ---------- diagnostic report ---------- */
 canvas.addEventListener('webglcontextlost', () => __log('WebGL context lost')); canvas.addEventListener('webglcontextrestored', () => __log('WebGL context restored'));
 const VIEW = () => { // draws one frame and measures how much of it is pure black, by thirds of the screen
-  const g = R.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, a = new Uint8Array(w * h * 4); R.render(scene, cam); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, a); const k = [0, 0, 0]; for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { const i = (y * w + x) * 4; if (a[i] + a[i + 1] + a[i + 2] < 6) k[2 - Math.min(2, Math.floor(y / h * 3))]++; } return 'black top/mid/bottom ' + k.map(v => (v / (w * h / 27) * 100).toFixed(1) + '%').join(' ') + ', glError ' + g.getError(); };
+  const g = R.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, a = new Uint8Array(w * h * 4); draw(); R.setRenderTarget(null); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, a); const k = [0, 0, 0]; for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { const i = (y * w + x) * 4; if (a[i] + a[i + 1] + a[i + 2] < 6) k[2 - Math.min(2, Math.floor(y / h * 3))]++; } return 'black top/mid/bottom ' + k.map(v => (v / (w * h / 27) * 100).toFixed(1) + '%').join(' ') + ', glError ' + g.getError(); };
 function report() {
   const g = R.getContext(), t = f => { try { return f(); } catch (e) { return 'failed: ' + e.message; } }, i = R.info;
   return ['DriverBro ' + VERSION + ' build ' + BUILD, 'Time: ' + new Date().toISOString(), 'Phone: ' + navigator.userAgent, 'GPU: ' + gpu(), 'WebGL: ' + t(() => g.getParameter(g.VERSION)) + ', max texture ' + t(() => g.getParameter(g.MAX_TEXTURE_SIZE)) + ', lost ' + g.isContextLost(),
-    `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS, picture ${Math.round(rs * 100)}%, screen up to ${maxHz()} Hz${hzOff ? ', settled at 60' : ''}`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
+    `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS, picture ${Math.round(rs * 100)}%, screen up to ${maxHz()} Hz${hzOff ? ', settled at 60' : ''}, effects ${post.dead ? 'failed (' + post.why + ')' : ['off', 'some', 'all'][post.on]}`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
     'Picture: ' + t(VIEW), `Scene: ${i.memory.geometries} geometries, ${i.memory.textures} textures, ${i.render.triangles} triangles, ${i.render.calls} calls`, `Car: ${car.spec.name} at ${car.x.toFixed(1)}, ${car.y.toFixed(1)}, ${car.z.toFixed(1)}, facing ${car.a.toFixed(2)}, ground ${car.ground}`, `Sky: ${save.time}, clock ${clock.toFixed(3)}, night ${U.uNight.value.toFixed(2)}, weather ${save.weather} (${weather.label()})`,
     'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Damage: ' + JSON.stringify(mechList(dmgOf(car.spec.id).mech), (k, v) => typeof v === 'number' ? Math.round(v * 100) : v), 'Sound: ' + save.sound, 'Saved to: ' + (phone ? 'phone file, ' + (parse(phone.load()) ? 'ok' : 'FAILED') : 'browser'), 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
 }
@@ -580,7 +600,7 @@ $('diag').onclick = async () => {
   if (ok) { getSelection().removeAllRanges(); tx.blur(); } $('diagMsg').textContent = ok ? 'Copied. Now paste it in your message.' : 'Could not copy by itself. Hold the text below, select all and copy.';
 };
 /* ---------- backup ---------- */
-let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'time', 'view', 'weather', 'fov', 'hz'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
+let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'time', 'view', 'weather', 'fov', 'hz', 'fx', 'mb', 'dof'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
 const kmOf = s => f0(sum(s)) + ' km', dayOf = t => t ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : 'unknown date';
 $('bSave').onclick = () => {
   persist(); const day = new Date().toISOString().slice(0, 10), name = `DriverBro_backup_${day}_${Math.floor(total())}km.json`, text = JSON.stringify({ driverbro: VERSION, save }); incoming = null; bSay('');
@@ -624,5 +644,5 @@ window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); ret
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { tune, get rs() { return rs; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
+window.DB = { tune, get rs() { return rs; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });
