@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
+import { box, cyl, merge, paint } from './geo.js';
+import { U } from './terrain.js';
+// Turns a modelled car into separate panels that can open, dent, crack and fall off.
+// Boxes are in the modeller's units: door/hood/boot [x0, x1, y0, y1], bumpers [x limit, y limit].
+const CUT = {
+  nomad: { door: [-.30, .70, .30, .88], hood: [.86, 1.70, .74, .95], boot: [-9, -1.60, .52, .93], bf: [1.70, .52], br: [-1.70, .52] },
+  astra: { door: [-.12, .86, .30, .94], hood: [1.14, 1.98, .66, 1], boot: [-9, -1.84, .56, 1.0], bf: [1.68, .50], br: [-1.70, .52] },
+  zafira: { door: [-.08, .94, .30, .99], hood: [1.30, 2.08, .70, 1.05], boot: [-9, -1.98, .56, 1.06], bf: [1.78, .52], br: [-1.84, .52] },
+  bmw: { door: [-.22, .80, .30, .965], hood: [1.04, 2.14, .72, 1.02], boot: [-9, -1.70, .72, 1.1], bf: [1.86, .50], br: [-1.88, .52] },
+  mazda: { door: [-.52, .80, .30, .945], hood: [1.06, 2.12, .72, 1.05], boot: [-9, -1.78, .72, 1.35], bf: [1.84, .50], br: [-1.86, .52] },
+  scorpion: { bf: [1.80, 1.2], br: [-1.86, 1.0] },
+  atlas: { door: [-.12, .86, .56, 1.265], hood: [1.06, 2.22, 1.0, 1.4], boot: [-9, -2.27, .78, 1.72], bf: [2.29, .84], br: [-2.3, .76] },
+  hauler: { door: [2.14, 3.30, 1.05, 1.99], bf: [3.62, 1.48], br: [-3.9, 1.2] },
+};
+const AMBER = ['#e79a2c', '#e08a1e'].map(c => new THREE.Color(c));
+
+/* triangle soup helpers: a vertex is [x,y,z, nx,ny,nz, r,g,b] */
+const soup = g => { const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, o = []; for (let i = 0; i < p.length; i += 9) { const t = []; for (let k = 0; k < 9; k += 3) t.push([p[i + k], p[i + k + 1], p[i + k + 2], n[i + k], n[i + k + 1], n[i + k + 2], c[i + k], c[i + k + 1], c[i + k + 2]]); o.push(t); } return o; };
+const geoOf = (T, max) => { const P = [], N = [], C = []; for (const t of T) for (const v of t) { P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); C.push(v[6], v[7], v[8]); } let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); if (max) { g = new TessellateModifier(max, 7).modify(g); g = g.index ? g.toNonIndexed() : g; } return g; };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+// keep the side of the triangle where v[ax]*sg >= lim*sg; the rest goes to `out`
+function clip(T, ax, sg, lim, out) {
+  const keep = []; for (const t of T) { const d = t.map(v => (v[ax] - lim) * sg); if (d.every(x => x >= -1e-6)) { keep.push(t); continue; } if (d.every(x => x <= 1e-6)) { out.push(t); continue; }
+    const A = [], B = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; (d[i] >= 0 ? A : B).push(t[i]); if (d[i] * d[j] < 0) { const m = mix(t[i], t[j], d[i] / (d[i] - d[j])); A.push(m); B.push(m); } }
+    for (const [poly, l] of [[A, keep], [B, out]]) for (let i = 1; i + 1 < poly.length; i++) l.push([poly[0], poly[i], poly[i + 1]]); }
+  return keep;
+}
+const region = (T, planes) => { const out = []; let k = T; for (const [ax, sg, lim] of planes) k = clip(k, ax, sg, lim, out); return [k, out]; };
+
+const hashN = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+const wobble = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(z * 8.3 - y * 7.1 + x * 2.2); // smooth, so neighbours move together
+
+function damageMat(o, glass) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uNoise = U.uNoise;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD; vO=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D uNoise; varying float vD; varying vec3 vO; float gScr;
+      vec2 cell(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }`)
+      .replace('#include <color_fragment>', glass ? `#include <color_fragment>
+      gScr=0.; if(vD>.02){ // cracks: borders between random cells, finer near the impact
+        vec2 q=vec2(vO.x*.8+vO.y*1.1,vO.z+vO.x*.35)*mix(7.,15.,vD); vec2 b=floor(q),f=fract(q); float d1=9.,d2=9.;
+        for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ vec2 g=vec2(float(i),float(j)); vec2 r=g+cell(b+g)-f; float d=dot(r,r); if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d; }
+        gScr=(1.-smoothstep(.0,.09,sqrt(d2)-sqrt(d1)))*smoothstep(.02,.35,vD); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.88),max(gScr,.18*vD)); }` : `#include <color_fragment>
+      gScr=0.; if(vD>.01){ // scratches along the panel, then primer and bare metal
+        float n=texture2D(uNoise,vec2(vO.x*.35+vO.z*.21,(vO.y+vO.z*.4)*3.1)).g, m=texture2D(uNoise,vec2(vO.x+vO.z*.7,vO.y*1.3+vO.z)*.9).a;
+        float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);
+        vec3 dull=diffuseColor.rgb*.62+vec3(.035,.032,.03); diffuseColor.rgb=mix(diffuseColor.rgb,dull,min(1.,vD*1.2)); // paint loses its shine
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.22,.215),s*.6*min(1.,vD*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.115,.105),bare*.85*min(1.,vD*1.6)); diffuseColor.rgb*=1.-.28*vD; }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75,0.,1.));');
+  }; return m;
+}
+
+export function assemble(id, m, env, wheelGeo, decalMat) {
+  const k = m.scale || 1, cut = CUT[id] || {}, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: 1.15 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), mats = [paintMat, glassMat];
+  const lampOn = new THREE.MeshBasicMaterial({ color: 0xfff2d0 }), tailMat = new THREE.MeshBasicMaterial({ color: 0x7a0d08 }), dead = new THREE.MeshStandardMaterial({ color: '#22262a', roughness: .35, metalness: .3 }), blinkMat = new THREE.MeshBasicMaterial({ color: 0x8a5312 });
+  const all = new THREE.Box3(); m.b.forEach(g => { g.computeBoundingBox(); }); const sh = m.b.reduce((a, g) => { const s = g.boundingBox, v = (s.max.x - s.min.x) * (s.max.z - s.min.z) * (s.max.y - s.min.y); return v > a[0] && !g.userData.glass ? [v, s] : a; }, [0, null])[1]; const HW = Math.max(sh.max.z, 0.6);
+  // mirrors stand clear of the doors
+  const S = {}; const put = (n, T) => { if (T.length) (S[n] || (S[n] = [])).push(...T); }; const amber = [], rest = [], glass = [];
+  for (const g of m.b) {
+    const b = g.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, cz = (b.max.z + b.min.z) / 2, c = g.attributes.color, col = new THREE.Color(c.getX(0), c.getY(0), c.getZ(0)); const T = soup(g);
+    if (g.userData.glass) glass.push(...T); else if (AMBER.some(a => Math.abs(a.r - col.r) + Math.abs(a.g - col.g) + Math.abs(a.b - col.b) < .02)) amber.push(...T);
+    else if (id !== 'scorpion' && Math.min(Math.abs(b.min.z), Math.abs(b.max.z)) > HW * .93 && sx < .3 && sy > .055 && sy < .6 && (b.min.x + b.max.x) / 2 > 0 && b.min.y > sh.max.y - .15) put(cz < 0 ? 'mirrorL' : 'mirrorR', T); else rest.push(...T);
+  }
+  let B = rest, r;
+  if (cut.door) { const [a, b, c, d] = cut.door; for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, s, s * HW * .72]]); put(s < 0 ? 'doorL' : 'doorR', r); } }
+  if (cut.hood) { const [a, b, c, d] = cut.hood; [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .86], [2, -1, HW * .86]]); const up = r.filter(t => (t[0][4] + t[1][4] + t[2][4]) / 3 > .3); B.push(...r.filter(t => !up.includes(t))); put('hood', up); }
+  if (cut.boot) { const [, b, c, d] = cut.boot; [r, B] = region(B, [[0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .84], [2, -1, HW * .84]]); put('boot', r); }
+  if (cut.bf) { [r, B] = region(B, [[0, 1, cut.bf[0]], [1, -1, cut.bf[1]]]); put('bumperF', r); }
+  if (cut.br) { [r, B] = region(B, [[0, -1, cut.br[0]], [1, -1, cut.br[1]]]); put('bumperR', r); }
+  // what shows once a panel is open or gone: engine bay, seats, boot well, crash beams
+  const D = '#121316', inn = []; if (cut.hood) { const [a, b, c] = cut.hood, w = HW * 1.5; inn.push(box(b - a, .03, w, D, (a + b) / 2, c - .34, 0), box(.03, .34, w, D, a + .02, c - .18, 0), box(.03, .3, w, '#2a2c30', b - .05, c - .2, 0), box((b - a) * .42, .22, w * .34, '#5a5d62', (a + b) / 2, c - .2, .02), box((b - a) * .36, .05, w * .26, '#8f1d17', (a + b) / 2, c - .07, .02), box(.18, .16, .22, '#1c1d20', a + .22, c - .2, w * .32), cyl(.07, .07, .14, '#c9ccd0', a + .2, c - .16, -w * .33)); }
+  if (cut.door) { const [a, b, c, d] = cut.door, w = HW * 1.66, x = id === 'hauler' ? (a + b) / 2 - .1 : a + .22; inn.push(box(b - a + .9, .04, w, D, (a + b) / 2 - .3, c + .05, 0), box(.05, d - c, w, D, b + .06, (c + d) / 2, 0), box(.05, d - c, w, D, a - .75, (c + d) / 2, 0), box(.10, .14, w * .9, '#26282d', b - .06, d - .02, 0)); for (const s of [-1, 1]) inn.push(box(.46, .14, .46, '#3a332c', x + .12, c + .2, s * HW * .42), box(.13, .62, .44, '#3a332c', x - .16, c + .5, s * HW * .42, 0, 0, .16)); inn.push(new THREE.TorusGeometry(.16, .018, 6, 16).rotateY(Math.PI / 2).rotateZ(.4).translate(b - .28, d - .02, -HW * .42)); inn[inn.length - 1] = paint(inn[inn.length - 1], '#0d0e10'); }
+  if (cut.boot) { const [, b, c, d] = cut.boot; inn.push(box(.05, d - c + .1, HW * 1.5, D, b + .14, (c + d) / 2, 0)); }
+  if (cut.bf && cut.hood) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.bf[0] + .06, cut.bf[1] - .1, 0), box(.05, .2, HW * 1.1, '#2b2d31', cut.bf[0] - .02, cut.bf[1] - .12, 0)); if (cut.br && cut.boot) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.br[0] - .06, cut.br[1] - .1, 0));
+  for (const g of inn) B.push(...soup(g)); put('shell', B);
+  // glass panes; the hidden top and bottom of the cabin block are dropped
+  const G = {}, pg = (n, t) => (G[n] || (G[n] = [])).push(t); { let g2 = glass; if (cut.door) { const [a, b, , d] = cut.door; for (const s of [-1, 1]) { [r, g2] = region(g2, [[0, 1, a], [0, -1, b], [2, s, s * HW * .3]]); for (const t of r) { const nz = (t[0][5] + t[1][5] + t[2][5]) / 3; (Math.abs(nz) > .6 ? pg(s < 0 ? 'winDL' : 'winDR', t) : g2.push(t)); } } }
+    for (const t of g2) { const n = [3, 4, 5].map(i => (t[0][i] + t[1][i] + t[2][i]) / 3); if (Math.abs(n[1]) > .93) continue; pg(n[0] > .35 ? 'winF' : n[0] < -.35 ? 'winB' : n[2] < 0 ? 'winL' : 'winR', t); } }
+  const parts = {}, max = id === 'hauler' ? .34 : .17, hinge = { hood: cut.hood && [cut.hood[0], cut.hood[3] - .06, 0], boot: cut.boot && [cut.boot[1], cut.boot[3] - .04, 0], doorL: cut.door && [cut.door[1], cut.door[2], -HW], doorR: cut.door && [cut.door[1], cut.door[2], HW] };
+  const add = (name, T, mat, group, kind, tess = max) => { const g = geoOf(T, tess), pv = (group && group.userData.pivot) || [0, 0, 0]; g.scale(k, k, k); g.translate(-pv[0], -pv[1], -pv[2]); const n = g.attributes.position.count; g.setAttribute('aD', new THREE.BufferAttribute(new Float32Array(n), 1)); const o = new THREE.Mesh(g, mat); o.castShadow = kind === 'paint'; o.receiveShadow = kind === 'paint' || kind === 'glass'; o.frustumCulled = false; (group || body).add(o); const c = new THREE.Vector3(); g.computeBoundingBox(); g.boundingBox.getCenter(c).add(new THREE.Vector3(...pv)); return parts[name] = { name, mesh: o, group, kind, pv, mat, base: g.attributes.position.array.slice(), baseN: g.attributes.normal.array.slice(), c }; };
+  const groups = {}; for (const n in S) { let gp = null; if (hinge[n]) { gp = groups[n] = new THREE.Group(); gp.userData.pivot = hinge[n].map(v => v * k); gp.position.fromArray(gp.userData.pivot); body.add(gp); } add(n, S[n], paintMat, gp, 'paint'); }
+  for (const n in G) add(n, G[n], glassMat, n === 'winDL' ? groups.doorL : n === 'winDR' ? groups.doorR : null, 'glass'); for (const s of ['L', 'R']) if (parts['mirror' + s] && groups['door' + s]) { const p = parts['mirror' + s], pv = groups['door' + s].userData.pivot; p.mesh.geometry.translate(-pv[0], -pv[1], -pv[2]); p.base = p.mesh.geometry.attributes.position.array.slice(); p.pv = pv; groups['door' + s].add(p.mesh); }
+  const side = (T, s) => T.filter(t => Math.sign(t[0][2] + t[1][2] + t[2][2]) === s); const L = soup(merge(m.lamp)), Q = soup(merge(m.tail));
+  for (const [s, c] of [[-1, 'L'], [1, 'R']]) { const l = side(L, s), t = side(Q, s), a = side(amber, s); if (l.length) add('lamp' + c, l, lampOn, null, 'lamp', 0); if (t.length) add('tail' + c, t, tailMat, null, 'lamp', 0); if (a.length) add('blink' + c, a, blinkMat, null, 'lamp', 0); }
+  if (decalMat) { const [w, h, x, y, z] = m.decal; mats.push(decalMat); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), decalMat); p.position.set((s < 0 ? x : -2.9) * k, y * k, s * z * k); if (s > 0) p.scale.setScalar(.8); if (s < 0) p.rotation.y = Math.PI; body.add(p); } }
+  const wheels = []; m.wheels.forEach(([x, y, z, rr, w], i) => { const g = wheelGeo(rr, w); g.scale(k, k, k); const wm = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, roughness: .72, envMapIntensity: .6 }); mats.push(wm); for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x * k, y * k, s * z * k); steer.add(spin); root.add(steer); wheels.push({ steer, spin, r: rr * k, front: i === 0, y0: y * k, z0: s * z * k, side: s }); } });
+  for (const p of Object.values(parts)) if (p.kind === 'paint') all.expandByObject(p.mesh); const last = m.wheels[m.wheels.length - 1];
+  const M = { root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
+  M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); return M;
+}
+
+/* ---- denting ---- */
+// h = { p:[x,y,z] point, d:[x,y,z] direction into the car, s: depth in metres }
+function dent(M, h) { for (const n in M.parts) { const q = M.parts[n]; if (push(q, h, M.geo)) normals(q); } }
+function push(q, h, geo) {
+  const g = q.mesh.geometry, P = g.attributes.position.array, A = g.attributes.aD.array, B = q.base, [ox, oy, oz] = q.pv, [hx, hy, hz] = h.p, [dx, dy, dz] = h.d, big = geo.x1 > 3.5 ? 1.5 : 1, R = (.42 + h.s * 1.7) * big, R2 = R * R, cap = .62 * big; let hit = false;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = B[i] + ox - hx, y = (B[i + 1] + oy - hy) * .8, z = B[i + 2] + oz - hz, d2 = x * x + y * y + z * z; if (d2 > R2) continue; hit = true; const f = (1 - d2 / R2) ** 2, n = wobble(B[i] + ox, B[i + 1] + oy, B[i + 2] + oz), s = h.s * f * (1 + .55 * n), c = h.s * f * .38;
+    let ex = P[i] - B[i] + dx * s + c * wobble(z * 2 + 3, x, y), ey = P[i + 1] - B[i + 1] + dy * s + c * .7 * n * (Math.abs(dy) > .6 ? .4 : 1), ez = P[i + 2] - B[i + 2] + dz * s + c * wobble(y * 2, z + 5, x); const l = Math.hypot(ex, ey, ez); if (l > cap) { ex *= cap / l; ey *= cap / l; ez *= cap / l; }
+    P[i] = B[i] + ex; P[i + 1] = B[i + 1] + ey; P[i + 2] = B[i + 2] + ez; A[i / 3] = Math.min(1, A[i / 3] + f * (.18 + h.s * 3.2));
+  }
+  if (hit) { g.attributes.position.needsUpdate = g.attributes.aD.needsUpdate = true; } return hit;
+}
+function normals(q) { // turn each vertex normal by as much as its triangle turned, which leaves sharp creases in the metal
+  const P = q.mesh.geometry.attributes.position.array, N = q.mesh.geometry.attributes.normal.array, B = q.base, BN = q.baseN; const fn = (A, i, o) => { const ax = A[i + 3] - A[i], ay = A[i + 4] - A[i + 1], az = A[i + 5] - A[i + 2], bx = A[i + 6] - A[i], by = A[i + 7] - A[i + 1], bz = A[i + 8] - A[i + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; o[0] = x / l; o[1] = y / l; o[2] = z / l; }, a = [0, 0, 0], b = [0, 0, 0];
+  for (let i = 0; i < P.length; i += 9) { let moved = false; for (let k = 0; k < 9; k++) if (P[i + k] !== B[i + k]) { moved = true; break; } if (!moved) { for (let k = 0; k < 9; k++) N[i + k] = BN[i + k]; continue; } fn(P, i, a); fn(B, i, b); for (let k = 0; k < 9; k += 3) { const x = BN[i + k] + a[0] - b[0], y = BN[i + k + 1] + a[1] - b[1], z = BN[i + k + 2] + a[2] - b[2], l = Math.hypot(x, y, z) || 1; N[i + k] = x / l; N[i + k + 1] = y / l; N[i + k + 2] = z / l; } }
+  q.mesh.geometry.attributes.normal.needsUpdate = true;
+}
+function rebuild(M, hits) { for (const n in M.parts) { const q = M.parts[n], g = q.mesh.geometry; g.attributes.position.array.set(q.base); g.attributes.normal.array.set(q.baseN); g.attributes.aD.array.fill(0); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.aD.needsUpdate = true; let any = false; for (const h of hits) any = push(q, h, M.geo) || any; if (any) normals(q); } }

@@ -67,3 +67,9 @@ export class Gulls {
     for (const b of this.b) { b.g.visible = b.k < num; if (!b.g.visible) continue; const f = this.f[b.fl], q = b.k % 4, bx = -q * 2.6, bz = (q % 2 ? 1 : -1) * q * 1.6 + Math.sin(t * .8 + b.ph) * .8, c = Math.cos(f.dir), s = Math.sin(f.dir), x = f.x + c * bx - s * bz, z = f.z + s * bx + c * bz; b.g.position.set(x - ox, 9 + Math.sin(t * .6 + b.ph) * 1.2 + Math.max(0, height(x, z) * .7), z - oz); b.g.rotation.y = -f.dir; const gl = .5 + .5 * Math.sin(t * .5 + b.ph), fl = Math.sin(t * 9 + b.ph) * (.15 + .55 * gl); for (const w of b.W) { w.a.rotation.x = -w.s * (fl + .12); w.t.rotation.x = -w.s * (fl * .6 - .25); } }
   }
 }
+
+export class Drips { // oil spots left by a holed engine
+  constructor(scene, n = 90) { this.n = n; this.i = 0; this.l = []; this.o = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#120d0a', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -9 }), n); this.o.count = 0; this.o.frustumCulled = false; this.o.renderOrder = 1; scene.add(this.o); this.M = new THREE.Matrix4(); }
+  add(x, z, s, ox, oz) { this.l[this.i] = [x, height(x, z) + .05, z, s]; this.i = (this.i + 1) % this.n; this.rebase(ox, oz); }
+  rebase(ox, oz) { this.l.forEach((d, i) => { this.M.makeScale(d[3], 1, d[3] * .8).setPosition(d[0] - ox, d[1], d[2] - oz); this.o.setMatrixAt(i, this.M); }); this.o.count = this.l.length; this.o.instanceMatrix.needsUpdate = true; }
+}

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { U, height, inland, shore, setOrigin, makeGround, groundGeometry } from './terrain.js';
 import { CARS, buildCar } from './cars.js';
-import { World, CH } from './world.js';
-import { Dust, Tracks, Gulls } from './fx.js';
+import { World, CH, RAMP } from './world.js';
+import { Dust, Tracks, Gulls, Drips } from './fx.js';
+import { Vehicle, SETUP } from './vehicle.js';
+import { Debris, crash, landing, dress, swing, fresh, mechList, PARTS, MECH } from './damage.js';
 import * as A from './audio.js';
 
 const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
@@ -17,12 +19,12 @@ const $ = id => document.getElementById(id);
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
 const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
-const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {} };
+const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const parse = t => { try { return JSON.parse(t) || null; } catch (e) { return null; } }, sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { let a = null, b = null; try { a = parse(localStorage.getItem(SAVE)); } catch (e) {} if (phone) b = parse(phone.load());
   const s = a && b ? ((a.at || 0) > (b.at || 0) ? a : b) : a || b; // the newest copy wins
-  if (s) { Object.assign(save, s); save.km = { ...each(0), ...s.km }; save.hp = { ...each(100), ...s.hp }; save.fix = { ...s.fix }; }
+  if (s) { Object.assign(save, s); save.km = { ...each(0), ...s.km }; save.hp = { ...each(100), ...s.hp }; save.fix = { ...s.fix }; save.dmg = { ...s.dmg }; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
 const persist = () => { save.at = Date.now(); const t = JSON.stringify(save); try { localStorage.setItem(SAVE, t); } catch (e) {} if (phone) phone.save(t); };
 const total = () => Object.values(save.km).reduce((a, b) => a + b, 0);
@@ -31,31 +33,44 @@ if (!unlocked(save.car)) save.car = 'nomad';
 
 /* ---------- damage ---------- */
 // save.fix[id] is the time the workshop finishes. It is a clock time, so repairs go on while the game is closed.
-const fixLeft = id => { const f = save.fix[id]; if (!f) return 0; const l = Math.min(f - Date.now(), REPAIR_MS); if (l > 0) return l; delete save.fix[id]; save.hp[id] = 100; persist(); return 0; };
+const fixLeft = id => { const f = save.fix[id]; if (!f) return 0; const l = Math.min(f - Date.now(), REPAIR_MS); if (l > 0) return l; delete save.fix[id]; save.hp[id] = 100; mend(id); persist(); return 0; };
+const dmgOf = id => save.dmg[id] || (save.dmg[id] = fresh());
+function mend(id) { delete save.dmg[id]; delete save.wet[id]; if (models[id]) { models[id].rebuild([]); dress(models[id], fresh()); if (car.spec.id === id) car.mech = dmgOf(id).mech; } }
 const fixTime = id => Math.max(5000, REPAIR_MS * (1 - save.hp[id] / 100));
 const mmss = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const startFix = id => { save.fix[id] = Date.now() + fixTime(id); persist(); };
 let wreck = 0; // seconds since the explosion, 0 = fine
-function hurt(v, soft = 1) {
-  if (testing || mode !== 'drive' || wreck || v < 5) return; const id = car.spec.id; save.hp[id] = Math.max(0, save.hp[id] - (v - 3) * .8 * car.spec.armor * soft); $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on');
-  if (save.hp[id] <= 0) explode(); else if (save.hp[id] < 30 && !hurt.w) { hurt.w = 1; toast('Badly damaged. Repair it in the garage.', 2600); } persist(); hud();
+function lose(loss) { // take points off the car's condition
+  const id = car.spec.id; save.hp[id] = Math.max(0, save.hp[id] - loss); if (loss > 1.5) { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on'); }
+  if (save.hp[id] <= 0) explode(); persist(); hud();
+}
+const TELL = { rad: 'Radiator leaking', engine: 'Engine damaged', trans: 'Gearbox damaged', brake: 'Brakes damaged', steer: 'Steering damaged', align: 'Wheels out of line', susp: 'Suspension damaged', tyre: 'Flat tyre' };
+let lastHit = 0;
+function impact(h) { // every contact of the body comes through here
+  if (testing || mode !== 'drive' || wreck) return; const D = dmgOf(car.spec.id), was = mechList(D.mech), res = crash(D, h, model, car.spec.armor); if (!res) return;
+  const o = car.ref(new THREE.Vector3()), q = h.p.clone().applyQuaternion(car.q).add(o), S = Math.min(1, res.S); shake = Math.max(shake, S * 1.5); if (clockT - lastHit > .07) { h.kind === 'wood' ? A.wood(S) : A.crash(S); lastHit = clockT; } if (navigator.vibrate && S > .25) navigator.vibrate(20 + S * 60);
+  if (h.kind !== 'wood') for (let i = 0; i < 4 + S * 14; i++) dust.emit(q.x, q.y, q.z, car.vx * .3 + (Math.random() - .5) * 13, 2 + Math.random() * 6, car.vz * .3 + (Math.random() - .5) * 13, .16, .05, .25 + Math.random() * .3, 1, 3); // sparks
+  puff(3 + S * 8, 1); if (res.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); }
+  for (const n of res.off) { const p = model.parts[n]; if (p.kind === 'paint') debris.part(model, p, car, 3 + S * 5); } dress(model, D);
+  const big = res.off.find(n => PARTS[n] && !n.startsWith('win')), now = mechList(D.mech), mech = Object.keys(now).find(k => was[k] < .4 && now[k] >= .4); lose(res.loss); if (!wreck) { if (mech) toast(TELL[mech], 1800); else if (big) toast(PARTS[big] + ' lost', 1500); }
 }
 function explode() {
   $('wreck').firstElementChild.textContent = 'Totaled'; delete save.wet[car.spec.id];
-  wreck = .001; input.on = false; startFix(car.spec.id); A.boom(); shake = 1.6; car.vy = 8.5; car.ground = false; car.y += .3; car.w = (Math.random() < .5 ? -1 : 1) * 2.6; car.vx *= .4; car.vz *= .4;
+  wreck = .001; input.on = false; startFix(car.spec.id); A.boom(); shake = 1.5; car.v.multiplyScalar(.5); car.v.y += 4.5; car.om.x += (Math.random() - .5) * 2.4; car.om.z += (Math.random() - .5) * 2.4;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); const j = () => Math.random() - .5;
   puff(8, 1.7);
   for (let i = 0; i < 26; i++) dust.emit(car.x + j() * 2, car.y + 1.5, car.z + j() * 2, j() * 7, 4 + Math.random() * 5, j() * 7, 2, 7 + Math.random() * 3, 2.4 + Math.random() * 1.6, .8, 2, .1);
   for (let i = 0; i < 46; i++) dust.emit(car.x + j() * 2, car.y + .8 + j(), car.z + j() * 2, j() * 15, 2 + Math.random() * 7, j() * 15, 1.2, 4 + Math.random() * 3, 1 + Math.random() * .7, 1, 3);
-  for (let i = 0; i < 9; i++) world.toss('part', car.x + j(), car.y + 1, car.z + j(), .6 + Math.random() * .7, j() * 20, 7 + Math.random() * 7, j() * 20);
+  for (const n of ['hood', 'doorL', 'doorR', 'boot', 'bumperF']) { const D = dmgOf(car.spec.id); if (model.parts[n] && !D.off.includes(n) && Math.random() < .5) { D.off.push(n); if (n === 'doorL') D.off.push('mirrorL', 'winDL'); if (n === 'doorR') D.off.push('mirrorR', 'winDR'); debris.part(model, model.parts[n], car, 7); } } { const D = dmgOf(car.spec.id); for (const n of ['winF', 'winB', 'winL', 'winR']) if (!D.off.includes(n)) D.off.push(n); dress(model, D); } A.glass(); debris.burst('glass', 40, car.x, car.y + 1.2, car.z, 0, 0, 12, 1);
+  for (let i = 0; i < 5; i++) world.toss('part', car.x + j(), car.y + 1, car.z + j(), .6 + Math.random() * .7, j() * 20, 7 + Math.random() * 7, j() * 20);
   model.mats.forEach(m => m.color.setScalar(.035)); $('toast').classList.remove('on'); $('wreck').classList.add('on'); hud();
 }
 function flood() { // drove into deep water: totaled, but it dies quietly instead of exploding
-  wreck = .001; input.on = false; save.hp[car.spec.id] = 0; save.wet[car.spec.id] = 1; startFix(car.spec.id); A.splash(); car.vx *= .3; car.vz *= .3; const j = () => Math.random() - .5;
+  wreck = .001; input.on = false; save.hp[car.spec.id] = 0; save.wet[car.spec.id] = 1; dmgOf(car.spec.id).mech.engine = 1; startFix(car.spec.id); A.splash(); car.vx *= .3; car.vz *= .3; const j = () => Math.random() - .5;
   for (let i = 0; i < 50; i++) dust.emit(car.x + j() * 3, .2, car.z + j() * 3, j() * 9, 4 + Math.random() * 7, j() * 9, .4, 2.6, 1, .8, 1);
   flood.on = 1; $('toast').classList.remove('on'); $('wreck').firstElementChild.textContent = 'Flooded'; $('wreck').classList.add('on'); hud();
 }
-const heal = () => { wreck = 0; hurt.w = 0; flood.on = 0; $('wreck').classList.remove('on'); };
+const heal = () => { wreck = 0; flood.on = 0; $('wreck').classList.remove('on'); };
 
 /* ---------- renderer ---------- */
 const LEVELS = {
@@ -84,7 +99,7 @@ const env = (() => { // tiny sky/sand reflection so paint looks like paint
   const sb = new THREE.Mesh(new THREE.SphereGeometry(1.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8, 6) })); sb.position.set(-5, 6, 4); s.add(sb);
   const p = new THREE.PMREMGenerator(R), t = p.fromScene(s, .03).texture; p.dispose(); return t;
 })();
-const world = new World(scene), dust = new Dust(scene), tracks = new Tracks(scene), gulls = new Gulls(scene);
+const world = new World(scene), dust = new Dust(scene), tracks = new Tracks(scene), gulls = new Gulls(scene), debris = new Debris(scene), drips = new Drips(scene);
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.28, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 6; ring.visible = false; scene.add(ring);
 
 let Q, level = 'medium', fit = 1;
@@ -129,11 +144,23 @@ function sky(dt) {
 }
 
 /* ---------- car ---------- */
-const car = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, a: -.25, w: 0, thr: 0, slip: 0, air: 0, ground: true, up: new THREE.Vector3(0, 1, 0), pitch: 0, roll: 0, sq: 0, sqv: 0, spin: 0, brake: 0, spec: CARS[0] };
-car.x = 0; car.z = shore(0) + 13; car.y = height(car.x, car.z);
-let model, models = {};
+const deck = { x: 0, z: 0, r: null };
+const terrain = { // what the wheels and the body touch
+  ground(x, z, y, o) {
+    const h = height(x, z), r = world.rampAt(x, z); if (r && r.y >= h && r.y - y < .75) { const l = Math.hypot(RAMP.L, RAMP.H); o.y = r.y; o.nx = -r.r.cx * RAMP.H / l; o.nz = -r.r.cz * RAMP.H / l; o.ny = RAMP.L / l; o.s = 'deck'; return o; }
+    const e = .35, nx = h - height(x + e, z), nz = h - height(x, z + e), l = Math.hypot(nx, e, nz), d = inland(x, z); o.y = h; o.nx = nx / l; o.ny = e / l; o.nz = nz / l; o.s = d < .3 ? 'water' : d < 4 ? 'wet' : 'sand'; return o;
+  },
+  wall(x, z, y) { // inside a ramp's footprint but well under its deck: push out through the nearest side
+    const q = world.rampAt(x, z); if (!q || q.y - y < .75 || q.y < height(x, z)) return null; const r = q.r, u = (x - r.x) * r.cx + (z - r.z) * r.cz, v = -(x - r.x) * r.cz + (z - r.z) * r.cx, side = RAMP.W / 2 - Math.abs(v), back = RAMP.L - u; if (back < side) return { x: r.cx, z: r.cz, d: back }; const s = Math.sign(v) || 1; return { x: -r.cz * s, z: r.cx * s, d: side };
+  },
+  cols: () => world.cols,
+  smash(c, v, vn) { const t = world.break(c, v, debris); if (!t) return; const big = t === 'collapse'; if (mode === 'drive') { t === 'cactus' || t === 'palm' ? A.crack() : A.wood(big ? 1 : .5); shake = Math.max(shake, big ? .8 : .3); } for (let i = 0; i < (big ? 26 : 7); i++) dust.emit(c.x + (Math.random() - .5) * (big ? 6 : 2), v.y + .5 + Math.random() * (big ? 2 : 1), c.z + (Math.random() - .5) * (big ? 6 : 2), (Math.random() - .5) * 6 + v.vx * .2, 1.5, (Math.random() - .5) * 6 + v.vz * .2, 1, big ? 5.5 : 3.4, big ? 2 : 1.2, .4); if (big && mode === 'drive' && !testing) toast('Demolished!', 1300); },
+};
+const car = new Vehicle(terrain); car.spec = CARS[0]; car.onHit = h => hits.push(h); const hits = [];
+car.onLand = (t, vy) => { land(-Math.min(0, vy), t); }; car.onFault = () => __log('physics reset'); let models = {}, model;
+car.setup(CARS[0], buildCar.dims()); car.x = 0; car.z = shore(0) + 13; car.y = height(0, car.z); car.a = -.25;
 function setCar(id, bounce = true) {
-  if (model) scene.remove(model.root); model = models[id] || (models[id] = buildCar(id, env)); scene.add(model.root); car.spec = CARS.find(c => c.id === id); if (bounce) car.sqv = -2.2;
+  if (model) scene.remove(model.root); model = models[id] || (models[id] = buildCar(id, env)); scene.add(model.root); car.setup(CARS.find(c => c.id === id), model.geo); const D = dmgOf(id); if (model.shown !== D) { model.rebuild(D.hits); model.shown = D; } dress(model, D); car.mech = D.mech; car.aids = save.aids; if (bounce) { car.y += .16; } blob.scale.set((model.geo.x1 - model.geo.x0) * 1.35, 1, 1);
   const ok = unlocked(id); model.mats.forEach(m => m.color.setScalar(ok ? 1 : .07));
 }
 const input = { on: false, x: 0, y: 0 };
@@ -143,53 +170,24 @@ function aim() { // finger -> point on the ground plane under the car
   return [tgt.x + world.ox - car.x, tgt.z + world.oz - car.z];
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const groundAt = (x, z, y) => { const h = height(x, z), r = world.rampAt(x, z); if (!r || r.y < h) return { y: h }; return r.y - y > .9 && r.y - h > .9 ? { y: h, wall: r.r } : { y: r.y, ramp: 1 }; };
-let airT = 0, airX = 0, airZ = 0;
-function physics(dt) {
-  const s = car.spec, fx = Math.cos(car.a), fz = Math.sin(car.a); let vf = car.vx * fx + car.vz * fz, vl = -car.vx * fz + car.vz * fx; const sp = Math.hypot(car.vx, car.vz);
-  let thr = 0, want = 0; const go = (input.on && mode === 'drive' || demo) && !wreck;
-  if (go) {
-    let tx, tz; if (demo) { const q = clockT * .55; tx = Math.cos(Math.sin(q) * 1.1); tz = Math.sin(Math.sin(q) * 1.1) - (inland(car.x, car.z) - 34) * .03; tx *= 25; tz *= 25; } else [tx, tz] = aim();
-    const dist = Math.hypot(tx, tz), e = wrap(Math.atan2(tz, tx) - car.a);
-    if (dist > 2.2) { want = THREE.MathUtils.clamp(e * 4.2, -s.turn, s.turn) * THREE.MathUtils.clamp(sp / 7, .3, 1); thr = THREE.MathUtils.clamp((dist - 1.5) / 9, .35, 1) * (Math.abs(e) > 2 ? .6 : 1); }
-  }
-  car.thr += (thr - car.thr) * Math.min(1, dt * 7); const d = inland(car.x, car.z);
-  if (car.ground) {
-    car.w += (want - car.w) * Math.min(1, dt * 9);
-    const hp = testing ? 100 : save.hp[s.id], cap = s.vmax * (hp < 30 ? .68 : hp < 55 ? .86 : 1) * (d < 0 ? Math.max(.3, 1 + d * .05) : 1); vf += s.acc * car.thr * (1 - Math.max(0, vf) / cap) * dt;
-    if (!go) vf *= Math.exp(-dt * (wreck ? 2.4 : 1.1)); if (d < 0) vf *= Math.exp(-dt * Math.min(1.4, -d * .1));
-    // slope pulls the car a little
-    const g = 5.5, e = 1; vf -= (height(car.x + fx * e, car.z + fz * e) - height(car.x - fx * e, car.z - fz * e)) / 2 * g * dt;
-    vl *= Math.exp(-dt * s.grip); if (!go && Math.abs(vf) < .5) { vf *= Math.exp(-dt * 6); vl *= Math.exp(-dt * 6); car.w *= Math.exp(-dt * 8); }
-  } else car.w *= Math.exp(-dt * .8);
-  car.a = wrap(car.a + car.w * dt); car.slip = Math.min(1, Math.abs(vl) / 9);
-  car.vx = fx * vf - fz * vl; car.vz = fz * vf + fx * vl;
+let tx = 0, tz = 0;
+function control() { // where the finger (or the demo driver) wants to go
+  const go = (input.on && mode === 'drive' || demo) && !wreck; if (!go) return false;
+  if (demo) { const q = clockT * .55; tx = Math.cos(Math.sin(q) * 1.1) * 25; tz = (Math.sin(Math.sin(q) * 1.1) - (inland(car.x, car.z) - 34) * .03) * 25; } else [tx, tz] = aim(); return true;
+}
+function physics(dt, go) {
+  const d = inland(car.x, car.z); car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0);
   if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
   if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
-  const ox = car.x, oz = car.z; let nx = car.x + car.vx * dt, nz = car.z + car.vz * dt, gr = groundAt(nx, nz, car.y);
-  if (gr.wall) { // glance off the side of a ramp and slide along it
-    const r = gr.wall, u = (ox - r.x) * r.cx + (oz - r.z) * r.cz, v = -(ox - r.x) * r.cz + (oz - r.z) * r.cx, back = u > 14.9 && Math.abs(v) < 3.6, sg = back ? 1 : Math.sign(v) || 1, ux = back ? r.cx : -r.cz * sg, uz = back ? r.cz : r.cx * sg, vn = car.vx * ux + car.vz * uz;
-    if (vn < 0) { car.vx -= ux * vn * 1.4; car.vz -= uz * vn * 1.4; if (vn < -4) { A.thud(-vn * .03); shake = Math.min(1, -vn * .05); hurt(-vn, .6); } }
-    nx = ox + ux * .05 + car.vx * dt; nz = oz + uz * .05 + car.vz * dt; gr = groundAt(nx, nz, car.y); if (gr.wall) { nx = ox + ux * .05; nz = oz + uz * .05; gr = { y: height(nx, nz) }; }
-  }
-  car.x = nx; car.z = nz; const gy0 = car.gy ?? gr.y; car.gy = gr.y; const slopeV = THREE.MathUtils.clamp((gr.y - gy0) / dt, -14, 11);
-  car.vy -= 21 * dt; car.y += car.vy * dt;
-  if (car.y <= gr.y + (car.ground ? .03 : 0)) {
-    const imp = slopeV - car.vy; if (!car.ground && airT > .25) { land(imp); } car.y = gr.y; car.vy = Math.max(slopeV, -14); car.ground = true; airT = 0;
-  } else if (car.y - gr.y > .12) { if (car.ground) { airT = 0; airX = car.x; airZ = car.z; } car.ground = false; airT += dt; }
-  const R0 = 1.25 + (s.len - 2) * .35;
-  for (const c of [...world.cols]) { const dx = car.x - c.x, dz = car.z - c.z, rr = c.r + R0, q = dx * dx + dz * dz; if (q > rr * rr || car.y > height(c.x, c.z) + c.h) continue; const l = Math.sqrt(q) || 1, ux = dx / l, uz = dz / l, vn = car.vx * ux + car.vz * uz; if (c.brk && vn < -8) { world.breakCactus(c, car); car.vx *= .55; car.vz *= .55; A.crack(); A.thud(.35); shake = .7; puff(8, 1); hurt(-vn); continue; } car.x = c.x + ux * rr; car.z = c.z + uz * rr; if (vn < 0) { car.vx -= ux * vn * 1.35; car.vz -= uz * vn * 1.35; if (vn < -4) { A.thud(-vn * .03); shake = Math.min(1, -vn * .05); puff(8, 1); hurt(-vn); } } car.gy = undefined; }
-  world.smash(car, R0, (c, v) => { A.crack(); shake = Math.max(shake, Math.min(.35, v * .02)); for (let i = 0; i < 4; i++) dust.emit(c.x, c.y + .5, c.z, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .6, 2.4, .9, .3); });
-  const spf = Math.abs(car.vx * fx + car.vz * fz); car.spin += (car.vx * fx + car.vz * fz) * dt;
-  car.acc = (vf - (car.pvf || 0)) / dt; car.pvf = vf;
-  if (mode === 'drive' && !testing && !wreck) odo(Math.hypot(car.vx, car.vz) * dt);
-  return spf;
+  if (mode === 'drive' && !testing && !wreck) odo(Math.min(1, Math.hypot(car.p.x - lx, car.p.z - lz)));
 }
+function crates() { const m = car.s.m; world.smash(car, 1.25 + (car.spec.len - 2) * .35, (c, v) => { A.wood(.2); shake = Math.max(shake, Math.min(.3, v * .012)); const k = m / (m + .06); car.vx *= k; car.vz *= k; debris.burst('wood', 4, c.x, c.y + .5, c.z, car.vx * .6, car.vz * .6, 6, .8, [.5, .34, .18]); for (let i = 0; i < 4; i++) dust.emit(c.x, c.y + .5, c.z, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .6, 2.4, .9, .3); }); }
 const kmh = () => Math.hypot(car.vx, car.vz) * 3.6 * 1.4;
-function land(imp) {
-  const m = Math.hypot(car.x - airX, car.z - airZ); A.thud(imp * .04); shake = Math.min(1, imp * .045); car.sqv = -Math.min(6, imp * .4); puff(18, 1.4);
-  if (airT > .75 && m > 9 && !wreck && mode === 'drive' && !testing) toast(`Big air: ${m.toFixed(0)} m`, 1400);
+let airX = 0, airZ = 0;
+function land(v, t) {
+  const m = Math.hypot(car.x - airX, car.z - airZ); if (v < 3) return; A.thud(v * .04); shake = Math.max(shake, Math.min(1, v * .04)); puff(18, 1.4); if (wreck || mode !== 'drive' || testing) return;
+  const loss = landing(dmgOf(car.spec.id), v) * car.spec.armor; if (loss > .3) lose(loss); if (t > .75 && m > 9 && !wreck) toast(`Big air: ${m.toFixed(0)} m`, 1400);
 }
 function puff(n, k) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; dust.emit(car.x + Math.cos(a) * 1.4, car.y + .3, car.z + Math.sin(a) * 1.4, Math.cos(a) * 5 * k + car.vx * .3, 1.4, Math.sin(a) * 5 * k + car.vz * .3, 1, 4.5 * k, 1.5, .42); } }
 
@@ -222,45 +220,51 @@ function origin(force) {
   const cx = Math.floor(car.x / CH), cz = Math.floor(car.z / CH), k = cx + ',' + cz; if (k === originKey && !force) return;
   const [px, pz] = originKey ? originKey.split(',').map(Number) : [NaN, NaN]; // hysteresis stops refills when weaving over a border
   if (originKey && !force && Math.abs(car.x - (px + .5) * CH) < CH * .62 && Math.abs(car.z - (pz + .5) * CH) < CH * .62) return;
-  const dx = world.ox - cx * CH, dz = world.oz - cz * CH; originKey = k; world.refill(cx, cz, W < H ? 2 : 3); setOrigin(world.ox, world.oz); tracks.rebase(world.ox, world.oz); camP.x += dx; camP.z += dz; look.x += dx; look.z += dz;
+  const dx = world.ox - cx * CH, dz = world.oz - cz * CH; originKey = k; world.refill(cx, cz, W < H ? 2 : 3); setOrigin(world.ox, world.oz); tracks.rebase(world.ox, world.oz); drips.rebase(world.ox, world.oz); camP.x += dx; camP.z += dz; look.x += dx; look.z += dz;
 }
 function pose(dt) {
   const fx = Math.cos(car.a), fz = Math.sin(car.a), s = car.spec;
-  if (car.ground) { const e = 1.3, r = world.rampAt(car.x, car.z), hh = (x, z) => { const h = height(x, z); if (!r || Math.abs(r.y - car.y) > .6) return h; const q = world.rampAt(x, z); return q ? Math.max(q.y, h) : h; }; Y.set(hh(car.x - e, car.z) - hh(car.x + e, car.z), 2 * e, hh(car.x, car.z - e) - hh(car.x, car.z + e)).normalize(); if (Y.y < .75) { Y.y = .75; Y.normalize(); } car.up.lerp(Y, Math.min(1, dt * 11)).normalize(); }
-  else { X.set(fx, 0, fz); Y.set(0, 1, 0).addScaledVector(X, THREE.MathUtils.clamp(-car.vy * .035, -.4, .4)).normalize(); car.up.lerp(Y, Math.min(1, dt * 1.6)).normalize(); }
-  Y.copy(car.up); X.set(fx, 0, fz).addScaledVector(Y, -(fx * Y.x + fz * Y.z)).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y, Z); model.root.quaternion.setFromRotationMatrix(M4);
-  model.root.position.set(car.x - world.ox, car.y, car.z - world.oz);
-  car.sqv += (-car.sq * 130 - car.sqv * 11) * dt; car.sq = THREE.MathUtils.clamp(car.sq + car.sqv * dt, -.22, .2);
-  const sp = Math.hypot(car.vx, car.vz), lat = -car.vx * fz + car.vz * fx; car.pitch += (THREE.MathUtils.clamp((car.acc || 0) * .0045, -.09, .075) - car.pitch) * Math.min(1, dt * 7); car.roll += (THREE.MathUtils.clamp(car.w * sp * .0022 + lat * .006, -.13, .13) - car.roll) * Math.min(1, dt * 7);
-  const rum = car.ground ? Math.sin(clockT * 47) * .010 * Math.min(1, sp / 14) : 0; model.body.position.y = car.sq + rum; model.body.rotation.set(-car.roll, 0, car.pitch);
-  for (const w of model.wheels) { w.spin.rotation.z = -car.spin / w.r; if (w.front) w.steer.rotation.y = -THREE.MathUtils.clamp(car.w * .28 - lat * .02, -.55, .55); w.steer.position.y = w.y0 + (car.ground ? rum * -1.5 : -.1); }
-  blob.position.set(car.x - world.ox, Math.max(car.gy ?? car.y, height(car.x, car.z)) + .24, car.z - world.oz); blob.rotation.set(-Math.PI / 2, -car.a, 0); blob.scale.set(s.len * 2.75, R.shadowMap.enabled ? 3.5 : 5, 1); if (!R.shadowMap.enabled) { blob.position.x += .5; blob.position.z -= .35; } blob.visible = car.y - blob.position.y < .6;
+  if (!car.air) { airX = car.x; airZ = car.z; } model.root.quaternion.copy(car.q); car.ref(Z); model.root.position.set(Z.x - world.ox, Z.y, Z.z - world.oz);
+  const sp = Math.hypot(car.vx, car.vz), D = dmgOf(s.id), mech = D.mech; swing(model, dt); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
+  car.wheels.forEach((w, i) => { const v = model.wheels[i], f = mech.tyre[i]; v.steer.position.y = v.y0 + w.comp - car.s.sag; v.steer.rotation.set(-v.side * mech.susp[i] * .16, w.front ? -car.steer : 0, 0); v.spin.rotation.z = -w.spin; v.spin.scale.set(1, 1 - f * .10, 1 + f * .15); });
+  blob.position.set(car.x - world.ox, (world.rampAt(car.x, car.z)?.y > height(car.x, car.z) && car.y > height(car.x, car.z) + .4 ? world.rampAt(car.x, car.z).y : height(car.x, car.z)) + .24, car.z - world.oz); blob.rotation.set(-Math.PI / 2, -car.a, 0); blob.scale.set(s.len * 2.75, R.shadowMap.enabled ? 3.5 : 5, 1); if (!R.shadowMap.enabled) { blob.position.x += .5; blob.position.z -= .35; } blob.visible = car.y - blob.position.y < .6;
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
   if (car.ground && sp > 2.5) {
-    const wet = d < .5, wetsand = d < 4.5; dustAcc += dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + car.thr * 24)) * (Q.dust / 1100 * .6 + .4);
+    const wet = d < .5, wetsand = d < 4.5; dustAcc += dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4);
     while (dustAcc > 1) { dustAcc--; const w = Math.random() < .5 ? wl : wr, j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
       const x = w[0] + kx - car.vx * dt * Math.random(), z = w[1] + kz - car.vz * dt * Math.random();
       if (wet) dust.emit(x, .1, z, car.vx * .35 + j() * 6, 3 + Math.random() * 4.5, car.vz * .35 + j() * 6, .3, 1.7, .7, .75, 1);
       else dust.emit(x, car.y + .25, z, -car.vx * .10 + fx * -2 + j() * 2.2, .7 + Math.random() * 1.1, -car.vz * .10 + fz * -2 + j() * 2.2, .7, 3.2 + sp * .11 + car.slip * 1.6, 1.5 + Math.random() * 1.7, .34 + Math.min(.42, sp * .011 + car.slip * .22)); }
   }
+  if (!wreck && mode === 'drive' && !testing) { // leaks: steam from the radiator, oil on the sand
+    const j = () => Math.random() - .5, nx = model.geo.x1 * .8; if (mech.rad > .3 && Math.random() < dt * (mech.rad * 10 + Math.max(0, car.temp - .7) * 60)) dust.emit(car.x + fx * nx + j() * .6, car.y + 1, car.z + fz * nx + j() * .6, car.vx * .5 + j(), 2.4, car.vz * .5 + j(), .4, 2.2, 1.1, .4, 2, 1);
+    if (mech.engine > .35 && sp > 1 && Math.random() < dt * mech.engine * 7) drips.add(car.x + fx * .8 + j() * .3, car.z + fz * .8 + j() * .3, .08 + Math.random() * .16, world.ox, world.oz); }
   const hp = testing ? 100 : save.hp[s.id], fixing = mode === 'menu' && fixLeft(s.id) > 0; if (wreck || hp < 55 || fixing) {
     smokeAcc += dt * (wreck ? 26 : hp < 30 ? 22 : 9); const bx = wreck ? 0 : s.len * (s.id === 'scorpion' ? -.55 : .6), j = () => Math.random() - .5;
     while (smokeAcc > 1) { smokeAcc--; if (save.wet[s.id] && hp <= 0) { dust.emit(car.x + j() * 2, .3, car.z + j() * 2, j(), 1.4, j(), .4, 1.8, .9, .35, 2, 1); continue; } const dark = wreck ? .05 : hp < 30 ? .25 : .9; dust.emit(car.x + fx * bx + j() * .5, car.y + 1.1, car.z + fz * bx + j() * .5, car.vx * .3 + j(), 2.2 + Math.random(), car.vz * .3 + j(), .5, 2.6 + (wreck ? 1.8 : 0), 1.3 + Math.random() * (wreck ? 1.6 : .8), .55, 2, dark); if ((wreck || hp < 15) && Math.random() < .5) dust.emit(car.x + fx * bx + j() * .8, car.y + .9, car.z + fz * bx + j() * .8, j(), 2.5, j(), .5, 1.3, .45, .95, 3); }
   }
   // tuned petrol engine: flames from the twin pipes when you lift off at speed
-  if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = 2.45 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
+  if (s.id === 'mazda' && was && !input.on && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = -model.geo.x0 + .1 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = input.on;
   tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z), world.ox, world.oz);
-  const n = U.uNight.value, br = !input.on && sp > 1 ? 1 : 0; model.lampMat.color.setRGB(.75 + n * .6, .72 + n * .5, .6 + n * .3); model.tailMat.color.setRGB(.35 + n * .5 + br * .6, .03, .03);
-  U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); U.uHead.value.set(fx, fz, 0, mode === 'menu' ? 0 : Math.max(0, n - .15) * 1.2);
+  const n = U.uNight.value, br = car.brake > .15 && sp > 1 ? 1 : 0;
+  U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
 }
+const show = { lights: null, hazard: false }; let tick = 0; // garage extras: null lights means automatic
+function lamps(dt, n, br, fx, fz) {
+  const D = dmgOf(car.spec.id), on = mode === 'menu' && show.lights !== null ? show.lights : n > .15, k = on ? Math.max(.75, n) : 0, L = !D.off.includes('lampL'), R = !D.off.includes('lampR'); model.lampMat.color.setRGB(.62 + k * .9, .60 + k * .8, .52 + k * .55); model.tailMat.color.setRGB(.35 + k * .5 + br * .6, .03, .03);
+  const hz = show.hazard && mode === 'menu' || wreck > 0 && flood.on, t = clockT * 1.5 % 1 < .5; if (hz && t !== !!tick) { tick = t ? 1 : 0; if (mode === 'menu') A.click(); } model.blinkMat.color.setRGB(hz && t ? 1.6 : .42, hz && t ? .72 : .2, hz && t ? .06 : .04);
+  U.uHead.value.set(fx, fz, 0, on && !wreck ? (mode === 'menu' ? .55 : Math.max(0, n - .15) * 1.2) * ((L ? .5 : 0) + (R ? .5 : 0)) : 0);
+}
+const orbit = { yaw: 0, pitch: .50, zoom: 1, idle: 9, ty: null, tp: .5, tz: 1 }; // garage camera, moved by finger
 function camera(dt) {
   const cx = car.x - world.ox, cz = car.z - world.oz, sp = Math.hypot(car.vx, car.vz), k = 1 - Math.exp(-dt * 2.6);
   view += ((mode === 'menu' ? 1 : 0) - view) * (1 - Math.exp(-dt * 3.4)); if (Math.abs(view - (mode === 'menu' ? 1 : 0)) < .0005) view = mode === 'menu' ? 1 : 0;
   la.x += (car.vx * .27 - la.x) * k; la.y += (car.vz * .26 - la.y) * k; zoomS += (sp / 36 - zoomS) * (1 - Math.exp(-dt * 1.2));
   const D = (60 + zoomS * 16) * fit, el = .98, az = .10; const vr = view * view * (3 - 2 * view);
   X.set(cx + la.x + Math.sin(az) * Math.cos(el) * D, car.y + Math.sin(el) * D, cz + la.y + Math.cos(az) * Math.cos(el) * D); Y.set(cx + la.x, car.y, cz + la.y);
-  const oa = car.a + 1.02 + Math.sin(clockT * .22) * .5, big = car.spec.len > 3 ? 1.62 : 1, md = (W < H ? 19 : 13.5) * big, me = .50; Z.set(cx + Math.cos(oa) * Math.cos(me) * md, car.y + Math.sin(me) * md + .6, cz + Math.sin(oa) * Math.cos(me) * md);
+  orbit.idle += dt; if (orbit.idle > 6 && !inspecting) orbit.yaw += dt * .16; if (orbit.ty !== null) { const k = Math.min(1, dt * 5); orbit.yaw += wrap(orbit.ty - orbit.yaw) * k; orbit.pitch += (orbit.tp - orbit.pitch) * k; orbit.zoom += (orbit.tz - orbit.zoom) * k; }
+  const oa = car.a + 1.02 + orbit.yaw, big = car.spec.len > 3 ? 1.62 : 1, md = (W < H ? 19 : 13.5) * big * orbit.zoom, me = orbit.pitch; Z.set(cx + Math.cos(oa) * Math.cos(me) * md, car.y + Math.sin(me) * md + .6, cz + Math.sin(oa) * Math.cos(me) * md);
   Z.y = Math.max(Z.y, height(Z.x + world.ox, Z.z + world.oz) + 1.5);
   camP.lerpVectors(X, Z, vr); X.set(cx, car.y + (W < H ? -.9 : .4), cz); if (W >= H) X.x += 0; look.lerpVectors(Y, X, vr);
   // smooth vertical motion so bumps do not shake the view
@@ -272,10 +276,12 @@ function camera(dt) {
 }
 function step(dt) {
   if (wreck && (wreck += dt) > 4.5 && mode === 'drive') setMode('menu');
-  clockT += dt; U.uTime.value = clockT % 3600; sky(dt); const n = Math.max(1, Math.ceil(dt / .0125)); for (let i = 0; i < n; i++) physics(dt / n);
-  origin(); pose(dt); world.update(dt, clockT); dust.update(dt, world.ox, world.oz); tracks.update(dt); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt);
-  const show = input.on && mode === 'drive'; ring.visible = show; if (show) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
-  const s01 = Math.hypot(car.vx, car.vz) / 36; A.drive(s01, car.thr, car.slip, !car.ground, inland(car.x, car.z), clockT, car.spec.id === 'hauler', mode === 'drive' && !testing);
+  clockT += dt; U.uTime.value = clockT % 3600; sky(dt); const n = Math.max(1, Math.ceil(dt / .0058)), go = control(); for (let i = 0; i < n; i++) physics(dt / n, go); crates();
+  if (hits.length) { let b = null; for (const h of hits) { const f = b && Math.hypot(h.p.x - b.p.x, h.p.z - b.p.z) < .8; if (f) { if (h.e * h.soft > b.e * b.soft) b = h; } else { if (b) impact(b); b = h; } } impact(b); hits.length = 0; } if (car.over > 1.6 && !wreck) { car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
+  if (car.pin.t > 5 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
+  origin(); pose(dt); world.update(dt, clockT); dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt);
+  const press = input.on && mode === 'drive'; ring.visible = press; if (press) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
+  const s01 = Math.hypot(car.vx, car.vz) / 36; A.drive(s01, Math.abs(car.thr), car.slip, !car.ground, inland(car.x, car.z), clockT, car.spec.id === 'hauler', mode === 'drive' && !testing && !wreck, car.rpm);
 }
 let lastT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 60, slow = 0, running = true; const frameCbs = [];
 function frame(t) {
@@ -286,7 +292,7 @@ function frame(t) {
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
 }
 function hud() {
-  if (mode !== 'drive') return; $('spd').textContent = Math.round(kmh()); $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
+  if (mode !== 'drive') return; $('spd').textContent = Math.round(kmh()); $('gr').textContent = car.thr < -.05 ? 'R' : car.gear; $('rp').style.transform = `scaleX(${Math.min(1, car.rpm)})`; $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
   const hp = save.hp[car.spec.id]; $('hpb').style.transform = `scaleX(${hp / 100})`; $('hpb').style.background = hp < 30 ? '#ff5a3c' : hp < 55 ? '#ffb648' : '#8fd17a';
   const n = next(); $('goal').hidden = !n; if (n) { $('gl').textContent = n[0]; $('gv').textContent = `${f0(n[1])} / ${f0(n[2])} km`; $('gb').style.transform = `scaleX(${Math.min(1, n[1] / n[2])})`; }
 }
@@ -307,19 +313,20 @@ async function phoneTest() {
   $('tRun').hidden = true; $('tDone').hidden = false; $('tRes').textContent = LEVELS[pick].label; $('tInfo').textContent = `${save.test.fps} FPS at ${save.test.res}`; $('tGpu').textContent = save.test.gpu;
   const verdict = { ultra: 'Top phone. Everything is switched on.', high: 'Strong phone. Full shadows, dust and grass.', medium: 'Good phone. Sharp picture with lighter grass and dust.', low: 'Smooth driving first. Shadows are simplified.' }; $('tSay').textContent = verdict[pick];
   await new Promise(r => { $('tOk').onclick = r; });
-  $('test').classList.remove('on'); demo = false; testing = false; car.vx = car.vz = 0; setMode(back === 'drive' ? 'drive' : 'menu');
+  $('test').classList.remove('on'); demo = false; testing = false; car.stop(); setMode(back === 'drive' ? 'drive' : 'menu');
 }
 
 /* ---------- screens ---------- */
 let idx = CARS.findIndex(c => c.id === save.car);
 setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id])) garage(); }, 500);
-function setMode(m) { heal(); $('toast').classList.remove('on'); if (m === 'menu') { car.w = 0; if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); car.gy = undefined; car.vx = car.vz = car.vy = 0; } } mode = m; document.body.dataset.mode = m; input.on = false; if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
+function setMode(m) { heal(); $('toast').classList.remove('on'); orbit.idle = 9; orbit.ty = null; orbit.yaw = 0; orbit.pitch = .5; orbit.zoom = 1; inspect(false); for (const k in model.open) model.open[k] = 0; show.hazard = false; show.lights = null; if (m === 'menu') { if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); } const a = car.a; car.stop(); car.a = a; car.y = Math.max(car.y, height(car.x, car.z)); } mode = m; document.body.dataset.mode = m; input.on = false; if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
 function garage() {
+  if (inspecting) inspect(false);
   const c = CARS[idx], ok = unlocked(c.id); setCar(c.id, car.spec !== c);
   $('cName').textContent = c.name; $('cTag').textContent = c.tag; ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${c.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven';
   $('dots').innerHTML = CARS.map((k, i) => `<i class="${i === idx ? 'on' : ''}${unlocked(k.id) ? '' : ' lk'}"></i>`).join('');
   const left = ok ? fixLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !ok || left > 0; $('go').textContent = !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : 'Drive';
-  $('fix').hidden = !ok || left > 0 || hp >= 100; $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(.035)); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
+  $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(.035)); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
   if (!ok) L.innerHTML = c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
@@ -327,13 +334,32 @@ function pickCar(d) { idx = (idx + d + CARS.length) % CARS.length; if (unlocked(
 $('prev').onclick = () => pickCar(-1); $('next').onclick = () => pickCar(1);
 $('fix').onclick = () => { startFix(CARS[idx].id); garage(); };
 $('go').onclick = () => { if (!unlocked(CARS[idx].id) || fixLeft(CARS[idx].id)) return; save.car = CARS[idx].id; persist(); A.initAudio(); setMode('drive'); if (!save.seen.hint) $('hint').classList.add('on'); };
+/* ---------- damage inspection ---------- */
+let inspecting = false, clean = false;
+function inspect(on) {
+  inspecting = on; document.body.classList.toggle('insp', on); if (!on) { if (clean) before(false); orbit.ty = null; orbit.idle = 0; return; }
+  const id = car.spec.id, D = dmgOf(id), hp = Math.round(save.hp[id]), L = []; for (const n in PARTS) { const v = D.z[n] || 0, off = D.off.includes(n); if (v > .04 || off) L.push([PARTS[n], off ? 1 : Math.min(1, v), off ? n.startsWith('win') || n.startsWith('lamp') || n.startsWith('tail') ? 'Broken' : 'Lost' : v > .9 ? 'Severe' : v > .5 ? 'Heavy' : v > .25 ? 'Dented' : 'Scratched', n]); }
+  L.sort((a, b) => b[1] - a[1]); const m = mechList(D.mech), M = Object.keys(MECH).map(k => [MECH[k], m[k], m[k] < .04 ? 'Good' : m[k] < .3 ? 'Worn' : m[k] < .65 ? 'Damaged' : 'Failing', k]);
+  const li = ([n, v, t, k]) => `<button data-k="${k}"><span>${n}</span><b>${t}</b><u><i style="transform:scaleX(${Math.max(.02, v)});background:${v > .65 ? '#ff5a3c' : v > .3 ? '#ffb648' : '#8fd17a'}"></i></u></button>`;
+  $('iPct').textContent = `${100 - hp}% damaged`; $('iList').innerHTML = `<h3>Bodywork</h3>${L.length ? L.map(li).join('') : '<p>No marks on it.</p>'}<h3>Mechanical</h3>${M.map(li).join('')}`; $('iBA').hidden = !D.hits.length; $('iList').scrollTop = 0;
+  look2(1.02, .5, .82);
+}
+const look2 = (world0, p, z) => { orbit.ty = world0 - 1.02; orbit.tp = p; orbit.tz = z; };
+function before(v) { clean = v; const D = dmgOf(car.spec.id); model.rebuild(v ? [] : D.hits); dress(model, D, v); $('iBA').textContent = v ? 'Show damage' : 'Show it undamaged'; $('iBA').setAttribute('aria-pressed', v); }
+const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], roof: [.8, 1.1], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
+$('insp').onclick = () => inspect(true); $('iClose').onclick = () => inspect(false); $('iBA').onclick = () => before(!clean); $('iList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = VIEWS[b.dataset.k]; if (v) look2(v[0], v[1], .58); };
+/* ---------- double tap in the garage: a random extra ---------- */
+let lastAct = ''; function extra() {
+  const has = n => !!model.groups[n] && !dmgOf(car.spec.id).off.includes(n), l = ['lights', 'hazard']; if (has('doorL') || has('doorR')) l.push('doors'); if (has('hood')) l.push('hood'); if (has('boot')) l.push('boot'); const c = l.filter(k => k !== lastAct), k = lastAct = c[(Math.random() * c.length) | 0]; A.initAudio();
+  const o = model.open; if (k === 'lights') { show.lights = !(show.lights ?? U.uNight.value > .15); toast(show.lights ? 'Lights on' : 'Lights off', 900); A.click(); } else if (k === 'hazard') { show.hazard = !show.hazard; toast(show.hazard ? 'Hazard lights on' : 'Hazard lights off', 900); } else if (k === 'doors') { const v = o.doorL > .5 ? 0 : 1; o.doorL = o.doorR = v; toast(v ? 'Doors open' : 'Doors closed', 900); A.thud(.2); } else { o[k] = o[k] > .5 ? 0 : 1; toast((k === 'hood' ? 'Hood ' : 'Boot ') + (o[k] ? 'open' : 'closed'), 900); A.thud(.2); } return k;
+}
 $('home').onclick = () => { setMode('menu'); };
 $('gear').onclick = $('gear2').onclick = () => { A.initAudio(); settings(); $('settings').classList.add('on'); };
 $('close').onclick = () => closeSheets(); $('unlock').onclick = () => $('unlock').classList.remove('on');
 function closeSheets() { $('settings').classList.remove('on'); }
 function settings() {
   document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === save.q)); document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === save.time));
-  $('oSound').setAttribute('aria-checked', save.sound); $('oFps').setAttribute('aria-checked', save.fps);
+  $('oSound').setAttribute('aria-checked', save.sound); $('oFps').setAttribute('aria-checked', save.fps); $('oAids').setAttribute('aria-checked', save.aids);
   $('qNow').textContent = save.q === 'auto' ? `Auto is using ${LEVELS[level].label}.` : 'Set by you.'; $('tLast').textContent = save.test ? `Last test: ${LEVELS[save.test.q].label}, ${save.test.fps} FPS, ${save.test.gpu}` : 'Not tested yet.'; $('ver').textContent = VERSION; $('bld').textContent = BUILD; $('tot').textContent = f0(total()) + ' km';
   $('diagTx').hidden = true; $('diagMsg').textContent = '';
   $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
@@ -341,23 +367,36 @@ function settings() {
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { save.time = b.dataset.t; persist(); settings(); });
 $('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
+$('oAids').onclick = () => { save.aids = !save.aids; car.aids = save.aids; persist(); settings(); };
 $('tGo').onclick = phoneTest;
 
 /* ---------- update from the app store ---------- */
 const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4'; // public read-only key, same as the store page
 const newer = (a, b) => { const p = v => String(v).replace(/^v/i, '').split('.').map(n => parseInt(n) || 0), x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-let updUrl = null;
-$('upd').onclick = async () => {
-  if (updUrl) { persist(); location.href = updUrl; return; }
-  const b = $('upd'), m = $('updMsg'); b.disabled = true; b.textContent = 'Checking...'; m.textContent = '';
+const app = window.PhoneApp; let found = null, ready = null, manual = false, checked = 0; // the app can update itself; a plain browser only gets the download link
+const say = (b, m) => { $('upd').disabled = false; $('upd').textContent = b; $('updMsg').textContent = m; };
+async function check() { // -> { version, file } when the store has something newer
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
-  try {
-    const r = await fetch(STORE + '/rest/v1/apps?select=version,file_path&name=eq.DriverBro&limit=1', { headers: { apikey: KEY }, cache: 'no-store', signal: ac.signal }); if (!r.ok) throw 0; const a = (await r.json())[0];
-    if (a && a.file_path && newer(a.version, VERSION)) { updUrl = STORE + '/storage/v1/object/public/apks/' + encodeURIComponent(a.file_path); b.textContent = 'Download ' + a.version; m.textContent = 'New version found. Open the downloaded file to install it. Your km stay saved.'; }
-    else { b.textContent = 'Check for update'; m.textContent = 'You have the newest version.'; }
-  } catch (e) { b.textContent = 'Check for update'; m.textContent = 'Could not reach the app store. Check your internet and try again.'; }
-  clearTimeout(to); b.disabled = false;
+  try { const r = await fetch(STORE + '/rest/v1/apps?select=version,file_path&name=eq.DriverBro&limit=1', { headers: { apikey: KEY }, cache: 'no-store', signal: ac.signal }); if (!r.ok) throw 0; const a = (await r.json())[0]; checked = Date.now(); return a && a.file_path && newer(a.version, VERSION) ? { version: a.version, file: a.file_path } : null; } finally { clearTimeout(to); }
+}
+$('upd').onclick = async () => {
+  persist(); if (ready) { swap(); return; } if (found && !app) { location.href = STORE + '/storage/v1/object/public/apks/' + encodeURIComponent(found.file); return; }
+  $('upd').disabled = true; $('upd').textContent = 'Checking...'; $('updMsg').textContent = ''; manual = true;
+  try { found = found || await check(); } catch (e) { say('Check for update', 'Could not reach the app store. Check your internet and try again.'); return; }
+  if (!found) { say('Check for update', 'You have the newest version.'); return; }
+  if (app) { $('upd').disabled = true; $('upd').textContent = 'Downloading ' + found.version; app.update(found.file, true); } else say('Download ' + found.version, 'New version found. Open the downloaded file to install it. Your km stay saved.');
 };
+function swap() { persist(); document.body.classList.remove('ready'); $('upd').textContent = 'Switching...'; setTimeout(() => app.restart(), 250); }
+window.__upd = (st, x) => { // news from the app while it updates
+  const v = found ? found.version : x; if (st === 'progress') { if (manual) $('upd').textContent = `Downloading ${v}, ${x}%`; }
+  else if (st === 'ready') { ready = x; chip('Version ' + x + ' is ready', 'Tap to switch now'); say('Switch to ' + x, 'Downloaded. The game switches to it now or the next time it starts. Your km stay saved.'); if (manual) swap(); }
+  else if (st === 'install') chip('Version ' + x + ' is ready', 'Tap to install'); else if (st === 'allow') say('Install ' + v, 'Allow DriverBro to install updates, then come back. Android asks this only once.'); else if (st === 'installing') { $('upd').textContent = 'Installing...'; $('updMsg').textContent = 'The game closes when it is done. Open it again and drive on.'; }
+  else if (st === 'error') { __log('update: ' + x); if (manual) say('Try again', 'The update did not work: ' + x + '.'); manual = false; found = null; }
+};
+const chip = (a, b) => { $('newA').textContent = a; $('newB').textContent = b; $('new').hidden = false; };
+$('new').onclick = () => { if (ready) swap(); else { manual = true; $('newB').textContent = 'Installing...'; app.update(found.file, true); } };
+async function quietCheck() { if (!app || ready || found || testing || !navigator.onLine || Date.now() - checked < 20 * 60000) return; checked = Date.now(); try { found = await check(); if (found) app.update(found.file, false); } catch (e) {} } // in the background, never while driving
+setInterval(() => { if (mode === 'menu' && !document.hidden) quietCheck(); }, 4000);
 /* ---------- diagnostic report ---------- */
 canvas.addEventListener('webglcontextlost', () => __log('WebGL context lost')); canvas.addEventListener('webglcontextrestored', () => __log('WebGL context restored'));
 const VIEW = () => { // draws one frame and measures how much of it is pure black, by thirds of the screen
@@ -367,13 +406,13 @@ function report() {
   return ['DriverBro ' + VERSION + ' build ' + BUILD, 'Time: ' + new Date().toISOString(), 'Phone: ' + navigator.userAgent, 'GPU: ' + gpu(), 'WebGL: ' + t(() => g.getParameter(g.VERSION)) + ', max texture ' + t(() => g.getParameter(g.MAX_TEXTURE_SIZE)) + ', lost ' + g.isContextLost(),
     `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
     'Picture: ' + t(VIEW), `Scene: ${i.memory.geometries} geometries, ${i.memory.textures} textures, ${i.render.triangles} triangles, ${i.render.calls} calls`, `Car: ${car.spec.name} at ${car.x.toFixed(1)}, ${car.y.toFixed(1)}, ${car.z.toFixed(1)}, facing ${car.a.toFixed(2)}, ground ${car.ground}`, `Sky: ${save.time}, clock ${clock.toFixed(3)}, night ${U.uNight.value.toFixed(2)}`,
-    'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Sound: ' + save.sound, 'Saved to: ' + (phone ? 'phone file, ' + (parse(phone.load()) ? 'ok' : 'FAILED') : 'browser'), 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
+    'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Damage: ' + JSON.stringify(mechList(dmgOf(car.spec.id).mech), (k, v) => typeof v === 'number' ? Math.round(v * 100) : v), 'Sound: ' + save.sound, 'Saved to: ' + (phone ? 'phone file, ' + (parse(phone.load()) ? 'ok' : 'FAILED') : 'browser'), 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
 }
 $('diag').onclick = async () => {
   const tx = $('diagTx'), r = report(); tx.value = r; tx.hidden = false; let ok = false; tx.focus(); tx.select(); tx.setSelectionRange(0, r.length); try { ok = document.execCommand('copy'); } catch (e) {} if (!ok) try { await navigator.clipboard.writeText(r); ok = true; } catch (e) {}
   if (ok) { getSelection().removeAllRanges(); tx.blur(); } $('diagMsg').textContent = ok ? 'Copied. Now paste it in your message.' : 'Could not copy by itself. Hold the text below, select all and copy.';
 };
-$('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase all km'; return; } for (const k in save.km) { save.km[k] = 0; save.hp[k] = 100; } save.fix = {}; save.car = 'nomad'; persist(); closeSheets(); setMode('menu'); };
+$('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase all km'; return; } for (const k in save.km) { save.km[k] = 0; save.hp[k] = 100; mend(k); } save.fix = {}; save.car = 'nomad'; persist(); closeSheets(); setMode('menu'); };
 
 /* ---------- pull down closes Settings ---------- */
 { const sh = $('settings'); let y0 = null, x0 = 0, dy = 0, t0 = 0;
@@ -383,17 +422,17 @@ $('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.
   sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end); }
 
 /* ---------- one finger ---------- */
-let pid = null, sx0 = 0;
-canvas.addEventListener('pointerdown', e => { if (pid !== null) return; pid = e.pointerId; sx0 = e.clientX; input.x = e.clientX; input.y = e.clientY; if (mode === 'drive' && !testing) { A.initAudio(); input.on = true; if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } } });
-addEventListener('pointermove', e => { if (e.pointerId !== pid) return; input.x = e.clientX; input.y = e.clientY; });
-const up = e => { if (e.pointerId !== pid) return; pid = null; input.on = false; if (mode === 'menu' && e.type === 'pointerup' && Math.abs(e.clientX - sx0) > 45) pickCar(e.clientX < sx0 ? 1 : -1); };
+let pid = null, tapT = 0, tapX = 0, tapY = 0, moved = 0, pinch = 0; const pts = new Map(); // in the garage: one finger spins, two fingers zoom, a double tap plays an extra
+canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); moved = 99; } if (pid !== null) return; pid = e.pointerId; moved = 0; input.x = e.clientX; input.y = e.clientY; if (mode === 'drive' && !testing) { A.initAudio(); input.on = true; if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } } });
+addEventListener('pointermove', e => { const q = pts.get(e.pointerId); if (q && mode === 'menu' && !testing) { const dx = e.clientX - q[0], dy = e.clientY - q[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); orbit.idle = 0; if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { orbit.ty = null; orbit.yaw += dx * .0095; orbit.pitch = Math.min(1.25, Math.max(.06, orbit.pitch + dy * .006)); } } else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.ty = null; orbit.zoom = Math.min(1.35, Math.max(.38, orbit.zoom * pinch / Math.max(20, d))); pinch = d; } } if (e.pointerId !== pid) return; input.x = e.clientX; input.y = e.clientY; });
+const up = e => { pts.delete(e.pointerId); if (e.pointerId !== pid) return; pid = null; input.on = false; if (mode === 'menu' && !testing && e.type === 'pointerup' && moved < 9) { const t = performance.now(); if (t - tapT < 340 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 50) { tapT = 0; extra(); } else { tapT = t; tapX = e.clientX; tapY = e.clientY; } } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { persist(); if (document.hidden) { running = false; input.on = false; pid = null; A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
-window.__back = () => { if (testing) return true; if ($('settings').classList.contains('on')) { closeSheets(); return true; } if (mode === 'drive') { setMode('menu'); return true; } persist(); return false; };
+document.addEventListener('visibilitychange', () => { persist(); if (document.hidden) { running = false; input.on = false; pid = null; pts.clear(); A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
+window.__back = () => { if (testing) return true; if ($('settings').classList.contains('on')) { closeSheets(); return true; } if (inspecting) { inspect(false); return true; } if (mode === 'drive') { setMode('menu'); return true; } persist(); return false; };
 
 /* ---------- start ---------- */
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, get level() { return level; } };
-document.fonts.ready.then(() => { document.body.classList.add('ready'); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });
+window.DB = { h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
+document.fonts.ready.then(() => { document.body.classList.add('ready'); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { box, cyl, prism, taper, rod, merge, paint, at, loft, shell, plate, GLASS } from './geo.js';
+import { assemble } from './body.js';
+import { SETUP } from './vehicle.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#17161a';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: 'Small, stubborn, unbeatable', vmax: 30, acc: 15, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.66, .6, .55] },
@@ -200,20 +202,7 @@ function decal() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export function buildCar(id, env) {
-  const m = BUILD[id](), k = m.scale || 1, root = new THREE.Group(), body = new THREE.Group(), inner = new THREE.Group(); inner.scale.setScalar(k); root.add(inner); inner.add(body);
-  const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, ...o });
-  const paintMat = std({ roughness: .27, metalness: .18, envMapIntensity: 1.15 }), glassMat = std({ roughness: .06, metalness: .55, envMapIntensity: 1.5 }), mats = [paintMat, glassMat];
-  for (const [l, mt] of [[m.b.filter(g => !g.userData.glass), paintMat], [m.b.filter(g => g.userData.glass), glassMat]]) if (l.length) { const o = new THREE.Mesh(merge(l), mt); o.castShadow = o.receiveShadow = true; body.add(o); }
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0 }), tailMat = new THREE.MeshBasicMaterial({ color: 0x7a0d08 });
-  body.add(new THREE.Mesh(merge(m.lamp), lampMat), new THREE.Mesh(merge(m.tail), tailMat));
-  if (m.decal) {
-    const [w, h, x, y, z] = m.decal, dm = new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 }); mats.push(dm);
-    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dm); p.position.set(s < 0 ? x : -2.9, y, s * z); if (s > 0) p.scale.setScalar(.8); if (s < 0) p.rotation.y = Math.PI; body.add(p); }
-  }
-  const wheels = [];
-  m.wheels.forEach(([x, y, z, r, w], i) => {
-    const g = wheel(r, w, m.rim, m.style), wm = std({ roughness: .72, envMapIntensity: .6 }); mats.push(wm);
-    for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x, y, s * z); steer.add(spin); inner.add(steer); wheels.push({ steer, spin, r: r * k, front: i === 0, y0: y }); }
-  });
-  return { root, body, wheels, lampMat, tailMat, mats, rear: m.wheels[m.wheels.length - 1].map(v => v * k) };
+  const m = BUILD[id](), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style), dm); M.top = SETUP[id].h; return M;
 }
+buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });

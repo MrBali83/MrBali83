@@ -4,20 +4,33 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    /** Updates are only ever fetched from here, and must also carry our signature. */
+    private static final String FILES = "https://cncvzoekquuegkclkbtg.supabase.co/storage/v1/object/public/apks/";
     private WebView web;
+    private Updater updater;
+
+    /** Called by the game page. */
+    private final class Bridge {
+        @JavascriptInterface public void update(String file, boolean install) { updater.fetch(FILES + Uri.encode(file), install); }
+        @JavascriptInterface public void restart() { runOnUiThread(() -> web.loadUrl(updater.page())); }
+        @JavascriptInterface public void started() { updater.started(); }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -48,7 +61,10 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.addJavascriptInterface(new Store(this), "PhoneStore");
-        web.loadUrl("file:///android_asset/index.html");
+        s.setAllowFileAccess(true); // a downloaded update is opened from the app's private folder
+        updater = new Updater(this, (state, detail) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__upd&&__upd(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")", null); }));
+        web.addJavascriptInterface(new Bridge(), "PhoneApp");
+        web.loadUrl(updater.page());
         immersive();
     }
 
@@ -68,8 +84,8 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }
+    @Override protected void onDestroy() { web.destroy(); web = null; super.onDestroy(); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.__back ? __back() : false", v -> { if (!"true".equals(v)) finish(); });
     }

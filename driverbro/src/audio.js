@@ -10,8 +10,8 @@ export function initAudio() {
 }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (C) p ? C.suspend() : C.resume(); }
-export function drive(sp, thr, slip, air, seaD, t, truck, active) {
-  if (!C) return; const n = C.currentTime, gear = (sp * 3.2) % 1, rpm = active ? 38 + Math.min(sp, 1) * 62 + gear * 34 * (sp > .08 ? 1 : 0) + (air ? 26 : 0) : 34, k = truck ? .68 : 1;
+export function drive(sp, thr, slip, air, seaD, t, truck, active, rpm01) {
+  if (!C) return; const n = C.currentTime, gear = (sp * 3.2) % 1, rpm = active ? 26 + (rpm01 ?? gear) * 118 : 34, k = truck ? .68 : 1;
   for (const { o, m } of eng.os) o.frequency.setTargetAtTime(rpm * m * k, n, .06);
   eng.lp.frequency.setTargetAtTime(170 + thr * 480 + sp * 520, n, .08); eng.g.gain.setTargetAtTime(active ? .07 + thr * .10 : 0, n, .1);
   sand.g.gain.setTargetAtTime(air ? 0 : Math.min(.22, sp * .10 + slip * .14), n, .08); sand.b.frequency.setTargetAtTime(600 + sp * 900, n, .1);
@@ -23,3 +23,9 @@ export function chime() { if (!C) return; [523, 659, 784, 1047].forEach((f, i) =
 
 export function boom() { if (!C) return; const n = C.currentTime, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = initAudio.nb; b.type = 'lowpass'; b.frequency.setValueAtTime(2600, n); b.frequency.exponentialRampToValueAtTime(70, n + 1.5); g.gain.setValueAtTime(1, n); g.gain.exponentialRampToValueAtTime(.001, n + 1.8); s.connect(b); b.connect(g); g.connect(master); s.start(n); s.stop(n + 1.9); thud(.6); }
 export function splash() { if (!C) return; const n = C.currentTime, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = initAudio.nb; b.type = 'lowpass'; b.frequency.setValueAtTime(3200, n); b.frequency.exponentialRampToValueAtTime(260, n + 1.1); g.gain.setValueAtTime(.7, n); g.gain.exponentialRampToValueAtTime(.001, n + 1.3); s.connect(b); b.connect(g); g.connect(master); s.start(n); s.stop(n + 1.4); }
+const burst = (type, f0, f1, vol, len, q = 1, when = 0) => { const n = C.currentTime + when, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = initAudio.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, n); b.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + len); s.connect(b); b.connect(g); g.connect(master); s.start(n, Math.random()); s.stop(n + len + .05); };
+// metal crunch: a thump, a rattle of band-passed noise and a few detuned ringing panels, all scaled by the impact
+export function crash(v) { if (!C) return; v = Math.min(1, v); thud(.25 + v * .5); burst('bandpass', 2400, 380, .25 + v * .6, .18 + v * .4, .8); burst('highpass', 3500, 1800, v * .25, .12 + v * .2, .7, .03); for (let i = 0; i < 2 + v * 4; i++) { const n = C.currentTime + i * .025, o = C.createOscillator(), g = C.createGain(); o.type = 'square'; o.frequency.setValueAtTime(260 + Math.random() * 900, n); o.frequency.exponentialRampToValueAtTime(120 + Math.random() * 200, n + .2); g.gain.setValueAtTime(.05 * v + .01, n); g.gain.exponentialRampToValueAtTime(.0005, n + .16 + v * .25); o.connect(g); g.connect(master); o.start(n); o.stop(n + .5); } }
+export function glass() { if (!C) return; burst('highpass', 5200, 3200, .35, .3, .5); for (let i = 0; i < 9; i++) { const n = C.currentTime + .03 + Math.random() * .45, o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.value = 2600 + Math.random() * 5200; g.gain.setValueAtTime(.07, n); g.gain.exponentialRampToValueAtTime(.0004, n + .13); o.connect(g); g.connect(master); o.start(n); o.stop(n + .16); } }
+export function wood(v) { if (!C) return; for (let i = 0; i < 3 + v * 4; i++) burst('bandpass', 700 + Math.random() * 900, 260, .28 + v * .2, .09 + Math.random() * .1, 2.2, i * .035 * Math.random() * 2); thud(.25 + v * .3); }
+export function click() { if (!C) return; burst('bandpass', 2600, 1900, .12, .03, 4); }
