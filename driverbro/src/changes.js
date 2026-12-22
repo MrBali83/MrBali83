@@ -1,5 +1,6 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['1.4.4', '22 Dec 2026', ['R button: a tow truck comes, puts the car on its wheels and pulls it out', 'Watch the workshop repair your car bit by bit, and inspect it meanwhile', 'Tap the car while driving to change the view, double tap it to open the garage', 'Reversing from inside: the driver looks back']],
   ['1.4.3', '22 Dec 2026', ['Reverse stays in until the car has fully stopped, then first gear', 'The camera looks further ahead at speed and keeps the car in the middle when slow or reversing', 'Hold the bottom edge in the inside and behind views to brake, then reverse', 'Tap the version to see these details', 'Tapping Update while the game is already checking no longer downloads twice']],
   ['1.4.2', '22 Dec 2026', ['Double tap the car to sit inside, double tap elsewhere to change the outside view', 'Updates download while you drive and open in the garage']],
   ['1.4.1', '22 Dec 2026', ['The garage no longer freezes at "Repairing 0:01"']],

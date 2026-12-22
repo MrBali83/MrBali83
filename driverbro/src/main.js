@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { U, height, inland, shore, setOrigin, makeGround, groundGeometry } from './terrain.js';
 import { CARS, buildCar } from './cars.js';
 import { CHANGES } from './changes.js';
+import { Tow } from './tow.js';
 import { cockpit, makeSky } from './cockpit.js';
 import { World, CH, RAMP } from './world.js';
 import { Dust, Tracks, Gulls, Drips } from './fx.js';
@@ -40,6 +41,21 @@ const dmgOf = id => save.dmg[id] || (save.dmg[id] = fresh());
 function mend(id) { delete save.dmg[id]; delete save.wet[id]; if (models[id]) { models[id].rebuild([]); dress(models[id], fresh()); if (car.spec.id === id) car.mech = dmgOf(id).mech; } }
 const fixTime = id => Math.max(5000, REPAIR_MS * (1 - save.hp[id] / 100));
 const mmss = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+// While the workshop works, the car is shown as far as it has got: dents are pulled out one by one, lost parts go back on, glass comes last.
+let job = null; const repaired = id => { const l = fixLeft(id); return l ? Math.min(1, Math.max(0, 1 - l / fixTime(id))) : 1; };
+function worked(id) {
+  const D = dmgOf(id), p = repaired(id), r = 1 - p, late = n => n.startsWith('win') ? 2 : /^(lamp|tail|mirror)/.test(n) ? 1 : 0, off = [...D.off].sort((a, b) => late(a) - late(b)), n = D.hits.length + off.length, at = p * n, k = Math.floor(at), left = Math.max(0, D.hits.length - k), hits = D.hits.slice(0, left), done = Math.max(0, k - D.hits.length); let now = '', spot = null;
+  if (hits.length) { const h = spot = hits[left - 1]; hits[left - 1] = { ...h, s: h.s * (1 - (at - k)) }; now = 'Pulling out dents'; } else if (off[done]) now = (late(off[done]) === 2 ? 'Fitting glass: ' : 'Fitting: ') + (PARTS[off[done]] || 'Side window'); else now = 'Working on the engine';
+  const z = {}, mech = {}; for (const q in D.z) z[q] = D.z[q] * r; for (const q in D.mech) mech[q] = Array.isArray(D.mech[q]) ? D.mech[q].map(v => v * r) : D.mech[q] * r; return { id, p, hits, off: off.slice(done), z, mech, now, spot };
+}
+const seen = () => job && job.id === car.spec.id && mode === 'menu' ? job : dmgOf(car.spec.id);
+let jobT = 0;
+function jobTick(dt) {
+  const id = car.spec.id; if (mode !== 'menu' || testing || !fixLeft(id)) { job = null; return; }
+  if ((jobT += dt) > .3 || !job || job.id !== id) { jobT = 0; job = worked(id); model.shown = null; model.rebuild(clean ? [] : job.hits); dress(model, job, clean); if (save.hp[id] <= 0 && !save.wet[id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(job.p))); }
+  if (job.spot && !clean && Math.random() < dt * 9) { const q = X.fromArray(job.spot.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); for (let i = 0; i < 5; i++) dust.emit(q.x, q.y, q.z, (Math.random() - .5) * 5, 1 + Math.random() * 3, (Math.random() - .5) * 5, .07, .02, .2 + Math.random() * .25, 1, 3); } // welding sparks
+}
+const burnt = p => .035 + .965 * Math.min(1, p / .35); // soot is cleaned off first
 const startFix = id => { save.fix[id] = Date.now() + fixTime(id); persist(); };
 let wreck = 0; // seconds since the explosion, 0 = fine
 function lose(loss) { // take points off the car's condition
@@ -178,7 +194,7 @@ let tx = 0, tz = 0;
 function control() { // where the finger (or the demo driver) wants to go
   const go = (input.on && mode === 'drive' || demo) && !wreck; if (!go) return false;
   if (demo) { const q = clockT * .55; tx = Math.cos(Math.sin(q) * 1.1) * 25; tz = (Math.sin(Math.sin(q) * 1.1) - (inland(car.x, car.z) - 34) * .03) * 25; } else if (low()) { // the camera turns with the car, so the finger sets how hard to turn; the bottom edge brakes and, once stopped, reverses
-    const q = Math.max(-1, Math.min(1, (input.x / W - .5) * 2.3)), e = Math.sign(q) * Math.abs(q) ** 1.4 * 1.5, down = input.y > H * .86, back = down && (car.rev || car.v.length() < .9), a = back ? car.a + Math.PI - e * .7 : car.a + e, l = down && !back ? 1 : 32; tx = Math.cos(a) * l; tz = Math.sin(a) * l;
+    const q = Math.max(-1, Math.min(1, (input.x / W - .5) * 2.3)), e = Math.sign(q) * Math.abs(q) ** 1.4 * 1.5, down = input.y > H * .86, back = down && (car.rev || car.v.length() < .9), a = back ? car.a + Math.PI + (headB > .5 ? e : -e) * .7 : car.a + e, l = down && !back ? 1 : 32; tx = Math.cos(a) * l; tz = Math.sin(a) * l;
   } else [tx, tz] = aim(); return true;
 }
 function physics(dt, go) {
@@ -231,7 +247,7 @@ function origin(force) {
 function pose(dt) {
   const fx = Math.cos(car.a), fz = Math.sin(car.a), s = car.spec;
   if (!car.air) { airX = car.x; airZ = car.z; } model.root.quaternion.copy(car.q); car.ref(Z); model.root.position.set(Z.x - world.ox, Z.y, Z.z - world.oz);
-  const sp = Math.hypot(car.vx, car.vz), D = dmgOf(s.id), mech = D.mech; swing(model, dt); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
+  const sp = Math.hypot(car.vx, car.vz), D = seen(), mech = D.mech; swing(model, dt); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
   car.wheels.forEach((w, i) => { const v = model.wheels[i], f = mech.tyre[i]; v.steer.position.y = v.y0 + w.comp - car.s.sag; v.steer.rotation.set(-v.side * mech.susp[i] * .16, w.front ? -car.steer : 0, 0); v.spin.rotation.z = -w.spin; v.spin.scale.set(1, 1 - f * .10, 1 + f * .15); });
   blob.position.set(car.x - world.ox, (world.rampAt(car.x, car.z)?.y > height(car.x, car.z) && car.y > height(car.x, car.z) + .4 ? world.rampAt(car.x, car.z).y : height(car.x, car.z)) + .24, car.z - world.oz); blob.rotation.set(-Math.PI / 2, -car.a, 0); blob.scale.set(s.len * 2.75, R.shadowMap.enabled ? 3.5 : 5, 1); if (!R.shadowMap.enabled) { blob.position.x += .5; blob.position.z -= .35; } blob.visible = car.y - blob.position.y < .6;
   // dust, spray, tracks
@@ -258,22 +274,27 @@ function pose(dt) {
 }
 const show = { lights: null, hazard: false }; let tick = 0; // garage extras: null lights means automatic
 function lamps(dt, n, br, fx, fz) {
-  const D = dmgOf(car.spec.id), on = mode === 'menu' && show.lights !== null ? show.lights : n > .15, k = on ? Math.max(.75, n) : 0, L = !D.off.includes('lampL'), R = !D.off.includes('lampR'); model.lampMat.color.setRGB(.62 + k * .9, .60 + k * .8, .52 + k * .55); model.tailMat.color.setRGB(.35 + k * .5 + br * .6, .03, .03);
+  const D = seen(), on = mode === 'menu' && show.lights !== null ? show.lights : n > .15, k = on ? Math.max(.75, n) : 0, L = !D.off.includes('lampL'), R = !D.off.includes('lampR'); model.lampMat.color.setRGB(.62 + k * .9, .60 + k * .8, .52 + k * .55); model.tailMat.color.setRGB(.35 + k * .5 + br * .6, .03, .03);
   const hz = show.hazard && mode === 'menu' || wreck > 0 && flood.on, t = clockT * 1.5 % 1 < .5; if (hz && t !== !!tick) { tick = t ? 1 : 0; if (mode === 'menu') A.click(); } model.blinkMat.color.setRGB(hz && t ? 1.6 : .42, hz && t ? .72 : .2, hz && t ? .06 : .04);
   U.uHead.value.set(fx, fz, 0, on && !wreck ? (mode === 'menu' ? .55 : Math.max(0, n - .15) * 1.2) * ((L ? .5 : 0) + (R ? .5 : 0)) : 0);
 }
 const orbit = { yaw: 0, pitch: .50, zoom: 1, idle: 9, ty: null, tp: .5, tz: 1 }; // garage camera, moved by finger
 /* ---------- driving views: from above, behind, low, and inside the car ---------- */
 const SHOTS = [{ n: 'From above' }, { n: 'Behind', back: 9.2, up: 4.3, ahead: 7, fov: 58 }, { n: 'Low and close', back: 6.2, up: 1.9, ahead: 9, fov: 66 }];
-const pits = {}, eyeP = new THREE.Vector3(), eyeL = new THREE.Vector3(), from = new THREE.Vector3(), fromL = new THREE.Vector3(), UPV = new THREE.Vector3(); let haze = 0, blend = 1, fromF = 38, yawC = 0, inNow = false;
-const seated = () => mode === 'drive' && save.inside && !wreck && !testing, low = () => mode === 'drive' && !testing && (seated() || save.view > 0), far = () => mode === 'menu' || low();
+const pits = {}, eyeP = new THREE.Vector3(), eyeL = new THREE.Vector3(), from = new THREE.Vector3(), fromL = new THREE.Vector3(), UPV = new THREE.Vector3(); let headB = 0, haze = 0, blend = 1, fromF = 38, yawC = 0, inNow = false;
+const towed = () => !!tow.hold, seated = () => mode === 'drive' && !towed() && save.inside && !wreck && !testing, low = () => mode === 'drive' && !testing && !towed() && (seated() || save.view > 0), far = () => mode === 'menu' || low();
+function glide(cut) { // ease from where the camera is now to the next view
+  from.copy(cam.position).sub(X.set(car.x - world.ox, car.y, car.z - world.oz)); fromL.copy(look).sub(X); fromF = cam.fov; blend = cut ? 1 : 0;
+}
 function setView(v, inside) {
-  from.copy(cam.position).sub(X.set(car.x - world.ox, car.y, car.z - world.oz)); fromL.copy(look).sub(X); fromF = cam.fov; blend = inside || save.inside ? 1 : 0; save.view = v; save.inside = inside; yawC = car.a; toast(inside ? 'Inside. Slide left or right to steer' : SHOTS[v].n, 1500); if (!save.seen.low && (v || inside)) save.seen.low = 1; persist(); if (world.wide !== far()) origin(true);
+  glide(inside || save.inside); save.view = v; save.inside = inside; yawC = car.a; toast(inside ? 'Inside. Slide left or right to steer' : SHOTS[v].n, 1500); if (!save.seen.low && (v || inside)) save.seen.low = 1; persist(); if (world.wide !== far()) origin(true);
 }
 function onCar(x, y) { // is this screen point on the car?
   X.set(car.x - world.ox, car.y + .7, car.z - world.oz).project(cam); const d = Math.hypot((X.x + 1) / 2 * W - x, (1 - X.y) / 2 * H - y); Y.set(car.x - world.ox, car.y + .7, car.z - world.oz); const px = H / (2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(Y)); return d < Math.max(52, px * car.spec.len * 1.05);
 }
-function doubleTap(x, y) { if (wreck) return; if (save.inside) setView(save.view, false); else if (onCar(x, y)) setView(save.view, true); else setView((save.view + 1) % SHOTS.length, false); }
+let tapWait = 0;
+function tapCar() { if (wreck || towed() || mode !== 'drive' || testing) return; if (save.inside) setView(0, false); else if (save.view === SHOTS.length - 1) setView(save.view, true); else setView(save.view + 1, false); } // above, behind, low, inside, and round again
+function doubleTap(x, y) { clearTimeout(tapWait); if (wreck || !(save.inside || onCar(x, y))) return; setMode('menu'); }
 function pit() { return pits[car.spec.id] || (pits[car.spec.id] = cockpit(model, { id: car.spec.id, top: car.s.h / (model.k || 1) })); }
 function sit(on) { if (on !== inNow) { inNow = on; for (const id in pits) pits[id].show(false); if (on) pit().show(true); U.uIn.value = on ? 1 : 0; for (const id in models) { const m = models[id].glassMat; if (m.transparent !== (on && models[id] === model)) { m.transparent = on && models[id] === model; m.needsUpdate = true; } } cam.near = on ? .12 : 1; document.body.classList.toggle('in', on); } for (const id in models) { const l = models[id].parts.lid; if (l) l.mesh.visible = !(on && models[id] === model); } }
 function camera(dt) {
@@ -285,7 +306,7 @@ function camera(dt) {
   const isIn = seated(); sit(isIn); haze += ((far() ? 1 : 0) - haze) * (1 - Math.exp(-dt * 7)); if (blend === 1 && isIn) haze = 1; { const q = 1 / Math.max(haze, .01); scene.fog.near = 34 * q; scene.fog.far = 108 * q; dome.visible = haze > .02; }
   const D = (60 + zoomS * 16) * fit, el = .98, az = .10; const vr = view * view * (3 - 2 * view);
   X.set(cx + la.x + Math.sin(az) * Math.cos(el) * D, car.y + Math.sin(el) * D, cz + la.y + Math.cos(az) * Math.cos(el) * D); Y.set(cx + la.x, car.y, cz + la.y);
-  let fov = 38; const V = SHOTS[save.view]; yawC += wrap(car.a - yawC) * (1 - Math.exp(-dt * 5.5));
+  let fov = 38; const V = SHOTS[towed() ? 0 : save.view]; yawC += wrap(car.a - yawC) * (1 - Math.exp(-dt * 5.5));
   if (mode === 'drive' && !testing && V.back) { const L = car.spec.len / 2.2, b = V.back * (.55 + .45 * L) * (1 + zoomS * .22), c = Math.cos(yawC), s = Math.sin(yawC); X.set(cx - c * b, car.y + V.up * L, cz - s * b); Y.set(cx + c * V.ahead, car.y + 1.1, cz + s * V.ahead); X.y = Math.max(X.y, height(X.x + world.ox, X.z + world.oz) + 1.1); fov = V.fov + zoomS * 6; }
   if (blend < 1) { blend = Math.min(1, blend + dt * 2.2); const e = 1 - (1 - blend) ** 3; X.lerpVectors(eyeP.set(cx, car.y, cz).add(from), X.clone(), e); Y.lerpVectors(eyeL.set(cx, car.y, cz).add(fromL), Y.clone(), e); fov = fromF + (fov - fromF) * e; }
   fov += (38 - fov) * vr;
@@ -297,19 +318,36 @@ function camera(dt) {
   cam.position.copy(camP); if (!look0) { car.cy = car.y; look0 = true; } car.cy += (car.y - car.cy) * (1 - Math.exp(-dt * 3.5)); const dy = (car.cy - car.y) * (1 - vr); cam.position.y += dy; look.y += dy;
   shake *= Math.exp(-dt * 6); if (shake > .01) { cam.position.x += (Math.random() - .5) * shake * 1.1; cam.position.y += (Math.random() - .5) * shake * 1.1; }
   if (isIn) { // the driver's head: rides with the car but leans only part of the way with it
-    const P = pit(); P.turn(-car.steer * 4.2); P.gauges(kmh(), car.rpm, car.rev || car.thr < -.05 ? 'R' : car.gear, save.hp[car.spec.id], U.uNight.value); model.root.updateMatrixWorld(true); eyeP.copy(P.eye); eyeP.x += Math.max(-.05, Math.min(.05, -car.brake * -.05 - car.thr * .02)); model.body.localToWorld(eyeP); const T = eyeL.set(P.eye.x + 6, P.eye.y - (W < H ? 1.25 : .8), P.eye.z + car.steer * 1.6 + .25); model.body.localToWorld(T); if (shake > .01) eyeP.y += (Math.random() - .5) * shake * .07; cam.position.copy(eyeP); look.copy(T); fov = W < H ? 78 : 58; UPV.copy(car.U); UPV.y += 1.3; cam.up.copy(UPV.normalize());
-  } else cam.up.set(0, 1, 0);
+    const P = pit(); P.turn(-car.steer * 4.2); P.gauges(kmh(), car.rpm, car.rev || car.thr < -.05 ? 'R' : car.gear, save.hp[car.spec.id], U.uNight.value); model.root.updateMatrixWorld(true); eyeP.copy(P.eye); eyeP.x += Math.max(-.05, Math.min(.05, -car.brake * -.05 - car.thr * .02)); model.body.localToWorld(eyeP); const T = eyeL.set(P.eye.x + 6, P.eye.y - (W < H ? 1.25 : .8), P.eye.z + car.steer * 1.6 + .25); model.body.localToWorld(T); if (shake > .01) eyeP.y += (Math.random() - .5) * shake * .07; cam.position.copy(eyeP); look.copy(T); fov = W < H ? 78 : 58;
+    headB += ((car.rev ? 1 : 0) - headB) * (1 - Math.exp(-dt * 6)); if (headB > .005) { // reversing: the driver turns round and looks out of the back
+      const e = headB * headB * (3 - 2 * headB), g = car.geo, van = car.spec.id !== 'scorpion', rh = Math.min(2.3, car.s.h * .86); // closed cars: past the rear window, because the cabin would hide the ground 
+      Z.set(van ? g.x0 - .15 : P.eye.x - .15, van ? rh : P.eye.y + .1, van ? 0 : P.eye.z * (1 - e)); model.body.localToWorld(Z); eyeP.lerp(Z, van ? (e > .5 ? 1 : 0) : e); const th = Math.PI * e * (P.eye.z < 0 ? 1 : -1); T.set(P.eye.x + Math.cos(th) * 6, P.eye.y - (W < H ? 1.25 : .8) * (1 - e) - .9 * e, P.eye.z * (1 - e) + Math.sin(th) * 6); if (van && e > .5) T.set(g.x0 - 6, rh - 1.4, 0); model.body.localToWorld(T); cam.position.copy(eyeP); look.copy(T); }
+    UPV.copy(car.U); UPV.y += 1.3; cam.up.copy(UPV.normalize());
+  } else { cam.up.set(0, 1, 0); headB = 0; }
   if (Math.abs(cam.fov - fov) > .01 || cam.userData.n !== cam.near) { cam.fov = fov; cam.userData.n = cam.near; cam.updateProjectionMatrix(); }
   cam.lookAt(look); if (W >= H && vr > 0) { cam.setViewOffset(W, H, W * .17 * vr, 0, W, H); } else if (cam.view) cam.clearViewOffset(); cam.updateMatrixWorld();
   const lo = mode === 'drive' && far(), sx = Math.round((lo ? cx + car.F.x * 26 : look.x) / 2) * 2, sz = Math.round((lo ? cz + car.F.z * 26 : look.z - 6 * (1 - vr)) / 2) * 2; sun.target.position.set(sx, 0, sz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
   const st = ground.geometry.userData.step; ground.position.set(Math.round(cx / st) * st, 0, Math.round((cz - (far() ? 0 : 14)) / st) * st);
 }
+/* ---------- tow truck ---------- */
+const TOLD = { come: 'Tow truck on its way', lift: '', pull: '', away: 'Drive on!' }; let beepT = 0, told = 0;
+const tow = new Tow(scene, { say: p => { if ((p === 'come' || p === 'away') && (save.view || save.inside)) { glide(save.inside); yawC = car.a; origin(true); } if (TOLD[p]) toast(TOLD[p], 1500); if (p === 'hook') A.click(); if (p === 'lift') A.winch(tow.turned ? 1.8 : .8); if (p === 'drop') A.thud(.3); }, dust: (x, y, z) => { if (Math.random() < .5) dust.emit(x, y, z, (Math.random() - .5) * 3, 1, (Math.random() - .5) * 3, .8, 3.2, 1.1, .3); } });
+function towTo() { // open, flat, dry ground near the car, with a way out for the truck behind it
+  const { x, z } = car.p, R = Math.max(car.x1, -car.x0), near = world.cols.filter(c => Math.hypot(c.x - x, c.z - z) < 90); let best = null, bs = 1e9;
+  for (const [gap, even] of [[1.2, true], [.3, false]]) { for (let d = 7; d < 28; d += 1.75) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + d * .1, ux = Math.cos(a), uz = Math.sin(a), X = x + ux * d, Z = z + uz * d; let s = d; if (s >= bs || inland(X, Z) < 5 || !near.every(c => Math.hypot(c.x - X, c.z - Z) > c.r + R + gap) || even && !car.flat(X, Z, R)) continue;
+      for (let f = 0; f <= 56; f += 7) if (inland(X + ux * f, Z + uz * f) < 2) s += 12; for (const c of near) { const f = (c.x - x) * ux + (c.z - z) * uz, w = Math.abs((c.z - z) * ux - (c.x - x) * uz); if (f > R && f < d + 50 && w < c.r + 1.6) s += f < d + 14 ? 6 : 2; } if (s < bs) { bs = s; best = { x: X, z: Z, ux, uz }; } } if (best) return best; }
+  const a = inland(x, z + 4) > inland(x, z) ? 1 : -1; return { x, z, ux: 0, uz: a };
+}
+function callTow() { if (mode !== 'drive' || testing || wreck || tow.busy) return; A.initAudio(); input.on = false; clearTimeout(tapWait); told = 0; tow.start(car, towTo()); }
+$('tow').onclick = callTow;
 function step(dt) {
   if (wreck && (wreck += dt) > 4.5 && mode === 'drive') setMode('menu');
-  clockT += dt; U.uTime.value = clockT % 3600; sky(dt); const n = Math.max(1, Math.ceil(dt / .0058)), go = control(); for (let i = 0; i < n; i++) physics(dt / n, go); crates();
-  if (hits.length) { let b = null; for (const h of hits) { const f = b && Math.hypot(h.p.x - b.p.x, h.p.z - b.p.z) < .8; if (f) { if (h.e * h.soft > b.e * b.soft) b = h; } else { if (b) impact(b); b = h; } } impact(b); hits.length = 0; } if (car.over > 1.6 && !wreck) { car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
-  if (car.pin.t > 5 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
-  origin(); pose(dt); world.update(dt, clockT); dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt);
+  clockT += dt; U.uTime.value = clockT % 3600; sky(dt); const n = Math.max(1, Math.ceil(dt / .0058)), go = control(); if (tow.hold) { car.thr = 0; } else { for (let i = 0; i < n; i++) physics(dt / n, go); crates(); } if (tow.busy) { tow.update(dt, world.ox, world.oz, clockT); if (tow.phase === 'come' && (beepT += dt) > .55) { beepT = 0; A.beep(); } }
+  if (hits.length) { let b = null; for (const h of hits) { const f = b && Math.hypot(h.p.x - b.p.x, h.p.z - b.p.z) < .8; if (f) { if (h.e * h.soft > b.e * b.soft) b = h; } else { if (b) impact(b); b = h; } } impact(b); hits.length = 0; } if (!wreck && mode === 'drive' && (car.over > .9 || car.pin.t > 2.8) && !told) { told = 1; toast('Stuck? Tap R for the tow truck', 2600); } if (told && car.over < .2 && car.pin.t < 1) told = 0;
+  if (car.over > (mode === 'drive' ? 7 : 1.6) && !wreck) { // nobody called the truck: help comes anyway
+    car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
+  if (car.pin.t > 12 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
+  jobTick(dt); origin(); pose(dt); world.update(dt, clockT); dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(dt);
   const press = input.on && mode === 'drive' && !low(); ring.visible = press; if (press) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
   const s01 = Math.hypot(car.vx, car.vz) / 36; A.drive(s01, Math.abs(car.thr), car.slip, !car.ground, inland(car.x, car.z), clockT, car.spec.id === 'hauler', mode === 'drive' && !testing && !wreck, car.rpm);
 }
@@ -322,7 +360,7 @@ function frame(t) {
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
 }
 function hud() {
-  if (mode !== 'drive') return; $('spd').textContent = Math.round(kmh()); $('gr').textContent = car.rev || car.thr < -.05 ? 'R' : car.gear; $('rp').style.transform = `scaleX(${Math.min(1, car.rpm)})`; $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
+  if (mode !== 'drive') return; $('tow').classList.toggle('busy', tow.busy); $('tow').classList.toggle('call', !!told && !tow.busy); $('spd').textContent = Math.round(kmh()); $('gr').textContent = car.rev || car.thr < -.05 ? 'R' : car.gear; $('rp').style.transform = `scaleX(${Math.min(1, car.rpm)})`; $('odo').textContent = f0(save.km[car.spec.id]) + ' km'; $('fps').textContent = save.fps ? Math.round(fps) + ' FPS' : '';
   const hp = save.hp[car.spec.id]; $('hpb').style.transform = `scaleX(${hp / 100})`; $('hpb').style.background = hp < 30 ? '#ff5a3c' : hp < 55 ? '#ffb648' : '#8fd17a';
   const n = next(); $('goal').hidden = !n; if (n) { $('gl').textContent = n[0]; $('gv').textContent = `${f0(n[1])} / ${f0(n[2])} km`; $('gb').style.transform = `scaleX(${Math.min(1, n[1] / n[2])})`; }
 }
@@ -348,15 +386,15 @@ async function phoneTest() {
 
 /* ---------- screens ---------- */
 let idx = CARS.findIndex(c => c.id === save.car);
-setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id] || $('go').textContent.startsWith('Repairing'))) garage(); }, 500); // the frame loop may end the repair first, so the button is checked too
-function setMode(m) { heal(); $('toast').classList.remove('on'); orbit.idle = 9; orbit.ty = null; orbit.yaw = 0; orbit.pitch = .5; orbit.zoom = 1; inspect(false); for (const k in model.open) model.open[k] = 0; show.hazard = false; show.lights = null; if (m === 'menu') { if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); } const a = car.a; car.stop(); car.a = a; car.y = Math.max(car.y, height(car.x, car.z)); } mode = m; document.body.dataset.mode = m; input.on = false; if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
-function garage() {
-  if (inspecting) inspect(false);
-  const c = CARS[idx], ok = unlocked(c.id); setCar(c.id, car.spec !== c);
+setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id] || $('go').textContent.startsWith('Repairing'))) garage(true); }, 500); // the frame loop may end the repair first, so the button is checked too
+function setMode(m) { tow.end(); clearTimeout(tapWait); heal(); $('toast').classList.remove('on'); orbit.idle = 9; orbit.ty = null; orbit.yaw = 0; orbit.pitch = .5; orbit.zoom = 1; inspect(false); for (const k in model.open) model.open[k] = 0; show.hazard = false; show.lights = null; if (m === 'menu') { if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); } const a = car.a; car.stop(); car.a = a; car.y = Math.max(car.y, height(car.x, car.z)); } mode = m; document.body.dataset.mode = m; input.on = false; if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
+function garage(tick) { // tick: the timer refresh, which leaves an open inspection alone
+  if (inspecting && !tick) inspect(false);
+  const c = CARS[idx], ok = unlocked(c.id); if (!tick || !save.fix[c.id]) setCar(c.id, car.spec !== c); if (tick && inspecting) { panel(); if (clean) before(true); }
   $('cName').textContent = c.name; $('cTag').textContent = c.tag; ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${c.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven';
   $('dots').innerHTML = CARS.map((k, i) => `<i class="${i === idx ? 'on' : ''}${unlocked(k.id) ? '' : ' lk'}"></i>`).join('');
   const left = ok ? fixLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !ok || left > 0; $('go').textContent = !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : 'Drive';
-  $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(.035)); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
+  $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(repaired(c.id)))); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
   if (!ok) L.innerHTML = c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
@@ -368,14 +406,19 @@ $('go').onclick = () => { if (!unlocked(CARS[idx].id) || fixLeft(CARS[idx].id)) 
 let inspecting = false, clean = false;
 function inspect(on) {
   inspecting = on; document.body.classList.toggle('insp', on); if (!on) { if (clean) before(false); orbit.ty = null; orbit.idle = 0; return; }
-  const id = car.spec.id, D = dmgOf(id), hp = Math.round(save.hp[id]), L = []; for (const n in PARTS) { const v = D.z[n] || 0, off = D.off.includes(n); if (v > .04 || off) L.push([PARTS[n], off ? 1 : Math.min(1, v), off ? n.startsWith('win') || n.startsWith('lamp') || n.startsWith('tail') ? 'Broken' : 'Lost' : v > .9 ? 'Severe' : v > .5 ? 'Heavy' : v > .25 ? 'Dented' : 'Scratched', n]); }
+  panel(true); look2(1.02, .5, .82);
+}
+let panT = 0, panDown = false; $('iList').addEventListener('pointerdown', () => { panDown = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { setTimeout(() => { panDown = false; }, 60); });
+function panel(open) {
+  const id = car.spec.id, left = fixLeft(id); if (left) { job = worked(id); $('iPct').textContent = `${Math.floor(job.p * 100)}% repaired`; $('iNow').textContent = `${job.now}, ${mmss(left)} left`; } else { job = null; $('iNow').textContent = ''; }
+  if (!open && left && (panDown || performance.now() - panT < 2000)) return; panT = performance.now(); // a list that changes under the finger would lose the tap
+  const D = left ? job : dmgOf(id), hp = Math.round(save.hp[id]), L = []; for (const n in PARTS) { const v = D.z[n] || 0, off = D.off.includes(n); if (v > .04 || off) L.push([PARTS[n], off ? 1 : Math.min(1, v), off ? n.startsWith('win') || n.startsWith('lamp') || n.startsWith('tail') ? 'Broken' : 'Lost' : v > .9 ? 'Severe' : v > .5 ? 'Heavy' : v > .25 ? 'Dented' : 'Scratched', n]); }
   L.sort((a, b) => b[1] - a[1]); const m = mechList(D.mech), M = Object.keys(MECH).map(k => [MECH[k], m[k], m[k] < .04 ? 'Good' : m[k] < .3 ? 'Worn' : m[k] < .65 ? 'Damaged' : 'Failing', k]);
   const li = ([n, v, t, k]) => `<button data-k="${k}"><span>${n}</span><b>${t}</b><u><i style="transform:scaleX(${Math.max(.02, v)});background:${v > .65 ? '#ff5a3c' : v > .3 ? '#ffb648' : '#8fd17a'}"></i></u></button>`;
-  $('iPct').textContent = `${100 - hp}% damaged`; $('iList').innerHTML = `<h3>Bodywork</h3>${L.length ? L.map(li).join('') : '<p>No marks on it.</p>'}<h3>Mechanical</h3>${M.map(li).join('')}`; $('iBA').hidden = !D.hits.length; $('iList').scrollTop = 0;
-  look2(1.02, .5, .82);
+  if (!left) $('iPct').textContent = `${100 - hp}% damaged`; const top = $('iList').scrollTop; $('iList').innerHTML = `<h3>Bodywork</h3>${L.length ? L.map(li).join('') : '<p>No marks on it.</p>'}<h3>Mechanical</h3>${M.map(li).join('')}`; $('iBA').hidden = !D.hits.length && !clean; $('iList').scrollTop = open ? 0 : top;
 }
 const look2 = (world0, p, z) => { orbit.ty = world0 - 1.02; orbit.tp = p; orbit.tz = z; };
-function before(v) { clean = v; const D = dmgOf(car.spec.id); model.rebuild(v ? [] : D.hits); dress(model, D, v); $('iBA').textContent = v ? 'Show damage' : 'Show it undamaged'; $('iBA').setAttribute('aria-pressed', v); }
+function before(v) { clean = v; const D = seen(); model.rebuild(v ? [] : D.hits); dress(model, D, v); $('iBA').textContent = v ? 'Show damage' : 'Show it undamaged'; $('iBA').setAttribute('aria-pressed', v); }
 const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], roof: [.8, 1.1], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
 $('insp').onclick = () => inspect(true); $('iClose').onclick = () => inspect(false); $('iBA').onclick = () => before(!clean); $('iList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = VIEWS[b.dataset.k]; if (v) look2(v[0], v[1], .58); };
 /* ---------- double tap in the garage: a random extra ---------- */
@@ -463,10 +506,10 @@ $('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.
   sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end); }
 
 /* ---------- one finger ---------- */
-let pid = null, tapT = 0, tapX = 0, tapY = 0, moved = 0, pinch = 0, holdT = 0; const pts = new Map(), downs = new Map(); // in the garage: one finger spins, two fingers zoom, a double tap plays an extra
+let pid = null, tapT = 0, tapX = 0, tapY = 0, moved = 0, pinch = 0, holdT = 0; const pts = new Map(), downs = new Map(); // in the garage: one finger spins, two fingers zoom, a double tap plays an extra; while driving, a tap on the car changes the view and a double tap opens the garage
 canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); moved = 99; } if (mode === 'drive') downs.set(e.pointerId, [e.timeStamp, e.clientX, e.clientY]); if (pid !== null) return; pid = e.pointerId; moved = 0; input.x = e.clientX; input.y = e.clientY; if (mode === 'drive' && !testing) { A.initAudio(); clearTimeout(holdT); holdT = setTimeout(() => { if (pid === e.pointerId && mode === 'drive') input.on = true; }, e.timeStamp - tapT < 340 ? 240 : 90); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } } });
 addEventListener('pointermove', e => { const q = pts.get(e.pointerId); if (q && mode === 'menu' && !testing) { const dx = e.clientX - q[0], dy = e.clientY - q[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); orbit.idle = 0; if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { orbit.ty = null; orbit.yaw += dx * .0095; orbit.pitch = Math.min(1.25, Math.max(.06, orbit.pitch + dy * .006)); } } else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.ty = null; orbit.zoom = Math.min(1.35, Math.max(.38, orbit.zoom * pinch / Math.max(20, d))); pinch = d; } } if (e.pointerId !== pid) return; input.x = e.clientX; input.y = e.clientY; });
-const up = e => { pts.delete(e.pointerId); const D = downs.get(e.pointerId); downs.delete(e.pointerId); if (D && mode === 'drive' && !testing && e.type === 'pointerup' && e.timeStamp - D[0] < 230 && Math.hypot(e.clientX - D[1], e.clientY - D[2]) < 14) { const t = e.timeStamp; if (t - tapT < 380 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 60) { tapT = 0; doubleTap(e.clientX, e.clientY); } else { tapT = t; tapX = e.clientX; tapY = e.clientY; } } if (e.pointerId !== pid) return; pid = null; input.on = false; if (mode === 'menu' && !testing && e.type === 'pointerup' && moved < 9) { const t = e.timeStamp; if (t - tapT < 340 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 50) { tapT = 0; extra(); } else { tapT = t; tapX = e.clientX; tapY = e.clientY; } } };
+const up = e => { pts.delete(e.pointerId); const D = downs.get(e.pointerId); downs.delete(e.pointerId); if (D && mode === 'drive' && !testing && e.type === 'pointerup' && e.timeStamp - D[0] < 230 && Math.hypot(e.clientX - D[1], e.clientY - D[2]) < 14) { const t = e.timeStamp; if (t - tapT < 380 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 60) { tapT = 0; doubleTap(e.clientX, e.clientY); } else { tapT = t; tapX = e.clientX; tapY = e.clientY; clearTimeout(tapWait); if (save.inside || onCar(tapX, tapY)) tapWait = setTimeout(tapCar, 390); } } if (e.pointerId !== pid) return; pid = null; input.on = false; if (mode === 'menu' && !testing && e.type === 'pointerup' && moved < 9) { const t = e.timeStamp; if (t - tapT < 340 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 50) { tapT = 0; extra(); } else { tapT = t; tapX = e.clientX; tapY = e.clientY; } } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { persist(); if (document.hidden) { running = false; input.on = false; pid = null; pts.clear(); A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
 window.__back = () => { if (testing) return true; if ($('settings').classList.contains('on')) { closeSheets(); return true; } if (inspecting) { inspect(false); return true; } if (mode === 'drive') { setMode('menu'); return true; } persist(); return false; };
@@ -475,5 +518,5 @@ window.__back = () => { if (testing) return true; if ($('settings').classList.co
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
+window.DB = { tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw: () => R.render(scene, cam), garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; persist(); } if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });
