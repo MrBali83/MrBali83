@@ -35,16 +35,17 @@ const wobble = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(z * 8.3 - y *
 function damageMat(o, glass) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNoise = U.uNoise;
+    sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD; vO=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; varying float vD; varying vec3 vO; float gScr;
+      uniform sampler2D uNoise; uniform float uIn; varying float vD; varying vec3 vO; float gScr;
       vec2 cell(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }`)
       .replace('#include <color_fragment>', glass ? `#include <color_fragment>
       gScr=0.; if(vD>.02){ // cracks: borders between random cells, finer near the impact
         vec2 q=vec2(vO.x*.8+vO.y*1.1,vO.z+vO.x*.35)*mix(7.,15.,vD); vec2 b=floor(q),f=fract(q); float d1=9.,d2=9.;
         for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ vec2 g=vec2(float(i),float(j)); vec2 r=g+cell(b+g)-f; float d=dot(r,r); if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d; }
-        gScr=(1.-smoothstep(.0,.09,sqrt(d2)-sqrt(d1)))*smoothstep(.02,.35,vD); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.88),max(gScr,.18*vD)); }` : `#include <color_fragment>
+        gScr=(1.-smoothstep(.0,.09,sqrt(d2)-sqrt(d1)))*smoothstep(.02,.35,vD); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.88),max(gScr,.18*vD)); }
+        diffuseColor.a=mix(1.,.07+.8*gScr,uIn);` : `#include <color_fragment>
       gScr=0.; if(vD>.01){ // scratches along the panel, then primer and bare metal
         float n=texture2D(uNoise,vec2(vO.x*.35+vO.z*.21,(vO.y+vO.z*.4)*3.1)).g, m=texture2D(uNoise,vec2(vO.x+vO.z*.7,vO.y*1.3+vO.z)*.9).a;
         float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);
@@ -74,9 +75,11 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   if (cut.br) { [r, B] = region(B, [[0, -1, cut.br[0]], [1, -1, cut.br[1]]]); put('bumperR', r); }
   // what shows once a panel is open or gone: engine bay, seats, boot well, crash beams
   const D = '#121316', inn = []; if (cut.hood) { const [a, b, c] = cut.hood, w = HW * 1.5; inn.push(box(b - a, .03, w, D, (a + b) / 2, c - .34, 0), box(.03, .34, w, D, a + .02, c - .18, 0), box(.03, .3, w, '#2a2c30', b - .05, c - .2, 0), box((b - a) * .42, .22, w * .34, '#5a5d62', (a + b) / 2, c - .2, .02), box((b - a) * .36, .05, w * .26, '#8f1d17', (a + b) / 2, c - .07, .02), box(.18, .16, .22, '#1c1d20', a + .22, c - .2, w * .32), cyl(.07, .07, .14, '#c9ccd0', a + .2, c - .16, -w * .33)); }
-  if (cut.door) { const [a, b, c, d] = cut.door, w = HW * 1.66, x = id === 'hauler' ? (a + b) / 2 - .1 : a + .22; inn.push(box(b - a + .9, .04, w, D, (a + b) / 2 - .3, c + .05, 0), box(.05, d - c, w, D, b + .06, (c + d) / 2, 0), box(.05, d - c, w, D, a - .75, (c + d) / 2, 0), box(.10, .14, w * .9, '#26282d', b - .06, d - .02, 0)); for (const s of [-1, 1]) inn.push(box(.46, .14, .46, '#3a332c', x + .12, c + .2, s * HW * .42), box(.13, .62, .44, '#3a332c', x - .16, c + .5, s * HW * .42, 0, 0, .16)); inn.push(new THREE.TorusGeometry(.16, .018, 6, 16).rotateY(Math.PI / 2).rotateZ(.4).translate(b - .28, d - .02, -HW * .42)); inn[inn.length - 1] = paint(inn[inn.length - 1], '#0d0e10'); }
+  if (cut.door) { const [a, b, c, d] = cut.door, w = HW * 1.66, x = id === 'hauler' ? (a + b) / 2 - .1 : a + .22; inn.push(box(b - a + .9, .04, w, D, (a + b) / 2 - .3, c + .05, 0), box(.05, d - c, w, D, b + .06, (c + d) / 2, 0), box(.05, d - c, w, D, a - .75, (c + d) / 2, 0), box(.10, .14, w * .9, '#26282d', b - .06, d - .02, 0)); for (const s of [-1, 1]) inn.push(box(.46, .14, .46, '#3a332c', x + .12, c + .2, s * HW * .42), box(.13, .62, .44, '#3a332c', x - .16, c + .5, s * HW * .42, 0, 0, .16)); }
   if (cut.boot) { const [, b, c, d] = cut.boot; inn.push(box(.05, d - c + .1, HW * 1.5, D, b + .14, (c + d) / 2, 0)); }
   if (cut.bf && cut.hood) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.bf[0] + .06, cut.bf[1] - .1, 0), box(.05, .2, HW * 1.1, '#2b2d31', cut.bf[0] - .02, cut.bf[1] - .12, 0)); if (cut.br && cut.boot) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.br[0] - .06, cut.br[1] - .1, 0));
+  if (cut.door) { // the body's closed top under the windows is taken away while the player sits inside
+    const [a, b, c, d] = cut.door, w = HW * .80; let t; [r, B] = region(B, [[0, 1, a - 1.1], [0, -1, b + .22], [1, 1, c + .1], [1, -1, d + .10], [2, 1, -w], [2, -1, w]]); t = r.filter(q => Math.abs(q[0][4] + q[1][4] + q[2][4]) / 3 > .45); B.push(...r.filter(q => !t.includes(q))); put('lid', t); }
   for (const g of inn) B.push(...soup(g)); put('shell', B);
   // glass panes; the hidden top and bottom of the cabin block are dropped
   const G = {}, pg = (n, t) => (G[n] || (G[n] = [])).push(t); { let g2 = glass; if (cut.door) { const [a, b, , d] = cut.door; for (const s of [-1, 1]) { [r, g2] = region(g2, [[0, 1, a], [0, -1, b], [2, s, s * HW * .3]]); for (const t of r) { const nz = (t[0][5] + t[1][5] + t[2][5]) / 3; (Math.abs(nz) > .6 ? pg(s < 0 ? 'winDL' : 'winDR', t) : g2.push(t)); } } }
@@ -90,7 +93,7 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   if (decalMat) { const [w, h, x, y, z] = m.decal; mats.push(decalMat); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), decalMat); p.position.set((s < 0 ? x : -2.9) * k, y * k, s * z * k); if (s > 0) p.scale.setScalar(.8); if (s < 0) p.rotation.y = Math.PI; body.add(p); } }
   const wheels = []; m.wheels.forEach(([x, y, z, rr, w], i) => { const g = wheelGeo(rr, w); g.scale(k, k, k); const wm = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, roughness: .72, envMapIntensity: .6 }); mats.push(wm); for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x * k, y * k, s * z * k); steer.add(spin); root.add(steer); wheels.push({ steer, spin, r: rr * k, front: i === 0, y0: y * k, z0: s * z * k, side: s }); } });
   for (const p of Object.values(parts)) if (p.kind === 'paint') all.expandByObject(p.mesh); const last = m.wheels[m.wheels.length - 1];
-  const M = { root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
+  const M = { k, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0 }, geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
   M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); return M;
 }
 

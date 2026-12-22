@@ -151,7 +151,7 @@ export class World {
     this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear();
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     for (const k in this.types) n[k] = 0;
-    for (let j = -3; j <= 2; j++) for (let i = -R; i <= R; i++) {
+    for (let j = -3; j <= (this.wide ? 3 : 2); j++) for (let i = -R; i <= R; i++) {
       const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => !k.brk || !this.hit.has(k.brk.id))); this.ramps.push(...c.ramps);
       for (const o of c.I) {
         if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
