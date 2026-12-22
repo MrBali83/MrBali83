@@ -1,0 +1,5 @@
+<resources>
+    <color name="sand">#D99A55</color>
+    <style name="Launch" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/sand</item></style>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://floor-rally-ar.netlify.app\"}}]</string>
+</resources>

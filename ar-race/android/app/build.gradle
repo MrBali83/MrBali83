@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+// The signing key is kept out of this public repository. Every update must be signed with the same key.
+def signing = new Properties()
+def signingFile = file(System.getenv('FLOOR_RALLY_SIGNING') ?: 'signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'eu.mrbali83.floorrally'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'eu.mrbali83.floorrally'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        manifestPlaceholders = [host: 'floor-rally-ar.netlify.app', url: "https://floor-rally-ar.netlify.app/?app=${versionName}&build=${versionCode}"]
+    }
+    signingConfigs {
+        release {
+            if (signing.file) {
+                storeFile new File(signingFile.parentFile, signing.file)
+                storePassword signing.password
+                keyAlias signing.alias
+                keyPassword signing.password
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled true; shrinkResources true; signingConfig signingConfigs.release; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

@@ -3,6 +3,7 @@ import { FloorGrid, findRoom, makeCircuit, practiceGrid } from './scan.js';
 import { World } from './world.js';
 import { Truck, truckContacts } from './truck.js';
 import { Dust, Marks, Sound } from './fx.js';
+import { VERSION, BUILD_DATE, app, checkForUpdate } from './version.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -407,7 +408,23 @@ $('bBuild').onclick = () => { if (room) { seed = (Math.random() * 1e9) | 0; buil
 $('bNew').onclick = $('bNew2').onclick = newTrack;
 $('bRace').onclick = $('bAgain').onclick = () => { player.ai = null; startRace(); };
 $('bTrack').onclick = () => rescue(player);
-$('bSound').onclick = () => { sound.on = !sound.on; $('bSound').style.opacity = sound.on ? 1 : 0.5; };
+function setSound(on) { sound.on = on; $('bSound').style.opacity = on ? 1 : 0.5; $('bSound2').textContent = `Sound: ${on ? 'on' : 'off'}`; try { localStorage.setItem('fr_sound', on ? '1' : '0'); } catch { /* storage off */ } }
+$('bSound').onclick = $('bSound2').onclick = () => setSound(!sound.on);
+try { if (localStorage.getItem('fr_sound') === '0') setSound(false); } catch { /* storage off */ }
+$('vGame').textContent = VERSION; $('vDate').textContent = BUILD_DATE;
+$('vApp').textContent = app ? `${app.version} (build ${app.build})` : 'Browser version';
+$('bSettings').onclick = () => { $('updateNote').textContent = ''; show('menu', false); show('settings', true); };
+$('bBack').onclick = () => { show('settings', false); show('menu', true); };
+$('bUpdate').onclick = async () => {
+  const b = $('bUpdate'), note = $('updateNote'); b.disabled = true; note.textContent = 'Checking…';
+  try {
+    const r = await checkForUpdate();
+    if (r.apk) { const a = document.createElement('a'); a.href = r.apk; a.textContent = `Download version ${r.version}`; note.replaceChildren('A new app version is ready. ', a); }
+    else if (r.reload) { note.textContent = `Updating to ${r.version}…`; setTimeout(() => location.reload(), 600); }
+    else note.textContent = 'You have the latest version.';
+  } catch { note.textContent = 'Could not check. Connect to the internet and try again.'; }
+  b.disabled = false;
+};
 $('bExit').onclick = () => { if (ar) ar.session.end(); else toMenu(); };
 ui.addEventListener('beforexrselect', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { paused = document.hidden; if (paused) { release(); sound.ctx?.suspend(); } else sound.ctx?.resume(); });
@@ -420,9 +437,12 @@ document.addEventListener('visibilitychange', () => { paused = document.hidden; 
   if (/Android/.test(navigator.userAgent)) {
     const a = document.createElement('a'); a.textContent = 'Open in Chrome';
     a.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
-    $('note').append('Camera AR needs Chrome on a phone with Google Play Services for AR. ', a);
+    if (navigator.xr) $('note').textContent = 'This phone does not support Google’s camera AR, so only practice is available.';
+    else $('note').append('Camera AR needs Chrome. ', a);
   } else $('note').textContent = 'Camera AR needs Chrome on an Android phone. You can still practice here.';
 })();
+
+if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
 
 toMenu();
 renderer.setAnimationLoop(frame);
