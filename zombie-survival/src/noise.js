@@ -6,8 +6,8 @@ export function setLoud(v) { sound.setVolume(v); loud = .5 * (v / .6) ** 1.5; /*
 export function setOn(v) { on = v; sound.setSound(v); if (out) out.gain.value = v ? .75 : 0; }
 const hiss = (type, f0, f1, v, len, q = .7, w = 0, pan = 0) => { const n = C.currentTime + w, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(), p = C.createStereoPanner(); s.buffer = nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, n); b.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); p.pan.value = pan; s.connect(b).connect(g).connect(p).connect(out); s.start(n, Math.random() * .6); s.stop(n + len + .02); };
 const tone = (type, f0, f1, v, len, w = 0) => { const n = C.currentTime + w, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); o.connect(g).connect(out); o.start(n); o.stop(n + len + .02); };
-export function shot(kind) { // a crack, a body, and the echo from the houses
-  if (!ready()) return; const [v, len, lo, hi] = { pistol: [.42, .13, 210, 4200], shotgun: [.75, .30, 130, 2600], rifle: [.40, .11, 170, 3600], truck: [.46, .15, 120, 2600] }[kind], r = .93 + Math.random() * .14;
+export function shot(kind, far = 1) { // a crack, a body, and the echo from the houses
+  if (!ready()) return; const [v0, len, lo, hi] = { pistol: [.42, .13, 210, 4200], shotgun: [.75, .30, 130, 2600], rifle: [.40, .11, 170, 3600], truck: [.46, .15, 120, 2600] }[kind], v = v0 * far, r = .93 + Math.random() * .14;
   hiss('highpass', hi * r, 900, v * .55, .035); hiss('lowpass', hi * r, 240, v, len); tone('triangle', lo * r, 42, v * .9, len * .8); hiss('bandpass', 800 * r, 300, v * .10, .5, .8, .09); if (kind === 'shotgun') { hiss('bandpass', 2300, 1500, .10, .06, 3, .34); hiss('bandpass', 1500, 2400, .10, .06, 3, .46); }
 }
 export const dry = () => ready() && hiss('bandpass', 2600, 2000, .10, .03, 5);

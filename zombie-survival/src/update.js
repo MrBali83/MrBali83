@@ -1,5 +1,5 @@
 // The Android app updates itself: it finds a new version, loads it in the background, also during a run, and one tap starts it. In a plain browser there is nothing to update.
-const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4', NAME = 'Zombie Survivor Drive'; // public read-only key, same as the store page
+export const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4', NAME = 'Zombie Survivor Drive'; // public read-only key, same as the store page
 const newer = (a, b) => { const p = v => String(v).split('.').map(n => parseInt(n) || 0), x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 export function updates({ buttons, now, note, version, busy, save, told }) { // buttons: shown when there is news. now, note: the button and the line in Settings. busy(): a run is on. told(version): ready while driving
   const app = window.PhoneApp; if (!app) return; let found = null, ready = false, install = false, getting = false, checked = 0;
