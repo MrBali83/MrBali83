@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from './uniforms.js';
 // Dust, smoke, fire and spray; tyre tracks; oil spots; loose panels, glass and splinters. All of them reuse their slots.
+export const MIST = 1.25; // `wet` of emit(): 0 dust, 1 drops of water, MIST fine spray, 2 smoke, 3 fire
 export class Dust {
   constructor(scene, cap = 1100) {
     this.wind = .9; this.cap = cap; this.n = 0; this.max = cap; this.p = Array.from({ length: cap }, () => ({ life: 0, t: 1 })); this.i = 0;
@@ -18,7 +19,11 @@ export class Dust {
         vec3 col=vec3(.95,.74,.49)*(li+.25*(n.r-.5))*uLight;
         if(kind>5.){ float h=clamp(1.25-vQ.w*1.5-.5*r+.5*(n.g-.5),0.,1.); col=mix(vec3(.10,.06,.05),mix(vec3(1.,.13,.01),vec3(1.,.60,.16),h*h),smoothstep(.05,.45,h)); a=smoothstep(.2,.5,n.g*.6+.6*(1.-r)); }
         else if(kind>3.){ col=mix(vec3(.05),vec3(.34,.33,.33),vQ.w)*(.5+li*.6)*(uLight*.7+.15); }
-        else if(kind>1.){ col=vec3(.86,.92,.88)*uLight; a=smoothstep(.55,.72,n.g*.7+.42*(1.-r)); }
+        else if(kind>1.){ // water: white with a little of the sky, never the colour of the sand
+          vec3 L=mix(vec3(dot(uLight,vec3(.3,.5,.2))),uLight,.30);
+          if(kind>2.3){ a=(1.-r*r)*(1.-r*r)*smoothstep(.40,.92,n.a*.85+.38*(1.-r)+.10*(1.-vQ.w)); col=mix(vec3(.56,.70,.76),vec3(1.02,1.03,1.03),clamp(li*.95,0.,1.))*L; } // fine spray
+          else { a=0.; float li2=.8; for(int i=0;i<2;i++){ float s=i==0?1.:1.9; vec2 g=vR*vec2(.35,.35)*s+vU*vec2(4.6,3.0)*s+vQ.xx*(3.1+float(i)*5.); vec2 c=floor(g); vec3 h=fract(sin(vec3(dot(c,vec2(12.98,78.23)),dot(c,vec2(39.35,11.14)),dot(c,vec2(73.16,52.24)))+vQ.x)*43758.5); vec2 q=(fract(g)-.5-(h.xy-.5)*.5)*vec2(1.,.80); float rad=(.07+.30*h.z*h.z*h.z)*(1.-.45*vQ.w), l=length(q); float k=1.-smoothstep(rad*.45,rad,l); if(k>a){ a=k; li2=.62+.55*clamp(.5+q.y/max(rad,.02)*.6,0.,1.); } } // single drops
+            a*=1.-smoothstep(.55,1.,r); col=vec3(.93,.98,1.02)*li2*1.12*L; } }
         gl_FragColor=vec4(col,a*vQ.y);
         #include <colorspace_fragment>
       }`,
@@ -30,7 +35,7 @@ export class Dust {
     let n = 0; const A = this.a.array, B = this.b.array;
     for (let i = 0; i < this.max; i++) {
       const p = this.p[i]; if (p.t >= p.life) continue; p.t += dt; const k = p.t / p.life; if (k >= 1) { p.t = p.life; continue; }
-      const f = Math.exp(-dt * (p.wet === 1 ? .6 : 1.5)); p.vx = p.vx * f + (p.wet === 1 ? 0 : this.wind * dt); p.vz *= f; p.vy = p.wet === 1 ? p.vy - 13 * dt : p.wet === 2 ? p.vy + 1.2 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
+      const f = Math.exp(-dt * (p.wet === 1 ? .6 : p.wet === MIST ? 2.4 : 1.5)); p.vx = p.vx * f + (p.wet === 1 ? 0 : this.wind * dt); p.vz *= f; p.vy = p.wet === 1 ? p.vy - 11 * dt : p.wet === MIST ? p.vy * f - 3.2 * dt : p.wet === 2 ? p.vy + 1.2 * dt : p.vy * f; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt;
       const s = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) ** 2), a = p.al * Math.min(1, k * 9) * (1 - k) ** 1.3, j = n * 4;
       A[j] = p.x - ox; A[j + 1] = p.y; A[j + 2] = p.z - oz; A[j + 3] = s; B[j] = p.r; B[j + 1] = a; B[j + 2] = p.wet * 2; B[j + 3] = p.wet === 2 ? p.tone : k; n++;
     }

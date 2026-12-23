@@ -53,7 +53,7 @@ export function makeGround(shape) {
   U.uNoise.value = makeNoise(); U.uWater.value = makeWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN']) sh.uniforms[k] = U[k];
+    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN', 'uHull', 'uHullP']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -68,7 +68,7 @@ export function makeGround(shape) {
       .replace('#include <begin_vertex>', `float sea0=smoothstep(2.,20.,-inlandL(gp)); vec3 transformed=vec3(position.x,max(vH,-.02)+(sea0>0.?swell(gp+uOff,uTime).z*sea0:0.),position.z);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
-      uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; vec3 gWn; float gFace; float gThin;
+      uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; uniform vec4 uHull,uHullP; vec3 gWn; float gFace; float gThin;
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec4 uRear; uniform vec3 uTailC; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
       varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
@@ -99,15 +99,25 @@ export function makeGround(shape) {
         // breakers: a foam front that runs up the beach and dissolves behind itself
         float ph=dep*.42+uTime*.62+5.5*n2.r+2.2*n1.a, p=fract(ph*.159155), zone=smoothstep(.6,3.5,dep)*(1.-smoothstep(13.,27.,dep)), brk=smoothstep(.44,.60,textureLod(uNoise,vec2(w.x*2.+floor(ph*.159155)*37.,floor(ph*.159155)*61.)/128.,1.).r+.12*(n1.g-.5)), roll=max(0.,1.-p/.42); gFace=smoothstep(.80,.97,p)*(1.-smoothstep(.985,1.,p))*zone*(.35+.65*brk); sl.y+=gFace*.55-smoothstep(0.,.05,p)*(1.-smoothstep(.05,.3,p))*zone*.22;
         float amt=roll*roll*zone*brk*1.15; float lap=(1.-smoothstep(0.,3.4,dep))*(.62+.5*sin(uTime*.55+tideL(vL).x+1.2)); amt=max(amt,lap*.85); amt=max(amt,smoothstep(.17,.30,sw.z)*smoothstep(.55,.72,n1.a*.6+n2.g*.4)*(.25+.75*uGust)); // caps on the open water when it blows
-        for(int i=0;i<10;i++){ if(i>=uWakeN) break; vec4 k=uWake[i]; vec2 q=vL-k.xy; float l=length(q), rr=.7+k.z*1.9; if(l>rr+1.2) continue; float fade=k.w*max(0.,1.-k.z/3.2), rg=exp(-(l-rr)*(l-rr)*5.); sl+=q/max(l,.05)*sin((l-rr)*5.)*rg*.55*fade; amt=max(amt,max((1.-smoothstep(rr*.35,rr,l))*.95,rg*.62*(1.-smoothstep(.8,2.4,k.z)))*fade); }
-        float lace=texture2D(uWater,(w+sl*.6+vec2(uTime*.05,uTime*.12))/7.31).a*.62+texture2D(uWater,(w.yx-vec2(uTime*.09))/3.2).a*.38; gFoam=smoothstep(1.02-amt,1.22-amt*.75,lace+.12); gFoam=max(gFoam,smoothstep(.9,1.15,amt)*.8); { float e=1.-smoothstep(.0,.30,dep); gFoam=max(gFoam,e*.85*smoothstep(.2,.5,lace+.2)); }
+        // the wake: a ribbon through the last places of the car. Churned white in the middle, two waves run off to the sides
+        float churn=0.; if(uWakeN>1){ float bd=1e4; vec2 bq=vec2(0.); vec2 bk=vec2(9.,0.); for(int i=0;i<9;i++){ if(i>=uWakeN-1) break; vec4 a=uWake[i], b=uWake[i+1]; if(b.w<=0.||a.w<=0.) continue; vec2 e=b.xy-a.xy, r=vL-a.xy; float t=clamp(dot(r,e)/max(dot(e,e),.01),0.,1.); vec2 q=r-e*t; float l=dot(q,q); if(l<bd){ bd=l; bq=q; bk=mix(a.zw,b.zw,t); } }
+          if(bd<170.){ float l=sqrt(bd), age=bk.x, fade=bk.y*max(0.,1.-age/4.), ar=.95+age*(1.1+bk.y*1.3), rg=(l-ar)/(.30+age*.16), g=exp(-rg*rg); sl+=bq/max(l,.05)*(-rg*g*.62+sin((l-ar)*4.2)*exp(-rg*rg*.18)*.16)*fade; amt=max(amt,g*fade*(1.10-.30*age));
+            float mid=1.-smoothstep(.45,1.15+age*.42,l); churn=mid*fade; sl+=(texture2D(uWater,(w-vec2(uTime*.4,-uTime*.7))/2.9).rg-.5)*churn*1.1; amt=max(amt,churn*(1.18-.26*age)); } }
+        // the body pushes a wave ahead of it, and foam clings along its sides
+        if(uHullP.w>0.){ vec2 r=vL-uHullP.xy, q=vec2(dot(r,uHull.xy),dot(r,vec2(-uHull.y,uHull.x))), o=abs(q)-uHull.zw; float l=length(max(o,0.)); if(l<7.){ float sp=uHullP.z, aft=uHull.z-q.x, side=abs(q.y)-uHull.w*.9;
+            float ln=texture2D(uNoise,(w+uTime*vec2(.5,.8))/7.).r; float hug=exp(-l*l*(9.-5.*sp))*(.55+.55*sp)*(.6+.8*ln); amt=max(amt,hug*1.15);
+            float ridge=(side-max(aft,0.)*(.20+.16*(1.-sp))-.12)/(.17+.045*max(aft,0.)), bow=exp(-ridge*ridge)*smoothstep(-1.2,.1,aft)*exp(-max(aft-1.5,0.)*.22)*sp; vec2 nrm=vec2(-uHull.y,uHull.x)*(q.y<0.?-1.:1.); sl-=nrm*ridge*bow*.85; amt=max(amt,bow*(.7+.6*ln)*1.05);
+            float fr=(q.x-uHull.z-.22-.3*sp)/.28, nose=exp(-fr*fr)*(1.-smoothstep(uHull.w*.8,uHull.w*1.25,abs(q.y)))*sp; sl-=uHull.xy*fr*nose*.8; amt=max(amt,nose*(.8+.6*ln));
+            // small ripples round a car that stands in the water
+            sl+=normalize(r+vec2(.001))*sin(l*6.5-uTime*4.6)*exp(-l*1.1)*.10*(1.-sp); } }
+        float lace=texture2D(uWater,(w+sl*.6+vec2(uTime*.05,uTime*.12))/7.31).a*.62+texture2D(uWater,(w.yx-vec2(uTime*.09))/3.2).a*.38; gFoam=smoothstep(1.02-amt,1.22-amt*.75,lace+.12); gFoam=max(gFoam,smoothstep(.9,1.15,amt)*.8); gFoam=max(gFoam,churn*.55*smoothstep(.25,.7,lace+.25*n3.g)); { float e=1.-smoothstep(.0,.30,dep); gFoam=max(gFoam,e*.85*smoothstep(.2,.5,lace+.2)); }
         gWn=normalize(vec3(-sl.x,1.,-sl.y));
         // the bottom, bent by the surface, with nets of sunlight running over it
         float dm=dep*.085; vec2 bw=w+sl*min(dm,1.6)*1.3; vec3 bed=mix(vec3(.62,.47,.28),vec3(.80,.66,.42),texture2D(uNoise,bw/32.).r); bed*=.9+.22*(texture2D(uNoise,bw/4.).b-.5); float weed=smoothstep(.56,.66,texture2D(uNoise,bw/80.).a)*smoothstep(7.,16.,dep); bed=mix(bed,vec3(.13,.17,.09),weed*.75);
         if(uDetail>.5){ float c1=texture2D(uWater,(bw+vec2(uTime*.42,uTime*.30))/12.8).a, c2=texture2D(uWater,(bw.yx+vec2(-uTime*.34,uTime*.38))/20.5).a; float ca=min(c1,c2); bed*=1.+1.7*ca*ca*(.35+.65*smoothstep(.40,.62,n2.g))*smoothstep(.05,.35,dm)*(1.-smoothstep(.7,1.7,dm))*(1.-uCov)*(1.-uNight); }
         bed*=mix(1.,.62,smoothstep(0.,.10,dm)); vec3 vis=exp(-dm*vec3(1.75,.62,.52)*1.6); vec3 body=mix(vec3(.022,.335,.375),vec3(.006,.085,.185),smoothstep(.9,4.6,dm+1.1*(n1.r-.5)));
         body*=1.+.9*max(sw.z,-.3)+.22*(a3.b-.5); body+=vec3(.05,.30,.24)*(gFace*.9+max(sw.z,0.)*.5)*(1.-uNight); // light shines through the thin top of a wave
-        vec3 sea=mix(body,bed*vec3(.90,1.,.95),vis); sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.45*uCov); sea=mix(sea,vec3(.90,.93,.91)*(.80+.25*lace),gFoam); gThin=1.-smoothstep(0.,1.2,dep);
+        vec3 sea=mix(body,bed*vec3(.90,1.,.95),vis); sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.45*uCov); sea=mix(sea,vec3(.85,.93,.96)*(.80+.25*lace),gFoam); gThin=1.-smoothstep(0.,1.2,dep);
         diffuseColor.rgb=mix(sand,sea,gSea); } else diffuseColor.rgb=sand;`)
       .replace('#include <normal_fragment_maps>', `
       {
@@ -131,7 +141,7 @@ export function makeGround(shape) {
         float m=gSea*(1.-gFoam*.9)*(1.-.55*gThin); outgoingLight=mix(outgoingLight,sky,f*m)+sun*m*(.25+.75*f+.15); outgoingLight=mix(outgoingLight,sky,wetS*wetS*(.05+.55*f)); outgoingLight+=uSunC*wide*wetS*.10*gCloud; } }
       if(uWet>.01){ // wet ground mirrors the sky, more at shallow angles; raindrops draw rings in the puddles
         vec3 V=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 rn=normalize(mix(normal,up,gPud*.92)); float fr=clamp(1.-max(dot(V,rn),0.),0.,1.); fr=.04+.96*fr*fr*fr*fr;
-        vec2 rc=fract((vL+uOff)*.9), rq=floor((vL+uOff)*.9); float rh=fract(sin(dot(rq,vec2(12.98,78.23)))*43758.5), rt=fract(uTime*1.1+rh), rd=length(rc-.5); float ring=smoothstep(.05,.0,abs(rd-rt*.45))*(1.-rt)*uRain*gPud;
+        vec2 rc=fract((vL+uOff)*.9), rq=floor((vL+uOff)*.9); float rh=fract(sin(dot(rq,vec2(12.98,78.23)))*43758.5), rt=fract(uTime*1.1+rh), rd=length(rc-.5); float ring=(1.-smoothstep(0.,.05,abs(rd-rt*.45)))*(1.-rt)*uRain*gPud;
         float mir=(1.-gSea)*(gPud*(.25+.75*fr)+uWet*fr*.45); outgoingLight=mix(outgoingLight,uSkyC,clamp(mir,0.,.85)); outgoingLight+=uSkyC*ring*.35; }
       if(uHead.w>0.){
         vec2 r=vL-uCar.xz; float al=dot(r,uHead.xy); float ac=dot(r,vec2(-uHead.y,uHead.x));

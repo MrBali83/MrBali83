@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
-import { U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
+import { U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, MIST, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
 import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, tuned } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
@@ -312,26 +312,34 @@ function origin(force) {
   if (originKey && !force && Math.abs(car.x - (px + .5) * CH) < CH * .62 && Math.abs(car.z - (pz + .5) * CH) < CH * .62) return;
   const dx = world.ox - cx * CH, dz = world.oz - cz * CH; originKey = k; world.wide = far(); world.refill(cx, cz, ringN = world.wide ? 3 : near); setOrigin(world.ox, world.oz); tracks.rebase(world.ox, world.oz); drips.rebase(world.ox, world.oz); camP.x += dx; camP.z += dz; look.x += dx; look.z += dz;
 }
-const WAKE = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: 99, k: 0 })); let wakeT = 0, wakeI = 0;
+const WAKE = []; let wakeT = 0, sprayT = 0; // newest place first
 function pose(dt) {
   const fx = Math.cos(car.a), fz = Math.sin(car.a), s = car.spec;
   if (!car.air) { airX = car.x; airZ = car.z; } model.root.quaternion.copy(car.q); car.ref(Z); model.root.position.set(Z.x - world.ox, Z.y, Z.z - world.oz);
   const sp = Math.hypot(car.vx, car.vz), D = seen(), mech = D.mech; swing(model, dt, mode === 'drive', () => { if (mode === 'menu') A.thud(.35); }); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
   car.wheels.forEach((w, i) => { const v = model.wheels[i], f = mech.tyre[i]; v.steer.position.y = v.y0 + w.comp - car.s.sag; v.steer.rotation.set(-v.side * mech.susp[i] * .16, w.front ? -car.steer : 0, 0); v.spin.rotation.z = -w.spin; v.spin.scale.set(1, 1 - f * .10, 1 + f * .15); });
   blob.position.set(car.x - world.ox, (world.rampAt(car.x, car.z)?.y > height(car.x, car.z) && car.y > height(car.x, car.z) + .4 ? world.rampAt(car.x, car.z).y : height(car.x, car.z)) + .24, car.z - world.oz); blob.rotation.set(-Math.PI / 2, -car.a, 0); blob.scale.set(s.len * 2.75, R.shadowMap.enabled ? 3.5 : 5, 1); if (!R.shadowMap.enabled) { blob.position.x += .5; blob.position.z -= .35; } blob.visible = car.y - blob.position.y < .6;
-  // rings and foam the car leaves on the water
-  { const L = U.uWake.value, on = car.ground && sp > .8 && inland(car.x, car.z) < .8; for (const w of WAKE) w.t += dt; wakeT += dt * (.35 + sp * .16); if (on && wakeT > .30) { wakeT = 0; const w = WAKE[wakeI = (wakeI + 1) % 10], o = wakeI & 1 ? 1 : -1; w.x = car.x - fx * .6 - fz * o * .45; w.z = car.z - fz * .6 + fx * o * .45; w.t = 0; w.k = Math.min(1, .35 + sp * .07); }
-    let n = 0; for (const w of WAKE) if (w.t < 3.2) L[n++].set(w.x - world.ox, w.z - world.oz, w.t, w.k); U.uWakeN.value = n; }
+  // the wake it leaves on the water, and the wave its body pushes
+  { const L = U.uWake.value, g = model.geo, at = inland(car.x, car.z), on = car.ground && sp > .8 && at < .6, k = on ? Math.min(1, .3 + sp * .06) : 0, b = g.x0 * .55; if (WAKE.length && Math.hypot(WAKE[0].x - car.x, WAKE[0].z - car.z) > 25) WAKE.length = 0; for (const w of WAKE) w.t += dt; while (WAKE.length && WAKE.at(-1).t > 4.2) WAKE.pop(); wakeT += dt * (.5 + sp * .10);
+    if (on || WAKE.length && WAKE[0].k) { const w = { x: car.x + fx * b, z: car.z + fz * b, t: 0, k }; if (!WAKE.length || wakeT > .42 || !on) { wakeT = 0; WAKE.unshift(w); if (WAKE.length > 10) WAKE.pop(); } else Object.assign(WAKE[0], w); }
+    WAKE.forEach((w, i) => L[i].set(w.x - world.ox, w.z - world.oz, w.t, w.k)); U.uWakeN.value = WAKE.length;
+    const c = (g.x1 + g.x0) / 2; U.uHull.value.set(fx, fz, (g.x1 - g.x0) / 2, g.hw); U.uHullP.value.set(car.x + fx * c - world.ox, car.z + fz * c - world.oz, on ? Math.min(1, sp / 13) : 0, at < 3 && car.ground ? 1 : 0); }
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
   if (car.burn > .12 && paved(car.x, car.z) && weather.wet < .5) { smokeT += dt * car.burn * 70 * (Q.dust / 1100 * .6 + .4); const spun = car.wheels.filter(q => q.drive && q.on && Math.abs(q.u) > 2); while (smokeT > 1) { smokeT--; const q = spun[Math.random() * spun.length | 0]; if (!q) break; const j = () => Math.random() - .5; dust.emit(q.px + j() * .4, q.py + .25, q.pz + j() * .4, car.vx * .3 - fx * 2.6 + j() * 2, .7 + Math.random() * .9, car.vz * .3 - fz * 2.6 + j() * 2, .6, 4.4, 1.7 + Math.random() * 1.3, .32 + .30 * car.burn, 2, .95); } } // rubber smoke
   if (car.ground && sp > 2.5) {
-    const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.9, .02 + car.slip * .8 + car.burn * .9) : 1) * dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
+    const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.9, .02 + car.slip * .8 + car.burn * .9) : 1) * dt * (wetsand ? 12 : 1) * (wet ? 0 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
     while (dustAcc > 1) { dustAcc--; const w = Math.random() < .5 ? wl : wr, j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
       const x = w[0] + kx - car.vx * dt * Math.random(), z = w[1] + kz - car.vz * dt * Math.random();
-      if (wet) { dust.emit(x, .1, z, car.vx * .35 + j() * 6, 3 + Math.random() * 4.5, car.vz * .35 + j() * 6, .3, 1.7, .7, .75, 1);
-        if (sp > 5) { const o = w === wl ? 1 : -1, v = 2.5 + sp * .28 + Math.random() * 3; for (let i = 0; i < 2; i++) dust.emit(x, .15, z, car.vx * .55 + fz * o * v + j() * 2, 2.2 + Math.random() * sp * .28, car.vz * .55 - fx * o * v + j() * 2, .10, .42, .55 + Math.random() * .3, .9, 1); } } // sheets of drops thrown to the sides
+      if (wetsand) dust.emit(x, car.y + .15, z, car.vx * .3 + j() * 2, 1 + Math.random() * 1.8, car.vz * .3 + j() * 2, .16, .5, .45, .45, 1); // drops from the wet sand
       else dust.emit(x, car.y + .25, z, -car.vx * .10 + fx * -2 + j() * 2.2, .7 + Math.random() * 1.1, -car.vz * .10 + fz * -2 + j() * 2.2, .7, 3.2 + sp * .11 + car.slip * 1.6, 1.5 + Math.random() * 1.7, .34 + Math.min(.42, sp * .011 + car.slip * .22)); }
+  }
+  if (car.ground && sp > 1.5 && d < 4 && car.wheels.length) { // every wheel that stands in the water throws it up and to the side, the front ones most
+    sprayT += dt * Math.min(9, sp * .55) * 26 * (Q.dust / 1100 * .6 + .4); const j = () => Math.random() - .5;
+    while (sprayT > 1) { sprayT--; const w = car.wheels[Math.random() * car.wheels.length | 0]; if (!w.on || inland(w.px, w.pz) > .3) continue;
+      const o = (w.px - car.x) * -fz + (w.pz - car.z) * fx > 0 ? 1 : -1, F = Math.min(1, sp / 17), out = (1.2 + sp * .24 * (w.front ? 1 : .6)) * (.45 + Math.random() * .8), up = (1.1 + sp * .20) * (.4 + Math.random() * .8), t = Math.random() * dt, x = w.px + j() * .35 - car.vx * t - fz * o * .15, z = w.pz + j() * .35 - car.vz * t + fx * o * .15, vx = car.vx * .52 - fz * o * out + j(), vz = car.vz * .52 + fx * o * out + j();
+      if (Math.random() < .58) dust.emit(x, .08, z, vx, up, vz, .22 + .16 * F, .7 + 1.1 * F, .45 + Math.random() * .4 + .15 * F, .95, 1);
+      else dust.emit(x, .10, z, vx * .9, up * .8, vz * .9, .3 + .2 * F, 1.0 + 2.2 * F, .55 + Math.random() * .5, .34 + .34 * F, MIST); }
   }
   if (!wreck && mode === 'drive' && !testing) { // leaks: steam from the radiator, oil on the sand
     const j = () => Math.random() - .5, nx = model.geo.x1 * .8; if (mech.rad > .3 && Math.random() < dt * (mech.rad * 10 + Math.max(0, car.temp - .7) * 60)) dust.emit(car.x + fx * nx + j() * .6, car.y + 1, car.z + fz * nx + j() * .6, car.vx * .5 + j(), 2.4, car.vz * .5 + j(), .4, 2.2, 1.1, .4, 2, 1);
@@ -342,7 +350,7 @@ function pose(dt) {
   }
   // exhaust: a thin breath at idle, more when the engine works; the diesel truck smokes darker. Clods fly from wheels that spin on loose ground
   if (mode === 'drive' && !testing && !wreck && !dry() && !inNow && view < .5 && inland(car.x, car.z) > 0) { const j = () => Math.random() - .5, big = s.id === 'hauler', load = Math.max(0, car.thr) * (sp < 12 ? 1 : .35); if (sp < 24 && Math.random() < dt * (2.2 + load * (big ? 20 : 9)) * (Q.dust / 1100 * .6 + .4)) { const b = -model.geo.x0 + .1, q = model.geo.hw * .5; dust.emit(car.x - fx * b - fz * q, car.y + .38, car.z - fz * b + fx * q, car.vx * .6 - fx * 1.6 + j() * .4, .5, car.vz * .6 - fz * 1.6 + j() * .4, .16, big ? 1.5 : .9, big ? 1.1 : .7, .10 + load * (big ? .22 : .10) + mech.engine * .2, 2, big ? .22 : .75 - mech.engine * .5); }
-    for (const w of car.wheels) if (w.drive && w.on && w.dig > .12 && w.surf !== 'snow' && Math.random() < dt * 55 * w.dig * (Q.dust / 1100 * .6 + .4)) dust.emit(w.px, w.py + .12, w.pz, car.vx * .4 - fx * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, 2.2 + Math.random() * 3.4, car.vz * .4 - fz * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, .10, .30, .55 + Math.random() * .3, .85, 0, 0); }
+    for (const w of car.wheels) if (w.drive && w.on && w.dig > .12 && w.surf !== 'snow' && w.surf !== 'water' && Math.random() < dt * 55 * w.dig * (Q.dust / 1100 * .6 + .4)) dust.emit(w.px, w.py + .12, w.pz, car.vx * .4 - fx * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, 2.2 + Math.random() * 3.4, car.vz * .4 - fz * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, .10, .30, .55 + Math.random() * .3, .85, 0, 0); }
   // tuned petrol engine: flames from the twin pipes when you lift off at speed
   if (s.id === 'mazda' && was && !pressing() && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = -model.geo.x0 + .1 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = pressing();
   tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z) && (!paved(car.x, car.z) || car.slip > .4), world.ox, world.oz);

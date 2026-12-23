@@ -7,7 +7,7 @@ export { Post } from './post.js';
 export { adopt, numbers } from './save.js';
 export { Steps } from './steps.js';
 export { Vehicle, SURF, ROUGH, LOOSE, G, freshMech } from './vehicle.js';
-export { Dust, Tracks, Drips, Debris } from './particles.js';
+export { Dust, MIST, Tracks, Drips, Debris } from './particles.js';
 export { Haptics } from './haptics.js';
 export { Touch, manyFingers } from './touch.js';
 export { Pads } from './pads.js';
