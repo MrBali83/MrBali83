@@ -5,7 +5,7 @@ import { CARS, lookOf, loaded, tuned } from 'driverbro/cars.js';
 import { SLOTS, valid, setOwn } from 'driverbro/own.js';
 import { fitted, progress, readFit } from 'driverbro/fitting.js';
 const FREE = ['nomad', 'astra', 'zafira'], AT = { mazda: 100, bmw: 200, scorpion: 500, atlas: 1000 }, EACH = 500; // DriverBro's own rules, to be shared once it offers them
-const SEATS = { nomad: 3, astra: 4, zafira: 6, bmw: 4, mazda: 3, atlas: 4, hauler: 5 }, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4 }; // no open cars, buses or diggers: nothing would keep the dead out
+const SEATS = { nomad: 4, astra: 4, zafira: 6, bmw: 4, mazda: 4, atlas: 4, hauler: 5 }, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4 }; // free seats beside the driver. No open cars, buses or diggers: nothing would keep the dead out
 export const garage = { at: 0, km: {}, look: {}, own: {} }, total = () => Object.values(garage.km).reduce((a, b) => a + b, 0);
 // a DriverBro save, or the backup file made from one -> what this game needs of it, or null
 export function readGarage(text, now = Date.now()) {

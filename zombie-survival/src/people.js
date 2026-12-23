@@ -23,13 +23,19 @@ export function deadGeometry(kind) { // 0 thin, 1 broad
   for (const z of [-.04, .04]) l.push(tag(ball(.032, '#ffb02e', .128, 1.712, z, .8, 1, 1, 6), HEAD, EYE));
   return geo.merge(l);
 }
-export function survivorGeometry(J = '#e07a2c') { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
+export function survivorGeometry(J = '#2f74a6') { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
   const l = [], D = '#2b2a28', K = '#c99772';
   l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, FIX), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
   const arm = (z, e, h) => { const s = [0, 1.43, z]; l.push(tag(ball(.082, J, ...s), BODY, FIX), tag(limb(s, e, .07, .056, J), BODY, FIX), tag(ball(.056, J, ...e), BODY, FIX), tag(limb(e, h, .054, .042, J), BODY, FIX), tag(ball(.05, D, ...h), BODY, FIX)); };
   arm(.215, [.10, 1.17, .27], [.36, 1.25, .10]); arm(-.215, [.27, 1.18, -.22], [.60, 1.27, .055]);
   l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, '#29402f', .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX), tag(geo.box(.12, .018, .17, '#29402f', .16, 1.735, 0, 0, 0, -.12), HEAD, FIX));
   return geo.merge(l);
+}
+export function sitterGeometry() { // somebody in a seat, whole from head to foot, hands on the knees or the wheel
+  const l = [], K = '#c99772', J = '#3a4250'; l.push(tag(trunk([[.84, .14, .18], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], W), BODY, SHIRT));
+  for (const z of [-.11, .11]) l.push(tag(limb([0, .90, z], [.44, .94, z * 1.1], .10, .075, J), BODY, FIX), tag(ball(.076, J, .44, .94, z * 1.1), BODY, FIX), tag(limb([.44, .94, z * 1.1], [.56, .56, z], .072, .052, J), BODY, FIX), tag(ball(.065, '#1c1916', .61, .54, z, 1.6, .8, .95), BODY, FIX));
+  for (const q of [-1, 1]) { const s = [0, 1.43, q * .215], e = [.13, 1.16, q * .25], h = [.40, 1.17, q * .13]; l.push(tag(ball(.08, W, ...s), BODY, SHIRT), tag(limb(s, e, .068, .055, W), BODY, SHIRT), tag(ball(.054, W, ...e), BODY, SHIRT), tag(limb(e, h, .050, .038, K), BODY, FIX), tag(ball(.046, K, ...h), BODY, FIX)); }
+  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.116, '#4a3325', .0, 1.725, 0, 1.0, .95, .98, 10), HEAD, FIX)); return geo.merge(l);
 }
 /* ---------- weapons, muzzle towards +x, the right hand at the origin ---------- */
 export const gunGeometry = {
