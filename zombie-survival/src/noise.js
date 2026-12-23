@@ -33,4 +33,5 @@ export function zap(n) { // the coil lets go: a bang, then crackling
 }
 export const charged = () => { if (ready()) { tone('sine', 520, 780, .12, .12); tone('sine', 780, 1040, .12, .16, .11); } };
 export const stab = () => { if (ready()) { hiss('lowpass', 1300, 260, .34, .12); hiss('bandpass', 3200, 1500, .14, .07, 4); } };
+export const hatch = up => { if (!ready()) return; if (up) { tone('sawtooth', 92, 150, .07, .8); hiss('bandpass', 700, 1500, .12, .7, 7); hiss('lowpass', 1000, 200, .25, .1); } else { tone('sawtooth', 150, 90, .06, .7); hiss('lowpass', 900, 110, .5, .18, .7, .95); tone('sine', 120, 48, .3, .25, .95); } }; // steel on hinges
 export const build = () => { if (ready()) { hiss('bandpass', 2600, 1700, .30, .09, 5); tone('triangle', 620, 540, .16, .18); hiss('bandpass', 3100, 2100, .26, .08, 5, .20); tone('triangle', 700, 610, .14, .2, .20); } };

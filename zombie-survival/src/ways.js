@@ -1,19 +1,19 @@
 // Walking around things: pushing round bodies out of walls, seeing past them, and the way to the survivor for a whole crowd at once.
-import { EDGE, inland } from './land.js';
+import { DEEP, inland } from './land.js';
 import { cols } from './town.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const CELL = 8, HALF = 128, W = HALF * 2 / CELL, bins = Array.from({ length: W * W }, () => []); // what stands near a place
+const CELL = 8, HALF = 144, W = HALF * 2 / CELL, bins = Array.from({ length: W * W }, () => []); // what stands near a place
 export function index() { for (const b of bins) b.length = 0; walls.length = 0; for (const c of cols) { const r = c.r + 1.5, x0 = clamp((c.x - r + HALF) / CELL | 0, 0, W - 1), x1 = clamp((c.x + r + HALF) / CELL | 0, 0, W - 1), z0 = clamp((c.z - r + HALF) / CELL | 0, 0, W - 1), z1 = clamp((c.z + r + HALF) / CELL | 0, 0, W - 1); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) bins[z * W + x].push(c); } }
 const near = (x, z) => bins[clamp((z + HALF) / CELL | 0, 0, W - 1) * W + clamp((x + HALF) / CELL | 0, 0, W - 1)];
 export const around = (x, z) => { const s = new Set(); for (const a of [-3, 0, 3]) for (const b of [-3, 0, 3]) for (const c of near(x + a, z + b)) s.add(c); return [...s]; }; // everything within a car's length
 const gap = (c, x, z) => { const dx = x - c.x, dz = z - c.z; if (!c.hx) return Math.hypot(dx, dz) - c.r; return Math.hypot(Math.max(0, Math.abs(dx * c.ca + dz * c.sa) - c.hx), Math.max(0, Math.abs(-dx * c.sa + dz * c.ca) - c.hz)); };
-export const free = (x, z, r) => Math.hypot(x, z) < EDGE && inland(x, z) > 3 && near(x, z).every(c => gap(c, x, z) > r);
-export function pushOut(p, r, list = near(p.x, p.z)) { // moves p, true when something was in the way
+export const free = (x, z, r, dry = 3) => inland(x, z) > dry && near(x, z).every(c => gap(c, x, z) > r);
+export function pushOut(p, r, list = near(p.x, p.z), dry = 2) { // moves p, true when something was in the way
   let hit = false; for (const c of list) {
     const dx = p.x - c.x, dz = p.z - c.z; if (!c.hx) { const d = Math.hypot(dx, dz) || .01, o = c.r + r - d; if (o > 0) { p.x += dx / d * o; p.z += dz / d * o; hit = true; } continue; }
     const u = dx * c.ca + dz * c.sa, v = -dx * c.sa + dz * c.ca, qu = clamp(u, -c.hx, c.hx), qv = clamp(v, -c.hz, c.hz); let eu = u - qu, ev = v - qv, d = Math.hypot(eu, ev), o; if (d >= r) continue;
     if (d < 1e-4) { if (c.hx - Math.abs(u) < c.hz - Math.abs(v)) { eu = Math.sign(u) || 1; ev = 0; o = c.hx - Math.abs(u) + r; } else { eu = 0; ev = Math.sign(v) || 1; o = c.hz - Math.abs(v) + r; } } else { eu /= d; ev /= d; o = r - d; } p.x += (eu * c.ca - ev * c.sa) * o; p.z += (eu * c.sa + ev * c.ca) * o; hit = true; }
-  const R = Math.hypot(p.x, p.z); if (R > EDGE) { p.x *= EDGE / R; p.z *= EDGE / R; } const d = inland(p.x, p.z); if (d < 2) p.z += 2 - d; return hit;
+  const d = inland(p.x, p.z); if (d < dry) { const R = Math.hypot(p.x, p.z), k = 1 - (dry - d) / R; p.x *= k; p.z *= k; } return hit;
 }
 const walls = []; export function sight(ax, az, bx, bz, low = false) { // a straight line without a wall in it. low: things you can shoot over count too
   if (!walls.length) for (const c of cols) if (!c.thin) walls.push(c); const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
@@ -23,10 +23,10 @@ const walls = []; export function sight(ax, az, bx, bz, low = false) { // a stra
   return true;
 }
 /* ---------- one map of steps towards the survivor, shared by all the dead ---------- */
-const S = 1.5, N = 148, O = -N * S / 2, shut = new Uint8Array(N * N), dist = new Uint16Array(N * N), queue = new Int32Array(N * N), FAR = 65535;
+const S = 1.5, N = 188, O = -N * S / 2, shut = new Uint8Array(N * N), dist = new Uint16Array(N * N), queue = new Int32Array(N * N), FAR = 65535;
 const cell = (x, z) => clamp((z - O) / S | 0, 0, N - 1) * N + clamp((x - O) / S | 0, 0, N - 1);
-export function mapWays() { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) shut[j * N + i] = i && j && i < N - 1 && j < N - 1 && free(O + (i + .5) * S, O + (j + .5) * S, .42) ? 0 : 1; }
-export function opened(c) { index(); const q = Math.ceil((c.r + 2) / S), i0 = (c.x - O) / S | 0, j0 = (c.z - O) / S | 0; for (let j = Math.max(1, j0 - q); j <= Math.min(N - 2, j0 + q); j++) for (let i = Math.max(1, i0 - q); i <= Math.min(N - 2, i0 + q); i++) shut[j * N + i] = free(O + (i + .5) * S, O + (j + .5) * S, .42) ? 0 : 1; } // something was knocked down: there is a way through now
+export function mapWays() { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) shut[j * N + i] = i && j && i < N - 1 && j < N - 1 && free(O + (i + .5) * S, O + (j + .5) * S, .42, DEEP) ? 0 : 1; }
+export function opened(c) { index(); const q = Math.ceil((c.r + 2) / S), i0 = (c.x - O) / S | 0, j0 = (c.z - O) / S | 0; for (let j = Math.max(1, j0 - q); j <= Math.min(N - 2, j0 + q); j++) for (let i = Math.max(1, i0 - q); i <= Math.min(N - 2, i0 + q); i++) shut[j * N + i] = free(O + (i + .5) * S, O + (j + .5) * S, .42, DEEP) ? 0 : 1; } // something was knocked down: there is a way through now
 export function leadTo(x, z) { dist.fill(FAR); let a = 0, b = 0; const s = cell(x, z); dist[s] = 0; queue[b++] = s; while (a < b) { const c = queue[a++], d = dist[c] + 1; for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < N * N && !shut[n] && dist[n] === FAR) { dist[n] = d; queue[b++] = n; } } }
 export const steps = (x, z) => dist[cell(x, z)];
 export function wayFrom(x, z, o) { // the direction downhill, looking two cells far so that paths come out round
