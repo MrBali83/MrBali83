@@ -72,7 +72,7 @@ function digger(L, d) { // an excavator on wheels
 }
 function builder(d) {
   if (d.b === 'van' || d.b === 'bus') return L => tall(L, d); if (d.b === 'digger') return L => digger(L, d);
-  const S = shapeOf(d); return L => { const m = saloon({ C: L.c, g: L.g, cap: d.f === 'electric' ? null : [S.x.b - .30, S.o.deck[4][1] - .16], trim: /audi|bmw|mercedes|jaguar|range rover|volvo|alfa/i.test(d.n) && kindOf(d) !== 'box' ? '#c3c8cc' : '#1b1c1f', spokes: kindOf(d) === 'super' ? [10, .74] : d.y > 2010 ? [5, .74] : [7, .66], ...S.o }); m.rims = kindOf(d) === 'super' ? 2 : d.y > 2004 && kindOf(d) !== 'box' ? 1 : 0; m.wheels = m.wheels.map(([x, y, z, r, w], i) => [x, y, z + (S.o.flare > .04 ? .02 : 0), r, w * (kindOf(d) === 'super' ? (i ? 1.50 : 1.20) : d.b === 'suv' ? 1.2 : 1.05)]); return m; };
+  const S = shapeOf(d); return L => { const m = saloon({ C: L.c, g: L.g, cap: d.f === 'electric' ? null : [S.x.b - .30, S.o.deck[4][1] - .16], trim: /audi|bmw|mercedes|jaguar|range rover|volvo|alfa|tesla/i.test(d.n) && kindOf(d) !== 'box' ? '#c3c8cc' : '#1b1c1f', spokes: kindOf(d) === 'super' || /tesla/i.test(d.n) ? [10, .74] : d.y > 2010 ? [5, .74] : [7, .66], ...S.o }); m.rims = kindOf(d) === 'super' ? 2 : d.y > 2004 && kindOf(d) !== 'box' ? 1 : 0; m.wheels = m.wheels.map(([x, y, z, r, w], i) => [x, y, z + (S.o.flare > .04 ? .02 : 0), r, w * (kindOf(d) === 'super' ? (i ? 1.50 : 1.20) : d.b === 'suv' ? 1.2 : 1.05)]); return m; };
 }
 const shapes = new Map(), shapeOf = d => { const k = hashOf(d); let S = shapes.get(k); if (!S) { if (shapes.size > 40) shapes.clear(); shapes.set(k, S = shape(d, wheelOf(d, .32))); } return S; }, road = d => !['van', 'bus', 'digger'].includes(d.b);
 /* ---------- driving and sound ---------- */
