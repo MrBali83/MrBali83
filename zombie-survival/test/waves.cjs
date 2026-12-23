@@ -1,0 +1,21 @@
+// Plays runs without drawing. STYLE=still never moves (must lose), roam drives around, save fetches people and brings them to the shelter.
+// Checks: nothing gets stuck, no NaN, losing works, and the first level is easy enough to survive.
+const T = require('./page.cjs'), assert = require('assert'), style = process.env.STYLE || 'save', RUNS = +(process.env.RUNS || 2), CAR = process.env.CAR || 'nomad';
+T(async ({ p, errors }) => {
+  for (let k = 0; k < RUNS; k++) {
+    const r = await p.evaluate(([style, id]) => {
+      const g = GAME, { me, run, dead, folk, input, car, ways } = g, V = g.cam.position.constructor, o = {}; g.choose(id); g.begin(); let t = 0, bad = '', worst = 0, busy = 0, goal = null, most = 0, stuck = 0, jam = 0, wp = 0, far = 0; let back = 0; const where = {}, log = [], ring = [[0, -44], [48, -44], [48, 0], [48, 44], [0, 44], [-48, 44], [-48, 0], [-48, -44], [0, 0]];
+      for (let i = 0; i < 60 * 60 * 26 && g.mode !== 'over'; i++) {
+        if (g.mode === 'pick') { log.push(`L${run.level} saved ${run.saved} lost ${run.lost} kills ${run.kills} run over ${run.crushed} hp ${me.life | 0}`); g.perkUp(['power', 'rate', 'hands', 'glass', 'shake', 'fix'][Math.random() * 6 | 0]); }
+        const sp = Math.hypot(car.vx, car.vz); if (i % 8 === 0) {
+          input.on = style !== 'still'; const held = g.hanging().length; busy += held ? 8 : 0; most = Math.max(most, held); let want = null, stop = false;
+          const close = dead.filter(z => z.life > 0 && Math.hypot(z.x - me.x, z.z - me.z) < 8).length;
+          if (style === 'save' && !held) { const broken = g.model.slots.some(s => me.pane[s.name] <= 0) || me.life < 50; if (me.in.length >= 3 || broken || me.in.length && Math.hypot(me.x - g.HOME.x, me.z - g.HOME.z) < 25) { want = [g.HOME.x, g.HOME.z]; stop = Math.hypot(me.x - want[0], me.z - want[1]) < 3.4 && close < 3; } else { const f = folk.filter(q => q.life > 0 && !q.home && q.k !== 'camel').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (f) { want = [f.x, f.z]; stop = Math.hypot(f.x - me.x, f.z - me.z) < 7 && close < 2; } } }
+          if (!want) { if (Math.hypot(ring[wp][0] - me.x, ring[wp][1] - me.z) < 9) wp = Math.random() * ring.length | 0; want = ring[wp]; }
+          if (stop) input.on = false; else { ways.leadTo(...want); let x = me.x, z = me.z; for (let n = 0; n < 5; n++) if (ways.wayFrom(x, z, o)) { x += o.x * 1.8; z += o.z * 1.8; } if (Math.hypot(want[0] - me.x, want[1] - me.z) < 9) [x, z] = want; if (jam > 1.2 && back <= 0) back = 14; if (back-- > 0) { x = me.x - Math.cos(car.a) * 9; z = me.z - Math.sin(car.a) * 9; } /* wedged: back off, as a player would */ const l = Math.hypot(x - me.x, z - me.z) || 1, L = held || run.level > 2 ? 11 : 8.5, v = new V(me.x + (x - me.x) / l * L, me.y + .5, me.z + (z - me.z) / l * L).project(g.cam); input.x = (v.x + 1) / 2 * innerWidth; input.y = (1 - v.y) / 2 * innerHeight; ways.leadTo(me.x, me.z); }
+          jam = input.on && sp < .6 ? jam + 8 / 60 : 0; if (jam > 1.6) { stuck++; const key = `${Math.round(me.x / 3) * 3},${Math.round(me.z / 3) * 3}`; where[key] = (where[key] || 0) + 1; } if (jam > 25) { bad = `car stuck at ${me.x.toFixed(1)},${me.z.toFixed(1)}`; break; }
+        } far += sp / 60; if (g.mode !== 'play' && g.mode !== 'pick') { bad = `mode ${g.mode} at ${t | 0} s, hidden ${document.hidden}`; break; } const a = performance.now(); g.step(1 / 60); t += 1 / 60; worst = Math.max(worst, performance.now() - a); if (!isFinite(me.x + me.z + me.life)) { bad = 'NaN'; break; }
+      } return { min: +(t / 60).toFixed(1), level: run.level, over: g.mode === 'over', saved: run.saved, lost: run.lost, kills: run.kills, crushed: run.crushed, shaken: run.shaken || 0, hp: Math.round(me.life), kmh: Math.round(far / t * 5), held: Math.round(busy / 60), most, stuck, worst: +worst.toFixed(1), bad, log, where: Object.entries(where).sort((a, b) => b[1] - a[1]).slice(0, 5).join(' ') };
+    }, [style, CAR]); console.log(style, CAR, JSON.stringify(r)); assert(!r.bad, r.bad); if (style === 'still') assert(r.over, 'standing still must lose'); else assert(r.min > 3, 'level 1 is too hard');
+  } assert(!errors.length, errors[0]);
+}).catch(e => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,12 @@
+import { build } from 'esbuild'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+// node build.mjs   makes dist/index.html, the whole game in one file.
+// The engine, the cars and the people are DriverBro's own and are never copied: every build takes the newest ones, so what gets better there gets better here.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const engine = [process.env.ENGINE, '/mnt/project-files/driverbro/source/src/engine', '../../driverbro/source/src/engine', '../driverbro/src/engine'].filter(Boolean).map(p => path.resolve(here, p, 'index.js')).find(p => fs.existsSync(p) && fs.existsSync(path.join(path.dirname(p), 'damage.js')));
+if (!engine) throw Error('DriverBro 4.1 or newer not found, set ENGINE to its src/engine folder');
+const at = f => path.join(here, f), { version } = JSON.parse(fs.readFileSync(at('package.json'), 'utf8'));
+const r = await build({ entryPoints: [at('src/main.js')], bundle: true, minify: true, format: 'iife', target: 'chrome80', write: false, legalComments: 'none', alias: { engine, driverbro: path.resolve(path.dirname(engine), '..') }, nodePaths: [at('node_modules')], define: { __VERSION__: JSON.stringify(version) }, loader: { '.ogg': 'binary' } });
+const face = (name, w, f) => `@font-face{font-family:"${name}";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(at(`node_modules/@fontsource/${f}-normal.woff2`)).toString('base64')}) format("woff2")}`;
+const fonts = face('Saira Condensed', 600, 'saira-condensed/files/saira-condensed-latin-600') + face('Saira Condensed', 700, 'saira-condensed/files/saira-condensed-latin-700') + face('Saira Stencil One', 400, 'saira-stencil-one/files/saira-stencil-one-latin-400');
+const html = fs.readFileSync(at('src/index.html'), 'utf8').replace('/*FONTS*/', () => fonts).replace('/*JS*/', () => r.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
+fs.mkdirSync(at('dist'), { recursive: true }); fs.writeFileSync(at('dist/index.html'), html); console.log('dist/index.html', (html.length / 1024).toFixed(0) + ' KB, engine from', path.relative(here, engine));

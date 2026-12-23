@@ -1,0 +1,76 @@
+// Everybody on two legs: the survivor and the dead. One shape per kind, drawn many times. The shader bends knees, hips, elbows and necks,
+// so a crowd costs one draw call and no work for the processor beyond a few numbers per body.
+import * as THREE from 'three';
+import { geo } from 'engine';
+export const [FIX, SHIRT, PANTS, SKIN, HAIR, EYE] = [0, 1, 2, 3, 4, 5]; // what colours a piece: its own colour, or one that each body brings
+const BODY = 0, LEGL = 1, LEGR = 2, ARML = 3, ARMR = 4, HEAD = 5, SIDE = [0, -1, 1, -1, 1, 0];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const tag = (g, part, mat) => { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = part; a[i * 2 + 1] = mat; } g.setAttribute('aJ', new THREE.BufferAttribute(a, 2)); return g; };
+const ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1, d = 8) => { const g = new THREE.SphereGeometry(r, d, Math.max(5, d - 2)); g.scale(sx, sy, sz); return geo.paint(g.translate(x, y, z), c); };
+const limb = (a, b, r1, r2, c) => { const A = V(...a), B = V(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r2, r1, d.length(), 7, 2); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); const m = A.add(B).multiplyScalar(.5); return geo.paint(g.translate(m.x, m.y, m.z), c); };
+// a body from rings [y, half depth, half width, x shift]
+const trunk = (rings, c, n = 10) => { const P = [], I = []; for (const [y, dx, dz, ox = 0] of rings) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; P.push(Math.cos(a) * dx + ox, y, Math.sin(a) * dz); } for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return geo.paint(g, c); };
+const W = '#ffffff';
+const legs = (l, shoe, bare) => { for (const p of [LEGL, LEGR]) { const z = SIDE[p] * .105; l.push(tag(limb([0, .96, z], [.01, .5, z], .105, .078, W), p, PANTS), tag(ball(.078, W, .01, .5, z), p, PANTS), tag(limb([.01, .5, z], [-.01, .12, z], .076, .056, W), p, bare && p === LEGL ? SKIN : PANTS), tag(ball(.075, shoe, .045, .055, z, 1.75, .8, .95), p, FIX)); } };
+
+export function deadGeometry(kind) { // 0 thin, 1 broad
+  const l = [], k = kind ? 1.28 : 1, sw = .215 * k; legs(l, '#1c1916', !kind);
+  l.push(tag(trunk([[.86, .13, .17], [.98, .135 * k, .175 * k], [1.12, .115 * k, .155 * k], [1.32, .14 * k, .20 * k], [1.44, .125 * k, .205 * k], [1.51, .07, .10]], W), BODY, SHIRT));
+  l.push(tag(ball(.052, '#3a0a08', .105 * k, 1.16, .07, .45, 1.7, .8), BODY, FIX), tag(ball(.036, '#430c0a', .118 * k, 1.37, -.09, .45, .7, 1.9), BODY, FIX)); // wounds
+  if (kind) l.push(tag(ball(.17, W, -.05, 1.42, 0, 1.1, .8, 1.35), BODY, SHIRT)); // a hunched back
+  for (const p of [ARML, ARMR]) { const z = SIDE[p] * sw; l.push(tag(ball(.075 * k, W, 0, 1.43, z), p, SHIRT), tag(limb([0, 1.43, z], [0, 1.15, z * 1.08], .066 * k, .052 * k, W), p, p === ARML ? SHIRT : SKIN), tag(ball(.052 * k, W, 0, 1.15, z * 1.08), p, SKIN), tag(limb([0, 1.15, z * 1.08], [0, .9, z * 1.08], .048 * k, .036 * k, W), p, SKIN), tag(ball(.052 * k, W, .01, .84, z * 1.08, .8, 1.35, .6), p, SKIN), tag(limb([.02, .82, z * 1.0], [.05, .73, z * .98], .016, .010, W), p, SKIN), tag(limb([.02, .82, z * 1.14], [.05, .73, z * 1.18], .016, .010, W), p, SKIN)); }
+  l.push(tag(limb([0, 1.48, 0], [.03, 1.6, 0], .052, .047, W), HEAD, SKIN), tag(ball(.108, W, .035, 1.69, 0, 1.02, 1.18, .9, 10), HEAD, SKIN), tag(ball(.07, W, .08, 1.615, 0, 1, .75, .95), HEAD, SKIN), tag(ball(.033, '#1d0706', .143, 1.615, 0, .5, .9, 1.2), HEAD, FIX), tag(ball(.112, W, -.018, 1.722, 0, .95, 1.0, .93, 9), HEAD, HAIR));
+  for (const z of [-.04, .04]) l.push(tag(ball(.032, '#ffb02e', .128, 1.712, z, .8, 1, 1, 6), HEAD, EYE));
+  return geo.merge(l);
+}
+export function survivorGeometry(J = '#e07a2c') { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
+  const l = [], D = '#2b2a28', K = '#c99772';
+  l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, FIX), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
+  const arm = (z, e, h) => { const s = [0, 1.43, z]; l.push(tag(ball(.082, J, ...s), BODY, FIX), tag(limb(s, e, .07, .056, J), BODY, FIX), tag(ball(.056, J, ...e), BODY, FIX), tag(limb(e, h, .054, .042, J), BODY, FIX), tag(ball(.05, D, ...h), BODY, FIX)); };
+  arm(.215, [.10, 1.17, .27], [.36, 1.25, .10]); arm(-.215, [.27, 1.18, -.22], [.60, 1.27, .055]);
+  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, '#29402f', .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX), tag(geo.box(.12, .018, .17, '#29402f', .16, 1.735, 0, 0, 0, -.12), HEAD, FIX));
+  return geo.merge(l);
+}
+/* ---------- weapons, muzzle towards +x, the right hand at the origin ---------- */
+export const gunGeometry = {
+  pistol: () => geo.merge([geo.box(.24, .05, .035, '#25272b', .28, .05, -.05), geo.box(.05, .13, .035, '#1a1a1c', .2, -.02, -.05), geo.box(.02, .02, .02, '#d8dce0', .395, .085, -.05)]),
+  shotgun: () => geo.merge([geo.cyl(.021, .021, .66, '#2a2c30', .42, .06, -.02, 0, 0, Math.PI / 2, 8), geo.cyl(.019, .019, .52, '#2a2c30', .36, .02, -.02, 0, 0, Math.PI / 2, 8), geo.box(.18, .055, .055, '#7a4b28', .30, .015, -.02), geo.box(.20, .07, .045, '#1f2023', .02, .04, -.01), geo.box(.26, .085, .04, '#7a4b28', -.2, .0, .0, 0, 0, .14)]),
+  rifle: () => geo.merge([geo.cyl(.014, .014, .34, '#222428', .62, .055, -.03, 0, 0, Math.PI / 2, 8), geo.box(.30, .065, .05, '#3c4032', .34, .05, -.03), geo.box(.28, .085, .05, '#1e2023', .06, .045, -.02), geo.box(.06, .20, .035, '#17181a', .12, -.08, -.02, 0, 0, .22), geo.box(.24, .075, .04, '#1e2023', -.20, .03, .0), geo.box(.14, .045, .03, '#111214', .06, .115, -.02)]),
+};
+const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec3 aShirt,aPants,aSkin;
+  void turn(inout vec3 p,inout vec3 n,vec2 o,float a){ float c=cos(a),s=sin(a); vec2 q=p.xy-o; p.xy=o+vec2(c*q.x-s*q.y,s*q.x+c*q.y); n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y); }
+  // aA: step phase, stride, arms raised, fallen 0..1    aB: lean, sway, elbow, which way it falls    aW: head tilt, flash, glow of the eyes, limp
+  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., s=sin(aA.x+(side>0.?3.14159:0.)), c=cos(aA.x+(side>0.?3.14159:0.)), st=aA.y;
+    if(k==1||k==2){ float drag=side>0.?1.-aW.w:1.; if(p.y<.5) turn(p,n,vec2(.01,.5),-(max(0.,c)*1.15*drag+.06)*min(1.,st*1.4)); turn(p,n,vec2(0.,.94),s*st*.62*drag+.05*aW.w); }
+    if(k==3||k==4){ if(p.y<1.15) turn(p,n,vec2(0.,1.15),aB.z+.12*sin(aA.x*.5+side)); turn(p,n,vec2(0.,1.43),aA.z*(1.+side*.12*aW.w)-s*st*.45*(1.-min(1.,aA.z*.6))); }
+    if(k==5){ float a=aW.x, cc=cos(a), ss=sin(a); vec2 q=p.zy-vec2(0.,1.5); p.zy=vec2(0.,1.5)+vec2(cc*q.x-ss*q.y,ss*q.x+cc*q.y); n.zy=vec2(cc*n.z-ss*n.y,ss*n.z+cc*n.y); }
+    if(k==0||k>2) turn(p,n,vec2(0.,.94),-aB.x);
+    { float a=aB.y, cc=cos(a), ss=sin(a), y=p.y; float z=p.z; p.z=cc*z-ss*y; p.y=ss*z+cc*y; float nz=n.z; n.z=cc*nz-ss*n.y; n.y=ss*nz+cc*n.y; }
+    p.y+=abs(sin(aA.x))*.045*st; if(aA.w>0.){ turn(p,n,vec2(0.,.06),aB.w*aA.w*1.5); p.y+=.10*aA.w; } }`;
+const RIM = { value: new THREE.Color() }; export const rim = RIM.value;
+export function bodyMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
+    sh.uniforms.uRim = RIM; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE + ' varying vec2 vGl; varying float vSick;')
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||m==1&&aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; }`)
+      .replace('#include <beginnormal_vertex>', 'vec3 pP=position; vec3 objectNormal=normal; pose(pP,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=pP;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGl; varying float vSick; uniform vec3 uRim;')
+      .replace('#include <opaque_fragment>', '{ float f=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=uRim*f*f*(.35+diffuseColor.rgb); outgoingLight+=max(vSick,0.)*vec3(.16,.34,.07)*(.35+length(uRim)); if(vSick<0.) outgoingLight+=diffuseColor.rgb*vec3(.62,.46,.30)*min(1.,length(uRim)); outgoingLight=mix(outgoingLight,vec3(1.1,.42,.30),vGl.y*.6); outgoingLight+=vec3(4.2,1.35,.18)*vGl.x; }\n#include <opaque_fragment>');
+  }; m.customProgramCacheKey = () => 'body'; return m;
+}
+function depthMaterial() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE).replace('#include <begin_vertex>', 'vec3 transformed=position; { vec3 dn=vec3(0.,1.,0.); pose(transformed,dn); }'); }; m.customProgramCacheKey = () => 'bodyDepth'; return m; }
+
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), SC = new THREE.Vector3();
+export class Crowd { // begin(), put(body) for each, end()
+  constructor(scene, geometry, cap, mat) {
+    const g = geometry; this.cap = cap; this.n = 0; const attr = (name, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    this.a = attr('aA', 4); this.b = attr('aB', 4); this.w = attr('aW', 4); this.c = ['aShirt', 'aPants', 'aSkin'].map(k => attr(k, 3));
+    const o = this.o = new THREE.InstancedMesh(g, mat, cap); o.customDepthMaterial = depthMaterial(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o);
+  }
+  begin() { this.n = 0; }
+  put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp | shirt pants skin
+    if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
+    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
+  }
+  end() { const o = this.o; o.count = this.n; for (const a of [o.instanceMatrix, this.a, this.b, this.w, ...this.c]) a.needsUpdate = true; }
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Zombie Survival</title>
+<meta name="claude:search" content="Zombie Survival, a 3D driving game for one finger on a phone. Drive a real-looking car through a dead coast town at night while a passenger shoots, throw off zombies that cling to the windows, pick up survivors and bring them to the shelter. A new wave comes every five minutes. Dark top-down view, a survival driving shooter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>/*FONTS*/
+:root{--ink:#f1ead9;--dim:#a9ae9f;--night:#0b1114;--hot:#ff7b2e;--blood:#d8321f;--moss:#8fb04a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:600 18px/1.25 "Saira Condensed",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+h1,h2,.big{font-family:"Saira Stencil One",sans-serif;font-weight:400;line-height:.95;margin:0}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));text-shadow:0 1px 4px #000a}
+#hud button{pointer-events:auto}
+#top{display:flex;align-items:flex-start;gap:14px}#night{font-size:27px}#left{color:var(--dim)}
+#bars{flex:1;max-width:320px;padding-top:4px}.bar{height:12px;background:#0009;overflow:hidden;margin-bottom:5px;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%)}.bar i{display:block;height:100%;width:100%;background:var(--blood);transform-origin:0 50%}
+#lifebar i{background:#8fb04a}#count{display:flex;justify-content:space-between;font-size:16px;color:var(--ink);gap:10px;white-space:nowrap}
+#grab{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 74px);width:min(250px,64vw);text-align:center;font-size:20px}#grab .bar{height:14px;margin-top:4px}#grab.bad b{color:#ff8a6a}
+#pickcar{display:flex;align-items:center;justify-content:space-between;text-align:center;max-width:440px;margin-bottom:14px;text-shadow:0 1px 5px #000}#pickcar .big{font-size:30px}#pickcar span{font-size:18px;color:#d5d2c4}#pickcar button{width:56px;height:56px;display:grid;place-items:center}#pickcar svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:3}#title #best{margin:12px 0 0;font-size:17px;color:var(--dim)}
+#pause{width:46px;height:46px;margin:-6px -6px 0 auto;display:grid;place-items:center}#pause i{width:18px;height:20px;border:solid var(--ink);border-width:0 6px;filter:drop-shadow(0 1px 3px #000)}
+#low{position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.key{min-height:58px;padding:8px 18px;background:#10171acc;text-align:left;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}.key small{display:block;color:var(--dim);font-size:15px}.key b{font:400 21px/1.05 "Saira Stencil One",sans-serif}
+#say{position:absolute;left:0;right:0;top:22%;text-align:center;padding:0 24px;opacity:0;transition:opacity .35s}#say.on{opacity:1}#say .big{font-size:46px}#say p{margin:6px auto 0;max-width:24ch;font-size:20px}
+.arrow{position:absolute;left:0;top:0;width:0;height:0;display:none}.arrow svg{position:absolute;left:-13px;top:-13px;width:26px;height:26px}.arrow span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:15px}
+#red{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,transparent 45%,#a0140add 115%)}
+.sheet{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(28px,env(safe-area-inset-top)) 24px max(30px,env(safe-area-inset-bottom));overflow:auto}
+#title{justify-content:space-between;background:linear-gradient(#070c0fd9,#070c0f1a 38%,#070c0f00 55%,#070c0fd9)}#title h1{font-size:clamp(58px,19vw,104px);color:var(--ink)}#title h1 span{display:block}#title p{margin:12px 0 0;max-width:27ch;font-size:20px;color:#d5d2c4}
+.go{align-self:stretch;min-height:66px;background:var(--hot);color:#1a0d04;font:400 28px "Saira Stencil One",sans-serif;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);max-width:440px;width:100%}.go:active,.card:active{filter:brightness(1.15)}
+.plain{min-height:54px;font-size:20px;text-align:left;border-bottom:1px solid #ffffff2b;width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center}
+.dark{background:#080d10e6;gap:18px;justify-content:center}.dark h2{font-size:46px}.dark p{margin:0;max-width:34ch;color:#d5d2c4;font-size:19px}
+.card{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:14px;min-height:88px;width:100%;max-width:440px;background:#1b2529;text-align:left;padding:10px 14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}.card .big{font-size:32px;color:var(--hot)}.card b{font-size:21px;display:block}.card small{font-size:16px;color:var(--dim);font-weight:600}
+#score{display:flex;gap:24px;flex-wrap:wrap}#score div{font-size:17px;color:var(--dim)}#score .big{font-size:38px;color:var(--ink)}
+@media(orientation:landscape) and (max-height:520px){#title{justify-content:flex-end;gap:16px}#title h1{font-size:56px}#title h1 span{display:inline}.dark{gap:10px;justify-content:safe center}.dark h2{font-size:32px}.card{min-height:62px}#say{top:auto;bottom:22px}#say .big{font-size:34px}#say p{max-width:none;font-size:18px}.go{min-height:52px;flex:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="c"></canvas><div id="red"></div>
+<div id="hud" hidden>
+  <div id="top"><div><div id="night" class="big">Level 1</div><div id="left"></div></div><div id="bars"><div class="bar" id="lifebar"><i></i></div><div id="count"><span id="seats"></span><span id="saved"></span></div></div><button id="pause" aria-label="Pause"><i></i></button></div>
+  <div id="grab" hidden><b></b><div class="bar" id="grabbar"><i></i></div></div>
+  <div id="say" role="status"><div class="big"></div><p></p></div><div id="arrows"></div>
+  <div id="low"><div id="gun" class="key"><small></small><b></b></div></div>
+</div>
+<div id="title" class="sheet"><div><h1><span>Zombie </span><span>Survival</span></h1><p>Keep moving. Save who you can. Never let one in.</p></div><div><div id="pickcar"><button id="prev" aria-label="Previous car"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div><div id="ride" class="big"></div><span id="ridet"></span></div><button id="next" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div><button id="play" class="go">Drive</button><p id="best"></p></div></div>
+<div id="pick" class="sheet dark" hidden><div><h2 id="pickh"></h2><p style="margin-top:8px">The next wave is coming. Choose one upgrade.</p></div><div id="cards" style="display:grid;gap:12px"></div></div>
+<div id="rest" class="sheet dark" hidden><h2>Paused</h2><p>Hold where you want to drive. Your passenger shoots. Stop next to people to let them in, and bring them to the shelter.</p><button id="resume" class="go">Resume</button><button id="sound" class="plain"><span>Sound</span><span></span></button><button id="again" class="plain"><span>Start over</span></button><button id="garage" class="plain"><span>Change car</span></button></div>
+<div id="over" class="sheet dark" hidden><h2>They got in</h2><div id="score"></div><p id="overp"></p><button id="retry" class="go">Try again</button><button id="garage2" class="plain"><span>Change car</span></button></div>
+<script>/*JS*/</script></body></html>
