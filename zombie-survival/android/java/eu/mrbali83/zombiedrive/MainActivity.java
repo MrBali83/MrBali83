@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -17,18 +18,31 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     /** Updates are only ever fetched from here, and must also carry our signature. */
     private static final String FILES = "https://cncvzoekquuegkclkbtg.supabase.co/storage/v1/object/public/apks/";
     private WebView web;
+    private static final Uri GARAGE = Uri.parse("content://eu.mrbali83.driverbro.progress/save.json");
     private Updater updater;
+    private Backup backup;
+    private Place place;
 
     /** Called by the game page. */
     private final class Bridge {
         @JavascriptInterface public void update(String file, boolean install) { updater.fetch(FILES + Uri.encode(file), install); }
         @JavascriptInterface public void restart() { runOnUiThread(() -> web.loadUrl(updater.page())); }
+        @JavascriptInterface public void saveBackup(String name, String json) { runOnUiThread(() -> backup.save(name, json)); }
+        @JavascriptInterface public void openBackup() { runOnUiThread(() -> backup.open()); }
+        @JavascriptInterface public void locate(boolean ask) { runOnUiThread(() -> place.find(ask)); }
+        @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
+        @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
+        @JavascriptInterface public String garage() { return driverbro(); }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
@@ -62,11 +76,46 @@ public class MainActivity extends Activity {
         setContentView(web);
         Store store = new Store(this);
         web.addJavascriptInterface(store, "PhoneStore");
+        backup = new Backup(this, store, (state, detail) -> runOnUiThread(() -> tellBackup("window.__bak?(__bak(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + "),1):0", 40)));
+        place = new Place(this, (state, lat, lon) -> { if (web != null) web.evaluateJavascript("window.__loc&&__loc(" + JSONObject.quote(state) + "," + lat + "," + lon + ")", null); });
         s.setAllowFileAccess(true); // a downloaded update is opened from the app's private folder
         updater = new Updater(this, (state, detail) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__upd&&__upd(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")", null); }));
         web.addJavascriptInterface(new Bridge(), "PhoneApp");
         web.loadUrl(updater.page());
         immersive();
+    }
+
+    /** The screen mode with today's resolution and the highest refresh rate. */
+    private Display.Mode fastest() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode(), best = now;
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+        return best;
+    }
+
+    /** Asks for a screen rate: up to hz. Android and the battery saver have the last word. */
+    private void rate(int hz) {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode(), pick = null;
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() < hz + 1 && (pick == null || m.getRefreshRate() > pick.getRefreshRate())) pick = m;
+        if (pick == null) return;
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredDisplayModeId = pick.getModeId();
+        p.preferredRefreshRate = pick.getRefreshRate();
+        getWindow().setAttributes(p);
+    }
+
+    /** The progress of the DriverBro app on this phone, only ever read. Empty when it is not installed or does not share it. */
+    private String driverbro() {
+        try (InputStream in = getContentResolver().openInputStream(GARAGE)) {
+            if (in == null) return "";
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] k = new byte[8192];
+            for (int n; (n = in.read(k)) > 0; ) { b.write(k, 0, n); if (b.size() > 1 << 20) return ""; }
+            return new String(b.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) { return ""; }
     }
 
     private void immersive() {
@@ -84,7 +133,14 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    /** Android may have restarted the app while the file picker was open, so the page can still be loading: try again until it answers. */
+    private void tellBackup(String js, int tries) {
+        if (web == null) return;
+        web.evaluateJavascript(js, r -> { if (!"1".equals(r) && tries > 0 && web != null) web.postDelayed(() -> tellBackup(js, tries - 1), 250); });
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) { if (code == Backup.SAVE || code == Backup.OPEN) backup.done(code, result, data); else super.onActivityResult(code, result, data); }
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { if (code == Place.ASK) place.answered(results); }
+    @Override protected void onPause() { place.stop(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }
     @Override protected void onDestroy() { web.destroy(); web = null; super.onDestroy(); }
     @Override public void onBackPressed() {

@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.zombiedrive" android:versionCode="2" android:versionName="0.2.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.zombiedrive" android:versionCode="3" android:versionName="0.3.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <!-- only for the "real weather where I am" option, asked when it is switched on -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-feature android:name="android.hardware.location" android:required="false"/>
+  <!-- the garage of the DriverBro app on the same phone -->
+  <queries><provider android:authorities="eu.mrbali83.driverbro.progress"/></queries>
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <application android:label="Zombie Survivor Drive" android:icon="@mipmap/icon" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game">
     <!-- raise this when the Java code or this manifest changes (more than the version): phones then install the APK instead of only swapping the game page -->
-    <meta-data android:name="zombiedrive.shell" android:value="1"/>
+    <meta-data android:name="zombiedrive.shell" android:value="2"/>
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
