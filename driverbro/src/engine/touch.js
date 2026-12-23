@@ -2,7 +2,7 @@
 //   'steer' hold and drag: input.on, input.x, input.y follow the first finger. Short taps are reported and never steer. Two fingers turn the view: on.turn, and turning is true meanwhile.
 //   'look'  turn and zoom: one finger drags, two fingers pinch.
 //   'off'   nothing is reported.
-// on: { block() true swallows a new touch, press() a finger goes down in steer mode, tap(x, y) , double(x, y), lookTap() true when it used the tap up,
+// on: { block() true swallows a new touch, press() a finger goes down in steer mode, tap(x, y) , double(x, y), lookTap(x, y, time) true when it used the tap up,
 //       lookDouble(x, y), drag(dx, dy, travelled), pinch(ratio), turn(angle in radians, clockwise positive, dx, dy) }
 export class Touch {
   constructor(el, mode, on, input = { on: false, x: 0, y: 0 }) {
@@ -35,6 +35,6 @@ export class Touch {
     this.pts.delete(e.pointerId); const D = this.downs.get(e.pointerId), m = this.mode(), real = e.type === 'pointerup'; this.downs.delete(e.pointerId);
     if (D && m === 'steer' && real && e.timeStamp - D[0] < 230 && Math.hypot(e.clientX - D[1], e.clientY - D[2]) < 14 && !this.twice(e, 380, 60, this.on.double) && this.on.tap) this.on.tap(e.clientX, e.clientY);
     if (e.pointerId !== this.id) return; this.id = null; this.input.on = false;
-    if (m === 'look' && real && this.moved < 9 && !(this.on.lookTap && this.on.lookTap())) this.twice(e, 340, 50, this.on.lookDouble);
+    if (m === 'look' && real && this.moved < 9 && !(this.on.lookTap && this.on.lookTap(e.clientX, e.clientY, e.timeStamp))) this.twice(e, 340, 50, this.on.lookDouble);
   }
 }

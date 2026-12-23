@@ -29,6 +29,11 @@ export function makeNoise() {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
+// The same noise for JavaScript: what the shader reads as texture2D(uNoise, vec2(x, z) / size), channel 0..3 for r g b a
+export function noiseAt(x, z, size, ch) {
+  const d = U.uNoise.value.image.data, N = 256, u = x / size * N - .5, v = z / size * N - .5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, at = (a, b) => d[((b & N - 1) * N + (a & N - 1)) * 4 + ch] / 255;
+  return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+}
 // Open-water waves. Every wave fits the 512 m the shader counts in, so nothing jumps when the origin moves.
 const SWELL_GLSL = `
 vec3 swell(vec2 w,float t){ vec3 o=vec3(0.); float k=.0122718463; // slope x, slope z, height
@@ -48,7 +53,7 @@ export function makeGround(shape) {
   U.uNoise.value = makeNoise(); U.uWater.value = makeWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN']) sh.uniforms[k] = U[k];
+    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -64,7 +69,7 @@ export function makeGround(shape) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; vec3 gWn; float gFace; float gThin;
-      uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
+      uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec4 uRear; uniform vec3 uTailC; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
       varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
       vec2 w=vL+uOff; float d=inlandL(vL);
@@ -83,7 +88,7 @@ export function makeGround(shape) {
       if(uGust>.01){ // snakes of sand that the wind drives over the ground and the asphalt
         vec2 q=vec2(w.x*.97+w.y*.26,w.y*.97-w.x*.26); float s1=texture2D(uNoise,vec2(q.x-uTime*11.,q.y*5.)/128.).g, s2=texture2D(uNoise,vec2(q.x-uTime*7.,q.y*3.+uTime*.6)/64.).a; float sn=smoothstep(.52,.74,s1*.62+s2*.42)*uGust*(1.-uWet); sand=mix(sand,vec3(.93,.74,.48),sn*(.30+.45*gRoad)); }
       // puddles gather in the hollows, snow stays off them
-      gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand*=1.-.35*gPud;
+      gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand=mix(sand,vec3(.23,.155,.09)*(.8+.4*gr.b),.62*gPud);
       sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
       // sea: the bottom seen through moving water, light lost with depth, foam on top
       gWn=vec3(0.,1.,0.); gFace=0.; gThin=0.; gFoam=0.; gGlint=0.;
@@ -130,11 +135,13 @@ export function makeGround(shape) {
         float mir=(1.-gSea)*(gPud*(.25+.75*fr)+uWet*fr*.45); outgoingLight=mix(outgoingLight,uSkyC,clamp(mir,0.,.85)); outgoingLight+=uSkyC*ring*.35; }
       if(uHead.w>0.){
         vec2 r=vL-uCar.xz; float al=dot(r,uHead.xy); float ac=dot(r,vec2(-uHead.y,uHead.x));
-        float fw=max(al,0.); float wdt=.7+fw*.33;
-        float c=exp(-pow(abs(ac)/wdt,2.6))*smoothstep(1.6,4.5,al)*exp(-fw*.052);
+        float fw=max(al,0.); float wdt=.7+fw*(.33+.10*uHead.z);
+        float c=exp(-pow(abs(ac)/wdt,2.6))*smoothstep(1.6,4.5,al)*exp(-fw*mix(.052,.021,uHead.z))*(1.+.45*uHead.z);
         outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.62)*c*uHead.w*2.1;
         float tl=exp(-dot(r+uHead.xy*3.4,r+uHead.xy*3.4)*.35); outgoingLight+=diffuseColor.rgb*vec3(1.,.08,.04)*tl*uHead.w*.7;
       }
+      if(uRear.w>0.){ // brake and reverse lights on the ground behind the car. uRear: where the car points, how far back its lights are, strength
+        vec2 r=vL-uCar.xz; float bk=-dot(r,uRear.xy)-uRear.z, sd=dot(r,vec2(-uRear.y,uRear.x)); outgoingLight+=diffuseColor.rgb*uTailC*uRear.w*smoothstep(-.7,.7,bk)*exp(-max(bk,0.)*.36-sd*sd/(1.6+max(bk,0.)*.5)); }
       #include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);

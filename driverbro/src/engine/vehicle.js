@@ -10,10 +10,11 @@ import { Vector3 as V3, Quaternion } from 'three';
 // soft how much loose ground slows it down at speed (1 a road car, less with big tyres), lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aids: abs, tc, esc
 export const G = 18;
 // grip, rolling drag, slip at which the tyre peaks
-export const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15] };
-export const ROUGH = { sand: .011, damp: .009, wet: .004, road: .0015, wroad: .0015, snow: .006 };
-export const SOFT = { sand: .0013, snow: .0018, damp: .0006, wet: .0004 }; // extra rolling drag per m/s: loose ground eats speed
-export const LOOSE = { sand: .13, snow: .10, damp: .05, wet: .04 }; // how much loose ground pushes back against a sliding tyre
+export const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15], gravel: [1.06, .020, .17], mud: [.52, .050, .24] };
+export const ROUGH = { sand: .011, damp: .009, wet: .004, road: .0015, wroad: .0015, snow: .006, gravel: .008, mud: .007 };
+export const SOFT = { sand: .0013, snow: .0018, damp: .0006, wet: .0004, gravel: .0006, mud: .0020 }; // extra rolling drag per m/s: loose ground eats speed
+export const LOOSE = { sand: .13, snow: .10, damp: .05, wet: .04, gravel: .06, mud: .15 }; // how much loose ground pushes back against a sliding tyre
+export const SINK = { sand: .10, mud: .15, snow: .10, damp: .06, wet: .05, gravel: .03 }; // how deep a wheel that keeps spinning digs itself in, metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, then falls slowly as the tyre slides
 const T = Array.from({ length: 12 }, () => new V3()), Q1 = new Quaternion();
@@ -114,7 +115,7 @@ export class Vehicle {
     for (let i = 0; i < this.wheels.length; i++) {
       const w = this.wheels[i], sd = mech.susp[i], sag = s.sag, tr = sag * 2.1, flat = mech.tyre[i];
       const mt = T[0].copy(F).multiplyScalar(w.x).addScaledVector(U, w.y - sag - w.r).addScaledVector(R, w.z), wx = p.x + mt.x, wz = p.z + mt.z, wy = p.y + mt.y; // tyre bottom at full droop
-      this.world.ground(wx, wz, wy + sag, g); const rough = ROUGH[g.s]; if (rough) g.y += rough * (Math.sin(wx * 2.7 + Math.sin(wz * .9) * 2) * Math.sin(wz * 3.1 + 1.3) + .6 * Math.sin(wx * 7.3 + wz * 5.1)); const drop = flat * w.r * .12 + sd * sag * .75; let c = (g.y - drop - wy) * g.ny / Math.max(.35, U.x * g.nx + U.y * g.ny + U.z * g.nz); if (U.y < .2) c = 0;
+      this.world.ground(wx, wz, wy + sag, g); const rough = ROUGH[g.s]; if (rough) g.y += rough * (Math.sin(wx * 2.7 + Math.sin(wz * .9) * 2) * Math.sin(wz * 3.1 + 1.3) + .6 * Math.sin(wx * 7.3 + wz * 5.1)); const drop = flat * w.r * .12 + sd * sag * .75 + w.dig * (SINK[g.s] || 0); let c = (g.y - drop - wy) * g.ny / Math.max(.35, U.x * g.nx + U.y * g.ny + U.z * g.nz); if (U.y < .2) c = 0;
       const was = w.comp; w.surf = g.s; w.gy = g.y;
       if (c <= 0) { w.comp = Math.max(0, was - dt * 2.5); w.on = false; w.N = 0; w.px = wx; w.pz = wz; w.py = wy; w.sx = w.sy = w.lag = 0; if (w.drive) w.u += (clamp(S[gi] * thr * (rev ? -1 : 1) * .9, -40, 60) - w.u) * Math.min(1, dt * 3 * thr); w.u *= Math.exp(-dt * (this.brake * 8 + this.hb * (w.front ? 0 : 10) + .3)); w.spin += w.u / w.r * dt; continue; }
       on++; const cv = clamp((c - was) / dt, -6, 9); w.comp = Math.min(c, tr); w.on = true; const mate = this.wheels[i ^ 1];

@@ -24,22 +24,24 @@ export class Tow {
   constructor(scene, on) { this.scene = scene; this.on = on; this.phase = ''; } // on: { say(phase), dust(x, y, z) }
   get busy() { return !!this.phase; }
   get hold() { return this.phase && this.phase !== 'away'; } // the car hangs on the truck, so its own physics pause
-  start(car, to) { // to = { x, z, ux, uz }: open ground and the direction the truck pulls
+  start(car, to, can = false) { // to = { x, z, ux, uz }: open ground and the direction the truck pulls. can: it only brings fuel, the car stays where it is
+    this.can = can; if (can) to = { ...to, x: car.p.x, z: car.p.z };
     if (!this.m) { this.m = build(); this.scene.add(this.m.g, this.m.rope); } const m = this.m; m.g.visible = true; m.rope.visible = false; this.car = car; this.to = to; this.s0 = [car.p.x, car.p.y, car.p.z]; this.q0 = car.q.clone(); this.D = Math.hypot(to.x - car.p.x, to.z - car.p.z); this.turned = car.U.y < .6;
-    const a = Math.atan2(to.uz, to.ux), same = Math.cos(a - car.a) >= 0; this.sg = same ? 1 : -1; this.q1 = new THREE.Quaternion().setFromAxisAngle(UP, -(same ? a : a + Math.PI)); this.half = Math.max(car.x1, -car.x0); this.gap = this.half + 2.6; this.s = this.gap + 46; this.t = 0; this.v = 0; car.stop(); this.go('come');
+    const a = Math.atan2(to.uz, to.ux), same = Math.cos(a - car.a) >= 0; this.sg = same ? 1 : -1; this.q1 = can ? car.q.clone() : new THREE.Quaternion().setFromAxisAngle(UP, -(same ? a : a + Math.PI)); this.half = Math.max(car.x1, -car.x0); this.gap = this.half + 2.6; this.s = this.gap + 46; this.t = 0; this.v = 0; if (!can || car.v.length() < 3) car.stop(); this.go('come');
   }
   go(p) { this.phase = p; this.t = 0; this.on.say(p); }
   end() { if (!this.phase) return; if (this.hold) this.release(); this.phase = ''; if (this.m) this.m.g.visible = this.m.rope.visible = false; }
-  release() { const c = this.car, { x, z } = this.to; c.p.set(x, height(x, z) + c.s.hc + .25, z); c.q.copy(this.q1); c.stop(); c.axes(); c.pin.t = 0; for (const w of c.wheels) w.comp = c.s.sag; }
+  release() { if (this.can) return; const c = this.car, { x, z } = this.to; c.p.set(x, height(x, z) + c.s.hc + .25, z); c.q.copy(this.q1); c.stop(); c.axes(); c.pin.t = 0; for (const w of c.wheels) w.comp = c.s.sag; }
   update(dt, ox, oz, time) {
     if (!this.phase) return; const { car, to, s0, m } = this, was = this.s; this.t += dt; const T = this.turned ? 1.8 : .8, P = Math.max(1.3, this.D / 5.5); let up = 0, k = 0, turn = 0;
-    if (this.phase === 'come') { const q = cl(this.t / 2.7); this.s = this.gap + 46 * (1 - q) ** 2; if (q === 1) this.go('hook'); }
+    if (this.phase === 'come') { const q = cl(this.t / 2.7); this.s = this.gap + 46 * (1 - q) ** 2; if (q === 1) this.go(this.can ? 'fill' : 'hook'); }
+    else if (this.phase === 'fill') { if (this.t > 2.4) this.go('away'); }
     else if (this.phase === 'hook') { if (this.t > .55) this.go('lift'); }
     else if (this.phase === 'lift') { turn = ez(cl(this.t / T)); up = turn; if (this.t >= T) this.go('pull'); }
     else if (this.phase === 'pull') { turn = up = 1; k = ez(cl(this.t / P)); this.s = this.gap + this.D * k; if (this.t >= P) this.go('drop'); }
     else if (this.phase === 'drop') { turn = k = 1; up = 1 - ez(cl(this.t / .5)); if (this.t >= .5) { this.release(); this.go('away'); } }
     else { this.s += Math.min(22, this.t * 11) * dt; if (this.t > 4) { this.end(); return; } }
-    if (this.hold) { // carry the car
+    if (this.hold && !this.can) { // carry the car
       const x = s0[0] + (to.x - s0[0]) * k, z = s0[2] + (to.z - s0[2]) * k, rest = height(x, z) + car.s.hc + .1, arc = this.turned && this.phase === 'lift' ? Math.sin(turn * Math.PI) * 1.1 : 0; car.p.set(x, s0[1] + (Math.max(rest, s0[1] * (1 - k) + rest * k) - s0[1]) * turn + up * .45 + arc, z);
       if (this.phase === 'pull') car.p.y += Math.sin(this.t * 9) * .05; car.q.copy(this.q0).slerp(this.q1, turn); if (up) car.q.multiply(Q.setFromAxisAngle(A.set(0, 0, 1), this.sg * .16 * up)); car.v.set(0, 0, 0); car.om.set(0, 0, 0); car.axes(); for (const w of car.wheels) { w.comp += ((turn ? .02 : w.comp) - w.comp) * Math.min(1, dt * 6); if (this.phase === 'pull') w.spin += this.sg * (this.s - was) / w.r; }
     }
@@ -48,7 +50,7 @@ export class Tow {
     A.set(to.ux * 4.15, hf - hr, to.uz * 4.15).normalize(); C.set(-to.uz * 2, hR - hl, to.ux * 2).normalize(); B.crossVectors(C, A).normalize(); C.crossVectors(A, B); m.g.quaternion.setFromRotationMatrix(M.makeBasis(A, B, C)); m.g.position.set(px - ox, hr - (hf - hr) / 4.15 * 1.7, pz - oz); m.g.updateMatrixWorld(true);
     const roll = (this.s - was) / .52; for (const w of m.wheels) w.rotation.z -= roll; if (Math.abs(this.s - was) > .05) for (const f of [1.1, 5.8]) this.on.dust(px + to.ux * f - to.uz * (Math.random() < .5 ? 1 : -1), h(f, 0) + .2, pz + to.uz * f + to.ux * (Math.random() < .5 ? 1 : -1));
     m.lamp.forEach((l, i) => l.material.color.setRGB(...((time * 2.6 + i * .5) % 1 < .5 ? [1.6, .85, .1] : [.35, .17, .02])));
-    const tied = ['hook', 'lift', 'pull'].includes(this.phase); m.rope.visible = tied; if (tied) { A.set(.32, 2.85, 0).applyMatrix4(m.g.matrixWorld); B.set(this.sg * this.half * .8, -.1, 0).applyQuaternion(car.q).add(C.set(car.p.x - ox, car.p.y, car.p.z - oz)); if (this.phase === 'hook') B.lerpVectors(A, B.clone(), ez(cl(this.t / .5))); C.subVectors(B, A); const L = Math.max(.01, C.length()); m.rope.position.copy(A).addScaledVector(C, .5); m.rope.scale.set(1, L, 1); m.rope.quaternion.setFromUnitVectors(UP, C.divideScalar(L)); }
+    const tied = ['hook', 'lift', 'pull', 'fill'].includes(this.phase); m.rope.visible = tied; if (tied) { A.set(.32, 2.85, 0).applyMatrix4(m.g.matrixWorld); B.set(this.sg * this.half * .8, -.1, 0).applyQuaternion(car.q).add(C.set(car.p.x - ox, car.p.y, car.p.z - oz)); if (this.phase === 'hook' || this.phase === 'fill') B.lerpVectors(A, B.clone(), ez(cl(this.t / .5))); C.subVectors(B, A); const L = Math.max(.01, C.length()); m.rope.position.copy(A).addScaledVector(C, .5); m.rope.scale.set(1, L, 1); m.rope.quaternion.setFromUnitVectors(UP, C.divideScalar(L)); }
   }
 }
 export { LEN };

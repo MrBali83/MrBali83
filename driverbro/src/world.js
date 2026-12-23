@@ -170,6 +170,8 @@ export class World {
     all(L, 'R' + key + ':', o => !inTown(o.x, o.z, 22)); if (close) { all(plan.L, 'T' + townK(mx) + ':', () => true); for (const b of plan.B) if (here(b.x, b.z)) D.push(b); }
     c = { I: J, cols: D, ramps }; if (lite) return c; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
   }
+  // makes the chunks just outside the filled ones, one per picture, so that crossing a border does not have to make a whole row at once
+  ahead() { if (!this.cc || this.wide) return; const [cx, cz, R] = this.cc; if (this.made === this.cc) return; for (let j = -4; j <= 3; j++) for (let i = -R - 1; i <= R + 1; i++) if (!this.cache.has((cx + i) + ',' + (cz + j))) { this.gen(cx + i, cz + j); return; } this.made = this.cc; }
   refill(cx, cz, R) {
     this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear(); this.kind.clear();
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
