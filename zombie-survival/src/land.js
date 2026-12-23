@@ -1,24 +1,35 @@
 // The land around the town, once for feet and wheels (JavaScript) and once for the picture (GLSL). Both must stay the same.
 const S = Math.sin; export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export let map = 0; export function setMap(n) { map = n; SHAPE.uniforms.uMap.value = n; } // 0 the town, 1 the desert
+export const LAND = 2; export let map = 0; export function setMap(n) { map = n; SHAPE.uniforms.uMap.value = n; } // LAND: the last one there is. 0 the town, 1 the desert, 2 the volcano
 export const DEEP = -9; // metres from the waterline: as far as the dead wade
 export const inland = (x, z) => 129 - Math.hypot(x, z) + 4 * S(x * .05 + 1) + 3.5 * S(z * .06); // metres to the waterline: an island
 const roadZ = x => 6 * S(x * .04), dunes = (x, z) => smooth(7, 26, Math.abs(z - roadZ(x))) * smooth(8, 20, Math.hypot(x + 16, z - 15)) * (1.3 + .9 * S(x * .09 + 1.7 * S(z * .05)) + .5 * S(z * .13 + x * .04)); // flat along the road and at the shelter
-export const height = (x, z) => { const d = inland(x, z); if (d < 0) return Math.max(d * .07, -1.4); return (map ? Math.min(1, d / 30) * dunes(x, z) : 0) + 1.6 * (1 - Math.exp(-d / 14)); };
+export const PEAK = { x: 0, z: -46, r: 6.8 }; // the volcano and how wide its lava is
+const trackX = z => 4 * S(z * .06), tracks = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 84), Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 82), Math.max(Math.abs(x - trackX(z)), -z, z - 84)); // a ring round the island, one track across and one to the south
+const cone = r => 10 * (1 - smooth(6, 32, r)) - 3 * (1 - smooth(3.5, 7.5, r)), jungle = (x, z) => cone(Math.hypot(x - PEAK.x, z - PEAK.z)) + smooth(6, 20, tracks(x, z)) * smooth(9, 20, Math.hypot(x + 16, z - 15)) * (.9 + .8 * S(x * .07 + 2) * S(z * .08 + 1));
+const rise = [() => 0, dunes, jungle];
+export const height = (x, z) => { const d = inland(x, z); if (d < 0) return Math.max(d * .07, -1.4); return (map ? Math.min(1, d / 30) * rise[map](x, z) : 0) + 1.6 * (1 - Math.exp(-d / 14)); };
 // metres from the middle of the nearest street
-export const street = (x, z) => { if (map) return Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 88); const a = Math.abs(x), b = Math.abs(z); return Math.min(Math.max(a, b - 88), Math.max(b, a - 88), Math.max(Math.abs(a - 48), b - 44), Math.max(Math.abs(b - 44), a - 48)); };
+export const street = (x, z) => { if (map === 2) return tracks(x, z); if (map) return Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 88); const a = Math.abs(x), b = Math.abs(z); return Math.min(Math.max(a, b - 88), Math.max(b, a - 88), Math.max(Math.abs(a - 48), b - 44), Math.max(Math.abs(b - 44), a - 48)); };
 export const SHAPE = {
   uniforms: { uMap: { value: 0 } }, ripples: .4,
   glsl: `uniform float uMap; float inlandL(vec2 p){ return 129.-length(p)+4.*sin(p.x*.05+1.)+3.5*sin(p.y*.06); }
     vec2 tideL(vec2 p){ return vec2(.05*(p.x-p.y),.11*p.x+.09*p.y); }
     float roadL(float x){ return 6.*sin(x*.04); }
     float dunesL(vec2 p){ return smoothstep(7.,26.,abs(p.y-roadL(p.x)))*smoothstep(8.,20.,length(p-vec2(-16.,15.)))*(1.3+.9*sin(p.x*.09+1.7*sin(p.y*.05))+.5*sin(p.y*.13+p.x*.04)); }
-    float heightL(vec2 p){ float d=inlandL(p); return d<0.?max(d*.07,-1.4):uMap*min(1.,d/30.)*dunesL(p)+1.6*(1.-exp(-d/14.)); }
-    float streetL(vec2 p){ vec2 a=abs(p); if(uMap>.5) return max(abs(p.y-roadL(p.x)),a.x-88.); return min(min(max(a.x,a.y-88.),max(a.y,a.x-88.)),min(max(abs(a.x-48.),a.y-44.),max(abs(a.y-44.),a.x-48.))); }`,
+    float tracksL(vec2 p){ return min(min(abs(length(p)-84.),max(abs(p.y-roadL(p.x)),abs(p.x)-82.)),max(max(abs(p.x-4.*sin(p.y*.06)),-p.y),p.y-84.)); }
+    float jungleL(vec2 p){ float r=length(p-vec2(0.,-46.)); return 10.*(1.-smoothstep(6.,32.,r))-3.*(1.-smoothstep(3.5,7.5,r))+smoothstep(6.,20.,tracksL(p))*smoothstep(9.,20.,length(p-vec2(-16.,15.)))*(.9+.8*sin(p.x*.07+2.)*sin(p.y*.08+1.)); }
+    float riseL(vec2 p){ return uMap<.5?0.:uMap<1.5?dunesL(p):jungleL(p); }
+    float heightL(vec2 p){ float d=inlandL(p); return d<0.?max(d*.07,-1.4):min(1.,d/30.)*riseL(p)+1.6*(1.-exp(-d/14.)); }
+    float streetL(vec2 p){ vec2 a=abs(p); if(uMap>1.5) return tracksL(p); if(uMap>.5) return max(abs(p.y-roadL(p.x)),a.x-88.); return min(min(max(a.x,a.y-88.),max(a.y,a.x-88.)),min(max(abs(a.x-48.),a.y-44.),max(abs(a.y-44.),a.x-48.))); }`,
   land: `{ float g=smoothstep(.42,.66,n1.r*.55+n2.g*.45); vec3 dirt=mix(vec3(.40,.31,.21),vec3(.27,.21,.145),n2.r), grass=mix(vec3(.30,.29,.12),vec3(.17,.20,.085),n3.g);
       sand=mix(dirt,grass,g*smoothstep(12.,26.,d)); sand=mix(vec3(.74,.62,.43),sand,smoothstep(8.,20.,d+7.*(n2.r-.5)));
-      if(uMap>.5) sand=mix(mix(vec3(.80,.57,.33),vec3(.62,.41,.23),n1.r),vec3(.86,.67,.43),.6*smoothstep(.35,.95,n2.g)); }`,
-  over: `if(uMap>.5){ float s=streetL(vL), r=1.-smoothstep(3.8,4.15,s+(n2.g-.5)*1.3+(gr.r-.5)*.5); vec3 tar=vec3(.13,.125,.12)*(.78+.5*gr.b)*(.86+.3*n1.g); float u=vL.y-roadL(vL.x), mid=lineAt(u,.09)*step(fract(vL.x/5.),.55); mid=max(mid,lineAt(abs(u)-3.4,.06)*.7);
+      if(uMap>1.5){ // black sand, thick green, and bare lava rock up the volcano
+        vec3 ash=mix(vec3(.10,.095,.10),vec3(.17,.155,.15),n2.r), moss=mix(vec3(.085,.17,.045),vec3(.17,.26,.07),n3.g); moss=mix(moss,vec3(.20,.135,.075),smoothstep(.56,.74,n1.b*.5+n2.a*.5)*.8);
+        float up=length(vL-vec2(0.,-46.)); sand=mix(moss,mix(vec3(.13,.11,.105),vec3(.24,.17,.14),n2.g),1.-smoothstep(17.,30.,up+9.*(n2.r-.5))); sand=mix(ash,sand,smoothstep(12.,22.,d+8.*(n2.r-.5))); }
+      else if(uMap>.5) sand=mix(mix(vec3(.80,.57,.33),vec3(.62,.41,.23),n1.r),vec3(.86,.67,.43),.6*smoothstep(.35,.95,n2.g)); }`,
+  over: `if(uMap>1.5){ float s=streetL(vL), r=1.-smoothstep(3.3,4.6,s+(n2.g-.5)*1.8+(gr.r-.5)*.6); vec3 mud=mix(vec3(.36,.20,.115),vec3(.25,.145,.09),n2.r)*(.85+.3*gr.b); mud*=1.-.28*exp(-pow((s-1.35)/.42,2.))*(.5+n3.r); mud=mix(mud,vec3(.13,.20,.06),.7*exp(-s*s*3.)*smoothstep(.40,.62,n2.a)); sand=mix(sand,mud,r); gRoad=r*.6; }
+      else if(uMap>.5){ float s=streetL(vL), r=1.-smoothstep(3.8,4.15,s+(n2.g-.5)*1.3+(gr.r-.5)*.5); vec3 tar=vec3(.13,.125,.12)*(.78+.5*gr.b)*(.86+.3*n1.g); float u=vL.y-roadL(vL.x), mid=lineAt(u,.09)*step(fract(vL.x/5.),.55); mid=max(mid,lineAt(abs(u)-3.4,.06)*.7);
         tar=mix(tar,vec3(.66,.58,.40),mid*smoothstep(.30,.55,gr.g*.5+n2.r*.5)*.75); r*=1.-.85*smoothstep(.52,.66,n2.r*.6+n1.b*.4+.05*s); sand=mix(sand,tar,r); gRoad=r; } else { float s=streetL(vL), e=(n2.g-.5)*.9+(gr.r-.5)*.5; float walk=(1.-smoothstep(6.1,6.3,s+e*.5))*step(3.9,s); vec2 a=abs(vL);
       vec2 slab=fract(vL/1.6); float joint=max(smoothstep(.95,.99,slab.x),smoothstep(.95,.99,slab.y)); sand=mix(sand,vec3(.34,.33,.31)*(.82+.36*gr.g)*(1.-.45*joint),walk*(1.-smoothstep(.60,.74,n2.a+.12*gr.b)));
       float r=1.-smoothstep(3.9,4.05,s+e*.22); if(r>0.){ vec3 tar=vec3(.115,.117,.123)*(.78+.5*gr.b)*(.86+.3*n1.g); float crack=1.-smoothstep(.0,.035,abs(texture2D(uNoise,w/11.).a-.5)); tar*=1.-.6*crack*smoothstep(.42,.6,n2.r); tar=mix(tar,vec3(.06,.058,.056),smoothstep(.63,.70,n1.b*.3+n2.a*.7)*.7);
