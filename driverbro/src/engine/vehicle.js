@@ -25,7 +25,7 @@ export const freshMech = () => ({ engine: 0, rad: 0, trans: 0, brake: 0, steer: 
 export class Vehicle {
   constructor(world) { // world: { ground(x,z,yRef,out), cols(), walls() }, hooks: onHit, onLand
     this.world = world; this.p = new V3(0, 5, 0); this.v = new V3(); this.q = new Quaternion(); this.om = new V3(); this.c = new V3(); this.F = new V3(1, 0, 0); this.U = new V3(0, 1, 0); this.R = new V3(0, 0, 1);
-    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.hot = 0; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.rev = false; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.gale = { x: 0, z: 0 }; /* the wind, m/s */ this.aids = true; this.power = 1; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
+    this.wheels = []; this.steer = 0; this.gear = 1; this.shift = 0; this.rpm = 0; this.boost = 0; this.temp = .5; this.hot = 0; this.thr = 0; this.brake = 0; this.hb = 0; this.ground = true; this.air = 0; this.t = 0; this.stuck = 0; this.back = 0; this.rev = false; this.over = 0; this.slip = 0; this.pin = { x: 0, z: 0, t: 0 }; this.tries = 0; this.mech = freshMech(); this.gale = { x: 0, z: 0 }; /* the wind, m/s */ this.aids = true; this.power = 1; this.flap = 0; this.g = { y: 0, nx: 0, ny: 1, nz: 0, s: 'sand' };
   }
   setup(spec, geo) { // geo: { wheels: [[x, y, z, r]...] one per axle, x0, x1, hw }
     const s = this.s = spec.phys; this.spec = spec; this.geo = geo; const ref = this.ref(new V3()), ax = geo.wheels, n = ax.length; this.m = s.m;
@@ -143,6 +143,7 @@ export class Vehicle {
     this.on = on; const grounded = on > 1; if (grounded) { if (!this.ground && this.air > .22) this.onLand && this.onLand(this.air, this.vyIn); this.air = 0; } else { this.air += dt; this.vyIn = v.y; } this.ground = grounded; this.burn = grounded ? burn : 0; /* driven wheels that spin faster than the car moves */ this.slip = grounded ? Math.min(1, slip) : 0;
     fo.addScaledVector(v, -this.kd * sp);
     { // the wind leans on the side of the car, a little ahead of its middle and above its centre of mass: tall cars sway and drift, more at speed
+      if (this.flap) { const vf2 = v.dot(F); fo.addScaledVector(F, -this.flap * .0013 * m * vf2 * Math.abs(vf2)); } // open or missing panels catch the air
       const side = (this.gale.x * R.x + this.gale.z * R.z) - v.dot(R) * .4, f = clamp(.0016 * s.h * (this.x1 - this.x0) * side * Math.abs(side) * clamp(sp / 8, 0, 1), -m * 3.2, m * 3.2); if (f) { fo.addScaledVector(R, f); tq.add(T[5].crossVectors(T[4].copy(U).multiplyScalar((s.h * .55 - s.hc) * 2.6 + .25).addScaledVector(F, (this.x1 - this.x0) * .05), T[6].copy(R).multiplyScalar(f))); } }
     if (s.drive !== 'f' && on) { const most = m * G * this.geo.hw * .07; this.twist = (this.twist || 0) + (clamp(Math.abs(Fe) * s.hc * .4, 0, most) - (this.twist || 0)) * Math.min(1, dt * 9); tq.addScaledVector(F, -this.twist); } // an engine that lies lengthways twists the body when it pulls
     if (!on && U.y > .1) { // in the air: gently line the car up with its flight path

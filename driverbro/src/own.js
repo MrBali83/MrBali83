@@ -83,14 +83,25 @@ function drive(d) {
 const EVEN = { 2: [1, .8], 10: [1.15, .62, 1, .74, .9, 1.1, .64, 1, .72, .88], 12: [1, .92, .98, .94, 1, .93, .99, .95, 1, .92, .98, .94], 3: [1, .9, .96], 4: [1, .92, .97, .9], 5: [1, .9, .97, .92, .95], 6: [1, .97, .98, 1, .96, .98], 8: [1.05, .7, .85, 1.1, .65, 1, .7, .88] };
 function engine(d) {
   const big = d.kg > 6000, n = d.cyl >= 12 ? 12 : d.cyl >= 10 ? 10 : d.cyl >= 8 ? 8 : d.cyl >= 6 ? 6 : [2, 3, 5].includes(d.cyl) ? d.cyl : 4, sup = kindOf(d) === 'super' || n > 8, sport = Math.min(1, d.hp / d.kg * 5); if (d.f === 'electric') return { cyl: 6, squeal: 1, idle: 700, red: 7600, res: [240, 620, 1500], g: EVEN[6], grit: .02, vol: .16, ring: 1.8 };
-  if (d.f === 'diesel') return { cyl: n, squeal: big ? .74 : 1, idle: big ? 580 : 800, red: big ? 2400 : 4600, res: big ? [80, 195, 540] : [88, 235, 720], g: EVEN[n], grit: big ? 1.4 : .5, clat: big ? 2.2 : 1.1, vol: big ? 1.25 : .9, turbo: .7, open: big ? 2200 : 700, body: [big ? 800 : 620, 5], ...(big ? { heavy: 1 } : {}) };
+  if (d.f === 'diesel') return { cyl: n, squeal: big ? .74 : 1, idle: big ? 580 : 800, red: big ? 2100 : 4600, res: big ? [70, 146, 310] : [84, 205, 560], g: EVEN[n], grit: big ? .9 : .4, clat: big ? 1.5 : .9, knock: big ? 480 : 900, vol: big ? 1.3 : .9, turbo: .35, open: big ? 1500 : 700, body: [big ? 190 : 480, 5], ...(big ? { heavy: 1, ring: 1.9, sat: 2.4, tone: [-6, 2, 4, 5, 6, 3, 0] } : {}) };
   if (sup) { // high-revving and hard-edged: an even beat, bright pipes, a loud intake right behind the seats. A V10 fires five times per turn, a V12 six times
     const V = { 8: [8600, [138, 430, 1380], 1.9, .30], 10: [8500, [172, 560, 1980], 2.6, .22], 12: [8500, [150, 520, 1650], 1.6, .22], 6: [7600, [118, 380, 1180], 1.9, .5] }[n] || [7800, [120, 380, 1150], 1.9, .5];
     return { cyl: n, squeal: .94, idle: 980, red: V[0], res: V[1], g: EVEN[n], grit: V[3], vol: n === 10 ? 1.4 : 1.25, ring: n === 10 ? 1.5 : 1.25, sat: V[2], open: n === 10 ? 2100 : 1500, body: [n === 10 ? 1700 : 1250, 7], air: 2.4, odd: .35, pop: 1.2 };
   }
   if (n === 2) return { cyl: 2, squeal: 1.1, idle: 850, red: 5800, res: [110, 330, 900], g: EVEN[2], grit: .7, vol: .8, odd: 1.3 };
   if (n === 6 && /porsche/i.test(d.n)) return { cyl: 6, squeal: .96, idle: 820, red: 7300, res: [108, 350, 1120], g: [1, .84, .97, .88, 1, .82], grit: .55, vol: 1.05, ring: 1.1, sat: 1.7, open: 900, body: [900, 5], air: 1.5, pop: .5 }; // flat six
-  return { cyl: n, squeal: 1, idle: 780, red: n === 8 ? 6500 : 6500 + 900 * sport, res: n >= 6 ? [104, 300, 900] : [92, 250, 700], g: EVEN[n], grit: .15 + .4 * sport, vol: .8 + .3 * sport, ring: 1 + .25 * sport, open: 420 + 500 * sport, body: [n >= 6 ? 640 : 420, 4], ...(sport > .75 ? { pop: .6 } : {}) };
+  // every layout has its own beat: which cylinders share a pipe, and how evenly they fire, decides what it sounds like
+  const kind = /rx-?[78]/i.test(d.n) ? 'rotary' : n === 4 && /subaru|gt ?86|gr86|718|vw beetle|volkswagen beetle/i.test(d.n) ? 'flat4' : n === 6 && !/bmw|supra/i.test(d.n) ? 'v6' : n === 6 ? 'six' : n === 8 ? 'v8' : n === 5 ? 'five' : n === 3 ? 'three' : '';
+  const own = { // what differs from an even straight engine
+    rotary: { red: 9000, res: [150, 460, 1400], g: [1, .98, 1, .97], grit: .5, sat: 1.8, body: [1200, 5], tone: [-2, 1, -1, -1, -3, 4, 5], pop: .9 },
+    flat4: { res: [84, 190, 470], g: [1, .52, .92, .6], off: [0, .14, 0, .18], grit: .35, sat: 1.6, body: [240, 5] },
+    v6: { res: [98, 260, 760], g: [1, .66, .95, .7, 1.02, .64], off: [0, .05, 0, .05, 0, .05], body: [520, 5], sat: 1.4 },
+    six: { tone: [4, 2, -3, -3, -4, 0, 0] },
+    v8: { idle: 640, res: [76, 164, 370], g: [1.1, .5, .8, 1.15, .45, 1, .5, .85], off: [0, .3, 0, -.12, .32, 0, .26, -.1], sat: 2, ring: 1.45, open: 650, body: [280, 6] },
+    five: { res: [98, 280, 820], g: [1, .62, .92, .7, .84], sat: 1.6, body: [560, 5] },
+    three: { res: [86, 225, 610], g: [1, .7, .86], grit: .4, sat: 1.4, body: [320, 5] },
+  }[kind];
+  return { cyl: kind === 'rotary' ? 4 : n, squeal: 1, idle: 780, red: n === 8 ? 6500 : 6500 + 900 * sport, res: n >= 6 ? [104, 300, 900] : [92, 250, 700], g: EVEN[n], grit: .15 + .4 * sport, vol: .8 + .3 * sport, ring: 1 + .25 * sport, open: 420 + 500 * sport, body: [n >= 6 ? 640 : 420, 4], ...(sport > .75 ? { pop: .6 } : {}), ...own };
 }
 const FLAT = { ground: (x, z, y, o) => { o.y = 0; o.nx = o.nz = 0; o.ny = 1; o.s = 'road'; return o; }, wall: () => null, cols: () => [], height: () => 0, open: () => true, smash() {} };
 const sixty = (spec, geo, goal, max) => { const c = new Vehicle(FLAT); c.setup(spec, geo); c.x = c.z = 0; c.a = 0; c.y = 0; c.stop(); for (let i = 0; i < 30; i++) { c.manual(1 / 60, { gas: 0, brake: 1, steer: 0 }); c.step(1 / 60, false); } for (let i = 0; i < max * 60; i++) { c.manual(1 / 60, { gas: 1, brake: 0, steer: 0 }); c.step(1 / 60, false); if (Math.hypot(c.vx, c.vz) > goal) return i / 60; } return max; };

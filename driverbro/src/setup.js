@@ -11,18 +11,18 @@ export const SETUP = {
 };
 export const ENG = {
   // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
-  nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .95, body: [1700, 7], open: 900, air: 1.6 },
+  nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .95, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
   astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .8 },
   zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 250, 680], g: [1, .92, .97, .9], grit: .28, vol: .8, body: [170, 3] },
   // straight six: even, silky, singing towards the red line
-  bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .12, vol: .85, ring: 1.2, body: [680, 4] },
+  bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .34, vol: .92, ring: 1.0, body: [680, 4], tone: [2, 0, -2, 0, -1, 1, 2] },
   // tuned four with a sports exhaust and a turbo: hard, bright, crackles when the gas is let go
-  mazda: { cyl: 4, squeal: 1.08, idle: 950, red: 7400, res: [96, 290, 860], g: [1, .8, .97, .76], grit: .8, vol: 1.1, turbo: 1, ring: 1.15, sat: 1.9, open: 1000, body: [1150, 6], air: 1.6, odd: .6, pop: 1 },
+  mazda: { cyl: 4, squeal: 1.08, idle: 950, red: 7400, res: [96, 290, 860], g: [1, .8, .97, .76], grit: .8, vol: 1.1, turbo: .6, ring: 1.15, sat: 1.9, open: 1000, body: [1150, 6], air: 1.6, odd: .6, pop: 1, tone: [-4, 4, 1, -3, 0, 3, 1] },
   scorpion: { cyl: 4, squeal: .92, idle: 920, red: 5600, res: [104, 275, 760], g: [1, .55, .9, .62], off: [0, .12, 0, .16], grit: .7, vol: 1, open: 650, pop: .5 },
   // big petrol V8 with the uneven beat of its two banks, like an American muscle car
   atlas: { cyl: 8, squeal: .86, idle: 620, red: 6400, res: [74, 158, 345], g: [1.1, .5, .8, 1.15, .45, 1, .5, .85], off: [0, .3, 0, -.12, .32, 0, .26, -.1], grit: .22, vol: 1.25, ring: 1.5, sat: 2.2, open: 650, body: [260, 6], pop: .6 },
-  // big slow V8 diesel like a Mercedes Actros: every stroke knocks, a broad roar from 500 Hz to 2 kHz and a whistling turbo
-  hauler: { cyl: 8, squeal: .72, idle: 560, red: 2300, res: [78, 190, 520], g: [1, .84, .95, 1.05, .8, .92, 1.02, .87], grit: 1.6, clat: 2.4, vol: 1.35, turbo: 1, heavy: 1, ring: 1.6, sat: 1.8, open: 2400, body: [800, 7], air: 2, odd: .6 },
+  // big slow V8 diesel like a Mercedes Actros: slow uneven beat of the whole engine about ten times a second, a heavy low knock, and overtones between 140 and 500 Hz that make it deep on a phone speaker too
+  hauler: { cyl: 8, squeal: .72, idle: 560, red: 2000, res: [68, 142, 300], g: [1.1, .62, .86, 1.12, .55, 1, .66, .9], off: [0, .16, 0, -.08, .18, 0, .14, -.06], grit: .9, clat: 1.5, knock: 460, vol: 1.1, turbo: .3, heavy: 1, ring: 1.9, sat: 2.4, open: 1500, body: [190, 7], air: 1, odd: .6, tone: [-6, 2, 4, 5, 6, 3, 0] },
 };
 // The horn of each car, see honk() in engine/sound.js
 export const HORN = {
