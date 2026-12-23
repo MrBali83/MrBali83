@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { box, cyl, merge, paint, at } from './engine/geo.js';
-import { height, inland, roadD, townK, paved } from './terrain.js';
+import { height, inland, roadD, townK, paved, portK } from './terrain.js';
+import { portPlan } from './airport.js';
 import { townPlan, lonePlan } from './town.js';
 // Time chests. One at a time stands somewhere in the desert and an arrow shows the way. Up to MAX are kept, and in the garage one finishes
 // everything the workshop is doing to a car. Every player in a room finds their own.
 export const MAX = 3, FIRST = 45, PAUSE = 120, REACH = 4.6; // seconds of driving until the first and the next one, metres to pick it up
 const OUT = 1100; // further away than this it is given up, and a new one appears nearer
 function boxed(x, z, r) { // inside a building of a town or of a lone station
-  const K = townK(x); for (const p of [townPlan(K - 1), townPlan(K), townPlan(K + 1), lonePlan(K - 1), lonePlan(K)]) if (p) for (const b of p.B) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ca + dz * b.sa) < b.hx + r && Math.abs(-dx * b.sa + dz * b.ca) < b.hz + r) return true; } return false;
+  const K = townK(x); for (const p of [townPlan(K - 1), townPlan(K), townPlan(K + 1), lonePlan(K - 1), lonePlan(K), portPlan(portK(x))]) if (p) for (const b of p.B) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ca + dz * b.sa) < b.hx + r && Math.abs(-dx * b.sa + dz * b.ca) < b.hz + r) return true; } return false;
 }
 export function good(x, z) { // dry, fairly flat open ground, off the asphalt
   if (inland(x, z) < 9 || paved(x, z) || Math.abs(roadD(x, z)) < 7 || boxed(x, z, 3)) return false; const y = height(x, z); return [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 1.1);

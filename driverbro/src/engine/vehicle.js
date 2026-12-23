@@ -3,7 +3,7 @@ import { Vector3 as V3, Quaternion } from 'three';
 // Body frame: x forward, y up, z right. Tyres are stronger than real ones so that one finger on a small screen can steer.
 //
 // new Vehicle(world), then setup(spec, geo) and every step pilot(dt, tx, tz, go) (drive to a point) or manual(dt, { gas, brake, steer }), and step(dt).
-// world: { ground(x, z, yRef, out) -> out {y, nx, ny, nz, s}, height(x, z), wall(x, z, y) or null, cols() -> [{x, z, r, h, ...}], smash(col, vehicle, speed), open(x, z) (optional: may a stuck car be put here) }
+// world: { ground(x, z, yRef, out) -> out {y, nx, ny, nz, s}, height(x, z), wall(x, z, y) or null, cols() -> [{x, z, r, h, ...}], smash(col, vehicle, speed), nudge(col, n, share, speed) (optional: touched, but not hard enough to break), open(x, z) (optional: may a stuck car be put here) }
 // spec:  { vmax top speed on asphalt, acc pull in first gear, first (optional: speed at the red line in first gear as a share of vmax), turn, phys }. geo: { wheels: [[x, y, z, r]] one per axle, x0, x1, hw }
 // spec.phys: br brake strength, rg grip of the rear tyres against the front (above 1 the nose pushes wide first, below 1 the tail comes round),
 // m mass, ff share of weight on the front axle, hc centre of mass height, h roof height, sag static spring travel, z damping, mu tyre grip,
@@ -195,6 +195,6 @@ export class Vehicle {
       if (vn <= 0) { if (!c.brk) this.p.addScaledVector(n, pen * .6); return; }
       const j = vn * (c.brk ? 1.05 : 1.16) / (this.em(r, n) + (c.push ? 1 / c.m : 0)); if (c.push) c.push(-n.x * j, -n.z * j, this.p.x + r.x, this.p.z + r.z, vn);
       if (c.brk && (j > c.J || c.J < .5)) { this.hitAt(r, n, Math.min(j, c.J), vn, 2 * (c.soft ?? 1), c.kind || 'wood', .2); this.world.smash(c, this, vn); }
-      else { this.hitAt(r, n, j, vn, 1, c.kind || 'rock', .4); this.p.addScaledVector(n, pen * .8); }
+      else { if (c.brk && this.world.nudge) this.world.nudge(c, n, j / c.J, vn); this.hitAt(r, n, j, vn, 1, c.kind || 'rock', .4); this.p.addScaledVector(n, pen * .8); }
   }
 }

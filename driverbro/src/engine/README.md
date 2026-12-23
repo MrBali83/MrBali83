@@ -4,7 +4,7 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 
 | Part | What it gives |
 |---|---|
-| `ground.js` | endless ground with sea, waves, foam, wet sand, puddles, snow, long shadows. The game describes its land with a `shape` |
+| `ground.js` | endless ground with sea, waves, foam, wet sand, puddles, snow, long shadows. The game describes its land with a `shape`; its optional `mirror` tells `post.js` where wet asphalt reflects |
 | `vehicle.js` | rigid-body car on 4 or 6 wheels: tyres, suspension, gears, brakes, damage effects. `pilot` drives to a finger, `manual` takes pedals and a wheel |
 | `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome with clouds, stars and, if wanted, far mountains (`uHills`) |
 | `surface.js` | `weathered(material)`: grain, stains, blown sand, dirt at the foot, rock layers, for any plain coloured material |

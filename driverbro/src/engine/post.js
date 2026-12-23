@@ -8,7 +8,7 @@ vec3 viewAt(vec2 u){ float z=texture2D(tDepth,u).r*2.-1.; vec2 q=u*2.-1.; return
 float zAt(vec2 u){ return uPI[3][2]/(uPI[2][3]*(texture2D(tDepth,u).r*2.-1.)+uPI[3][3]); }`;
 const SAFE = 'vec3 safe(vec3 c){ return clamp(c,vec3(0.),vec3(24.)); }';
 export class Post {
-  constructor(R, shape) { // shape: the same one the ground uses
+  constructor(R, shape) { // shape: the same one the ground uses. Its optional `mirror` is GLSL for where wet asphalt lies, 0 to 1, from g (place), d (metres from the sea)
     this.R = R; this.w = this.h = 0; this.on = 0; this.dead = false; this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.fresh = true; this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.quad); this.c = new THREE.Camera(); this.M = new THREE.Matrix4();
     const mk = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false }), v = value => ({ value }), I = this.I = { tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uP4: v(new THREE.Matrix4()), uPx: v(new THREE.Vector2()) };
     // contact shadows, half size: how much of the space just above each point is filled
@@ -39,7 +39,7 @@ export class Post {
         #ifdef REFL
         if(uRefl>.01&&z<90.){ // mirror what is on screen in puddles, wet asphalt and the wet edge of the sea
           vec2 g=wp.xz; float d=inlandL(g); if(d<3.6||uWet>.02){ vec2 w=g+uOff; vec4 n1=texture2D(uNoise,w/256.),n2=texture2D(uNoise,w/32.),r=texture2D(uNoise,(w+uTime*vec2(.6,.35))/9.);
-            float pud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45), sea=1.-smoothstep(-.5,1.5,d), m=max(max(pud,uWet*.42*(1.-smoothstep(4.,4.6,abs(d-74.)))),max(sea*.7,.5*(1.-smoothstep(0.,3.5,d))));
+            float pud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45), sea=1.-smoothstep(-.5,1.5,d), m=max(max(pud,uWet*.42*clamp(${shape.mirror || '0.'},0.,1.)),max(sea*.7,.5*(1.-smoothstep(0.,3.5,d))));
           if(m>.03){ float hgt=max(heightL(g),-.02), near=1.-smoothstep(.05,.16,abs(wp.y-hgt)-.36*smoothstep(0.,14.,-d)); if(near>0.){ // what can shine is looked up first, the height of the land only there
               vec3 V=normalize(p), N=normalize((vec4(normalize(vec3((r.r-.5)*mix(.06,.35,sea),1.,(r.g-.5)*mix(.06,.35,sea))),0.)*uCW).xyz), D=reflect(V,N); float fr=1.-max(dot(-V,N),0.); fr=.06+.94*fr*fr*fr;
               float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), t=.12+.25*jit, ds=.32, hit=0.; vec2 hu=u; for(int i=0;i<13;i++){ vec3 s=p+D*t; vec4 e=uP4*vec4(s,1.); vec2 su=e.xy/e.w*.5+.5; if(su.x<0.||su.x>1.||su.y<0.||su.y>1.||s.z>-1.) break; float dz=zAt(su)-s.z; if(dz>0.){ if(dz<ds*1.6+.25){ hit=1.; float lo=t-ds, hi=t; for(int j=0;j<6;j++){ float md=(lo+hi)*.5; vec3 b=p+D*md; vec4 g2=uP4*vec4(b,1.); vec2 v2=g2.xy/g2.w*.5+.5; if(zAt(v2)>b.z){ hi=md; su=v2; } else lo=md; } hu=su; if(abs(zAt(su)-(p+D*hi).z)>.22+.012*z) hit=0.; } break; } t+=ds; ds*=1.36; }
