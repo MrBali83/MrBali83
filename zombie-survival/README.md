@@ -9,7 +9,11 @@ The engine and the cars are imported from DriverBro at build time, never copied,
 - `src/main.js` rules, numbers to tune at the top
 - `src/seats.js` where zombies hold on to a car and where people sit, read off each car
 - `src/town.js`, `src/land.js`, `src/ways.js` the town and how the crowd finds its way
+- `src/arms.js` prices, rules and numbers of armour and weapons; `src/gear.js` how they look, cut from each car's own skin
+- `src/pull.js` pull a panel down to close it
 - `src/people.js` zombies, crew, weapons
 - `test/waves.cjs` plays whole runs: `STYLE=still|save|roam CAR=bmw RUNS=2 node test/waves.cjs`
 
-Next: armour levels 1 to 3 with spikes, the electric anhilator, machine guns, the truck's gatling gun.
+- `test/arms.cjs` workshop, armour, weapons and panels; `test/controls.cjs` controls, settings and the DriverBro garage
+
+Next: maybe a big city map.

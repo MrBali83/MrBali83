@@ -28,3 +28,9 @@ export const scream = near => { if (near > .05 && ready()) voice(.45 * near, 0, 
 export function step(hard) { if (ready()) hiss(hard ? 'bandpass' : 'lowpass', hard ? 1500 : 620, hard ? 500 : 240, hard ? .055 : .08, .06, .8); }
 export function fear(dt, life) { if (life > .35 || life <= 0) { heart = 0; return; } if ((heart -= dt) < 0) { heart = .55 + life; if (ready()) { tone('sine', 62, 40, .55, .14); tone('sine', 56, 36, .4, .15, .19); } } }
 export function dead(dt, list, me) { if ((wait -= dt) > 0 || !list.length) return; wait = .35 + Math.random() * 1.5 / Math.min(4, 1 + list.length / 6); const z = list[Math.random() * list.length | 0], d = Math.hypot(z.x - me.x, z.z - me.z); if (d < 32) groan(1 / (1 + (d / 9) ** 2), Math.max(-.8, Math.min(.8, (z.x - me.x) / 12)), z.kind === 'brute'); }
+export function zap(n) { // the coil lets go: a bang, then crackling
+  if (!ready()) return; hiss('highpass', 5200, 1800, .55, .12); tone('sawtooth', 120, 48, .40, .55); tone('square', 1900, 90, .10, .16); hiss('lowpass', 1500, 120, .55, .35); for (let i = 0; i < 6 + Math.min(6, n); i++) hiss('bandpass', 2500 + Math.random() * 3500, 1800, .22, .03 + Math.random() * .04, 3, .05 + Math.random() * .5, Math.random() * 1.4 - .7);
+}
+export const charged = () => { if (ready()) { tone('sine', 520, 780, .12, .12); tone('sine', 780, 1040, .12, .16, .11); } };
+export const stab = () => { if (ready()) { hiss('lowpass', 1300, 260, .34, .12); hiss('bandpass', 3200, 1500, .14, .07, 4); } };
+export const build = () => { if (ready()) { hiss('bandpass', 2600, 1700, .30, .09, 5); tone('triangle', 620, 540, .16, .18); hiss('bandpass', 3100, 2100, .26, .08, 5, .20); tone('triangle', 700, 610, .14, .2, .20); } };
