@@ -108,7 +108,17 @@ export class World {
     T('ramp', rampGeo(), std, 10); T('crate', crateGeo(), std, 120); T('flag', flagGeo(), dbl, 120); T('mill', millGeo(), std, 6); T('rotor', rotorGeo(), std, 6); T('trailer', trailerGeo(), std, 6); T('umbrella', umbrellaGeo(), dbl, 12); T('boat', boatGeo(), std, 6); T('pole', pole(), std, 30); T('wall', wallGeo(0), std, 90); T('wallw', wallGeo(1), std, 60); T('roof', roofGeo(), std, 12); T('gate', gateGeo(), std, 20); T('fence', fenceGeo(), std, 90); T('post', postGeo(), std, 24); T('beam', beamGeo(), std, 12); townTypes(T);
     this.dyn = {}; for (const [k, g] of [['crate', this.types.crate.geometry], ['cactus', this.types.cactus.geometry], ['pole', this.types.pole.geometry], ['palm', this.types.palm.geometry], ['umbrella', this.types.umbrella.geometry], ['roof', this.types.roof.geometry], ['gate', this.types.gate.geometry], ['lamp', this.types.lamp.geometry], ['rail', this.types.rail.geometry], ['post1', this.types.post1.geometry], ['post2', this.types.post2.geometry], ['part', merge([box(.7, .05, .45, '#2a2624', 0, .5, 0), box(.2, .2, .2, '#4a4540', .3, .55, .1)])]]) { const m = this.dyn[k] = new THREE.InstancedMesh(g, this.types[k] ? this.types[k].material : std, 48); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } this.live = []; this.slot = new Map();
   }
-  gen(cx, cz) {
+  // Map view: everything out to the horizon, without the small stuff. Built a few chunks per frame, then kept until the origin moves.
+  vista(on, reach, n = 60) {
+    if (!on) { if (this.far) { for (const m of this.far) { this.scene.remove(m); m.dispose(); } this.far = null; } this.todo = null; return true; }
+    const key = this.ox + ',' + this.oz + ',' + reach; if (this.far && this.farKey === key) return true; if (this.far || this.todo && this.todo.key !== key) this.vista(false);
+    if (!this.todo) { const L = [], [cx, cz, R] = this.cc, N = Math.ceil(reach / CH); for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) { const x = (cx + i + .5) * CH, z = (cz + j + .5) * CH, d = inland(x, z); if (Math.hypot(i, j) > N || d < -20 || d > reach * .8 || (Math.abs(i) <= R && j >= -3 && j <= (this.wide ? 3 : 2))) continue; L.push([cx + i, cz + j, Math.hypot(i, j) * CH]); } this.todo = { key, L, k: 0, G: {}, town: townK(this.ox) }; }
+    const t = this.todo; for (let e = Math.min(t.L.length, t.k + n); t.k < e; t.k++) { const [a, b, d] = t.L[t.k]; for (const o of this.gen(a, b, true).I) { if (this.hit.has(o.id) || o.t === 'pebble' || o.t === 'flag' || o.id[0] === 'T' && +o.id.slice(1, o.id.indexOf(':')) !== t.town) continue; if (d > 260 && (o.t === 'bush' || o.t === 'crate' || o.t === 'fence')) continue; if (d > 230 && o.t === 'grass') continue; const q = o.t + '|' + (Math.floor((o.x - this.ox) / 260 + .5)) + '|' + Math.floor((o.z - this.oz) / 260 + .5); (t.G[q] || (t.G[q] = [])).push(o); } } // in squares of 260 m, so only the squares in view are drawn
+    if (t.k < t.L.length) return false; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(); this.far = []; this.farKey = key; this.todo = null;
+    for (const k in t.G) { const n = k.split('|')[0], s = this.types[n], l = t.G[k], m = new THREE.InstancedMesh(n === 'cactus' ? this.stub || (this.stub = merge([cyl(.2, .24, 3, '#4f7a3c', 0, 1.5, 0, 0, 0, 0, 6), rod([0, 1.3, 0], [.75, 1.5, 0], .13, '#4f7a3c', 5), rod([.75, 1.45, 0], [.8, 2.4, 0], .13, '#4f7a3c', 5), rod([0, 1.0, 0], [-.65, 1.2, 0], .12, '#4f7a3c', 5), rod([-.65, 1.15, 0], [-.7, 1.9, 0], .12, '#4f7a3c', 5)])) : s.geometry, s.material, l.length); l.forEach((o, i) => { m.setMatrixAt(i, M.compose(P.set(o.x - this.ox, o.y, o.z - this.oz), Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')), S.set(o.s, o.s * o.sy, o.s))); m.setColorAt(i, C.setRGB(...(o.c || [1, 1, 1]))); }); m.computeBoundingSphere(); m.castShadow = s.castShadow && n !== 'grass' && n !== 'bush' && n !== 'crate' && n !== 'fence'; m.receiveShadow = s.receiveShadow; this.scene.add(m); this.far.push(m); }
+    return true;
+  }
+  gen(cx, cz, lite) {
     const key = cx + ',' + cz; let c = this.cache.get(key); if (c) return c;
     const r = rng(cx, cz), I = [], cols = [], ramps = []; const X = cx * CH, Z = cz * CH, near = Math.hypot(X + 16, Z + 16 - 10) < 46;
     const add = (t, x, z, o = {}) => I.push({ t, x, y: o.y ?? height(x, z) + (o.dy || 0), z, ry: o.ry ?? r() * 6.283, s: o.s ?? 1, sy: o.sy ?? 1, rx: o.rx || 0, c: o.c, q: r(), id: key + ':' + I.length });
@@ -138,11 +148,11 @@ export class World {
     if (md > 6 && md < 50 && r() < .5) { const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) { const x = X + 3 + r() * 26, z = Z + 3 + r() * 26, d = inland(x, z); if (d > 17 && d < 46 && free(x, z, 2) && !(Math.abs(x) < 14 && d < 30)) { const s = .85 + r() * .5; add('palm', x, z, { s }); brk(last()); } } }
     if (r() < .4) { const x = X + r() * 32, d = 6 + r() * 5, z = shore(x) + d; if (z >= Z && z < Z + CH && Math.abs(x) > 9) { if (r() < .75) { add('umbrella', x, z, { s: 1.05 }); brk(last()); } else { add('boat', x, z, { rx: .12 }); cols.push({ x, z, r: 1.5, h: 1 }); } } }
     for (let i = 0; i < 5; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z), k = r(); if (d < 48 || near || !free(x, z, 1.5)) continue; if (k < .2) { const s = .7 + r() * .6; add('cactus', x, z, { s }); brk(last()); } else if (k < .75) add('bush', x, z, { s: .8 + r() * .9 }); }
-    for (let i = 0; i < 46; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 2.5 || vn(x * .09 + 9, z * .09) < .5) continue; const s = .05 + r() * r() * .26, t = .75 + r() * .4; add('pebble', x, z, { s, sy: .7, dy: s * .15, rx: r() * 3, c: [t, t, t] }); }
-    for (let i = 0; i < 420; i++) {
+    if (!lite) for (let i = 0; i < 46; i++) { const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 2.5 || vn(x * .09 + 9, z * .09) < .5) continue; const s = .05 + r() * r() * .26, t = .75 + r() * .4; add('pebble', x, z, { s, sy: .7, dy: s * .15, rx: r() * 3, c: [t, t, t] }); }
+    for (let i = 0; i < (lite ? 60 : 420); i++) {
       const x = X + r() * 32, z = Z + r() * 32, d = inland(x, z); if (d < 9) continue; const n = vn(x * .055, z * .11 + 50), n2 = vn(x * .3, z * .3);
       const band = Math.exp(-(((d - 21 - 5 * Math.sin(x * .05)) / 5.5) ** 2)) * (n > .34 ? 1 : 0), inl = n > .68 ? .5 : (n > .6 ? .10 : .006); const p = Math.max(band * .85, d > 24 ? inl : 0) * (.35 + n2);
-      if (r() < p && free(x, z, .5)) { const s = .7 + r() * .8, t = r(); add('grass', x, z, { s, sy: .8 + r() * .5, dy: -.04, c: [.78 + .3 * t, .70 + .28 * t, .62 + .26 * t] }); }
+      if (r() < p && free(x, z, .5)) { const s = (lite ? 1.5 : .7) + r() * .8, t = r(); add('grass', x, z, { s, sy: .8 + r() * .5, dy: -.04, c: [.78 + .3 * t, .70 + .28 * t, .62 + .26 * t] }); }
     }
     // the road and the towns: clear what grew there, then set their own things down
     const plan = townPlan(townK(mx)), close = Math.abs(mx - plan.X) < 140, box = (x, z) => plan.B.some(b => { const u = x - b.x, v = z - b.z; return Math.abs(u * b.ca + v * b.sa) < b.hx + .4 && Math.abs(-u * b.sa + v * b.ca) < b.hz + .4; });
@@ -153,7 +163,7 @@ export class World {
     const h1 = hash(cx, 3, 40), h2 = hash(cx, 5, 42), dir = h2 < .5 ? 1 : -1; if (h1 < .26) for (let k = 0; k < 8; k++) { const q = onRoad(X + 2 + k * 4, -5.4); L.push({ t: 'rail', x: q.x, z: q.z, ry: -q.a, s: 1 }); } else if (h1 < .48) signs(L, 'post1', h1 < .38 ? 'fCamel' : 'fCurve', X + 16, dir * 5.9, dir);
     const all = (l, tag, ok) => { const m = new Map(); l.forEach((o, i) => { if (!here(o.x, o.z) && !(o.of && m.has(o.of)) || !ok(o)) return; const e = lay(o, tag + i); m.set(o, e); if (o.of && m.has(o.of)) (m.get(o.of).pal ||= []).push(e); }); };
     all(L, 'R' + key + ':', o => !inTown(o.x, o.z, 22)); if (close) { all(plan.L, 'T' + townK(mx) + ':', () => true); for (const b of plan.B) if (here(b.x, b.z)) D.push(b); }
-    c = { I: J, cols: D, ramps }; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
+    c = { I: J, cols: D, ramps }; if (lite) return c; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
   }
   refill(cx, cz, R) {
     this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear();

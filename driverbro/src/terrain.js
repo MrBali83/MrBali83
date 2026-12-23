@@ -45,7 +45,7 @@ float wildL(vec2 p,float d){
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
 }
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.); if(q>92.) return h; float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); return mix(h,1.62,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }`;
-export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() }, uSkyT: { value: new THREE.Color() }, uSkyH: { value: new THREE.Color() }, uGust: { value: 0 },
+export const U = { uIn: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uCov: { value: 0 }, uWind: { value: 1 }, uRain: { value: 0 }, uSkyC: { value: new THREE.Color() }, uSkyT: { value: new THREE.Color() }, uSkyH: { value: new THREE.Color() }, uGust: { value: 0 }, uWater: { value: null }, uWake: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 99, 0)) }, uWakeN: { value: 0 },
   uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uOz: { value: 0 }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 },
   uNoise: { value: null }, uCar: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector4() },
   uSunC: { value: new THREE.Color() }, uNight: { value: 0 }, uDetail: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
@@ -78,13 +78,28 @@ export function makeNoise() {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
+// Open-water waves. Every wave fits the 512 m the shader counts in, so nothing jumps when the origin moves.
+const SWELL_GLSL = `
+vec3 swell(vec2 w,float t){ vec3 o=vec3(0.); float k=.0122718463; // slope x, slope z, height
+  vec4 K=vec4(6.,-9.,14.,-23.)*k, M=vec4(22.,33.,47.,61.)*k, A=vec4(.150,.095,.055,.034), W=vec4(1.62,1.96,2.36,2.72), ph=K*w.x+M*w.y-W*t+vec4(0.,1.7,4.1,2.6), c=cos(ph)*A; o.x=dot(c,K); o.y=dot(c,M); o.z=dot(sin(ph),A); return o; }`;
+// water detail, tileable: slope x, slope z, height of the small waves, and a lace of foam bubbles
+function makeWater() {
+  const N = 256, L = 2048, sn = new Float32Array(L), H = new Float32Array(N * N), out = new Uint8Array(N * N * 4); for (let i = 0; i < L; i++) sn[i] = Math.sin(i / L * Math.PI * 2); let seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 34; k++) { const f = 2 + rnd() * rnd() * 22, a = rnd() * 6.28, kx = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), n = Math.hypot(kx, ky); if (!n) continue; const amp = 1 / n ** 1.15, p = rnd() * L; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = sn[((kx * x + ky * y) * (L / N) + p + L * 64) & (L - 1)]; H[y * N + x] += amp * (1 - 2 * Math.abs(v) ** 1.4 * .5 + v * .5); } }
+  let lo = 1e9, hi = -1e9; for (const v of H) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const h = (x, y) => (H[(y & N - 1) * N + (x & N - 1)] - lo) / (hi - lo), C = 18, px = [], py = []; for (let i = 0; i < C * C; i++) { px.push(rnd()); py.push(rnd()); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4, wob = h(x * 2, y * 2) * .7, u = x / N * C + wob, v = y / N * C + wob, cx = Math.floor(u), cy = Math.floor(v); let a = 9, b = 9; for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const q = ((cy + j) % C + C) % C * C + ((cx + k) % C + C) % C, d = Math.hypot(cx + k + px[q] - u, cy + j + py[q] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    out[i] = 128 + Math.max(-1, Math.min(1, (h(x + 1, y) - h(x - 1, y)) * 9)) * 127; out[i + 1] = 128 + Math.max(-1, Math.min(1, (h(x, y + 1) - h(x, y - 1)) * 9)) * 127; out[i + 2] = h(x, y) * 255; out[i + 3] = 255 * Math.max(0, 1 - (b - a) * 1.9);
+  }
+  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
 export function makeGround() {
-  U.uNoise.value = makeNoise();
+  U.uNoise.value = makeNoise(); U.uWater.value = makeWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    for (const k of ['uTown', 'uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust']) sh.uniforms[k] = U[k];
+    for (const k of ['uTown', 'uP', 'uOz', 'uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      ${TERRAIN_GLSL}
+      ${TERRAIN_GLSL} ${SWELL_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
       .replace('#include <beginnormal_vertex>', `
       vec2 gp=(modelMatrix*vec4(position,1.)).xz; vL=gp; vH=heightL(gp);
@@ -94,9 +109,10 @@ export function makeGround() {
       for(int i=1;i<9;i++){ float t=1.2+float(i*i)*.72; vSh=min(vSh,smoothstep(-1.,1.,(vH+tn*t-heightL(gp+sdir*t))/(.12+.045*t))); }
       // crest / hollow measure for colour
       vCv=vH-.25*(heightL(gp+vec2(5.,0.))+heightL(gp-vec2(5.,0.))+heightL(gp+vec2(0.,5.))+heightL(gp-vec2(0.,5.)));`)
-      .replace('#include <begin_vertex>', `vec3 transformed=vec3(position.x,max(vH,-.02),position.z);`);
+      .replace('#include <begin_vertex>', `float sea0=smoothstep(2.,20.,-inlandL(gp)); vec3 transformed=vec3(position.x,max(vH,-.02)+(sea0>0.?swell(gp+uOff,uTime).z*sea0:0.),position.z);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      ${TERRAIN_GLSL}
+      ${TERRAIN_GLSL} ${SWELL_GLSL}
+      uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; vec3 gWn; float gFace; float gThin;
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
       varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
@@ -124,26 +140,25 @@ export function makeGround() {
       // puddles gather in the hollows, snow stays off them
       gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand*=1.-.35*gPud;
       sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
-      // sea
-      float dep=max(-sd,0.);
-      float q=dep+16.*(n1.r-.5)*smoothstep(3.,30.,dep);
-      vec3 sea=mix(vec3(.46,.44,.24),vec3(.25,.50,.33),smoothstep(0.,9.,q));
-      sea=mix(sea,vec3(.085,.36,.33),smoothstep(8.,24.,q));
-      sea=mix(sea,vec3(.035,.20,.27),smoothstep(20.,44.,q));
-      sea=mix(sea,vec3(.018,.085,.15),smoothstep(38.,80.,q));
-      vec4 m1=texture2D(uNoise,(w+vec2(uTime*.9,uTime*.5))/64.), m2=texture2D(uNoise,(w.yx*2.+vec2(-uTime*1.1,uTime*.7))/64.);
-      float swell=m1.a+m2.r-1.;
-      sea*=1.+.55*swell;
-      // broken surf lines rolling in
-      float line=sin(dep*.62+uTime*.85+6.*n2.r+2.*n1.a);
-      float surf=smoothstep(.80,1.,line)*(1.-smoothstep(3.,26.,dep))*smoothstep(.50,.66,m2.g+.25*m1.r-.05);
-      float edge=(1.-smoothstep(0.,2.6,dep))*smoothstep(.36,.62,m2.g+.22*(m1.g-.5)+.2*(1.-smoothstep(0.,1.,dep)));
-      float lace=(1.-smoothstep(1.5,7.5,dep))*smoothstep(.60,.70,m1.g)*.7;
-      gFoam=clamp(max(max(surf,edge),lace),0.,1.);
-      sea=mix(sea,vec3(.88,.92,.88),gFoam);
-      vec4 g1=texture2D(uNoise,(w+vec2(uTime*.5,-uTime*.25))/11.636), g2=texture2D(uNoise,(w*3.+vec2(-uTime*.8,uTime*.9))/26.947);
-      gGlint=smoothstep(.75,.82,g1.b*.5+g2.b*.5+.34*(n1.r-.5)+.24*(m1.a-.5))*smoothstep(1.,12.,dep);
-      sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.5*uCov); diffuseColor.rgb=mix(sand,sea,gSea);`)
+      // sea: the bottom seen through moving water, light lost with depth, foam on top
+      gWn=vec3(0.,1.,0.); gFace=0.; gThin=0.; gFoam=0.; gGlint=0.;
+      if(gSea>.001){
+        float dep=max(-sd,0.), open=smoothstep(2.,20.,-d); float far=length(vViewPosition); vec3 sw=swell(w,uTime)*open*(1.-.88*smoothstep(90.,330.,far));
+        vec4 a1=texture2D(uWater,(w+vec2(uTime*.35,uTime*1.05))/16.), a2=texture2D(uWater,(w.yx*vec2(1.,-1.)+vec2(uTime*.62,uTime*.41))/6.4), a3=texture2D(uWater,(w+vec2(-uTime*1.1,uTime*1.9))/51.2);
+        vec2 sl=(a1.rg-.5)*.42+(a2.gr-.5)*vec2(-.34,.34)*(1.-smoothstep(20.,90.,far))+(a3.rg-.5)*.40; sl*=1.-.55*smoothstep(150.,500.,far); sl*=(.35+.65*smoothstep(0.,7.,dep))*(.75+.7*uGust); sl+=sw.xy*vec2(1.6);
+        // breakers: a foam front that runs up the beach and dissolves behind itself
+        float ph=dep*.42+uTime*.62+5.5*n2.r+2.2*n1.a, p=fract(ph*.159155), zone=smoothstep(.6,3.5,dep)*(1.-smoothstep(13.,27.,dep)), brk=smoothstep(.44,.60,textureLod(uNoise,vec2(w.x*2.+floor(ph*.159155)*37.,floor(ph*.159155)*61.)/128.,1.).r+.12*(n1.g-.5)), roll=max(0.,1.-p/.42); gFace=smoothstep(.80,.97,p)*(1.-smoothstep(.985,1.,p))*zone*(.35+.65*brk); sl.y+=gFace*.55-smoothstep(0.,.05,p)*(1.-smoothstep(.05,.3,p))*zone*.22;
+        float amt=roll*roll*zone*brk*1.15; float lap=(1.-smoothstep(0.,3.4,dep))*(.62+.5*sin(uTime*.55+.05*vL.x+uP[1]+1.2)); amt=max(amt,lap*.85); amt=max(amt,smoothstep(.17,.30,sw.z)*smoothstep(.55,.72,n1.a*.6+n2.g*.4)*(.25+.75*uGust)); // caps on the open water when it blows
+        for(int i=0;i<10;i++){ if(i>=uWakeN) break; vec4 k=uWake[i]; vec2 q=vL-k.xy; float l=length(q), rr=.7+k.z*1.9; if(l>rr+1.2) continue; float fade=k.w*max(0.,1.-k.z/3.2), rg=exp(-(l-rr)*(l-rr)*5.); sl+=q/max(l,.05)*sin((l-rr)*5.)*rg*.55*fade; amt=max(amt,max((1.-smoothstep(rr*.35,rr,l))*.95,rg*.62*(1.-smoothstep(.8,2.4,k.z)))*fade); }
+        float lace=texture2D(uWater,(w+sl*.6+vec2(uTime*.05,uTime*.12))/7.31).a*.62+texture2D(uWater,(w.yx-vec2(uTime*.09))/3.2).a*.38; gFoam=smoothstep(1.02-amt,1.22-amt*.75,lace+.12); gFoam=max(gFoam,smoothstep(.9,1.15,amt)*.8); { float e=1.-smoothstep(.0,.30,dep); gFoam=max(gFoam,e*.85*smoothstep(.2,.5,lace+.2)); }
+        gWn=normalize(vec3(-sl.x,1.,-sl.y));
+        // the bottom, bent by the surface, with nets of sunlight running over it
+        float dm=dep*.085; vec2 bw=w+sl*min(dm,1.6)*1.3; vec3 bed=mix(vec3(.62,.47,.28),vec3(.80,.66,.42),texture2D(uNoise,bw/32.).r); bed*=.9+.22*(texture2D(uNoise,bw/4.).b-.5); float weed=smoothstep(.56,.66,texture2D(uNoise,bw/80.).a)*smoothstep(7.,16.,dep); bed=mix(bed,vec3(.13,.17,.09),weed*.75);
+        if(uDetail>.5){ float c1=texture2D(uWater,(bw+vec2(uTime*.42,uTime*.30))/12.8).a, c2=texture2D(uWater,(bw.yx+vec2(-uTime*.34,uTime*.38))/20.5).a; float ca=min(c1,c2); bed*=1.+1.7*ca*ca*(.35+.65*smoothstep(.40,.62,n2.g))*smoothstep(.05,.35,dm)*(1.-smoothstep(.7,1.7,dm))*(1.-uCov)*(1.-uNight); }
+        bed*=mix(1.,.62,smoothstep(0.,.10,dm)); vec3 vis=exp(-dm*vec3(1.75,.62,.52)*1.6); vec3 body=mix(vec3(.022,.335,.375),vec3(.006,.085,.185),smoothstep(.9,4.6,dm+1.1*(n1.r-.5)));
+        body*=1.+.9*max(sw.z,-.3)+.22*(a3.b-.5); body+=vec3(.05,.30,.24)*(gFace*.9+max(sw.z,0.)*.5)*(1.-uNight); // light shines through the thin top of a wave
+        vec3 sea=mix(body,bed*vec3(.90,1.,.95),vis); sea=mix(sea,vec3(dot(sea,vec3(.3,.5,.2)))*vec3(.92,1.,1.04),.45*uCov); sea=mix(sea,vec3(.90,.93,.91)*(.80+.25*lace),gFoam); gThin=1.-smoothstep(0.,1.2,dep);
+        diffuseColor.rgb=mix(sand,sea,gSea); } else diffuseColor.rgb=sand;`)
       .replace('#include <normal_fragment_maps>', `
       {
         float land=uDetail*(1.-gSea)*smoothstep(5.,22.,d)*(1.-gRoad);
@@ -153,14 +168,17 @@ export function makeGround() {
         vec3 bump=vec3(215.,0.,527.)/569.*(c1*.20*(.25+.9*smoothstep(.35,.7,n2.a)))*land+vec3(2.,0.,5.)*(cos(r2)*.020*land);
         bump+=vec3(n3.r-.5,0.,n3.a-.5)*.30*uDetail*(1.-gSea)+vec3(gr.g-.5,0.,gr.r-.5)*.30*uDetail*(1.-gSea); bump*=1.-.6*gRoad;
         vec3 wn=inverseTransformDirection(normal,viewMatrix);
-        vec3 sn=normalize(vec3((m1.g-.5)*.7,1.,(m2.g-.5)*.7));
-        wn=normalize(mix(wn+bump,sn,gSea));
+        wn=normalize(mix(wn+bump,normalize(vec3(gWn.x*.6,1.,gWn.z*.6)),gSea));
         normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
       }`)
       .replace('#include <aomap_fragment>', `reflectedLight.directDiffuse*=mix(vSh,1.,gSea)*gCloud;
       #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
-      outgoingLight+=uSunC*gGlint*gSea*gCloud*.8*(1.-.85*uCov);
+      { // the surface: sky mirrored at shallow angles, the sun broken into sparks; the sand the sea has just left shines too
+        float wetS=(1.-smoothstep(0.,4.5,inlandL(vL)))*(1.-gSea); if(gSea>.001||wetS>.01){ vec3 V=normalize(cameraPosition-vec3(vL.x,vH<0.?0.:vH,vL.y)); float far=length(vViewPosition);
+        vec3 N=gSea>.001?normalize(vec3(gWn.x,1.+smoothstep(30.,160.,far)*.9,gWn.z)):vec3(0.,1.,0.); vec3 r=reflect(-V,N); r.y=abs(r.y); float f=1.-max(dot(N,V),0.); f=.02+.98*f*f*f*f*f; f=min(f,mix(.62,.80,smoothstep(120.,420.,far))); vec3 sky=mix(uSkyH,uSkyT,smoothstep(-.12,.42,r.y));
+        float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; float wide=s2; s2*=s2; s2*=s2; s2*=s2; vec3 sun=uSunC*(s2*9.+wide*.16)*gCloud*(1.-.9*uCov);
+        float m=gSea*(1.-gFoam*.9)*(1.-.55*gThin); outgoingLight=mix(outgoingLight,sky,f*m)+sun*m*(.25+.75*f+.15); outgoingLight=mix(outgoingLight,sky,wetS*wetS*(.05+.55*f)); outgoingLight+=uSunC*wide*wetS*.10*gCloud; } }
       if(uWet>.01){ // wet ground mirrors the sky, more at shallow angles; raindrops draw rings in the puddles
         vec3 V=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 rn=normalize(mix(normal,up,gPud*.92)); float fr=clamp(1.-max(dot(V,rn),0.),0.,1.); fr=.04+.96*fr*fr*fr*fr;
         vec2 rc=fract((vL+uOff)*.9), rq=floor((vL+uOff)*.9); float rh=fract(sin(dot(rq,vec2(12.98,78.23)))*43758.5), rt=fract(uTime*1.1+rh), rd=length(rc-.5); float ring=smoothstep(.05,.0,abs(rd-rt*.45))*(1.-rt)*uRain*gPud;
@@ -179,6 +197,12 @@ export function makeGround() {
   return mesh;
 }
 // fine cells around the car, cells twice as wide further out; the seam shares its points, so there are no cracks
+// Ground for the map view: one sheet out to the horizon, fine around the car and coarser with distance.
+export function vistaGeometry(half, n) {
+  const P = [], I = [], f = i => { const u = i / n * 2 - 1; return half * (.13 * u + .87 * u * u * u); }; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) P.push(f(i), 0, f(j));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = 1; return g;
+}
 export function groundGeometry(size, seg) {
   const h = Math.round(seg / 4) * 2, s = size / (h * 2), f = Math.round(h / 4) * 2, id = new Map(), P = [], I = []; // f: half width of the fine part, in cells
   const at = (i, j) => { const k = i * 4096 + j; let v = id.get(k); if (v === undefined) { v = P.length / 3; P.push(i * s, 0, j * s); id.set(k, v); } return v; };

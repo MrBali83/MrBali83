@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
-import { box, cyl, prism, taper, rod, merge, paint, at } from './geo.js';
+import { box, cyl, prism, taper, rod, merge, paint, at, shell, skin, plate } from './geo.js';
 import { U, height, inland, shore, slope, roadD, inTown, paved, townX, townK, RD } from './terrain.js';
 import { glowMat, white, red, onRoad, townPlan } from './town.js';
 // Everything that moves on its own: traffic on the coast road, people, camels and goats. People and animals always get out of the way and cannot be hurt.
@@ -8,10 +8,17 @@ const W = '#ffffff', DK = '#10181d', clamp = (v, a, b) => Math.min(b, Math.max(a
 const hash = (a, b, s) => { let h = (a * 374761393 + b * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /* ---------- models ---------- */
-const wheels = (xs, z, r) => xs.flatMap(x => [-1, 1].map(s => cyl(r, r, .22, '#17161a', x, r, s * z, Math.PI / 2, 0, 0, 12)).concat([-1, 1].map(s => cyl(r * .55, r * .55, .24, '#a9adb0', x, r, s * z, Math.PI / 2, 0, 0, 8))));
+const wheels = (xs, z, r) => xs.flatMap(x => [-1, 1].flatMap(s => { const l = [cyl(r, r, .15, '#222125', x, r, s * z, Math.PI / 2, 0, 0, 18), cyl(r * .90, r * .90, .22, '#1b1a1d', x, r, s * z, Math.PI / 2, 0, 0, 16), cyl(r * .62, r * .62, .232, '#c2c5c9', x, r, s * z, Math.PI / 2, 0, 0, 14), cyl(r * .16, r * .16, .25, '#55585d', x, r, s * z, Math.PI / 2, 0, 0, 8)]; for (let i = 0; i < 5; i++) l.push(cyl(r * .13, r * .13, .238, '#1a1b1e', x + Math.cos(i * 1.257) * r * .38, r + Math.sin(i * 1.257) * r * .38, s * z, Math.PI / 2, 0, 0, 6)); return l; }));
+function saloon() { // curved body with arches, lamps cut from its skin, pillars, bumpers and shut lines
+  const b = shell({ deck: [[-2.12, .62], [-2.09, .88], [-2.0, .95], [-1.5, .96], [.95, .94], [1.7, .85], [2.0, .76], [2.14, .60]], width: [[-2.12, .70], [-1.98, .82], [-1.5, .85], [1.3, .85], [1.85, .80], [2.06, .70], [2.14, .56]], sill: [[-2.12, .36], [-1.9, .26], [1.9, .25], [2.14, .32]], arches: [[1.32, .32, .37], [-1.32, .32, .37]], bulge: .03, crown: .04 }, W), l = [b, taper([-1.62, 1.02, .775, .94], [-1.0, .26, .60, 1.40], DK), box(1.30, .05, 1.20, W, -.37, 1.415, 0), box(3.6, .12, 1.5, '#1c1d20', 0, .33, 0)], sk = (c, o, s, z, y0, y1, ...m) => skin(b, c, o, [[0, 0, s, z], [0, 1, 0, y0], [0, -1, 0, -y1], ...m]);
+  for (const s of [-1, 1]) { const P = (x0, x1, k) => [x0 + (x1 - x0) * k, .94 + .46 * k, s * (.785 - .175 * k)]; l.push(rod([1.03, .94, s * .765], [.27, 1.41, s * .59], .035, W), rod([-1.62, .94, s * .765], [-1.0, 1.41, s * .59], .045, W), plate(P(-.33, -.33, 0), P(-.24, -.26, 0), P(-.24, -.26, 1), P(-.33, -.33, 1), .015, W), plate(P(-1.62, -1.0, 0), P(-1.22, -.88, 0), P(-1.22, -.88, 1), P(-1.62, -1.0, 1), .015, W));
+    l.push(sk('#15171a', .006, s, .30, .60, .765, [1, 0, 0, 1.70]), white(sk(W, .014, s, .33, .615, .75, [1, 0, 0, 1.76])), sk('#15171a', .006, s, .42, .68, .90, [-1, 0, 0, 1.86]), red(sk(W, .014, s, .44, .695, .885, [-1, 0, 0, 1.90])), sk('#15161a', .012, s, 0, .36, .47, [1, 0, 0, 1.95]), sk('#15161a', .008, s, 0, .50, .515, [0, 0, s, .5]));
+    for (const x of [.86, -.28, -1.08]) l.push(sk('#26282b', .005, s, .6, .34, .925, [1, 0, 0, x - .008], [-1, 0, 0, -x - .008])); l.push(box(.16, .03, .03, '#26282b', .0, .80, s * .875), box(.16, .03, .03, '#26282b', -.98, .80, s * .875), box(.14, .11, .16, W, .80, 1.0, s * .90)); }
+  l.push(box(.02, .10, .44, '#eef0f0', -2.135, .56, 0), box(.03, .10, .44, '#eef0f0', 2.14, .45, 0), box(.03, .10, .52, '#17181b', 2.10, .68, 0), ...wheels([-1.32, 1.32], .78, .32)); return merge(l);
+}
 const lights = (x0, x1, y, z) => [-1, 1].flatMap(s => [white(box(.06, .16, .34, W, x1, y, s * z)), red(box(.06, .16, .3, W, x0, y + .06, s * z))]);
 const CARSET = [
-  { L: 4.3, W: 1.76, H: 1.45, m: 1.2, g: () => merge([prism([[-2.1, .34], [2.12, .34], [2.14, .72], [1.0, .92], [-1.6, .95], [-2.12, .84]], 1.72, W, .09), taper([-1.55, 1.02, .8, .92], [-1.0, .3, .64, 1.42], DK), box(1.25, .05, 1.26, W, -.36, 1.43, 0), box(4.3, .16, 1.76, '#2a2d30', 0, .36, 0), ...wheels([-1.32, 1.32], .8, .31), ...lights(-2.13, 2.13, .68, .62)]) }, // saloon
+  { L: 4.3, W: 1.76, H: 1.45, m: 1.2, g: saloon }, // saloon
   { L: 4.9, W: 1.95, H: 2.2, m: 1.9, g: () => merge([prism([[-2.4, .4], [2.4, .4], [2.42, .95], [1.75, 1.15], [1.25, 2.1], [-2.4, 2.15]], 1.9, W, .1), box(.9, .62, 1.94, DK, .75, 1.55, 0), box(1.5, .5, 1.94, DK, -.75, 1.62, 0), taper([1.3, 1.78, .84, 1.2], [1.2, 1.36, .8, 2.0], DK), box(4.9, .18, 1.94, '#2a2d30', 0, .42, 0), ...wheels([-1.5, 1.55], .86, .36), ...lights(-2.43, 2.43, .85, .7)]) }, // van
   { L: 5.0, W: 1.9, H: 1.8, m: 1.8, g: () => merge([prism([[-2.45, .5], [2.45, .5], [2.46, .98], [1.3, 1.1], [-2.45, 1.05]], 1.84, W, .08), taper([-.45, 1.4, .86, 1.08], [-.3, .72, .74, 1.76], DK), box(1.05, .06, 1.5, W, .2, 1.77, 0), box(1.9, .5, 1.5, '#2a2623', -1.42, 1.02, 0), box(.7, .5, .6, '#c79a50', -1.0, 1.35, .3), box(.6, .4, .7, '#8c683f', -1.75, 1.3, -.25), box(5, .2, 1.86, '#2a2d30', 0, .5, 0), ...wheels([-1.5, 1.55], .82, .40), ...lights(-2.47, 2.47, .82, .68)]) }, // pickup
 ];

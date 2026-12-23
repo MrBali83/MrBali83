@@ -35,7 +35,7 @@ export class Post {
         vec3 wp=(uCW*vec4(p,1.)).xyz;
         #ifdef REFL
         if(uRefl>.01&&z<90.){ // mirror what is on screen in puddles, wet asphalt and the wet edge of the sea
-          vec2 g=wp.xz; float d=inlandL(g), hgt=max(heightL(g),-.02), near=1.-smoothstep(.05,.16,abs(wp.y-hgt)); if(near>0.){ vec2 w=g+uOff; vec4 n1=texture2D(uNoise,w/256.),n2=texture2D(uNoise,w/32.),r=texture2D(uNoise,(w+uTime*vec2(.6,.35))/9.);
+          vec2 g=wp.xz; float d=inlandL(g), hgt=max(heightL(g),-.02), near=1.-smoothstep(.05,.16,abs(wp.y-hgt)-.36*smoothstep(0.,14.,-d)); if(near>0.){ vec2 w=g+uOff; vec4 n1=texture2D(uNoise,w/256.),n2=texture2D(uNoise,w/32.),r=texture2D(uNoise,(w+uTime*vec2(.6,.35))/9.);
             float pud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45), sea=1.-smoothstep(-.5,1.5,d), m=max(max(pud,uWet*.42*(1.-smoothstep(4.,4.6,abs(d-74.)))),max(sea*.7,.5*(1.-smoothstep(0.,3.5,d)))); 
             if(m>.02){ vec3 V=normalize(p), N=normalize((vec4(normalize(vec3((r.r-.5)*mix(.06,.35,sea),1.,(r.g-.5)*mix(.06,.35,sea))),0.)*uCW).xyz), D=reflect(V,N); float fr=1.-max(dot(-V,N),0.); fr=.06+.94*fr*fr*fr;
               float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), t=.12+.25*jit, ds=.32, hit=0.; vec2 hu=u; for(int i=0;i<18;i++){ vec3 s=p+D*t; vec4 e=uP4*vec4(s,1.); vec2 su=e.xy/e.w*.5+.5; if(su.x<0.||su.x>1.||su.y<0.||su.y>1.||s.z>-1.) break; float dz=viewAt(su).z-s.z; if(dz>0.){ if(dz<ds*1.6+.25){ hit=1.; float lo=t-ds, hi=t; for(int j=0;j<5;j++){ float md=(lo+hi)*.5; vec3 b=p+D*md; vec4 g2=uP4*vec4(b,1.); vec2 v2=g2.xy/g2.w*.5+.5; if(viewAt(v2).z>b.z){ hi=md; su=v2; } else lo=md; } hu=su; if(abs(viewAt(su).z-(p+D*hi).z)>.22+.012*z) hit=0.; } break; } t+=ds; ds*=1.22; }

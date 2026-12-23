@@ -39,13 +39,25 @@ export function loft(st, c, crease = .62) {
   for (const [s, o] of [[st[0], 1], [st[st.length - 1], -1]]) { const k = [s.x, mid(s), 0], ref = [s.x + o, k[1], 0]; for (let j = 0; j < s.p.length - 1; j++) for (const m of [-1, 1]) tri(k, V(s, j, m), V(s, j + 1, m), ref); for (const j of [0]) tri(k, V(s, j, 1), V(s, j, -1), ref); }
   return fromTris(P, c, crease);
 }
-const lerpT = (t, x) => { let i = 0; while (i < t.length - 2 && x > t[i + 1][0]) i++; const [a, b] = [t[i], t[i + 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); };
+// smooth curve through [x,value] points that never overshoots them (monotone cubic)
+const lerpT = (t, x) => {
+  let i = 0; while (i < t.length - 2 && x > t[i + 1][0]) i++; const d = j => (t[j + 1][1] - t[j][1]) / (t[j + 1][0] - t[j][0]), m = j => { if (j <= 0) return d(0); if (j >= t.length - 1) return d(t.length - 2); const p = d(j - 1), q = d(j); return p * q <= 0 ? 0 : 2 * p * q / (p + q); };
+  const [a, b] = [t[i], t[i + 1]], h = b[0] - a[0], u = Math.min(1, Math.max(0, (x - a[0]) / h)), u2 = u * u, u3 = u2 * u; return a[1] * (2 * u3 - 3 * u2 + 1) + h * m(i) * (u3 - 2 * u2 + u) + b[1] * (3 * u2 - 2 * u3) + h * m(i + 1) * (u3 - u2);
+};
+// A patch of an existing skin, lifted by `off`: lamps, trim and shut lines that follow the body exactly. Planes [nx, ny, nz, d] keep n.p >= d.
+export function skin(g, c, off, planes) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, P = [], N = []; const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  for (let i = 0; i < p.length; i += 9) { let poly = [0, 3, 6].map(k => [p[i + k], p[i + k + 1], p[i + k + 2], n[i + k], n[i + k + 1], n[i + k + 2]]);
+    for (const q of planes) { const o = [], d = poly.map(v => v[0] * q[0] + v[1] * q[1] + v[2] * q[2] - q[3]); for (let j = 0; j < poly.length; j++) { const l = (j + 1) % poly.length; if (d[j] >= 0) o.push(poly[j]); if (d[j] * d[l] < 0) o.push(mix(poly[j], poly[l], d[j] / (d[j] - d[l]))); } poly = o; if (poly.length < 3) break; }
+    for (let j = 1; j + 1 < poly.length; j++) for (const v of [poly[0], poly[j], poly[j + 1]]) { P.push(v[0] + v[3] * off, v[1] + v[4] * off, v[2] + v[5] * off); N.push(v[3], v[4], v[5]); } }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return paint(o, c);
+}
 // Lower body with real wheel openings. deck/width/sill are [x,value] tables from back to front.
 export function shell({ deck, width, sill, arches, crown = .03, belt = .55, bulge = .03 }, c) {
   const x0 = deck[0][0], x1 = deck[deck.length - 1][0], xs = new Set([...deck, ...width, ...sill].map(a => a[0])); for (let i = 0; i <= 34; i++) xs.add(x0 + (x1 - x0) * i / 34);
   for (const [x, , r] of arches) for (let i = 0; i <= 14; i++) xs.add(x - r * Math.cos(i / 14 * Math.PI)); 
   const X = [...xs].filter(x => x >= x0 && x <= x1).sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1] > .004);
-  return loft(X.map(x => { let yb = lerpT(sill, x); for (const [ax, ay, r] of arches) if (Math.abs(x - ax) < r) yb = Math.max(yb, ay + Math.sqrt(r * r - (x - ax) ** 2)); const y = lerpT(deck, x), w = lerpT(width, x), s = lerpT(sill, x), b = Math.max(s + (y - s) * belt, yb + .03); return { x, p: [[w * .5, yb], [w - .015, yb], [w, Math.min(yb + .05, b - .01)], [w + bulge, b], [w, Math.max(b + .01, y - .07)], [w - .05, y - .005], [w * .55, y + crown * .8], [0, y + crown]] }; }), c);
+  return loft(X.map(x => { let yb = lerpT(sill, x); for (const [ax, ay, r] of arches) if (Math.abs(x - ax) < r) yb = Math.max(yb, ay + Math.sqrt(r * r - (x - ax) ** 2)); const y = lerpT(deck, x), w = lerpT(width, x), s = lerpT(sill, x), b = Math.max(s + (y - s) * belt, yb + .03); return { x, p: [[w * .5, yb], [w - .015, yb], [w, Math.min(yb + .05, b - .01)], [w + bulge * .72, yb + (b - yb) * .6], [w + bulge, b], [w + bulge * .78, b + (y - .07 - b) * .55], [w, Math.max(b + .01, y - .07)], [w - .016, y - .032], [w - .05, y - .005], [w * .8, y + crown * .42], [w * .55, y + crown * .8], [0, y + crown]] }; }), c);
 }
 // thin plate through 4 corner points, pushed outwards from the car's centre line
 export function plate(a, b, d, e, th, c) {
