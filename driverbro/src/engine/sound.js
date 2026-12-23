@@ -1,5 +1,6 @@
 import { Engine, loop } from './motor.js';
-import { rainSound } from './rain.js';
+import { rainLoop } from './rain.js';
+import RAIN from './rain.ogg';
 const PASSING = { cyl: 4, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24 }; // an ordinary car driving by
 let C, eng, road, sq, bo, car2, hiss, last = {}, sand, scrub, pad, grind, sea, spray, fall, windN, master, on = true;
 export function initAudio(test) {
@@ -11,7 +12,7 @@ export function initAudio(test) {
   { const set = (b, k2) => { const g = C.createGain(), s = [0, 1].map(k => { const q = C.createBufferSource(), v = C.createGain(); q.buffer = b; q.loop = true; v.gain.value = k ? k2 : 1; q.connect(v).connect(g); q.start(0, k * 1.3); return q; }); g.gain.value = 0; g.connect(master); return { s, g }; }; sq = set(screech(C, [[900, 1, 0], [1375, .55, 1]], .16, .42), .2); bo = set(screech(C, [[1290, 1, 0], [1610, .8, 1], [1040, .7, 1]], .34, .75), .45); } // tyres sliding on asphalt, and spinning ones
   scrub = noise('bandpass', 1150, .7); pad = noise('bandpass', 2300, 1.1); grind = noise('bandpass', 480, .9);
   { const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); s.buffer = loop(C, PASSING, 2200, 1); s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(master); s.start(); car2 = { s, g, p }; } // the nearest other car
-  sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); spray = noise('bandpass', 2700, .45); { const b = rainSound(C); fall = {}; for (const k in b) { const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = b[k]; s.loop = true; f.type = 'lowpass'; f.frequency.value = 9000; g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); fall[k] = { f, g }; } } windN = noise('bandpass', 340, .5); initAudio.nb = nb;
+  sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); spray = noise('bandpass', 2700, .45); { const f = C.createBiquadFilter(), g = C.createGain(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 6000; g.gain.value = 0; f.connect(g).connect(master); fall = { f, g, s: null }; rainLoop(C, RAIN).then(b => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.connect(f); s.start(); fall.s = s; }, () => {}); } windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (p) for (const k of [...hoot.keys()]) honk(null, k); if (C) p ? C.suspend() : C.resume(); }
@@ -73,7 +74,7 @@ export const honking = (who = 'me') => hoot.has(who);
 export function horn(v) { if (!C) return; const n = C.currentTime; for (const f of [392, 494]) { const o = C.createOscillator(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.045 * v, n + .02); g.gain.setValueAtTime(.045 * v, n + .38); g.gain.linearRampToValueAtTime(0, n + .45); o.connect(g).connect(master); o.start(n); o.stop(n + .5); } }
 export function click() { if (!C) return; burst('bandpass', 2600, 1900, .12, .03, 4); }
 export function weather(rain, wind, inside, t) { if (!C) return; const n = C.currentTime; const heavy = rain * (.45 + .55 * rain) * (1 + wind * .16 * Math.sin(t * .8 + Math.sin(t * .31) * 2)); // gusts throw the rain about
-  fall.wash.g.gain.setTargetAtTime(heavy * (inside ? .17 : .30), n, .4); fall.wash.f.frequency.setTargetAtTime(inside ? 900 : 9000, n, .2); fall.drops.g.gain.setTargetAtTime(rain * (inside ? .02 : .11), n, .4); fall.roof.g.gain.setTargetAtTime(inside ? rain * (.10 + .14 * rain) : 0, n, .2); windN.g.gain.setTargetAtTime(Math.max(0, wind - .3) * (.10 + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3)), n, .4); windN.b.frequency.setTargetAtTime(300 + wind * 260 + 90 * Math.sin(t * .6), n, .4); }
+  fall.g.gain.setTargetAtTime(heavy * (inside ? .56 : .42), n, .5); fall.f.frequency.setTargetAtTime(inside ? 850 : 3600 + rain * 3600, n, .25); /* light rain is softer, the roof only lets the low part through */ windN.g.gain.setTargetAtTime(Math.max(0, wind - .3) * (.10 + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3)), n, .4); windN.b.frequency.setTargetAtTime(300 + wind * 260 + 90 * Math.sin(t * .6), n, .4); }
 // Close lightning tears the air first. Then the sound of the rest of the bolt arrives piece by piece, always deeper, rolling for seconds.
 export function thunder(when) {
   if (!C) return; const near = Math.max(0, 1 - when / 1.6), v = .85 - when * .2; for (let i = 0, w = when; i < 3 + near * 9; i++, w += .02 + Math.random() * .07) burst('bandpass', 1300 + Math.random() * 2200, 500, v * near * .55, .06 + Math.random() * .08, .7, w);

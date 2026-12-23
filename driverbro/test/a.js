@@ -1,6 +1,6 @@
 // engine sound, measured: rendered offline for every car, the beat must be that of its cylinders at that speed, louder under load, and never clipped
 const esbuild = require('esbuild'), T = require('./shots.js'), assert = require('assert');
-const js = esbuild.buildSync({ stdin: { contents: "export * as A from './src/engine/sound.js'; export { rpmOf } from './src/engine/motor.js'; export { ENG } from './src/setup.js';", resolveDir: require('path').resolve(__dirname, '..') }, bundle: true, format: 'iife', globalName: 'SND', write: false }).outputFiles[0].text;
+const js = esbuild.buildSync({ stdin: { contents: "export * as A from './src/engine/sound.js'; export { rpmOf } from './src/engine/motor.js'; export { ENG } from './src/setup.js';", resolveDir: require('path').resolve(__dirname, '..') }, bundle: true, loader: { '.ogg': 'binary' }, format: 'iife', globalName: 'SND', write: false }).outputFiles[0].text;
 T(async ({ p }) => { await p.evaluate(js + ';window.SND=SND;window.SND2=function(){' + js + ';return SND};'); const r = await p.evaluate(async () => {
   const sr = 32000, L = 1.6, out = {}; const { A, ENG, rpmOf } = SND;
   // strength of the firing beat: the loudness envelope is compared with itself one firing later

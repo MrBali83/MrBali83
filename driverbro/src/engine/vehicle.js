@@ -36,7 +36,7 @@ export class Vehicle {
     // speed at the red line in each gear
     const top = spec.vmax * 1.12, first = spec.vmax * (spec.first || .30); this.S = [first, ...Array.from({ length: s.gears }, (_, i) => first * (top / first) ** (i / (s.gears - 1)))]; this.S[0] = Math.max(first, spec.vmax * .17); this.Fmax = s.m * spec.acc * 1.18;
     this.kd = (this.Fmax * this.S[1] / this.S[s.gears] * this.curve(1 / 1.12) - s.m * G * SURF.road[1]) / spec.vmax ** 2;
-    const x0 = geo.x0 - cx, x1 = geo.x1 - cx, w = geo.hw, lo = Math.min(.36, s.hc * .7) - s.hc, up = s.h - s.hc, mid = s.h * .55 - s.hc; this.hull = []; for (const z of [-w, w]) this.hull.push([x0, lo, z], [x1, lo, z], [x0, mid, z], [x1, mid, z], [x0 * .55, up, z * .72], [x1 * (n > 2 ? .9 : .22), up, z * .72]); this.x0 = x0; this.x1 = x1;
+    const x0 = geo.x0 - cx, x1 = geo.x1 - cx, w = geo.hw, lo = Math.min(.36, s.hc * .7) - s.hc, up = s.h - s.hc, mid = s.h * .55 - s.hc; this.hull = []; for (const z of [-w, w]) this.hull.push([x0, lo, z], [x1, lo + (n > 2 ? .42 : 0), z], [x0, mid, z], [x1, mid, z], [x0 * .55, up, z * .72], [x1 * (n > 2 ? .9 : .22), up, z * .72]); this.x0 = x0; this.x1 = x1;
     this.gear = 1; this.setRef(ref.x, ref.y, ref.z);
   }
   curve(r) { const s = this.s; return clamp(1 - 1.5 * (r - s.pk) ** 2 * (r > s.pk ? 1.4 : 1), 0, 1) * (r > 1.02 ? Math.max(0, 1 - (r - 1.02) * 12) : 1); }

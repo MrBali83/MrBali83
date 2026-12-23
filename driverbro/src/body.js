@@ -58,10 +58,12 @@ function damageMat(o, glass) {
         float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);
         vec3 dull=diffuseColor.rgb*.62+vec3(.035,.032,.03); diffuseColor.rgb=mix(diffuseColor.rgb,dull,min(1.,vD*1.2)); // paint loses its shine
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.22,.215),s*.6*min(1.,vD*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.115,.105),bare*.85*min(1.,vD*1.6)); diffuseColor.rgb*=1.-.28*vD; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75,0.,1.));')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      float trim=${glass ? '0.' : 'step(vColor.r+.0001,vColor.b)*(1.-smoothstep(.030,.045,vColor.b))'}; // near-black with a hint of blue is plastic or rubber: no lacquer
+      roughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75+trim*.75,0.,1.));`)
       .replace('#include <opaque_fragment>', `{ // clear lacquer over the paint, and glass: a sharp mirror of the sky, the horizon and the sun as they are now
         vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=${glass ? '.075+.925' : '.045+.80'}*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
-        vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
+        vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))*(1.-.86*trim)'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
         float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;
         ${glass ? '' : 'vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine; }
       #include <opaque_fragment>`);
@@ -69,19 +71,22 @@ function damageMat(o, glass) {
 }
 
 // Lamp lenses. The piece's vertex colour holds its own u, v and width/height, so reflectors sit right in every lamp.
-function lensMat(color, kind) {
+// wide: one rectangular reflector with fluted glass instead of round ones
+function lensMat(color, kind, wide) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); m.onBeforeCompile = sh => {
     for (const k of ['uSkyT', 'uSkyH']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying vec3 vL,vNn,vPp;').replace('#include <project_vertex>', '#include <project_vertex>\nvL=color; vNn=normalMatrix*normal; vPp=mvPosition.xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkyT,uSkyH; varying vec3 vL,vNn,vPp;').replace('#include <opaque_fragment>', `{ vec3 N=normalize(vNn+vec3(0.,0.,1e-5)), V=normalize(-vPp); if(dot(N,V)<0.) N=-N; float f=1.-max(dot(N,V),0.); f=.05+.75*f*f*f*f; vec3 r=inverseTransformDirection(reflect(-V,N),viewMatrix), sky=mix(uSkyH*.6,uSkyT,smoothstep(-.1,.6,r.y));
       vec2 q=vL.xy; float n=clamp(floor(vL.z*.75+.5),1.,3.); vec2 c=vec2(fract(q.x*n)-.5,q.y-.5)*vec2(vL.z/n,1.); float d=length(c)*2., edge=min(min(q.x,1.-q.x)*vL.z,min(q.y,1.-q.y));
-      ${kind === 'head' ? `float on=smoothstep(.72,1.3,diffuse.r), bowl=1.-smoothstep(.80,.90,d), rays=.5+.5*sin(c.x*70.), depth=smoothstep(.0,.85,d);
-      vec3 off=mix(vec3(.10,.11,.12)+.10*q.y,mix(vec3(.10,.115,.13),sky*.95+.16,depth*(.80+.20*rays)),bowl); off+=vec3(.55)*(1.-smoothstep(.10,.17,d)); off=mix(off,vec3(.42,.44,.46),(1.-smoothstep(.0,.06,abs(d-.86)))*.8);
+      ${kind === 'head' ? wide ? `float on=smoothstep(.72,1.3,diffuse.r); vec2 w=(q-.5)*2.; w*=w; w*=w; float e=sqrt(sqrt(w.x+w.y)), bowl=1.-smoothstep(.80,.92,e), flute=.5+.5*sin(q.x*vL.z*34.), lamp=1.-smoothstep(.10,.20,length(c)*1.6);
+      vec3 off=mix(vec3(.12,.125,.13),(sky*.55+.30)*(.62+.26*flute)*(.70+.45*abs(q.y-.5)*2.),bowl); off=mix(off,vec3(.80,.82,.80),lamp*.55); off=mix(off,vec3(.50,.52,.54),(1.-smoothstep(.0,.05,abs(e-.86)))*.6);
+      outgoingLight=off*(1.-on*.6)+diffuse*on*(.45+.95*(1.-smoothstep(.0,1.,e))*(.85+.15*flute));` : `float on=smoothstep(.72,1.3,diffuse.r), bowl=1.-smoothstep(.80,.90,d), rays=.5+.5*sin(c.x*70.), depth=smoothstep(.0,.85,d);
+      vec3 off=mix(vec3(.10,.11,.12)+.10*q.y,mix(vec3(.10,.115,.13),sky*.62+.13,depth*(.80+.20*rays)),bowl); off+=vec3(.42)*(1.-smoothstep(.07,.13,d)); off=mix(off,vec3(.34,.36,.38),(1.-smoothstep(.0,.06,abs(d-.86)))*.8);
       outgoingLight=off*(1.-on*.6)+diffuse*on*(.34+1.0*(1.-smoothstep(.0,.95,d)));`
       : `float rib=.82+.18*sin(q.y*(kind_ribs)), lit=smoothstep(${kind === 'tail' ? '.5,1.1' : '.6,1.4'},diffuse.r); outgoingLight=diffuse*rib*(.72+.28*q.y)*(.65+(.35+.55*lit)*(1.-smoothstep(.1,1.,d))); outgoingLight+=diffuse*.55*(1.-smoothstep(.16,.24,d));`.replace('kind_ribs', '42.')}
       outgoingLight*=mix(.35,1.,smoothstep(.0,.05,edge)); outgoingLight+=sky*f; }
       #include <opaque_fragment>`);
-  }; m.customProgramCacheKey = () => 'lens' + kind; return m;
+  }; m.customProgramCacheKey = () => 'lens' + kind + (wide ? 'w' : ''); return m;
 }
 // one material for the whole wheel: dark vertices are rubber, bright ones are metal
 const metalWheel = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat mt=smoothstep(.05,.22,dot(vColor.rgb,vec3(.333))); roughnessFactor=mix(.86,.30,mt);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(0.,.55,mt);'); };
@@ -93,7 +98,7 @@ function lensUV(g) {
 export function assemble(id, m, env, wheelGeo, decalMat) {
   const k = m.scale || 1, cut = CUT[id] || {}, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: .95 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), innerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: env, envMapIntensity: .55, side: THREE.DoubleSide }), mats = [paintMat, glassMat, innerMat];
-  const lampOn = lensMat(0xfff2d0, 'head'), tailMat = lensMat(0x7a0d08, 'tail'), dead = new THREE.MeshStandardMaterial({ color: '#22262a', roughness: .35, metalness: .3 }), blinkL = lensMat(0x8a5312, 'tail'), blinkR = lensMat(0x8a5312, 'tail'), backMat = new THREE.MeshBasicMaterial({ color: '#8d8f90' });
+  const lampOn = lensMat(0xfff2d0, 'head', m.wide), tailMat = lensMat(0x7a0d08, 'tail'), dead = new THREE.MeshStandardMaterial({ color: '#22262a', roughness: .35, metalness: .3 }), blinkL = lensMat(0x8a5312, 'tail'), blinkR = lensMat(0x8a5312, 'tail'), backMat = new THREE.MeshBasicMaterial({ color: '#8d8f90' });
   const all = new THREE.Box3(); m.b.forEach(g => { g.computeBoundingBox(); }); const sh = m.b.reduce((a, g) => { const s = g.boundingBox, v = (s.max.x - s.min.x) * (s.max.z - s.min.z) * (s.max.y - s.min.y); return v > a[0] && !g.userData.glass ? [v, s] : a; }, [0, null])[1]; const HW = Math.max(sh.max.z, 0.6);
   // mirrors stand clear of the doors
   const S = {}; const put = (n, T) => { if (T.length) (S[n] || (S[n] = [])).push(...T); }; const amber = [], rest = [], glass = [];
@@ -136,7 +141,7 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   if (decalMat) { const [w, h, x, y, z] = m.decal; mats.push(decalMat); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), decalMat); p.position.set((s < 0 ? x : -2.9) * k, y * k, s * z * k); if (s > 0) p.scale.setScalar(.8); if (s < 0) p.rotation.y = Math.PI; body.add(p); } }
   const wheels = []; m.wheels.forEach(([x, y, z, rr, w], i) => { const g = wheelGeo(rr, w); g.scale(k, k, k); const wm = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, roughness: .72, envMapIntensity: .6 }); mats.push(wm); wm.onBeforeCompile = metalWheel; for (const s of [-1, 1]) { const steer = new THREE.Group(), spin = new THREE.Mesh(g, wm); spin.castShadow = spin.receiveShadow = true; steer.position.set(x * k, y * k, s * z * k); steer.add(spin); root.add(steer); wheels.push({ steer, spin, r: rr * k, front: i === 0, y0: y * k, z0: s * z * k, side: s }); } });
   for (const p of Object.values(parts)) if (p.kind === 'paint') all.expandByObject(p.mesh); const last = m.wheels[m.wheels.length - 1];
-  const M = { k, hatch: HATCH, sw: {}, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkL, blinkR, backMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0, doorBL: 0, doorBR: 0 }, cab: id === 'hauler', geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
+  const M = { k, hatch: HATCH, sw: {}, halfW: HW, door: cut.door, glassMat, root, body, parts, groups, wheels, lampMat: lampOn, tailMat, blinkL, blinkR, backMat, dead, mats, rear: last.map(v => v * k), open: { hood: 0, boot: 0, doorL: 0, doorR: 0, doorBL: 0, doorBR: 0 }, cab: id === 'hauler', geo: { wheels: m.wheels.map(w => w.slice(0, 4).map(v => v * k)), x0: Math.max(all.min.x, sh.min.x * k - .3), x1: id === 'hauler' ? all.max.x - .06 : Math.min(all.max.x, sh.max.x * k + .25), hw: Math.min(HW * k, Math.max(...m.wheels.map(w => w[2])) * k + .2) } };
   M.dent = h => dent(M, h); M.rebuild = hits => rebuild(M, hits); for (const q of mats) q.userData.env = q.envMapIntensity; return M;
 }
 
