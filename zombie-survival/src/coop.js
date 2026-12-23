@@ -10,7 +10,7 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf } from './seats.js';
 import { benches } from './benches.js';
 
-export const VERSION = 9; // of what the phones tell each other: only the same number plays together
+export const VERSION = 10; // of what the phones tell each other: only the same number plays together
 const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
@@ -178,7 +178,7 @@ export class Coop {
       c.x = p[0] + fx * f.mx; c.z = p[2] + fz * f.mx; c.y = p[1]; c.ca = fx; c.sa = fz; c.vx = v[0] + f.dv[0]; c.vz = v[2] + f.dv[1];
       f.steer += (s.steer - f.steer) * Math.min(1, dt * 10); f.spin += f.sp / M.geo.wheels[0][3] * dt; for (const w of M.wheels) { w.steer.rotation.y = w.steer.userData.front ?? (w.steer.userData.front = w.steer.position.x > .4) ? -f.steer : 0; w.spin.rotation.z = -f.spin; } swing(M, dt, true);
       const on = !dead && f.flags & F.lights, high = on && f.flags & F.high, L = on ? Math.max(.75, n) * (high ? 1.6 : 1) : 0, br = f.flags & F.brake ? .8 : 0, b = t * 1.5 % 1 < .5; M.lampMat.color.setRGB(.62 + L * 1.2, .60 + L * 1.1, .52 + L * .8); M.tailMat.color.setRGB(.35 + L * .6 + br, .03, .03); for (const [m, w] of [[M.blinkL, F.left], [M.blinkR, F.right]]) { const y = b && f.flags & (F.hazard | w); m.color.setRGB(y ? 2.3 : .42, y ? 1 : .2, y ? .07 : .04); } M.backMat.color.setScalar(f.flags & F.back ? 1.6 : .55); for (const m of M.mats) { if (m.userData.env) m.envMapIntensity = m.userData.env * (.95 - .65 * n); } if (f.burnt !== !!dead) { f.burnt = !!dead; M.mats.forEach(m => m.color.setScalar(dead ? .10 : 1)); }
-      if (f.aim !== undefined && f.gear) { const y = -wrap(f.aim - f.a); if (f.gear.gat) f.gear.gat.o.rotation.y = y; for (const o of f.gear.turrets) o.o && (o.o.rotation.y = y); }
+      if (f.aim !== undefined && f.gear) { const y = -wrap(f.aim - f.a); if (f.gear.gat) f.gear.gat.o.rotation.y = y; if (f.gear.fro) f.gear.fro.o.rotation.y = Math.max(-1.45, Math.min(1.45, y)); for (const o of f.gear.turrets) o.o && (o.o.rotation.y = y); }
       if (on && n > .1) this.shine(f, fx, fz, high, n); if (dead) g.smoke(p[0] + fx * M.geo.x1 * .65, p[1] + 1.2, p[2] + fz * M.geo.x1 * .65, dt); else if (Math.abs(f.sp) > 4) g.dusty(f, dt);
     }
   }
