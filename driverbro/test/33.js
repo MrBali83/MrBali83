@@ -1,0 +1,10 @@
+// 4.2.1: the unlock rules another game can share: the same answers as before they moved out of main.js
+const assert = require('assert'), { buildSync } = require('esbuild'); const m = { exports: {} };
+new Function('module', 'exports', buildSync({ entryPoints: [require('path').join(__dirname, '../src/garage.js')], bundle: true, write: false, format: 'cjs' }).outputFiles[0].text)(m, m.exports); const { unlocked, total } = m.exports;
+const IDS = ['nomad', 'astra', 'zafira', 'mazda', 'bmw', 'scorpion', 'atlas', 'hauler', 'own1', 'own2'], open = km => IDS.filter(id => unlocked({ km }, id)).join(' ');
+const first = 'nomad astra zafira';
+assert.equal(open({}), first + ' own1'); assert.equal(open({ nomad: 99.9 }), first + ' own1'); assert.equal(open({ nomad: 60, astra: 40 }), first + ' mazda own1'); assert.equal(open({ nomad: 200 }), first + ' mazda bmw own1');
+assert.equal(open({ nomad: 500 }), first + ' mazda bmw scorpion own1'); assert.equal(open({ nomad: 1000 }), first + ' mazda bmw scorpion atlas own1'); assert.equal(open({ scorpion: 500, atlas: 499 }), first + ' mazda bmw scorpion own1'); assert.equal(open({ scorpion: 500, atlas: 500 }), first + ' mazda bmw scorpion atlas hauler own1'); assert.equal(open({ scorpion: 500, atlas: 500, hauler: 500 }), IDS.join(' '));
+assert.equal(unlocked({}, 'nomad'), true); assert.equal(unlocked({}, 'bmw'), false); assert.equal(unlocked({ km: { nomad: 1e6 } }, 'nonsense'), false); assert.equal(total({ km: { nomad: 1, bmw: 'x', astra: 2 } }), 3); // a damaged or empty file
+// and the game itself uses them
+const T = require('./shots.js'); T(async ({ p }) => { const r = await p.evaluate(ids => { const out = []; for (const km of [{}, { nomad: 150 }, { scorpion: 500, atlas: 500 }]) { for (const k in DB.save.km) DB.save.km[k] = km[k] || 0; out.push(ids.filter(id => DB.mine(id)).join(' ')); } return out; }, IDS.slice(0, 8)); console.log(r); assert.deepEqual(r, [first, first + ' mazda', first + ' mazda bmw scorpion atlas hauler']); }).catch(e => { console.error(e); process.exit(1); });

@@ -18,6 +18,7 @@ import { Friends, cleanCode, goodCode, CODE, FLAG } from './friends.js';
 import { Replay } from './replay.js';
 import { World, CH, RAMP } from './world.js';
 import { Gulls } from './fx.js';
+import { AT, NEED_EACH, total as sumKm, unlocked as isOpen } from './garage.js';
 import { STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
 import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS, wheelName } from './engine/damage.js';
 
@@ -25,15 +26,13 @@ const app = window.PhoneApp; // the Android side, absent in a plain browser
 const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
 const KM_SCALE = 8;         // odometer runs 8x so 1000 km is roughly an hour of driving, not eight
 const REPAIR_MS = 10 * 60000; // a totaled car; lighter damage takes its share of this
-const NEED_EACH = 500;      // km in EACH of those two -> Hauler
-const AT = { mazda: 100, bmw: 200, scorpion: 500, atlas: 1000 }; // total km that unlocks each car
 const DEEP = -9, WARN = -4.5; // metres out from the waterline: the engine drowns / a warning shows
 const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4'; // public read-only key, same as the store page
 const $ = id => document.getElementById(id);
 
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
-const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
+const each = v => Object.fromEntries(CARS.map(c => [c.id, v]));
 const save = { zoom: 1, km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, loud: 6, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, fit: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, hap: true, nick: '', fov: 0, max: 120, dist: 0, fuel: each(1), top: {}, best: {}, look: {}, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null, chests: 0, chest: null, own: {} };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
@@ -47,8 +46,8 @@ const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.k
     for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), ...WINS], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.loud >= 1 && save.loud <= 10)) save.loud = 6; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
 const persist = () => store.write(save);
-const total = () => Object.values(save.km).reduce((a, b) => a + b, 0);
-const unlocked = id => FREE.includes(id) || id === 'own1' ? true : id === 'own2' ? save.km.hauler >= NEED_EACH : id === 'hauler' ? unlocked('atlas') && save.km.scorpion >= NEED_EACH && save.km.atlas >= NEED_EACH : total() >= AT[id];
+const total = () => sumKm(save);
+const unlocked = id => isOpen(save, id);
 const mine = id => unlocked(id) && (!SLOTS.includes(id) || !!save.own[id]); // an import slot is ready once a car is in it
 if (!mine(save.car)) save.car = 'nomad';
 
@@ -243,7 +242,7 @@ const terrain = { // what the wheels and the body touch
   },
   cols: () => { const a = pals ? pals.cols : [], b = planes.cols; return a.length || b.length ? world.cols.concat(a, b) : world.cols; }, height, open: (x, z) => inland(x, z) > 2,
   nudge(c, n, f, vn) { world.nudge(c, n, f); if (mode === 'drive' && !testing && vn > .6) A.rustle(Math.min(.3, vn * .05)); },
-  smash(c, v, vn) { world.log = []; const hit = { vx: v.vx, vz: v.vz, m: v.m, vn }, t = world.break(c, hit, debris), hard = Math.min(1.5, .35 + vn * .055); if (t) rep.note({ k: 'smash', c: { brk: c.brk }, v: hit, ids: world.log, S: t === 'collapse' ? .5 : 0 }); pals.broke(world.log); world.log = null; if (!t) return; const big = t === 'collapse'; if (mode === 'drive') { t === 'metal' || t === 'lamp' ? A.thud(.8 * Math.min(1, hard)) : t === 'cactus' || t === 'palm' ? A.crack(Math.min(1, hard)) : A.wood(big ? 1 : .5 * hard); shake = Math.max(shake, big ? .8 : .3 * hard); } for (let i = 0; i < (big ? 26 : 7); i++) dust.emit(c.x + (Math.random() - .5) * (big ? 6 : 2), v.y + .5 + Math.random() * (big ? 2 : 1), c.z + (Math.random() - .5) * (big ? 6 : 2), (Math.random() - .5) * 6 + v.vx * .2, 1.5, (Math.random() - .5) * 6 + v.vz * .2, 1, big ? 5.5 : 3.4, big ? 2 : 1.2, .4); if (big && mode === 'drive' && !testing) toast('Demolished!', 1300); },
+  smash(c, v, vn) { world.log = []; const hit = { x: v.x, z: v.z, vx: v.vx, vz: v.vz, m: v.m, vn }, t = world.break(c, hit, debris), hard = Math.min(1.5, .35 + vn * .055); if (t) rep.note({ k: 'smash', c: { brk: c.brk }, v: hit, ids: world.log, S: t === 'collapse' ? .5 : 0 }); pals.broke(world.log); world.log = null; if (!t) return; const big = t === 'collapse'; if (mode === 'drive') { t === 'metal' || t === 'lamp' || t === 'rock' ? A.thud(.8 * Math.min(1, hard)) : t === 'cactus' || t === 'palm' ? A.crack(Math.min(1, hard)) : A.wood(big ? 1 : .5 * hard); shake = Math.max(shake, big ? .8 : .3 * hard); } for (let i = 0; i < (big ? 26 : 7); i++) dust.emit(c.x + (Math.random() - .5) * (big ? 6 : 2), v.y + .5 + Math.random() * (big ? 2 : 1), c.z + (Math.random() - .5) * (big ? 6 : 2), (Math.random() - .5) * 6 + v.vx * .2, 1.5, (Math.random() - .5) * 6 + v.vz * .2, 1, big ? 5.5 : 3.4, big ? 2 : 1.2, .4); if (big && mode === 'drive' && !testing) toast('Demolished!', 1300); },
 };
 const car = new Vehicle(terrain); car.spec = CARS[0]; car.onHit = h => hits.push(h); const hits = [];
 car.onLand = (t, vy) => { land(-Math.min(0, vy), t); }; car.onFault = () => __log('physics reset'); car.onShift = () => { if (mode === 'drive' && !testing) hap.buzz(16); }; let models = {}, model;
@@ -359,10 +358,11 @@ function pose(dt) {
     const c = (g.x1 + g.x0) / 2; U.uHull.value.set(fx, fz, (g.x1 - g.x0) / 2, g.hw); U.uHullP.value.set(car.x + fx * c - world.ox, car.z + fz * c - world.oz, on ? Math.min(1, sp / 13) : 0, at < 3 && car.ground ? 1 : 0); }
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
-  if (car.burn > .12 && paved(car.x, car.z) && weather.wet < .5) { smokeT += dt * car.burn * 70 * (Q.dust / 1100 * .6 + .4); const spun = car.wheels.filter(q => q.drive && q.on && Math.abs(q.u) > 2); while (smokeT > 1) { smokeT--; const q = spun[Math.random() * spun.length | 0]; if (!q) break; const j = () => Math.random() - .5; dust.emit(q.px + j() * .4, q.py + .25, q.pz + j() * .4, car.vx * .3 - fx * 2.6 + j() * 2, .7 + Math.random() * .9, car.vz * .3 - fz * 2.6 + j() * 2, .6, 4.4, 1.7 + Math.random() * 1.3, .32 + .30 * car.burn, 2, .95); } } // rubber smoke
+  const pulling = car.wheels.filter(q => q.drive && q.on), rolling = car.wheels.filter(q => q.on), any = l => l[Math.random() * l.length | 0], work = Math.abs(car.thr) * 24 + car.burn * 90; // sand and smoke fly from the wheels that drive the car, a little also from the others
+  if (car.burn > .12 && paved(car.x, car.z) && weather.wet < .5) { smokeT += dt * car.burn * 70 * (Q.dust / 1100 * .6 + .4); const spun = pulling.filter(q => Math.abs(q.u) > 2); while (smokeT > 1) { smokeT--; const q = spun[Math.random() * spun.length | 0]; if (!q) break; const j = () => Math.random() - .5; dust.emit(q.px + j() * .4, q.py + .25, q.pz + j() * .4, car.vx * .3 - fx * 2.6 + j() * 2, .7 + Math.random() * .9, car.vz * .3 - fz * 2.6 + j() * 2, .6, 4.4, 1.7 + Math.random() * 1.3, .32 + .30 * car.burn, 2, .95); } } // rubber smoke
   if (car.ground && sp > 2.5) {
     const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.9, .02 + car.slip * .8 + car.burn * .9) : 1) * dt * (wetsand ? 12 : 1) * (wet ? 0 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
-    while (dustAcc > 1) { dustAcc--; const w = Math.random() < .5 ? wl : wr, j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
+    while (dustAcc > 1) { dustAcc--; const o = any(pulling.length && Math.random() < work / (work + 5 + sp * 2.2) ? pulling : rolling); if (!o) break; const w = [o.px, o.pz], j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
       const x = w[0] + kx - car.vx * dt * Math.random(), z = w[1] + kz - car.vz * dt * Math.random();
       if (wetsand) dust.emit(x, car.y + .15, z, car.vx * .3 + j() * 2, 1 + Math.random() * 1.8, car.vz * .3 + j() * 2, .16, .5, .45, .45, 1); // drops from the wet sand
       else dust.emit(x, car.y + .25, z, -car.vx * .10 + fx * -2 + j() * 2.2, .7 + Math.random() * 1.1, -car.vz * .10 + fz * -2 + j() * 2.2, .7, 3.2 + sp * .11 + car.slip * 1.6, 1.5 + Math.random() * 1.7, .34 + Math.min(.42, sp * .011 + car.slip * .22)); }
@@ -386,7 +386,8 @@ function pose(dt) {
     for (const w of car.wheels) if (w.drive && w.on && w.dig > .12 && w.surf !== 'snow' && w.surf !== 'water' && Math.random() < dt * 55 * w.dig * (Q.dust / 1100 * .6 + .4)) dust.emit(w.px, w.py + .12, w.pz, car.vx * .4 - fx * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, 2.2 + Math.random() * 3.4, car.vz * .4 - fz * Math.sign(w.u) * (4 + Math.random() * 6) + j() * 2, .10, .30, .55 + Math.random() * .3, .85, 0, 0); }
   // tuned petrol engine: flames from the twin pipes when you lift off at speed
   if (s.id === 'mazda' && was && !pressing() && sp > 13 && !wreck) { A.crack(); for (let i = 0; i < 9; i++) for (const q of [-.4, .4]) { const k = -model.geo.x0 + .1 + i * .11; dust.emit(car.x - fx * k - fz * q, car.y + .34, car.z - fz * k + fx * q, car.vx * .85 - fx * 3, .3, car.vz * .85 - fz * 3, .45, .85, .16 + i * .03, 1, 3); } } was = pressing();
-  tracks.add(wl, wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z) && (!paved(car.x, car.z) || car.slip > .4), world.ox, world.oz);
+  { const hard = paved(car.x, car.z), nose = hard && car.burn > .25 && car.s.drive === 'f', [L, R] = car.wheels; if (nose !== tracks.nose) { tracks.last = null; tracks.nose = nose; } // rubber on the road from the axle that spins
+    tracks.add(nose ? [L.px, L.pz] : wl, nose ? [R.px, R.pz] : wr, rw[4] * 1.5, car.ground && d > 1 && !world.rampAt(car.x, car.z) && (!hard || car.slip > .4 || car.burn > .25), world.ox, world.oz); }
   const n = U.uNight.value, br = car.brake > .15 && sp > 1 ? 1 : 0;
   for (const m of model.mats) if (m.userData.env) m.envMapIntensity = m.userData.env * shineEnv; U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
 }
@@ -507,7 +508,7 @@ const rep = new Replay({ dmg: () => dmgOf(car.spec.id), hp: () => save.hp[car.sp
   dress: j => { const D = JSON.parse(j); rep.D = D; for (const k in model.open) model.open[k] = 0; model.shown = null; model.rebuild(D.hits); dress(model, D); model.mats.forEach(m => m.color.setScalar(1)); },
   restore: (back, gone) => { if (back) for (const id of back) world.hit.delete(id); if (gone) for (const id of gone) world.hit.add(id); if (world.cc) world.refill(...world.cc); },
   act: e => { const j = () => Math.random() - .5;
-    if (e.k === 'smash') { const t = world.break(e.c, e.v, debris); t === 'metal' ? A.thud(.5) : A.wood(.6); }
+    if (e.k === 'smash') { const t = world.break(e.c, e.v, debris); t === 'metal' || t === 'rock' ? A.thud(.5) : A.wood(.6); }
     else if (e.k === 'boom') { fireball(); model.mats.forEach(m => m.color.setScalar(.035)); A.boom(); shake = 1.2; }
     else if (e.k === 'splash') A.splash();
     else if (e.k === 'hit') { const q = X.fromArray(e.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); e.wood ? A.wood(e.S) : A.crash(e.S); shake = Math.max(shake, e.S); bang(q, e.S, e.wood, steelC(), car.vx, car.vz); if (e.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); } fly(e.off, 3 + e.S * 6); } } });

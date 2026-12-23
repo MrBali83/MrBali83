@@ -110,7 +110,44 @@ Setra;S 415;2005-2018;bus;12200 2550 3560 6080;13500;r;Touring coach diesel,d,42
 MAN;Lion's Coach;2006-2020;bus;12000 2550 3810 6060;13800;r;D20 diesel,d,440,100,34,6
 Caterpillar;M318 excavator;2010-2022;digger;6300 2550 3150 2750;18000;4;C7 diesel,d,168,37,60,6
 Liebherr;A 918 excavator;2014-2024;digger;6200 2550 3150 2600;18500;4;D924 diesel,d,163,37,60,4
-Volvo;EW160 excavator;2010-2024;digger;6000 2540 3150 2650;17000;4;D6 diesel,d,154,35,60,6`;
+Volvo;EW160 excavator;2010-2024;digger;6000 2540 3150 2650;17000;4;D6 diesel,d,154,35,60,6
+Volkswagen;Touareg;2002-2010;suv;4754 1928 1726 2855;2250;4;2.5 TDI,d,174,183,12.4,5/3.0 V6 TDI,d,225,205,9.2,6/3.2 V6,p,220,197,9.9,6/4.2 V8,p,310,218,8.1,8/5.0 V10 TDI,d,313,225,7.8,10
+Volkswagen;Touareg II;2010-2018;suv;4795 1940 1709 2893;2150;4;3.0 V6 TDI,d,204,206,8.5,6/3.0 V6 TDI,d,245,220,7.6,6/3.6 V6,p,280,228,7.8,6/4.2 V8 TDI,d,340,242,5.8,8
+Volkswagen;Passat B5;1996-2005;saloon,estate:4682:1498;4703 1746 1462 2703;1400;f;1.6,p,102,192,12.3,4/1.8 T,p,150,223,8.7,4/1.9 TDI,d,130,205,9.9,4/2.5 V6 TDI,d,150,214,9.5,6
+Volkswagen;Tiguan;2007-2016;suv;4427 1809 1683 2604;1560;4;1.4 TSI,p,150,192,9.6,4/2.0 TDI,d,140,186,10.5,4/2.0 TSI,p,200,207,8.5,4
+Volkswagen;Touran;2003-2015;mpv;4391 1794 1635 2678;1500;f;1.6,p,102,178,13.4,4/1.9 TDI,d,105,177,13.5,4/2.0 TDI,d,140,197,10.6,4
+Volkswagen;Sharan;1995-2010;mpv;4634 1810 1730 2835;1700;f;1.9 TDI,d,115,181,14.7,4/2.0,p,115,177,15.4,4/2.8 VR6,p,204,217,9.9,6
+Volkswagen;Polo 9N;2001-2009;hatch;3897 1650 1467 2460;1050;f;1.2,p,64,164,14.9,3/1.4,p,75,172,13.4,4/1.4 TDI,d,75,170,13.3,3/1.9 TDI,d,100,188,10.7,4
+Audi;A4 B6;2000-2004;saloon,estate:4544:1428,cabrio:4573:1391;4547 1766 1428 2650;1420;f;1.8 T,p,163,225,8.8,4/1.9 TDI,d,130,212,10.1,4/2.5 V6 TDI,d,163,227,8.8,6/3.0 V6,p,220,243,7.1,6
+Audi;A6 C5;1997-2004;saloon,estate:4796:1478;4796 1810 1453 2760;1520;f;1.9 TDI,d,130,203,10.5,4/2.5 V6 TDI,d,180,223,8.9,6/2.7 T,p,250,248,6.7,6/4.2 V8,p,300,250,6.9,8
+Audi;A3 8L;1996-2003;hatch;4152 1735 1423 2513;1180;f;1.6,p,101,188,11,4/1.8 T,p,180,228,7.5,4/1.9 TDI,d,130,205,9.2,4
+BMW;X5 E53;1999-2006;suv;4666 1872 1715 2820;2100;4;3.0i,p,231,202,8.8,6/3.0d,d,184,200,10.5,6/3.0d,d,218,210,8.3,6/4.4i V8,p,286,206,7.5,8
+BMW;X3 E83;2003-2010;suv;4565 1853 1674 2795;1800;4;2.0d,d,150,198,10.2,4/3.0d,d,204,210,7.9,6/3.0i,p,231,210,7.9,6
+BMW;1 Series E87;2004-2011;hatch;4227 1751 1430 2660;1370;r;116i,p,115,200,10.8,4/118d,d,122,201,10,4/120d,d,163,220,7.9,4/130i,p,265,250,6.1,6
+BMW;7 Series E38;1994-2001;saloon;4984 1862 1435 2930;1850;r;728i,p,193,227,8.6,6/730d,d,193,220,9.2,6/740i,p,286,250,7,8/750i V12,p,326,250,6.6,12
+Mercedes-Benz;M-Class W163;1997-2005;suv;4587 1833 1776 2820;2150;4;ML 270 CDI,d,163,185,11.7,5/ML 320,p,218,195,9.5,6/ML 400 CDI,d,250,215,8.1,8/ML 430,p,272,210,8.5,8/ML 55 AMG,p,347,235,6.8,8
+Mercedes-Benz;A-Class W168;1997-2004;hatch;3606 1719 1575 2423;1070;f;A 140,p,82,170,12.9,4/A 160,p,102,182,10.8,4/A 170 CDI,d,95,175,12.5,4
+Mercedes-Benz;E-Class W210;1995-2002;saloon,estate:4839:1506;4818 1799 1440 2833;1500;r;E 200,p,136,205,11.4,4/E 220 CDI,d,143,213,10.4,4/E 320,p,224,238,7.7,6/E 55 AMG,p,354,250,5.7,8
+Mercedes-Benz;S-Class W220;1998-2005;saloon;5038 1855 1444 2965;1780;r;S 320,p,224,240,8.2,6/S 320 CDI,d,204,230,8.8,6/S 500,p,306,250,6.5,8/S 600 V12,p,500,250,4.8,12
+Toyota;RAV4 II;2000-2005;suv;4245 1735 1695 2490;1370;4;1.8,p,125,175,12.2,4/2.0,p,150,185,10.6,4/2.0 D-4D,d,116,170,12.1,4
+Toyota;Avensis T25;2003-2008;saloon,estate:4700:1525;4645 1760 1480 2700;1350;f;1.8,p,129,200,10.3,4/2.0 D-4D,d,116,195,11.2,4/2.2 D-4D,d,177,220,8.6,4
+Ford;Focus Mk1;1998-2004;hatch,estate:4455:1481,saloon:4369:1430;4150 1700 1430 2615;1150;f;1.4,p,75,171,14.1,4/1.6,p,100,185,10.9,4/1.8 TDCi,d,115,193,10.8,4/2.0 RS,p,215,232,6.4,4
+Ford;Mondeo Mk3;2000-2007;saloon,estate:4804:1441;4731 1812 1429 2754;1400;f;1.8,p,125,205,10.8,4/2.0 TDCi,d,130,206,9.9,4/3.0 ST220,p,226,243,7.4,6
+Opel;Corsa C;2000-2006;hatch;3817 1646 1440 2491;980;f;1.0,p,58,150,18,3/1.2,p,75,170,13.5,4/1.7 DTI,d,75,165,14.5,4
+Opel;Vectra B;1995-2002;saloon,estate:4490:1490;4495 1707 1425 2637;1300;f;1.8,p,125,205,10.5,4/2.0 DTI,d,100,190,13,4/2.5 V6,p,170,230,8.5,6
+Skoda;Octavia 1;1996-2010;saloon,estate:4513:1457;4507 1731 1431 2512;1250;f;1.6,p,102,190,11.8,4/1.9 TDI,d,90,181,13.2,4/1.9 TDI,d,130,208,9.7,4/1.8 T RS,p,180,235,7.9,4
+Seat;Leon 1M;1999-2006;hatch;4184 1742 1439 2513;1250;f;1.6,p,105,191,10.9,4/1.9 TDI,d,110,193,10.5,4/1.8 T Cupra R,p,210,237,7.2,4
+Seat;Ibiza 6L;2002-2008;hatch;3953 1698 1441 2460;1080;f;1.2,p,64,162,15.3,3/1.4,p,75,174,13,4/1.9 TDI,d,130,206,9.3,4
+Citroen;C5;2001-2008;saloon,estate:4756:1511;4618 1770 1476 2750;1400;f;1.8,p,117,197,12,4/2.0 HDi,d,109,191,12.6,4/3.0 V6,p,207,240,8.2,6
+Alfa Romeo;147;2000-2010;hatch;4170 1730 1442 2546;1250;f;1.6,p,120,195,10.6,4/1.9 JTD,d,115,191,9.9,4/3.2 GTA,p,250,246,6.3,6
+Hyundai;Santa Fe 1;2000-2006;suv;4500 1845 1675 2620;1700;4;2.0 CRDi,d,113,166,14.9,4/2.4,p,146,177,11.9,4/2.7 V6,p,173,182,11.6,6
+Kia;Sorento 1;2002-2009;suv;4567 1863 1730 2710;2050;4;2.5 CRDi,d,140,171,14.6,4/2.5 CRDi,d,170,182,12.5,4/3.5 V6,p,194,190,10.5,6
+Nissan;X-Trail T30;2001-2007;suv;4510 1765 1675 2625;1500;4;2.0,p,140,177,11.3,4/2.2 dCi,d,136,180,11.5,4/2.5,p,165,185,10.3,4
+Subaru;Forester SG;2002-2008;suv;4450 1735 1590 2525;1420;4;2.0 X,p,158,185,9.7,4/2.5 XT,p,230,215,6,4
+Honda;CR-V 2;2001-2006;suv;4575 1780 1710 2630;1500;4;2.0 i-VTEC,p,150,177,10.8,4/2.2 i-CTDi,d,140,183,10.6,4
+Land Rover;Freelander;1997-2006;suv;4447 1809 1757 2557;1500;4;1.8,p,117,166,12.7,4/2.0 Td4,d,112,164,14.3,4/2.5 V6,p,177,182,10.1,6
+Jeep;Grand Cherokee WJ;1999-2004;suv;4613 1857 1762 2690;1850;4;2.7 CRD,d,163,185,11.9,5/4.0,p,190,186,10.9,6/4.7 V8,p,220,196,8.3,8
+`;
 const FU = { p: 'petrol', d: 'diesel', h: 'hybrid', e: 'electric' };
 export const MODELS = RAW.trim().split('\n').map(r => { const [brand, name, ys, bs, dim, kg, d, en] = r.split(';'), [l, w, h, wb] = dim.split(' ').map(Number), [from, to] = ys.split('-').map(Number); return { brand, name, from, to, w, wb, kg: +kg, d,
   bodies: bs.split(',').map(b => { const [k, L, H] = b.split(':'); return { b: k, l: +L || l, h: +H || h }; }), engines: en.split('/').map(e => { const [n, f, hp, top, acc, cyl] = e.split(','); return { n, f: FU[f], hp: +hp, top: +top, acc: +acc, cyl: +cyl }; }) }; });
@@ -122,7 +159,7 @@ for (const c of CARS) {
   const e = { n: c.f[0].toUpperCase() + c.f.slice(1), f: c.f, hp: c.hp, cyl: c.cyl, guess: true }, two = c.f === 'petrol' && c.cyl < 7 && c.hp < 400 && !['super', 'coupe', 'cabrio'].includes(c.b);
   MODELS.push({ cat: 1, brand: c.brand, name: c.name, from: c.from, to: c.to, w: c.w, wb: c.wb, kg: c.kg, d: c.d, bodies: [body], engines: two ? [e, { n: 'Diesel', f: 'diesel', hp: Math.round(c.hp * .15) * 5, cyl: c.cyl, guess: true }] : [e] });
 }
-const NICK = [[/\bbmw m(\d)\b/, 'bmw $1 series'], [/\baudi (?:rs|s)(\d)\b/, 'audi a$1'], [/\baudi (?:rs ?|s)q(\d)\b/, 'audi q$1'], [/\bbmw (\d)\d\d ?[a-z]*\b/, 'bmw $1 series'], [/\b(mercedes(?: benz)?) ([abcegs]) ?\d{2,3}\b/, '$1 $2 class'], [/\bvw\b/, 'volkswagen'], [/\bmercedes\b(?! benz)/, 'mercedes benz'], [/\bgolf (mk|vi*|iv)\b ?/, 'golf '], [/\bbagger\b/, 'excavator'], [/\bmk ?(\d)/, '$1'], [/\b(tourer|touring|variant|avant|kombi|karavan|break|sw|wagon|estate|diesel|petrol|sedan|saloon|coupe|car)\b/g, ' '], [/\bmonster\b/, '']];
+const NICK = [[/\bt(?:u|oua|oue|ua)r[ae]g\b/, 'touareg'], [/\bml ?\d{2,3}\b/, 'm class'], [/\bbmw m(\d)\b/, 'bmw $1 series'], [/\baudi (?:rs|s)(\d)\b/, 'audi a$1'], [/\baudi (?:rs ?|s)q(\d)\b/, 'audi q$1'], [/\bbmw (\d)\d\d ?[a-z]*\b/, 'bmw $1 series'], [/\b(mercedes(?: benz)?) ([abcegs]) ?\d{2,3}\b/, '$1 $2 class'], [/\bvw\b/, 'volkswagen'], [/\bmercedes\b(?! benz)/, 'mercedes benz'], [/\bgolf (mk|vi*|iv)\b ?/, 'golf '], [/\bbagger\b/, 'excavator'], [/\bmk ?(\d)/, '$1'], [/\b(tourer|touring|variant|avant|kombi|karavan|break|sw|wagon|estate|diesel|petrol|sedan|saloon|coupe|car)\b/g, ' '], [/\bmonster\b/, '']];
 export function find(text) { // the cars that fit what was typed, best first. A year narrows it down
   let q = ' ' + flat(text) + ' '; for (const [a, b] of NICK) q = q.replace(a, b); const year = +(q.match(/\b(19[3-9]\d|20[0-3]\d)\b/) || [])[0] || 0, W = q.replace(/\b(19[3-9]\d|20[0-3]\d)\b/, ' ').split(' ').filter(Boolean); if (!W.length) return { year, list: [] };
   const list = []; for (const m of MODELS) { const t = flat(m.brand + ' ' + m.name).split(' '), all = t.join(''); let s = 0; for (const w of W) { if (t.includes(w)) s += 3; else if (t.some(x => x.startsWith(w)) || w.length > 2 && all.includes(w)) s += 2; else s -= 4; } if (s > 0) list.push([s + (year ? year >= m.from && year <= m.to ? 2 : -Math.min(1.9, Math.min(Math.abs(year - m.from), Math.abs(year - m.to)) * .3) : 0), m]); }

@@ -16,7 +16,7 @@ export function initAudio(test) {
   { const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); s.buffer = loop(C, PROP, 2100, 1); s.loop = true; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(master); s.start(); fly2 = { s, g, p, f }; } // a plane overhead // the nearest other car
   sand = noise('bandpass', 560, .35); sea = noise('lowpass', 520, .3); spray = noise('bandpass', 2700, .45); { const f = C.createBiquadFilter(), g = C.createGain(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 6000; g.gain.value = 0; f.connect(g).connect(master); fall = { f, g, s: null }; rainLoop(C, RAIN).then(b => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.connect(f); s.start(); fall.s = s; }, () => {}); } windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
-const level = () => vol ** 1.5;
+const level = () => .5 * vol ** 1.5; // .5: twice the person playing found it too loud at every setting
 export function setVolume(v) { vol = Math.min(1, Math.max(0, +v || 0)); if (C) out.gain.setTargetAtTime(level(), C.currentTime, .03); }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (p) for (const k of [...hoot.keys()]) honk(null, k); if (C) p ? C.suspend() : C.resume(); }

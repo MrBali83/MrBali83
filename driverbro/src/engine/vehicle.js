@@ -106,7 +106,7 @@ export class Vehicle {
     if (this.shift > 0) this.shift -= dt; else if (this.rev) this.gear = 1; else if (!rev) { const top = Math.max(2, s.gears - Math.floor(mech.trans * 2.4)); if (r > (thr > .6 ? .95 : .72) && Math.abs(vf) > S[gi] * .68 && this.gear < top) { this.gear++; this.shift = (.13 + mech.trans * .5) * (m > 5 ? 1.8 : 1); this.onShift && this.onShift(); } else if (this.gear > 1 && (Math.abs(vf) < S[this.gear - 1] * .60 || this.gear > top)) { this.gear--; this.shift = .07; } }
     const miss = mech.engine > .45 && Math.sin(this.t * 31) * Math.sin(this.t * 7.3) > 1.15 - mech.engine ? 0 : 1; // misfire
     this.boost += ((s.turbo ? thr * clamp((r - .25) * 3, 0, 1) : 1) - this.boost) * Math.min(1, dt * 3.5); const tur = s.turbo ? .72 + .42 * this.boost : 1;
-    let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .22)) * thr * tur * (1 - .72 * mech.engine) * miss * this.power * (rev ? -.6 : 1);
+    let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .22)) * thr * tur * (1 - .72 * mech.engine * clamp(.3 + sp / 9, 0, 1)) * miss * this.power * (rev ? -.6 : 1);
     if (limp) { Fe *= clamp((11 - sp) / 4, 0, 1); if (!dead && thr > .2 && sp < 5) Fe = Math.sign(Fe || (rev ? -1 : 1)) * Math.max(Math.abs(Fe), m * 6.5 * thr * (rev ? .6 : 1)); } // on three wheels about 50 km/h is all there is
     this.rpm += (clamp(Math.max(r, .16 + thr * .10) + (this.shift > 0 ? -.08 : 0), 0, 1.08) - this.rpm) * Math.min(1, dt * 14); if (dead) this.rpm *= Math.exp(-dt * 4);
     /* cooling: a holed radiator overheats, overheating wears the engine */
@@ -194,7 +194,8 @@ export class Vehicle {
       const n = T[9].set(ex * fx - ez * fz, 0, ex * fz + ez * fx), r = T[0].set((bx + mx) * fx - bz * fz, clamp(base + Math.min(c.h * .6, .75) - this.p.y, -this.s.hc * .55, .25) * .5, (bx + mx) * fz + bz * fx), vn = -this.velAt(r, T[1]).dot(n) + (c.push ? c.vx * n.x + c.vz * n.z : 0);
       if (vn <= 0) { if (!c.brk) this.p.addScaledVector(n, pen * .6); return; }
       const j = vn * (c.brk ? 1.05 : 1.16) / (this.em(r, n) + (c.push ? 1 / c.m : 0)); if (c.push) c.push(-n.x * j, -n.z * j, this.p.x + r.x, this.p.z + r.z, vn);
-      if (c.brk && (j > c.J || c.J < .5)) { this.hitAt(r, n, Math.min(j, c.J), vn, 2 * (c.soft ?? 1), c.kind || 'wood', .2); this.world.smash(c, this, vn); }
+      if (c.brk) { c.load = (c.load || 0) * Math.exp((c.at - this.t) / .25 || 0) + j; c.at = this.t; } // what leans on it adds up: a heavy car that keeps pushing breaks it slowly, a light one is held
+      if (c.brk && (j > c.J || c.J < .5 || c.load > c.J * 1.15)) { c.load = 0; this.hitAt(r, n, Math.min(j, c.J), vn, 2 * (c.soft ?? 1), c.kind || 'wood', .2); this.world.smash(c, this, vn); }
       else { if (c.brk && this.world.nudge) this.world.nudge(c, n, j / c.J, vn); this.hitAt(r, n, j, vn, 1, c.kind || 'rock', .4); this.p.addScaledVector(n, pen * .8); }
   }
 }
