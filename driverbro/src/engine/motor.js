@@ -1,7 +1,7 @@
 // Engine sound without recordings: every cylinder fires a pulse that rings through the exhaust. One full cycle set is drawn into three loops
 // (calm at low revs, fuller in the middle, hard near the red line) and played at the speed of the crankshaft, so pitch and beat are those of a real engine with that many cylinders.
 // A motor: { cyl, idle and red line in rpm, res exhaust resonances in Hz, g how strongly each cylinder is heard, grit noise, clat diesel knock, vol,
-// ring how long a pulse rings (1 = a car), off how late each cylinder fires (parts of a firing gap: the burble of a V8), sat how hard the sound is driven, open the lowest cut-off in Hz, body [Hz, dB] what the car itself adds, air how much the intake roars, odd how much one stroke differs from the next (1 = normal), pop crackling when the gas is let go, turbo, heavy (slow clutch, air brakes) }
+// ring how long a pulse rings (1 = a car), off how late each cylinder fires (parts of a firing gap: the burble of a V8), sat how hard the sound is driven, open the lowest cut-off in Hz, body [Hz, dB] what the car itself adds, air how much the intake roars, odd how much one stroke differs from the next (1 = normal), pop crackling when the gas is let go, turbo, heavy (slow clutch, air brakes), squeal the pitch of its tyres when they slide (1 = an ordinary car) }
 export const rpmOf = (e, r) => e.idle + Math.min(1.05, Math.max(0, (r - .16) / .84)) * (e.red - e.idle);
 export function loop(C, e, ref, lv) { // lv 0 calm, 1 middle, 2 high revs
   // No two strokes of a real engine are alike. Measured on recordings, a good part of the sound at high revs does not repeat exactly with the crankshaft,

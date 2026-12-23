@@ -78,18 +78,18 @@ export function makeGround(shape) {
       float sd=d-swash;
       gSea=1.-smoothstep(-.25,.25,sd);
       // sand
-      vec3 sand; ${shape.land}
-      vec4 gr=texture2D(uNoise,w/4.);
+      vec3 sand=vec3(0.); gRoad=0.; gPud=0.; vec4 gr=texture2D(uNoise,w/4.); float shade=texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r;
+      gCloud=mix(mix(.70,1.,smoothstep(.40,.56,shade)),.85,uCov);
+      if(gSea<.999){ ${shape.land}
       sand*=.93+.14*n2.r; sand*=1.+uDetail*(.20*(gr.b-.5)+.16*(n3.g-.5));
       if(uDetail>.5){ vec3 vv=normalize(vViewPosition); vec2 gc=floor(w*42.); float gh=fract(sin(dot(gc,vec2(12.98,78.23)))*43758.5); sand+=vec3(1.,.93,.78)*step(.988,gh)*smoothstep(.72,1.,sin(gh*9e3+vv.x*31.+vv.y*23.))*(1.-smoothstep(5.,17.,length(vViewPosition)))*.55*(1.-uWet)*(1.-uNight); } // single grains catch the sun close by
-      gCloud=mix(.70,1.,smoothstep(.40,.56,texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r)); gCloud=mix(gCloud,.85,uCov);
       float wet=1.-smoothstep(0.,5.5,sd+1.8*(n2.a-.5)); sand=mix(sand,sand*vec3(.60,.55,.52),max(wet*.85,uWet*.8));
       ${shape.over || ''}
       if(uGust>.01){ // snakes of sand that the wind drives over the ground and the asphalt
         vec2 q=vec2(w.x*.97+w.y*.26,w.y*.97-w.x*.26); float s1=texture2D(uNoise,vec2(q.x-uTime*11.,q.y*5.)/128.).g, s2=texture2D(uNoise,vec2(q.x-uTime*7.,q.y*3.+uTime*.6)/64.).a; float sn=smoothstep(.52,.74,s1*.62+s2*.42)*uGust*(1.-uWet); sand=mix(sand,vec3(.93,.74,.48),sn*(.30+.45*gRoad)); }
       // puddles gather in the hollows, snow stays off them
       gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand=mix(sand,vec3(.23,.155,.09)*(.8+.4*gr.b),.62*gPud);
-      sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd));
+      sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd)); } // nothing of this is worked out where the sea covers it
       // sea: the bottom seen through moving water, light lost with depth, foam on top
       gWn=vec3(0.,1.,0.); gFace=0.; gThin=0.; gFoam=0.; gGlint=0.;
       if(gSea>.001){
@@ -125,7 +125,7 @@ export function makeGround(shape) {
       #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
       { // the surface: sky mirrored at shallow angles, the sun broken into sparks; the sand the sea has just left shines too
-        float wetS=(1.-smoothstep(0.,4.5,inlandL(vL)))*(1.-gSea); if(gSea>.001||wetS>.01){ vec3 V=normalize(cameraPosition-vec3(vL.x,vH<0.?0.:vH,vL.y)); float far=length(vViewPosition);
+        float wetS=(1.-smoothstep(0.,4.5,d))*(1.-gSea); if(gSea>.001||wetS>.01){ vec3 V=normalize(cameraPosition-vec3(vL.x,vH<0.?0.:vH,vL.y)); float far=length(vViewPosition);
         vec3 N=gSea>.001?normalize(vec3(gWn.x,1.+smoothstep(30.,160.,far)*.9,gWn.z)):vec3(0.,1.,0.); vec3 r=reflect(-V,N); r.y=abs(r.y); float f=1.-max(dot(N,V),0.); f=.02+.98*f*f*f*f*f; f=min(f,mix(.62,.80,smoothstep(120.,420.,far))); vec3 sky=mix(uSkyH,uSkyT,smoothstep(-.12,.42,r.y));
         float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; float wide=s2; s2*=s2; s2*=s2; s2*=s2; vec3 sun=uSunC*(s2*9.+wide*.16)*gCloud*(1.-.9*uCov);
         float m=gSea*(1.-gFoam*.9)*(1.-.55*gThin); outgoingLight=mix(outgoingLight,sky,f*m)+sun*m*(.25+.75*f+.15); outgoingLight=mix(outgoingLight,sky,wetS*wetS*(.05+.55*f)); outgoingLight+=uSunC*wide*wetS*.10*gCloud; } }
@@ -163,5 +163,18 @@ export function groundGeometry(size, seg) {
     if (i >= -f && i < f && j >= -f && j < f) continue; const a = at(i, j), b = at(i, j + 2), c = at(i + 2, j + 2), d = at(i + 2, j), ins = j >= -f && j < f, jns = i >= -f && i < f;
     if (ins && i === f) { const m = at(i, j + 1); I.push(d, a, m, d, m, b, d, b, c); } else if (ins && i + 2 === -f) { const m = at(i + 2, j + 1); I.push(a, b, c, a, c, m, a, m, d); }
     else if (jns && j === f) { const m = at(i + 1, j); I.push(b, d, m, b, m, a, b, c, d); } else if (jns && j + 2 === -f) { const m = at(i + 1, j + 2); I.push(a, b, m, a, m, c, a, c, d); } else I.push(a, b, d, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = s * 2; return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = s * 2; cutUp(g, P, I, size / 2); return g;
+}
+// The fine ground reaches out on all sides, but the camera sees only a part of it. Cut into squares, the ones out of sight cost nothing.
+const CUT = 7;
+function cutUp(g, P, I, half) {
+  const lists = Array.from({ length: CUT * CUT }, () => []), cell = v => Math.min(CUT - 1, Math.max(0, Math.floor((v / half + 1) / 2 * CUT)));
+  for (let i = 0; i < I.length; i += 3) lists[cell((P[I[i] * 3 + 2] + P[I[i + 1] * 3 + 2] + P[I[i + 2] * 3 + 2]) / 3) * CUT + cell((P[I[i] * 3] + P[I[i + 1] * 3] + P[I[i + 2] * 3]) / 3)].push(I[i], I[i + 1], I[i + 2]);
+  const w = half / CUT; g.userData.tiles = lists.map((l, k) => { const t = new THREE.BufferGeometry(); t.setAttribute('position', g.attributes.position); t.setAttribute('normal', g.attributes.normal); t.setIndex(l); t.boundingSphere = new THREE.Sphere(new THREE.Vector3((k % CUT * 2 + 1 - CUT) * w, 14, ((k / CUT | 0) * 2 + 1 - CUT) * w), Math.hypot(w * 1.5 + 2, w * 1.5 + 2, 22)); return t; }); // the ground shader lifts the points, so the ball reaches from the sea floor to the top of the dunes
+  g.setDrawRange(0, 0); g.addEventListener('dispose', () => { for (const t of g.userData.tiles) t.dispose(); });
+}
+export function tileGround(mesh) { // call before drawing: shows the squares of the geometry the mesh has now
+  const g = mesh.geometry, l = g.userData.tiles || []; if (mesh.userData.of === g) return; mesh.userData.of = g;
+  while (mesh.children.length < l.length) { const m = new THREE.Mesh(l[0], mesh.material); m.receiveShadow = true; m.renderOrder = mesh.renderOrder; mesh.add(m); }
+  mesh.children.forEach((m, i) => { m.visible = i < l.length; if (l[i]) m.geometry = l[i]; });
 }

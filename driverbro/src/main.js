@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
-import { U, makeGround, groundGeometry, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
-import { CARS, buildCar, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, tuned } from './cars.js';
+import { U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
+import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, tuned } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
 import { readBackup, damage as readDamage } from './backup.js';
@@ -220,7 +220,7 @@ car.onLand = (t, vy) => { land(-Math.min(0, vy), t); }; car.onFault = () => __lo
 car.setup(CARS[0], buildCar.dims()); car.x = 0; car.z = shore(0) + 13; car.y = height(0, car.z); car.a = -.25;
 const scrap = m => { m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const q of [...m.mats, m.lampMat, m.tailMat, m.blinkL, m.blinkR, m.backMat, m.dead]) q.dispose(); };
 function setCar(id, bounce = true) {
-  if (model) scene.remove(model.root); { const L = shown(id), old = models[id]; if (old && old.look !== lookKey(id, L)) { delete models[id]; scene.remove(old.root); scrap(old); } model = models[id] || (models[id] = buildCar(id, env, L)); }  $('whlA').innerHTML = wheelArt(id); scene.add(model.root); car.setup(tuned(CARS.find(c => c.id === id), shown(id).t), model.geo); const D = dmgOf(id); if (model.shown !== D) { model.rebuild(D.hits); model.shown = D; } dress(model, D); car.mech = D.mech; car.aids = save.aids; if (bounce) { car.y += .16; } blob.scale.set((model.geo.x1 - model.geo.x0) * 1.35, 1, 1);
+  if (model) scene.remove(model.root); { const L = shown(id), old = models[id]; if (old && old.look !== lookKey(id, L)) { delete models[id]; scene.remove(old.root); scrap(old); } model = models[id] || (models[id] = buildCar(id, env, L)); }  $('whlA').innerHTML = wheelArt(id); scene.add(model.root); car.setup(loaded(tuned(CARS.find(c => c.id === id), shown(id).t), shown(id).g), model.geo); const D = dmgOf(id); if (model.shown !== D) { model.rebuild(D.hits); model.shown = D; } dress(model, D); car.mech = D.mech; car.aids = save.aids; if (bounce) { car.y += .16; } blob.scale.set((model.geo.x1 - model.geo.x0) * 1.35, 1, 1);
   const ok = unlocked(id); model.mats.forEach(m => m.color.setScalar(ok ? 1 : .07));
 }
 const input = { on: false, x: 0, y: 0 }, hap = new Haptics(); hap.on = save.hap !== false;
@@ -242,8 +242,11 @@ function control() { // where the finger (or the demo driver) wants to go
     const q = Math.max(-1, Math.min(1, (input.x / W - .5) * 2.3)), e = Math.sign(q) * Math.abs(q) ** 1.4 * 1.5, down = input.y > H * .86, back = down && (car.rev || car.v.length() < .9), a = back ? car.a + Math.PI + (headB > .5 || rearV > .5 ? e : -e) * .7 : car.a + e, l = down && !back ? 1 : 32; tx = Math.cos(a) * l; tz = Math.sin(a) * l;
   } else if (!touch.turning) [tx, tz] = aim(); return true;
 }
+function gale() { // the wind that pushes the car: from the same side as the rain and the sand that fly past, in gusts
+  const k = mode === 'drive' && !testing ? Math.max(0, weather.wind - .4) / .6 : 0, g = 15 * k * (.62 + .30 * Math.sin(clockT * .7) * Math.sin(clockT * .23 + 1) + .18 * Math.sin(clockT * 1.9)); car.gale.x = .965 * g; car.gale.z = .262 * g;
+}
 function physics(dt, go) {
-  const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, pads); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
+  gale();   const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, pads); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
   if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
   if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
@@ -302,7 +305,7 @@ let toastT; function toast(s, ms = 2200) { const t = $('toast'); t.textContent =
 let mode = 'menu', demo = false, testing = false, clockT = 0, shake = 0, originKey = '', camK = 0, view = 0; const camP = new THREE.Vector3(), look = new THREE.Vector3(), la = new THREE.Vector2();
 const M4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 const DIST = [.80, 1, 1.24], above = () => DIST[save.dist + 1] * save.zoom; // how far away the view from above is: the setting times the player's own pinch
- let ringN = 0, zoomS = 0, dustAcc = 0, smokeAcc = 0, was = false, look0 = false;
+ let ringN = 0, zoomS = 0, dustAcc = 0, smokeAcc = 0, smokeT = 0, was = false, look0 = false;
 function origin(force) {
   const cx = Math.floor(car.x / CH), cz = Math.floor(car.z / CH), k = cx + ',' + cz, near = W < H && !turnV.a && car.v.length() < 27 && above() < 1.1 ? 2 : 3; if (near > ringN && !far()) force = true; if (k === originKey && !force) return;
   const [px, pz] = originKey ? originKey.split(',').map(Number) : [NaN, NaN]; // hysteresis stops refills when weaving over a border
@@ -321,8 +324,9 @@ function pose(dt) {
     let n = 0; for (const w of WAKE) if (w.t < 3.2) L[n++].set(w.x - world.ox, w.z - world.oz, w.t, w.k); U.uWakeN.value = n; }
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
+  if (car.burn > .12 && paved(car.x, car.z) && weather.wet < .5) { smokeT += dt * car.burn * 70 * (Q.dust / 1100 * .6 + .4); const spun = car.wheels.filter(q => q.drive && q.on && Math.abs(q.u) > 2); while (smokeT > 1) { smokeT--; const q = spun[Math.random() * spun.length | 0]; if (!q) break; const j = () => Math.random() - .5; dust.emit(q.px + j() * .4, q.py + .25, q.pz + j() * .4, car.vx * .3 - fx * 2.6 + j() * 2, .7 + Math.random() * .9, car.vz * .3 - fz * 2.6 + j() * 2, .6, 4.4, 1.7 + Math.random() * 1.3, .32 + .30 * car.burn, 2, .95); } } // rubber smoke
   if (car.ground && sp > 2.5) {
-    const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.6, .02 + car.slip * .8) : 1) * dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
+    const wet = d < .5, wetsand = d < 4.5, hard = paved(car.x, car.z); dustAcc += (hard ? Math.min(.9, .02 + car.slip * .8 + car.burn * .9) : 1) * dt * (wet ? 60 : wetsand ? 10 : 1) * (wet ? sp / 14 : wetsand ? sp / 14 : (12 + sp * 4.6 + car.slip * 90 + Math.abs(car.thr) * 24)) * (Q.dust / 1100 * .6 + .4) * (wet ? 1 : 1 - .88 * Math.max(weather.wet, weather.white));
     while (dustAcc > 1) { dustAcc--; const w = Math.random() < .5 ? wl : wr, j = () => Math.random() - .5, kx = j() * .5, kz = j() * .5, back = Math.random() * sp * dt;
       const x = w[0] + kx - car.vx * dt * Math.random(), z = w[1] + kz - car.vz * dt * Math.random();
       if (wet) { dust.emit(x, .1, z, car.vx * .35 + j() * 6, 3 + Math.random() * 4.5, car.vz * .35 + j() * 6, .3, 1.7, .7, .75, 1);
@@ -442,7 +446,7 @@ function camera(dt) {
   if (Math.abs(cam.fov - fov) > .01 || cam.userData.n !== cam.near) { cam.fov = fov; cam.userData.n = cam.near; cam.updateProjectionMatrix(); }
   cam.lookAt(look); if (W >= H && vr > 0) { cam.setViewOffset(W, H, W * .17 * vr, 0, W, H); } else if (cam.view) cam.clearViewOffset(); cam.updateMatrixWorld();
   const lo = mode === 'drive' && far(), sx = Math.round((lo ? cx + car.F.x * 26 : look.x) / 2) * 2, sz = Math.round((lo ? cz + car.F.z * 26 : look.z - 6 * (1 - vr)) / 2) * 2; sun.target.position.set(sx, 0, sz); sun.position.copy(sun.target.position).addScaledVector(sunDir, vista.on ? 650 : 120);
-  world.cull(cam, sunDir, dt); const st = ground.geometry.userData.step, gA = far() ? 0 : 14; ground.position.set(Math.round((cx - Math.sin(turnV.a) * gA) / st) * st, 0, Math.round((cz - Math.cos(turnV.a) * gA) / st) * st);
+  world.cull(cam, sunDir, dt); tileGround(ground); const st = ground.geometry.userData.step, gA = far() ? 0 : 14; ground.position.set(Math.round((cx - Math.sin(turnV.a) * gA) / st) * st, 0, Math.round((cz - Math.cos(turnV.a) * gA) / st) * st);
 }
 /* ---------- wind ---------- */
 const devil = { t: -1, next: 25, x: 0, z: 0, a: 0, acc: 0 };
@@ -486,7 +490,7 @@ const comp = []; let bumpV = 0;
 function sound(dt) { // what the ears need to know
   const on = mode === 'drive' && !testing && !wreck, w = car.wheels, D = seen().mech; let near = null, bd = 60; bumpV = 0; w.forEach((q, i) => { if (dt > 0) bumpV = Math.max(bumpV, Math.abs(q.comp - (comp[i] ?? q.comp)) / dt); comp[i] = q.comp; }); if (on && car.ground && bumpV > 1.3) A.bump((bumpV - 1.3) * .07); hap.run(dt, { on: on && !rep.on, slip: car.ground && car.v.length() > 4 ? Math.max(0, car.slip * 1.6 - .5) : 0, abs: car.s.abs && car.aids && car.brake > .7 && car.v.length() > 6, bump: car.ground ? bumpV : 0, sp: car.v.length() / 36 });
   for (const c of life.cars.concat(pals.sounds())) { if (c.hit) continue; const dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz); if (d < bd) { bd = d; const r = X.set(1, 0, 0).applyQuaternion(cam.quaternion), vr = ((c.vx - car.vx) * dx + (c.vz - car.vz) * dz) / (d || 1); near = { d, side: (dx * r.x + dz * r.z) / (d + 3), v: c.v, rate: Math.max(.8, Math.min(1.25, 1 - vr / 110)) }; } }
-  A.drive({ on, id: car.spec.sound || car.spec.id, motor: car.spec.motor, dt: Math.max(dt, .001), sp: Math.min(1.15, Math.hypot(car.vx, car.vz) / 36), thr: Math.abs(car.thr), rpm: car.rpm, gear: car.rev || car.thr < -.05 ? 0 : car.gear, slip: car.slip, brake: car.brake, air: !car.ground, surf: w[w.length - 1].surf, sea: inland(car.x, car.z), t: clockT, inside: inNow, mech: { engine: D.engine, rad: D.rad, susp: Math.max(...D.susp), steer: D.steer }, near });
+  A.drive({ on, id: car.spec.sound || car.spec.id, motor: car.spec.motor, dt: Math.max(dt, .001), sp: Math.min(1.15, Math.hypot(car.vx, car.vz) / 36), thr: Math.abs(car.thr), rpm: car.rpm, gear: car.rev || car.thr < -.05 ? 0 : car.gear, slip: car.slip, burn: car.burn, brake: car.brake, air: !car.ground, surf: w[w.length - 1].surf, sea: inland(car.x, car.z), t: clockT, inside: inNow, mech: { engine: D.engine, rad: D.rad, susp: Math.max(...D.susp), steer: D.steer }, near });
 }
 function scenery(dt, real) { // everything that is drawn; dt is game time, real is the camera's time
   origin(); world.ahead(); pose(dt); pals.update(dt, rep.on || testing); world.update(dt, clockT); weather.update(dt, testing ? 'clear' : save.weather, X.set(car.x - world.ox, car.y + 6, car.z - world.oz), world.ox, world.oz, { low: 350, medium: 700, high: 1100, ultra: 1500 }[level], lightC, !far()); A.weather(weather.rain, weather.wind, inNow, clockT); dust.wind = .9 + weather.wind * 4; dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(real); life.draw(world.ox, world.oz); pals.tags(cam, W, H, !rep.on && !testing && !inspecting); sound(dt);
@@ -513,7 +517,7 @@ let hzOff = 0, mid = 0; const maxHz = () => { try { return app && app.maxHz ? ap
 const cap = () => hzOff ? 60 : save.max;
 function rate() { if (app && app.refresh) app.refresh(Math.max(60, cap())); }
 function tune() {
-  if (testing || mode !== 'drive' || rep.on) return; if (cap() > 60 && maxHz() > 70) { mid = fps > 62 && fps < 98 ? mid + 1 : 0; if (mid > 8) { hzOff = 1; mid = 0; rate(); } } // an even 60 looks better than a wobbling 80
+  if (testing || mode !== 'drive' || rep.on) return; if (cap() > 60 && maxHz() > 70) { mid = fps > 62 && fps < 108 ? mid + 1 : 0; if (mid > 6) { mid = 0; if (gov.scale > .66) { gov.scale = Math.max(.64, gov.scale - .12); gov.good = 0; gov.calm = Math.min(240, gov.calm * 2); resize(); } /* a fast screen first gets a smaller 3D picture */ else { hzOff = 1; gov.reset(); resize(); rate(); } } } // an even 60 looks better than a wobbling 80
   fxLog.all++; if (post.on) fxLog.on++;
   if (save.q === 'auto') gov.tick(cap() === 30 ? fps * 2 : fps); // 30 on purpose is not slow
 }
@@ -523,10 +527,17 @@ function draw(dt = 1 / 60) { // the finished picture, with the extra passes when
   R.info.reset(); { const still = vista.t > .9 && mode === 'menu'; if (still !== vista.still) { vista.still = still; R.shadowMap.autoUpdate = !still; } if (still && (vista.n = (vista.n | 0) + 1) % 5 === 0) R.shadowMap.needsUpdate = true; } /* the far view hardly moves: its shadows, half of all the work there, are drawn every fifth time */ if (!post.on) { R.setRenderTarget(null); R.render(scene, cam); return; } const g = car.geo, l = Math.hypot(car.F.x, car.F.z) || 1, film = rep.on || mode === 'menu', d = cam.position.distanceTo(X.set(car.x - world.ox, car.y + .6, car.z - world.oz)); focus += (d - focus) * (rep.on && rep.shotT > 2.4 ? 1 : Math.min(1, dt * 8)); open += ((film && save.dof && !inspecting && !testing ? 1 : 0) - open) * Math.min(1, dt * 5); const low0 = low() || rep.on, n = U.uNight.value;
   post.render(scene, cam, { night: n, glow: .30 + .22 * n, heat: low0 ? Math.max(0, 1 - n * 2) * (1 - weather.cloud) * (1 - weather.wet) * (1 - weather.sand) : 0, refl: low0 || weather.wet > .05 || mode === 'menu' ? 1 : 0, blur: save.mb && (mode === 'drive' || rep.on) && !testing ? Math.min(1, 1 / 60 / Math.max(dt, .004)) * .55 : 0, focus, open: open < .02 ? 0 : open * (mode === 'menu' ? .55 : .8), box: [car.F.x / l, car.F.z / l, Math.max(g.x1, -g.x0) + .35, g.hw + .35], shift: [ox0 - world.ox, oz0 - world.oz], cut: seated() !== cut0 }); cut0 = seated(); ox0 = world.ox; oz0 = world.oz;
 }
+// A phone needs up to 50 ms to build a shader the first time something is drawn. So everything that can turn up later is drawn once while the garage opens:
+// rain, headlights, dust, the tow truck, the time chest. Without this the first of each stops the picture for a moment in the middle of a drive.
+let warmN = 0; function warmUp() {
+  tow.ready(); const l = []; scene.traverse(o => { if (o.isLight || !(o.isMesh || o.isGroup || o.isPoints || o.isLine)) return; l.push([o, o.visible, o.frustumCulled]); }); for (const [o] of l) { o.visible = true; o.frustumCulled = false; }
+  const a = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = true; try { draw(); } finally { for (const [o, v, f] of l) { o.visible = v; o.frustumCulled = f; } R.shadowMap.autoUpdate = a; R.shadowMap.needsUpdate = true; } post.warm(save.mb); draw();
+}
 let cut0 = false, driveFps = 60; const clockF = new Timer(R.getContext());
 function frame(t) {
   if (!running) return; requestAnimationFrame(frame); if (!testing && t - lastT < 640 / cap()) return; /* a lower rate skips whole screen refreshes, so the pictures stay evenly spaced */ const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; const dt = Math.min(raw, .05);
   if ($('settings').classList.contains('on')) { A.drive({ on: false, dt: raw, sea: 999, t: clockT }); return; } // paused behind Settings
+  if (!testing && mode === 'menu' && ++warmN === 5) warmUp();
   clockF.begin(); step(dt); draw(raw); clockF.end(); for (const f of frameCbs) f(raw);
   fpsN++; fpsT += raw; if (fpsT > .5) { fps = fpsN / fpsT; fpsN = fpsT = 0; if (mode === 'drive' && !testing) driveFps += (fps - driveFps) * .12; tune(); }
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
@@ -816,5 +827,5 @@ window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); ret
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); if (!window.DB_MANUAL) { toMap(true, true); vista.rush = true; } step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { chests, speedUp, custom, fitLeft, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
+window.DB = { warmUp, chests, speedUp, custom, fitLeft, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; save.rung = 0; resize(); /* a new version gets a fresh chance to show everything */ persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

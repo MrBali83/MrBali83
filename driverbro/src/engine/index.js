@@ -1,6 +1,6 @@
 // Everything a game can use from the engine. Nothing in this folder knows about DriverBro.
 export { U } from './uniforms.js';
-export { makeGround, noiseAt, groundGeometry, vistaGeometry } from './ground.js';
+export { makeGround, noiseAt, groundGeometry, tileGround, vistaGeometry } from './ground.js';
 export { makeSky } from './sky.js';
 export { Weather, KINDS, fromReal, fetchReal, wmo } from './weather.js';
 export { Post } from './post.js';

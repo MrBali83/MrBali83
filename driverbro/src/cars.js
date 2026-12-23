@@ -268,6 +268,8 @@ function decal() {
 export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1] };
 export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e8b90c'], ['Green', '#1f5a35'], ['Blue', '#1748a8'], ['Turquoise', '#0f8a92'], ['Purple', '#5a2a86'], ['Sand', '#c2a878'], ['White', '#eef0ee'], ['Silver', '#9aa3a9'], ['Black', '#17181b']];
 export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
+// Travel gear weighs something: without it a car is lighter and sits lower, with it the other way round. The figures in setup.js are for the car as it comes.
+export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id][1]; return d ? { ...spec, phys: { ...spec.phys, m: spec.phys.m * (1 + .05 * d), hc: spec.phys.hc * (1 + .06 * d) }, acc: spec.acc * (1 - .045 * d) } : spec; };
 export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 16 ? l.t : 0 }); // anything unknown becomes the original
 export const lookKey = (id, l) => { const q = lookOf(id, l); return id + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : ''); };
 // open exhaust: fat polished tips, and two chimneys behind the cab of the truck

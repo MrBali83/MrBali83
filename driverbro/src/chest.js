@@ -31,13 +31,13 @@ function build() {
 export class Chests {
   static place = place;
   // o: { save (chests: how many are kept, chest: where the next one is), scene, solid(x, z, r) true when something stands there, got(n), full() }
-  constructor(o) { Object.assign(this, o); this.next = this.save.chest ? 0 : FIRST; this.m = null; this.d = 1e9; this.t = 0; this.told = false; this.settled = false; }
+  constructor(o) { Object.assign(this, o); this.next = this.save.chest ? 0 : FIRST; this.m = build(); this.m.g.visible = false; this.scene.add(this.m.g); this.d = 1e9; this.t = 0; this.told = false; this.settled = false; }
   hide() { if (this.m) this.m.g.visible = false; this.d = 1e9; }
   update(dt, x, y, z, ox, oz, busy) { // the car's place, and the origin the scene is drawn around
     const s = this.save; this.t += dt; if (!s.chest) { this.hide(); if (busy || (this.next -= dt) > 0) return; s.chest = place(x, z); this.settled = false; this.told = false; this.next = 3; if (!s.chest) return; }
     const c = s.chest; this.d = Math.hypot(c.x - x, c.z - z); if (this.d > OUT) { s.chest = null; this.next = 1; this.hide(); return; }
     if (!this.settled && this.d < 80) { this.settled = true; for (let i = 0; i < 40 && this.solid(c.x, c.z, 2.2); i++) { const a = i * 2.4, r = 2 + i * .45; const X = c.x + Math.cos(a) * r, Z = c.z + Math.sin(a) * r; if (good(X, Z) && !this.solid(X, Z, 2.2)) { c.x = X; c.z = Z; } } } // a rock or a cactus is already there
-    if (this.d < 420) { if (!this.m) { this.m = build(); this.scene.add(this.m.g); } const m = this.m, h = height(c.x, c.z); m.g.visible = true; m.g.position.set(c.x - ox, h, c.z - oz); m.o.position.y = .35 + Math.sin(this.t * 2) * .12; m.o.rotation.y = this.t * .8; m.beam.material.opacity = Math.min(.55, .12 + this.d / 90) * (.88 + .12 * Math.sin(this.t * 3)); } else if (this.m) this.m.g.visible = false;
+    if (this.d < 420) { const m = this.m, h = height(c.x, c.z); m.g.visible = true; m.g.position.set(c.x - ox, h, c.z - oz); m.o.position.y = .35 + Math.sin(this.t * 2) * .12; m.o.rotation.y = this.t * .8; m.beam.material.opacity = Math.min(.55, .12 + this.d / 90) * (.88 + .12 * Math.sin(this.t * 3)); } else if (this.m) this.m.g.visible = false;
     if (busy || this.d > REACH || Math.abs(y - height(c.x, c.z)) > 4) { if (this.d > 14) this.told = false; return; }
     if (s.chests >= MAX) { if (!this.told) { this.told = true; this.full(); } return; } s.chests++; s.chest = null; this.next = PAUSE; const at = { x: c.x, y: height(c.x, c.z), z: c.z }; this.hide(); this.got(s.chests, at);
   }

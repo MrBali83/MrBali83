@@ -22,11 +22,12 @@ function build() { // origin at the tail, nose along +x
 }
 export class Tow {
   constructor(scene, on) { this.scene = scene; this.on = on; this.phase = ''; } // on: { say(phase), dust(x, y, z) }
+  ready() { if (!this.m) { this.m = build(); this.m.g.visible = this.m.rope.visible = false; this.scene.add(this.m.g, this.m.rope); } } // built before it is needed, so nothing stutters
   get busy() { return !!this.phase; }
   get hold() { return this.phase && this.phase !== 'away'; } // the car hangs on the truck, so its own physics pause
   start(car, to, can = false) { // to = { x, z, ux, uz }: open ground and the direction the truck pulls. can: it only brings fuel, the car stays where it is
     this.can = can; if (can) to = { ...to, x: car.p.x, z: car.p.z };
-    if (!this.m) { this.m = build(); this.scene.add(this.m.g, this.m.rope); } const m = this.m; m.g.visible = true; m.rope.visible = false; this.car = car; this.to = to; this.s0 = [car.p.x, car.p.y, car.p.z]; this.q0 = car.q.clone(); this.D = Math.hypot(to.x - car.p.x, to.z - car.p.z); this.turned = car.U.y < .6;
+    this.ready(); const m = this.m; m.g.visible = true; m.rope.visible = false; this.car = car; this.to = to; this.s0 = [car.p.x, car.p.y, car.p.z]; this.q0 = car.q.clone(); this.D = Math.hypot(to.x - car.p.x, to.z - car.p.z); this.turned = car.U.y < .6;
     const a = Math.atan2(to.uz, to.ux), same = Math.cos(a - car.a) >= 0; this.sg = same ? 1 : -1; this.q1 = can ? car.q.clone() : new THREE.Quaternion().setFromAxisAngle(UP, -(same ? a : a + Math.PI)); this.half = Math.max(car.x1, -car.x0); this.gap = this.half + 2.6; this.s = this.gap + 46; this.t = 0; this.v = 0; if (!can || car.v.length() < 3) car.stop(); this.go('come');
   }
   go(p) { this.phase = p; this.t = 0; this.on.say(p); }

@@ -1,6 +1,6 @@
 // A second, tiny game on the same engine: a green island, one buggy, coins to collect. It uses only src/engine/.
 import * as THREE from 'three';
-import { U, makeGround, groundGeometry, makeSky, Weather, Post, Vehicle, Dust, Tracks, Touch, Save, Governor, sound, geo } from '../src/engine/index.js';
+import { U, makeGround, groundGeometry, tileGround, makeSky, Weather, Post, Vehicle, Dust, Tracks, Touch, Save, Governor, sound, geo } from '../src/engine/index.js';
 
 /* ---- the land, once for the wheels and once for the picture ---- */
 const S = Math.sin, inland = (x, z) => 170 + 16 * S(x * .021) + 14 * S(z * .027 + 1) - Math.hypot(x, z);
@@ -19,7 +19,7 @@ const MOTOR = { cyl: 3, idle: 950, red: 6500, res: [105, 290, 820], g: [1, .8, .
 const canvas = document.getElementById('c'), R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.16; R.shadowMap.enabled = true;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, .5, 700), sun = new THREE.DirectionalLight('#fff0d4', 3.6), sky = new THREE.HemisphereLight('#bcd8f0', '#6d7a48', .9), dome = makeSky(); scene.add(dome, sun, sun.target, sky); scene.fog = new THREE.Fog('#a9cfe0', 60, 420);
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06;
-const ground = makeGround(SHAPE); ground.geometry = groundGeometry(420, 200); scene.add(ground);
+const ground = makeGround(SHAPE); ground.geometry = groundGeometry(420, 200); tileGround(ground); scene.add(ground);
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .1 }), body = new THREE.Mesh(geo.merge([geo.prism([[-1.6, .45], [1.65, .45], [1.65, .75], [.7, .95], [.2, 1.45], [-1, 1.45], [-1.6, 1]], 1.5, '#2aa7c9', .06), geo.box(.1, .12, 1.2, '#fff3c4', 1.66, .68, 0), geo.box(.08, .1, 1.2, '#d2301f', -1.64, .8, 0)]), mat); body.castShadow = true;
 const root = new THREE.Group(); root.add(body); const wheels = GEO.wheels.flatMap(([x, y, z, r]) => [-1, 1].map(q => { const w = new THREE.Group(), m = new THREE.Mesh(geo.merge([geo.cyl(r, r, .3, '#222126', 0, 0, 0, Math.PI / 2, 0, 0, 18), geo.cyl(r * .55, r * .55, .32, '#d8d8d2', 0, 0, 0, Math.PI / 2, 0, 0, 6)]), mat); m.castShadow = true; w.add(m); w.position.set(x, y, q * z); root.add(w); return { w, m }; })); scene.add(root);
 /* ---- palms to hit and coins to collect ---- */
