@@ -32,12 +32,13 @@ export function giantGeometry() { // the fattest of them: a ball on two pillars,
   l.push(tag(ball(.20, W, .02, 1.58, 0, 1.0, .62, 1.15, 12), HEAD, SKIN), tag(ball(.145, W, .08, 1.70, 0, 1, 1, .95, 12), HEAD, SKIN), tag(ball(.125, W, .13, 1.62, 0, 1, .7, 1.15, 10), HEAD, SKIN), tag(ball(.06, '#1d0706', .235, 1.645, 0, .5, .8, 1.35), HEAD, FIX), tag(ball(.135, W, .035, 1.745, 0, .95, .9, .95, 10), HEAD, HAIR));
   for (const z of [-.055, .055]) l.push(tag(ball(.036, '#ff4a1e', .205, 1.735, z, .8, 1, 1, 6), HEAD, EYE)); return geo.merge(l);
 }
-export function survivorGeometry(J = '#2f74a6') { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
-  const l = [], D = '#2b2a28', K = '#c99772';
-  l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, FIX), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
-  const arm = (z, e, h) => { const s = [0, 1.43, z]; l.push(tag(ball(.082, J, ...s), BODY, FIX), tag(limb(s, e, .07, .056, J), BODY, FIX), tag(ball(.056, J, ...e), BODY, FIX), tag(limb(e, h, .054, .042, J), BODY, FIX), tag(ball(.05, D, ...h), BODY, FIX)); };
+export function survivorGeometry(J = '#2f74a6', guest = false) { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
+  const C = guest ? SHIRT : FIX, H = guest ? '#4a3325' : '#29402f', l = [], D = '#2b2a28', K = '#c99772';
+  l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, C), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
+  const arm = (z, e, h) => { const s = [0, 1.43, z]; l.push(tag(ball(.082, J, ...s), BODY, C), tag(limb(s, e, .07, .056, J), BODY, C), tag(ball(.056, J, ...e), BODY, C), tag(limb(e, h, .054, .042, J), BODY, C), tag(ball(.05, D, ...h), BODY, FIX)); };
   arm(.215, [.10, 1.17, .27], [.36, 1.25, .10]); arm(-.215, [.27, 1.18, -.22], [.60, 1.27, .055]);
-  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, '#29402f', .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX), tag(geo.box(.12, .018, .17, '#29402f', .16, 1.735, 0, 0, 0, -.12), HEAD, FIX));
+  if (!guest) l.push(tag(geo.box(.12, .018, .17, H, .16, 1.735, 0, 0, 0, -.12), HEAD, FIX));
+  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, H, .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX));
   return geo.merge(l);
 }
 export function sitterGeometry() { // somebody in a seat, whole from head to foot, hands on the knees or the wheel
