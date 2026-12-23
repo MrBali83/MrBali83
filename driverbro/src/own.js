@@ -1,21 +1,22 @@
 // Cars the player imports. A short record of real figures becomes a shape, a way of driving and a sound:
 // { n name, y year, b body, f fuel, hp, kg, top km/h, acc 0 to 100 in s, cyl, d driven wheels, g gears, l w h wb in mm, c colour, e list of what is only estimated }
 import * as THREE from 'three';
-import { box, cyl, rod, skin, shell, prism } from './engine/geo.js';
+import { box, cyl, rod, shell, prism } from './engine/geo.js';
 import { pod, tag } from './house.js';
-import { CARS, BUILD, STOCK, KEYS, TIPS, onEnd, onSide, plateNo } from './cars.js';
+import { CARS, BUILD, STOCK, KEYS, TIPS, saloon, onEnd, onSide, plateNo } from './cars.js';
 import { CUT, SILL } from './body.js';
 import { SETUP, ENG, HORN } from './setup.js';
 import { TANK } from './fuel.js';
 import { INNER } from './inside.js';
 import { sameWheel } from './wheels.js';
 import { EYES } from './cockpit.js';
+import { shape, wheelOf, kindOf } from './kinds.js';
 import { Vehicle } from './engine/vehicle.js';
 
 export const SLOTS = ['own1', 'own2'], KMH = 3.6 * 1.4;
 // name, usual length, width, height, wheelbase in mm, weight, wheel radius in m, steering wheel, air drag
 export const BODIES = {
-  hatch: ['Hatchback', 4150, 1740, 1460, 2560, 1200, .312, 'astra', .66], saloon: ['Saloon', 4600, 1790, 1440, 2700, 1450, .322, 'bmw', .64], estate: ['Estate', 4680, 1780, 1470, 2710, 1520, .322, 'zafira', .67], coupe: ['Coupe', 4450, 1800, 1350, 2620, 1400, .330, 'mazda', .60],
+  hatch: ['Hatchback', 4150, 1740, 1460, 2560, 1200, .312, 'astra', .66], saloon: ['Saloon', 4600, 1790, 1440, 2700, 1450, .322, 'bmw', .64], estate: ['Estate', 4680, 1780, 1470, 2710, 1520, .322, 'zafira', .67], coupe: ['Coupe', 4450, 1800, 1350, 2620, 1400, .330, 'mazda', .60], cabrio: ['Cabrio', 4450, 1800, 1390, 2620, 1550, .325, 'mazda', .66], super: ['Supercar', 4500, 1940, 1190, 2650, 1500, .345, 'mazda', .62],
   suv: ['SUV', 4600, 1870, 1690, 2700, 1800, .365, 'atlas', .85], mpv: ['Minivan', 4500, 1800, 1660, 2720, 1550, .322, 'zafira', .78], pickup: ['Pickup', 5250, 1850, 1800, 3080, 2000, .380, 'atlas', 1.0], van: ['Van', 5500, 1990, 2400, 3300, 2100, .345, 'hauler', 1.5],
   bus: ['Bus', 12000, 2550, 3100, 6000, 11500, .50, 'hauler', 4.5], digger: ['Excavator', 6200, 2500, 3100, 2700, 15000, .55, 'hauler', 6],
 };
@@ -26,7 +27,7 @@ const EST = ['kg', 'top', 'acc', 'cyl', 'd', 'g', 'l', 'w', 'h', 'wb', 'hp'];
 export function complete(o) {
   const b = BODIES[o.b] ? o.b : 'saloon', B = BODIES[b], d = { ...o, b, f: FUELS[o.f] ? o.f : 'petrol' }, big = b === 'bus' || b === 'digger', e = new Set((o.e || []).filter(k => EST.includes(k))), set = (k, v) => { if (!Number.isFinite(+d[k]) || !+d[k] && k !== 'cyl' || d[k] === '' || d[k] == null) { d[k] = v; e.add(k); } d[k] = Math.min(LIM[k][1], Math.max(LIM[k][0], +d[k])); };
   set('y', 2010); e.delete('y'); set('l', B[1]); set('w', B[2]); set('h', B[3]); set('wb', d.l * B[4] / B[1]); set('kg', B[5] * (d.l / B[1]) ** 1.5); set('hp', big ? 280 : d.kg / 12.5); set('cyl', d.f === 'electric' ? 0 : big || d.hp > 230 ? 6 : 4); set('g', d.f === 'electric' ? 1 : big ? 6 : 5); d.wb = Math.min(d.wb, d.l - 900);
-  if (!['f', 'r', '4'].includes(d.d)) { d.d = big || b === 'van' ? 'r' : b === 'suv' || b === 'pickup' ? '4' : b === 'coupe' && d.hp > 220 ? 'r' : 'f'; e.add('d'); }
+  if (!['f', 'r', '4'].includes(d.d)) { d.d = big || b === 'van' ? 'r' : b === 'suv' || b === 'pickup' ? '4' : b === 'super' || b === 'cabrio' && d.hp > 160 || b === 'coupe' && d.hp > 220 ? 'r' : 'f'; e.add('d'); }
   set('top', b === 'digger' ? 35 : b === 'bus' ? 105 : Math.min(d.f === 'electric' ? 210 : 330, .925 * 3.6 * Math.cbrt(d.hp * 735 * .85 / (.6 * B[8] * (d.w * d.h) / (B[2] * B[3])))));
   set('acc', d.top < 108 ? 60 : (d.kg / d.hp) ** .96 * (d.f === 'electric' ? .8 : 1));
   for (const k of ['hp', 'kg', 'top', 'cyl', 'g', 'l', 'w', 'h', 'wb', 'y']) d[k] = Math.round(d[k]); d.acc = Math.round(d.acc * 10) / 10;
@@ -37,31 +38,7 @@ export const valid = o => o && typeof o === 'object' && typeof o.n === 'string' 
 export const hashOf = o => { let h = 5381; for (const c of JSON.stringify(o)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
 /* ---------- shapes ---------- */
-// The five road cars of the game are the patterns. Each is stretched to the real size, but round the wheels both ways alike, so they stay round.
-const FRONT = { deck: [[.85, .96], [1.02, .94], [1.6, .875], [1.98, .80], [2.16, .725], [2.24, .62]], front: [[.635, .97], [.475, 1.375]], head: [[.345, .632], [.345, .735], [1, .825], [1, .665], [.66, .618]], headX: 1.80, cornerX: 1.90, headTop: .765 };
-const LONG = { rub: 1, wide: 1, nose: 2.24, tail: -2.22, hw: .855, wx: [1.45, -1.27], wr: .325, lampY: .60, fog: 1, spokes: [7, .62], ...FRONT, deck: [[-2.22, .62], [-2.21, .88], [-2.17, .95], [-2.08, .985], [-1.6, .99], ...FRONT.deck],
-  house: { top: [[-2.17, .955], [-2.10, 1.10], [-1.95, 1.32], [-1.84, 1.385], [-1.4, 1.43], [-.42, 1.45], [0, 1.44], [.20, 1.39], [1.04, .935]], wide: [[-2.17, .66], [-1.9, .745], [-1.4, .775], [.5, .775], [1.04, .69]], lid: [[-2.17, .55], [-1.7, .585], [0, .59], [1.04, .55]], H: 1.45, r: .065, bow: .05, front: FRONT.front, back: [[.585, 1.04], [.49, 1.335]], gate: [-1.93, .60, .97],
-    side: [[[[.79, 1.0], [.17, 1.345], [-.195, 1.375], [-.17, 1.0]], 1], [[[-.275, 1.0], [-.295, 1.378], [-.86, 1.37], [-1.02, 1.10], [-.95, 1.0]], 2], [[[-1.12, 1.02], [-1.00, 1.362], [-1.60, 1.335], [-1.80, 1.21], [-1.86, 1.06], [-1.80, 1.02]]]], dark: [[[-.165, .985], [-.19, 1.385], [-.30, 1.385], [-.28, .985]]] },
-  tailSide: [[-2.6, .70], [-2.6, 1.0], [-2.12, 1.0], [-2.02, .93], [-1.98, .70]], tailIn: .56, revY: [.775, .83], ambY: [.865, .925], doors: [[[.84, .93], [.80, .75], [.80, .30], [-.90, .30]], [[-.22, .98], [-.22, .30]], [[-1.04, .99], [-1.02, .78], [-.90, .50], [-.90, .30]]], handles: [-.08, -.88], mirror: .74, gap: [.66, .60, .97], plateY: .76, badgeY: .9, wiper: [[-2.17, 1.02, 0], [-2.13, 1.06, -.34]], aerial: -1.2, rack: [-1.62, .10, .54] };
-const BED = { ...LONG, deck: [[-2.22, .62], [-2.21, .90], [-2.18, .985], [-1.6, 1.0], [-1.1, 1.0], ...FRONT.deck], house: { ...LONG.house, top: [[-1.22, .985], [-1.17, 1.20], [-1.10, 1.36], [-.98, 1.42], [-.42, 1.45], [0, 1.44], [.20, 1.39], [1.04, .935]], wide: [[-1.22, .74], [-.9, .775], [.5, .775], [1.04, .69]], lid: [[-1.22, .60], [0, .60], [1.04, .55]], back: [[.60, 1.07], [.50, 1.33]], gate: null, side: [LONG.house.side[0], [[[-.275, 1.0], [-.295, 1.378], [-.88, 1.365], [-1.0, 1.24], [-1.04, 1.0]], 2]] }, tailSide: [[-2.6, .66], [-2.6, .96], [-2.10, .96], [-2.10, .66]], tailIn: .66, revY: [.73, .785], ambY: [.86, .92], wiper: null, gap: [.66, .64, .97], plateY: .56, rack: [-.95, .10, .54] };
-const CUTS = {
-  estate: { door: [-.22, .80, .30, .965], back: [-1.03, -.22, .30, .965, -.90, .50, .78], hood: [1.04, 1.93, .72, 1.02], boot: [-9, -2.02, .56, 1.0], bf: [1.86, .50], br: [-1.90, .52], hatch: 1 },
-  pickup: { door: [-.22, .80, .30, .965], back: [-1.06, -.22, .30, .965, -.90, .50, .78], hood: [1.04, 1.93, .72, 1.02], boot: [-9, -2.05, .64, 1.0], bf: [1.86, .50], br: [-1.90, .52] },
-};
-const PAT = { // pattern: builder, its options, whose panels, nose, tail, axles, wheel, half width, height, sill, exhaust
-  hatch: { of: 'astra', N: 2.05, R: -2.03, wx: [1.31, -1.28], wr: .315, hw: .84, H: 1.43 }, saloon: { of: 'bmw', o: { trim: 0, wide: 1 }, N: 2.24, R: -2.22, wx: [1.45, -1.27], wr: .325, hw: .855, H: 1.412 }, coupe: { of: 'mazda', o: { gt: 0, skirt: 0, tailBar: 1, spokes: [5, .70] }, N: 2.24, R: -2.2, wx: [1.36, -1.22], wr: .335, hw: .86, H: 1.335 }, mpv: { of: 'zafira', o: { black: 0, rub: 1, rails: 0 }, N: 2.15, R: -2.17, wx: [1.40, -1.30], wr: .32, hw: .865, H: 1.675 },
-  estate: { of: 'bmw', cut: CUTS.estate, sill: 1.0, o: LONG, N: 2.24, R: -2.22, wx: [1.45, -1.27], wr: .325, hw: .855, H: 1.45 }, suv: { of: 'bmw', cut: CUTS.estate, sill: 1.0, o: { ...LONG, black: 1, arch: .085, spokes: [5, .66] }, N: 2.24, R: -2.22, wx: [1.45, -1.27], wr: .325, hw: .855, H: 1.45 }, pickup: { of: 'bmw', cut: CUTS.pickup, sill: 1.0, o: { ...BED, black: 1, arch: .085, spokes: [6, .64], bed: 1 }, N: 2.24, R: -2.22, wx: [1.45, -1.27], wr: .325, hw: .855, H: 1.45 },
-};
-const ramp = K => v => { let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++; const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a); };
-function stretch(d) { // maps from the pattern to the real car
-  const p = PAT[d.b], s = BODIES[d.b][6] * Math.min(1.12, Math.max(.88, (d.l / BODIES[d.b][1]) ** .5)) / p.wr, L = d.l / 1000, WB = d.wb / 1000, fo = p.N - p.wx[0], ro = p.wx[1] - p.R, over = L - WB, q = p.wr + .10, f = Math.max(q * s + .10, Math.min(over - q * s - .10, over * fo / (fo + ro))), a = WB / 2 + .06, b = a - WB;
-  const X = ramp([[p.R, b - (over - f)], [p.wx[1] - q, b - q * s], [p.wx[1] + q, b + q * s], [p.wx[0] - q, a - q * s], [p.wx[0] + q, a + q * s], [p.N, a + f]]), Y = ramp([[0, 0], [.74, .74 * s], [p.H, Math.max(d.h / 1000 - .01, .74 * s + .35)]].map(([a, v]) => [a, v + ({ suv: .05, pickup: .07 }[d.b] || 0) * (a < 1)])), k = d.w / 2000 / (p.hw + .02);
-  return { p, s, X, Y, k };
-}
-function warp(g, { X, Y, k }) {
-  const p = g.attributes.position, n = g.attributes.normal, e = .004; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), sx = (X(x + e) - X(x - e)) / (2 * e), sy = (Y(y + e) - Y(y - e)) / (2 * e), a = n.getX(i) / sx, b = n.getY(i) / sy, c = n.getZ(i) / k, l = Math.hypot(a, b, c) || 1; p.setXYZ(i, X(x), Y(y), p.getZ(i) * k); n.setXYZ(i, a / l, b / l, c / l); } g.boundingBox = null; return g;
-}
-const cutOf = (c, { X, Y }) => { const o = { hatch: c.hatch, lid: c.lid && Y(c.lid) }; for (const n of ['door', 'hood', 'boot']) if (c[n]) o[n] = [n === 'boot' ? -9 : X(c[n][0]), X(c[n][1]), Y(c[n][2]), Y(c[n][3])]; if (c.back) { const b = c.back; o.back = [X(b[0]), X(b[1]), Y(b[2]), Y(b[3]), X(b[4]), Y(b[5]), Y(b[6])]; } for (const n of ['bf', 'br']) if (c[n]) o[n] = [X(c[n][0]), Y(c[n][1])]; return o; };
+// Vans, buses and excavators are drawn here, all road cars in kinds.js
 const DARK = '#0e1215', RUBBER = '#1b1c1f', AMB = '#e79a2c', F = x => [1, 0, 0, x], B = x => [-1, 0, 0, -x], quad = (z0, y0, z1, y1) => [[z0, y0], [z0, y1], [z1, y1], [z1, y0]];
 function tall(L, d) { // van and bus: one tall body
   const bus = d.b === 'bus', C = L.c, N = d.l / 2000, R = -N, H = d.h / 1000, hw = d.w / 2000 - .03, wr = BODIES[d.b][6], WB = Math.min(d.wb / 1000, d.l / 1000 - 1.5), wx = bus ? [N - Math.min(2.7, (N * 2 - WB) * .45), 0] : [N - .90, 0], b = [], lamp = [], tail = [], back = [], SEAM = '#' + new THREE.Color(C).multiplyScalar(.45).getHexString(); wx[1] = wx[0] - WB;
@@ -95,20 +72,24 @@ function digger(L, d) { // an excavator on wheels
 }
 function builder(d) {
   if (d.b === 'van' || d.b === 'bus') return L => tall(L, d); if (d.b === 'digger') return L => digger(L, d);
-  const S = stretch(d), { p, s, X, k } = S; return L => {
-    const m = BUILD[p.of]({ c: L.c, g: L.g, o: { grille: 'plain', cap: null, ...p.o } }); if (p.o && p.o.bed) m.b.push(pod(-1.68, 1.005, 0, .47, .030, .70, '#1c1d20', .25));
-    for (const n of ['b', 'lamp', 'tail', 'back']) m[n] = m[n].map(g => { const q = g.index ? g.toNonIndexed() : g; q.userData = g.userData; return warp(q, S); }); m.wheels = m.wheels.map(([x, , z, r, w]) => [X(x), r * s + .005, z * k, r * s, w * Math.min(1.25, s)]); m.scale = 1.08; return m;
-  };
+  const S = shapeOf(d); return L => { const m = saloon({ C: L.c, g: L.g, cap: d.f === 'electric' ? null : [S.x.b - .30, S.o.deck[4][1] - .16], trim: /audi|bmw|mercedes|jaguar|range rover|volvo|alfa/i.test(d.n) && kindOf(d) !== 'box' ? '#c3c8cc' : '#1b1c1f', spokes: kindOf(d) === 'super' ? [10, .74] : d.y > 2010 ? [5, .74] : [7, .66], ...S.o }); m.rims = kindOf(d) === 'super' ? 2 : d.y > 2004 && kindOf(d) !== 'box' ? 1 : 0; m.wheels = m.wheels.map(([x, y, z, r, w], i) => [x, y, z + (S.o.flare > .04 ? .02 : 0), r, w * (kindOf(d) === 'super' ? (i ? 1.50 : 1.20) : d.b === 'suv' ? 1.2 : 1.05)]); return m; };
 }
+const shapes = new Map(), shapeOf = d => { const k = hashOf(d); let S = shapes.get(k); if (!S) { if (shapes.size > 40) shapes.clear(); shapes.set(k, S = shape(d, wheelOf(d, .32))); } return S; }, road = d => !['van', 'bus', 'digger'].includes(d.b);
 /* ---------- driving and sound ---------- */
 function drive(d) {
-  const t = d.kg / 1000, h = d.h / 1000, big = d.b === 'bus' || d.b === 'digger', suv = d.b === 'suv' || d.b === 'pickup', S = d.b === 'coupe', hv = Math.min(1, Math.max(0, (t - 1) / 2)), abs = d.y > 1998 ? 1 : 0;
-  return { m: t, soft: big ? .4 : suv ? .6 : 1, br: big ? .78 : S ? 1.15 : 1.05, rg: d.d === 'r' ? 1.0 : 1.09, ff: d.d === 'f' ? .60 : big ? .40 : .52, hc: big ? Math.min(1.3, h * .40) : h * (suv ? .40 : .37), h: Math.max(1.3, h * .98), sag: big ? .16 : suv ? .17 : .12, z: S ? .5 : .42, mu: big ? 1.35 : S ? 1.64 : d.b === 'van' ? 1.45 : 1.56 + .1 * hv, lat: S ? .32 : .42, drive: d.d, gears: Math.min(8, Math.max(3, d.g)), lock: d.d === '4' ? .5 : .1, pk: d.f === 'diesel' ? .46 : d.f === 'electric' ? .3 : .66, turbo: d.f === 'diesel' ? 1 : 0, abs, tc: abs, esc: d.y > 2004 ? 1 : 0, steer: big ? 3.6 : S ? 7 : 6 };
+  const t = d.kg / 1000, h = d.h / 1000, big = d.b === 'bus' || d.b === 'digger', suv = d.b === 'suv' || d.b === 'pickup', S = ['coupe', 'super', 'cabrio'].includes(d.b), sup = kindOf(d) === 'super', hv = Math.min(1, Math.max(0, (t - 1) / 2)), abs = d.y > 1998 ? 1 : 0;
+  return { m: t, soft: big ? .4 : suv ? .6 : 1, br: big ? .78 : sup ? 1.35 : S ? 1.15 : 1.05, rg: sup ? 1.08 : d.d === 'r' ? 1.0 : 1.09, ff: sup ? .43 : d.d === 'f' ? .60 : big ? .40 : .52, hc: big ? Math.min(1.3, h * .40) : h * (suv ? .40 : .37), h: Math.max(sup ? 1.1 : 1.3, h * .98), sag: big ? .16 : suv ? .17 : sup ? .07 : .12, z: S ? .5 : .42, mu: big ? 1.35 : sup ? 1.85 : S ? 1.64 : d.b === 'van' ? 1.45 : 1.56 + .1 * hv, lat: sup ? .20 : S ? .32 : .42, drive: d.d, gears: Math.min(8, Math.max(3, d.g)), lock: d.d === '4' ? .5 : .1, pk: d.f === 'diesel' ? .46 : d.f === 'electric' ? .3 : .66, turbo: d.f === 'diesel' ? 1 : 0, abs, tc: abs, esc: d.y > 2004 ? 1 : 0, steer: big ? 3.6 : S ? 7 : 6 };
 }
-const EVEN = { 3: [1, .9, .96], 4: [1, .92, .97, .9], 5: [1, .9, .97, .92, .95], 6: [1, .97, .98, 1, .96, .98], 8: [1.05, .7, .85, 1.1, .65, 1, .7, .88] };
+const EVEN = { 2: [1, .8], 10: [1.05, .82, 1, .86, 1.04, .8, 1, .88, 1.02, .84], 12: [1, .92, .98, .94, 1, .93, .99, .95, 1, .92, .98, .94], 3: [1, .9, .96], 4: [1, .92, .97, .9], 5: [1, .9, .97, .92, .95], 6: [1, .97, .98, 1, .96, .98], 8: [1.05, .7, .85, 1.1, .65, 1, .7, .88] };
 function engine(d) {
-  const big = d.kg > 6000, n = d.cyl >= 8 ? 8 : d.cyl >= 6 ? 6 : d.cyl === 5 ? 5 : d.cyl === 3 ? 3 : 4, sport = Math.min(1, d.hp / d.kg * 5); if (d.f === 'electric') return { cyl: 6, squeal: 1, idle: 700, red: 7600, res: [240, 620, 1500], g: EVEN[6], grit: .02, vol: .16, ring: 1.8 };
+  const big = d.kg > 6000, n = d.cyl >= 12 ? 12 : d.cyl >= 10 ? 10 : d.cyl >= 8 ? 8 : d.cyl >= 6 ? 6 : [2, 3, 5].includes(d.cyl) ? d.cyl : 4, sup = kindOf(d) === 'super' || n > 8, sport = Math.min(1, d.hp / d.kg * 5); if (d.f === 'electric') return { cyl: 6, squeal: 1, idle: 700, red: 7600, res: [240, 620, 1500], g: EVEN[6], grit: .02, vol: .16, ring: 1.8 };
   if (d.f === 'diesel') return { cyl: n, squeal: big ? .74 : 1, idle: big ? 580 : 800, red: big ? 2400 : 4600, res: big ? [80, 195, 540] : [88, 235, 720], g: EVEN[n], grit: big ? 1.4 : .5, clat: big ? 2.2 : 1.1, vol: big ? 1.25 : .9, turbo: .7, open: big ? 2200 : 700, body: [big ? 800 : 620, 5], ...(big ? { heavy: 1 } : {}) };
+  if (sup) { // high-revving and hard-edged: an even beat, bright pipes, a loud intake right behind the seats. A V10 fires five times per turn, a V12 six times
+    const V = { 8: [8600, [138, 430, 1380], 1.9, .30], 10: [8400, [126, 455, 1520], 2.3, .42], 12: [8500, [150, 520, 1650], 1.6, .22], 6: [7600, [118, 380, 1180], 1.9, .5] }[n] || [7800, [120, 380, 1150], 1.9, .5];
+    return { cyl: n, squeal: .94, idle: 980, red: V[0], res: V[1], g: EVEN[n], grit: V[3], vol: 1.2, ring: 1.15, sat: V[2], open: 1300, body: [1250, 6], air: 2, odd: .7, pop: 1 };
+  }
+  if (n === 2) return { cyl: 2, squeal: 1.1, idle: 850, red: 5800, res: [110, 330, 900], g: EVEN[2], grit: .7, vol: .8, odd: 1.3 };
+  if (n === 6 && /porsche/i.test(d.n)) return { cyl: 6, squeal: .96, idle: 820, red: 7300, res: [108, 350, 1120], g: [1, .84, .97, .88, 1, .82], grit: .55, vol: 1.05, ring: 1.1, sat: 1.7, open: 900, body: [900, 5], air: 1.5, pop: .5 }; // flat six
   return { cyl: n, squeal: 1, idle: 780, red: n === 8 ? 6500 : 6500 + 900 * sport, res: n >= 6 ? [104, 300, 900] : [92, 250, 700], g: EVEN[n], grit: .15 + .4 * sport, vol: .8 + .3 * sport, ring: 1 + .25 * sport, open: 420 + 500 * sport, body: [n >= 6 ? 640 : 420, 4], ...(sport > .75 ? { pop: .6 } : {}) };
 }
 const FLAT = { ground: (x, z, y, o) => { o.y = 0; o.nx = o.nz = 0; o.ny = 1; o.s = 'road'; return o; }, wall: () => null, cols: () => [], height: () => 0, open: () => true, smash() {} };
@@ -120,11 +101,11 @@ function pull(d, phys, geo) { // finds the engine force that gives the real 0 to
 }
 /* ---------- making it known to the game ---------- */
 export function register(id, d, empty) { // returns the entry for CARS
-  const S = PAT[d.b] && stretch(d), of = BODIES[d.b][7], hw = d.w / 2000; KEYS[id] = hashOf(d); BUILD[id] = builder(d); STOCK[id] = [d.c, 0]; SETUP[id] = drive(d); ENG[id] = engine(d); HORN[id] = HORN[d.kg > 6000 ? 'hauler' : of === 'hauler' ? 'atlas' : of]; sameWheel(id, of); INNER[id] = INNER[of === 'hauler' ? 'zafira' : of];
-  const tank = d.b === 'bus' || d.b === 'digger' ? 300 : 50 + d.kg / 80; TANK[id] = [Math.round(tank), 190 + (d.f === 'diesel' ? 40 : 0)]; if (S) { CUT[id] = cutOf(S.p.cut || { ...CUT[S.p.of], hatch: ['astra', 'zafira'].includes(S.p.of) ? 1 : 0, lid: { bmw: .97, mazda: .94 }[S.p.of] }, S); SILL[id] = S.Y(S.p.sill || SILL[S.p.of]); delete EYES[id]; } else { delete CUT[id]; const h = d.h / 1000, N = d.l / 2000; CUT[id] = d.b === 'digger' ? {} : { bf: [N - .30, .60], br: [-N + .30, .60] }; EYES[id] = d.b === 'digger' ? { eye: [.05 * N, 1.32 + h * .40, -hw * .52], dash: [.42, 1.18 + h * .34], half: hw * .38 } : d.b === 'bus' ? { eye: [N - 1.25, 2.05, -hw * .52], dash: [N - .55, 1.70], half: hw * .84 } : { eye: [N - 2.0, 1.78, -hw * .46], dash: [N - 1.28, 1.34], half: hw * .84 }; }
-  TIPS[id] = S ? [S.X(S.p.R) - .03, .27 * S.s, [.42]] : d.b === 'digger' ? null : [-d.l / 2000 - .03, .32, [.5]];
-  const m = 1.08, WB = d.wb / 1000, wr = BODIES[d.b][6], geo = { wheels: [[WB / 2 * m, wr, hw * .85, wr], [-WB / 2 * m, wr, hw * .85, wr]], x0: -d.l / 2000 * m, x1: d.l / 2000 * m, hw: hw * m }, big = d.kg > 6000, P = empty ? { vmax: 30, first: .08, acc: 12 } : pull(d, SETUP[id], geo), up = v => Math.min(1, Math.max(.05, v));
-  return { id, own: d, name: d.n, tag: `${d.hp} hp ${FUELS[d.f].toLowerCase()} ${BODIES[d.b][0].toLowerCase()} from ${d.y}`, hp: d.hp, ...P, grip: 3, turn: big ? 2.1 : d.b === 'coupe' ? 3 : 2.7, len: d.l / 2000 * m, armor: big ? .5 : d.b === 'suv' || d.b === 'pickup' ? .8 : .95, stats: [up(d.top / 260), up(1.15 - d.acc / 17), up(.62 + (d.b === 'coupe' ? .1 : 0) + (d.d === '4' ? .12 : 0))], phys: SETUP[id], motor: ENG[id], kmh: d.top };
+  const S = road(d) && shapeOf(d), of = BODIES[d.b][7], hw = d.w / 2000; KEYS[id] = hashOf(d); BUILD[id] = builder(d); STOCK[id] = [d.c, 0]; SETUP[id] = drive(d); ENG[id] = engine(d); HORN[id] = HORN[d.kg > 6000 ? 'hauler' : of === 'hauler' ? 'atlas' : of]; sameWheel(id, of); INNER[id] = d.y < 1995 ? ['#5b4c3c', '#75624c', '#2b2a2a', '#5a5f64'] : kindOf(d) === 'super' ? ['#1f2023', '#2e3035', '#191a1c', '#b9bec3'] : ['#2f3135', '#44474d', '#222326', '#24272c'];
+  const tank = d.b === 'bus' || d.b === 'digger' ? 300 : 50 + d.kg / 80; TANK[id] = [Math.round(tank), 190 + (d.f === 'diesel' ? 40 : 0)]; if (S) { CUT[id] = S.cut; SILL[id] = S.sill; delete EYES[id]; if (kindOf(d) === 'super') { const c = S.cut.door; EYES[id] = { eye: [c[0] + .36, c[3] + .165, -hw * .42], dash: [c[1] - .02, c[3] - .09], half: hw * .78 }; } } else { delete CUT[id]; const h = d.h / 1000, N = d.l / 2000; CUT[id] = d.b === 'digger' ? {} : { bf: [N - .30, .60], br: [-N + .30, .60] }; EYES[id] = d.b === 'digger' ? { eye: [.05 * N, 1.32 + h * .40, -hw * .52], dash: [.42, 1.18 + h * .34], half: hw * .38 } : d.b === 'bus' ? { eye: [N - 1.25, 2.05, -hw * .52], dash: [N - .55, 1.70], half: hw * .84 } : { eye: [N - 2.0, 1.78, -hw * .46], dash: [N - 1.28, 1.34], half: hw * .84 }; }
+  TIPS[id] = S ? S.tip : d.b === 'digger' ? null : [-d.l / 2000 - .03, .32, [.5]];
+  const m = 1.08, WB = d.wb / 1000, wr = road(d) ? wheelOf(d) : BODIES[d.b][6], geo = { wheels: [[WB / 2 * m, wr, hw * .85, wr], [-WB / 2 * m, wr, hw * .85, wr]], x0: -d.l / 2000 * m, x1: d.l / 2000 * m, hw: hw * m }, big = d.kg > 6000, P = empty ? { vmax: 30, first: .08, acc: 12 } : pull(d, SETUP[id], geo), up = v => Math.min(1, Math.max(.05, v));
+  return { id, own: d, name: d.n, tag: `${d.hp} hp ${FUELS[d.f].toLowerCase()} ${BODIES[kindOf(d) === 'super' ? 'super' : d.b][0].toLowerCase()} from ${d.y}`, hp: d.hp, ...P, grip: 3, turn: big ? 2.1 : S && kindOf(d) === 'super' ? 3.2 : ['coupe', 'cabrio'].includes(d.b) ? 3 : 2.7, len: d.l / 2000 * m, armor: big ? .5 : d.b === 'suv' || d.b === 'pickup' ? .8 : .95, stats: [up(d.top / 260), up(1.15 - d.acc / 17), up(.62 + (kindOf(d) === 'super' ? .22 : d.b === 'coupe' ? .1 : 0) + (d.d === '4' ? .12 : 0))], phys: SETUP[id], motor: ENG[id], kmh: d.top };
 }
 const BLANK = { own1: complete({ n: 'Your own car', b: 'saloon', c: '#6d6a64' }), own2: complete({ n: 'Dream car', b: 'coupe', c: '#4c4a47', hp: 300 }) };
 export function setOwn(id, d) { const i = CARS.findIndex(c => c.id === id), e = register(id, d || BLANK[id], !d); if (!d) Object.assign(e, { empty: true, own: null, tag: id === 'own1' ? 'Import a real car. It is free from the start' : 'Import a second real car, any car you dream of' }); if (i < 0) CARS.push(e); else CARS[i] = e; return e; }
