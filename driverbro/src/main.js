@@ -35,7 +35,8 @@ const phone = window.PhoneStore; // app only: a file written at once, because lo
 const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { const s = store.load();
   if (s) { // every version of the progress since 1.0 is read; what is missing gets its default, what is damaged is left out
-    if (s.max === undefined && s.hz === false) s.max = 60; delete s.hz; takeOver(save, s); save.km = { ...each(0), ...numbers(s.km, 0, 1e7) }; save.hp = { ...each(100), ...numbers(s.hp, 0, 100) }; save.fuel = { ...each(1), ...numbers(s.fuel, 0, 1) }; save.fix = numbers(s.fix, 0, 1e14); save.fit = readFit(s.fit, Object.keys(save.km), Date.now()); save.top = numbers(s.top, 0, 400); save.best = s.real ? numbers(s.best, .5, 600) : {}; save.real = 1; // times from before the real figures of 3.2 no longer count
+    if (s.max === undefined && s.hz === false) s.max = 60; delete s.hz; takeOver(save, s); save.km = { ...each(0), ...numbers(s.km, 0, 1e7) }; save.hp = { ...each(100), ...numbers(s.hp, 0, 100) }; save.fuel = { ...each(1), ...numbers(s.fuel, 0, 1) }; save.fix = numbers(s.fix, 0, 1e14); save.fit = readFit(s.fit, Object.keys(save.km), Date.now()); save.top = numbers(s.top, 0, 400); save.best = s.bestV || s.real === 1 || s.fit ? numbers(s.best, .5, 600) : {}; save.bestV = 1; // times from before the real figures of 3.2 no longer count (3.2 to 3.4 marked them with real: 1)
+    if (!(save.real && save.real.c && typeof save.real.c.weather_code === 'number' && Number.isFinite(save.real.at))) save.real = null; // the last real weather
     save.dmg = {};
     for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), ...WINS], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
@@ -384,9 +385,9 @@ function doubleTap() { clearTimeout(tapWait); tapCar(); } // anywhere: the next 
 // a camera bolted to the hood: just above the highest metal there, found from the car's own panels
 const hoods = {}; function hoodAt() { const id = car.spec.id; if (hoods[id]) return hoods[id]; const g = car.geo; if (id === 'hauler') return hoods[id] = new THREE.Vector3(g.x1 + .2, 2.1, 0); /* no hood: in front of the cab */ const x = Math.min(g.x1 - .45, pit().eye.x + 1.05); let y = .6; for (const p of Object.values(model.parts)) { if (p.kind !== 'paint' && p.kind !== 'trim') continue; const a = p.mesh.geometry.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) + p.pv[0] - x) < .4 && Math.abs(a.getZ(i) + p.pv[2]) < .5) y = Math.max(y, a.getY(i) + p.pv[1]); } return hoods[id] = new THREE.Vector3(x, y + .24, 0); }
 function pit() { return pits[car.spec.id] || (pits[car.spec.id] = cockpit(model, { id: car.spec.id, top: car.s.h / (model.k || 1) })); }
-let sitKey = '';
+let sitCar = null, sitKey = '';
 function sit(on) { // what is hidden and how clear the glass is: seated, in the garage (you can look in), or driving seen from outside
-  const see = on ? 1 : mode === 'menu' || rep.on ? .70 : 0, hood = onHood(), key = see + model.look + hood; if (key === sitKey) return; sitKey = key; inNow = on; for (const id in pits) pits[id].show(false); if (on) pit().show(true); U.uIn.value = see; cam.near = on ? .12 : hood ? .15 : rep.on ? .3 : 1; document.body.classList.toggle('in', on);
+  const see = on ? 1 : mode === 'menu' || rep.on ? .70 : 0, hood = onHood(), key = see + model.look + hood; if (key === sitKey && model === sitCar) return; sitKey = key; sitCar = model; inNow = on; for (const id in pits) pits[id].show(false); if (on) pit().show(true); U.uIn.value = see; cam.near = on ? .12 : hood ? .15 : rep.on ? .3 : 1; document.body.classList.toggle('in', on);
   for (const id in models) { const m = models[id].glassMat, clear = see > 0 && models[id] === model, P = models[id].parts; if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; } if (P.lid) P.lid.mesh.visible = !clear; if (P.dash) P.dash.mesh.visible = !(on && models[id] === model); }
 }
 // the view turned with two fingers: a around the car, up its height. It snaps home when it is let go nearly straight, and behind the car it always swings back
@@ -641,7 +642,7 @@ $('fOff').onclick = () => { pals.leave(); ride(); };
 $('fCopy').onclick = async () => { const t = `Drive with me in DriverBro! Room code: ${pals.room.code}`; let ok = false; const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;height:1px;opacity:0'; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {} $('fCopy').textContent = ok ? 'Copied' : 'Hold the code to copy'; setTimeout(() => { $('fCopy').textContent = 'Copy invite'; }, 1800); };
 addEventListener('pagehide', () => pals.leave()); addEventListener('online', () => { const r = pals.room; if (r.state === 'again') { r.tries = 0; clearTimeout(r.retry); r.dial(); } });
 /* ---------- a tap on the car: the part under the finger ---------- */
-const ACT = n => /^(doorL|winDL|mirrorL)$/.test(n) ? 'doorL' : /^(doorR|winDR|mirrorR)$/.test(n) ? 'doorR' : /^(door|win)B[LR]$/.test(n) ? 'door' + n.slice(-2) : n === 'room' ? 'doorBR' : n === 'hood' || n === 'bay' ? 'hood' : n === 'boot' || n === 'well' || n === 'winB' && model.hatch ? 'boot' : /^(lamp|tail)/.test(n) ? 'lights' : /^blink/.test(n) ? 'hazard' : '';
+const ACT = n => /^(doorL|winDL|mirrorL)$/.test(n) ? 'doorL' : /^(doorR|winDR|mirrorR)$/.test(n) ? 'doorR' : /^(door|win)B[LR]$/.test(n) ? 'door' + n.slice(-2) : n === 'room' || n === 'stairs' ? 'doorBR' : n === 'hood' || n === 'bay' ? 'hood' : n === 'boot' || n === 'well' || n === 'winB' && model.hatch ? 'boot' : /^(lamp|tail)/.test(n) ? 'lights' : /^blink/.test(n) ? 'hazard' : '';
 function partAt(x, y) { // the touched part, or the nearest one that does something
   v2.set(x / W * 2 - 1, -(y / H) * 2 + 1); model.root.updateMatrixWorld(true); ray.setFromCamera(v2, cam); const P = model.parts, D = seen(), own = new Map(), L = []; for (const n in P) if (P[n].mesh.visible) { own.set(P[n].mesh, n); L.push(P[n].mesh); } for (const w of model.wheels) L.push(w.spin);
   const near = 14, dist = n => { X.copy(P[n].c); const g = P[n].group; if (g) X.sub(Y.fromArray(P[n].pv)).applyMatrix4(g.matrixWorld); else model.body.localToWorld(X); X.project(cam); return Math.hypot((X.x + 1) / 2 * W - x, (1 - X.y) / 2 * H - y); };
@@ -657,7 +658,7 @@ function work(k) {
   o[k] = o[k] > .5 ? 0 : 1; if (o[k]) A.click(); toast({ hood: 'Hood', boot: 'Trunk', doorL: 'Left door', doorR: 'Right door', doorBL: 'Rear left door', doorBR: model.cab ? 'Cabin door' : 'Rear right door' }[k] + (o[k] ? ' open' : ' closed'), 900); return k;
 }
 $('home').onclick = () => { setMode('menu'); };
-$('gear').onclick = $('gear2').onclick = () => { A.initAudio(); settings(); $('settings').classList.add('on'); };
+$('gear').onclick = $('gear2').onclick = () => { $('settings').classList.add('on'); A.initAudio(); settings(); }; // opens first, so a fault in one line can never lock the player out of the update button
 $('close').onclick = () => closeSheets(); $('unlock').onclick = () => $('unlock').classList.remove('on');
 function closeSheets() { $('settings').classList.remove('on'); $('ride').classList.remove('on'); document.activeElement && document.activeElement.blur(); }
 function settings() {
@@ -726,15 +727,15 @@ function later() { // a tapped update never interrupts a drive: it goes on as so
   if (!manual || !(ready || inst) || pals.on) return; if (mode === 'drive') { if (!later.told) { later.told = 1; toast('Update ready. It opens in the garage', 2600); } return; } if (ready) { manual = false; swap(); } else install();
 }
 window.__upd = (st, x) => { // news from the app while it updates
-  const v = found ? found.version : x; if (st === 'progress') { if (manual) $('upd').textContent = `Downloading ${v}, ${x}%`; }
+  const v = found ? found.version : x; if (st === 'progress') { if (found && !ready) chip(`Version ${v}`, `Downloading, ${x}%`); if (manual) $('upd').textContent = `Downloading ${v}, ${x}%`; }
   else if (st === 'ready') { getting = false; ready = x; chip('Version ' + x + ' is ready', 'Tap to switch now'); say('Switch to ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It switches when you are back in the garage, or tap to switch now.' : 'It opens now or at the next start.') + ' Your km stay saved.'); later(); }
   else if (st === 'install') { getting = false; inst = x; chip('Version ' + x + ' is ready', 'Tap to install'); say('Install ' + x, 'Downloaded. ' + (mode === 'drive' ? 'It installs when you are back in the garage, or tap to install now.' : 'Tap to install.') + ' Your km stay saved.'); later(); }
   else if (st === 'allow') say('Install ' + v, 'Allow DriverBro to install updates, then come back. Android asks this only once.'); else if (st === 'installing') { $('upd').textContent = 'Installing...'; $('updMsg').textContent = 'The game closes when it is done. Open it again and drive on.'; }
-  else if (st === 'error') { getting = false; __log('update: ' + x); if (manual) say('Try again', /VERIFICATION|not allowed|BLOCKED/i.test(x) ? 'Your phone\'s safety check (usually Google Play Protect) stopped this install. The game and your km are fine. Tap Try again, or get it from mrbali83.eu/store.' : /ABORTED|rejected|cancel/i.test(x) ? 'The install was cancelled. Tap Try again when you want it. Your km are fine.' : 'The update did not work: ' + x + '.'); manual = false; found = null; }
+  else if (st === 'error') { getting = false; __log('update: ' + x); if (manual) say('Try again', /VERIFICATION|not allowed|BLOCKED/i.test(x) ? 'Your phone\'s safety check (usually Google Play Protect) stopped this install. The game and your km are fine. Tap Try again, or get it from mrbali83.eu/store.' : /ABORTED|rejected|cancel/i.test(x) ? 'The install was cancelled. Tap Try again when you want it. Your km are fine.' : 'The update did not work: ' + x + '.'); manual = false; if (found) chip(`Version ${v} is available`, 'Tap to try again'); found = null; }
 };
 const chip = (a, b) => { $('newA').textContent = a; $('newB').textContent = b; $('new').hidden = false; };
-$('new').onclick = () => { if (ready) swap(); else if (found) install(); };
-async function quietCheck() { if (!app || ready || found || testing || !navigator.onLine || Date.now() - checked < 20 * 60000) return; checked = Date.now(); try { found = await check(); if (found) get(); } catch (e) {} } // in the background, never while driving
+$('new').onclick = () => { if (ready) swap(); else if (inst) install(); else if (!manual) $('upd').onclick(); }; // waiting, still loading, or failed: the same as the button in Settings
+async function quietCheck() { if (!app || ready || found || testing || !navigator.onLine || Date.now() - checked < 3 * 60000) return; checked = Date.now(); try { found = await check(); if (found) { chip(`Version ${found.version} is available`, 'Downloading...'); get(); } } catch (e) {} } // in the background, never while driving
 setInterval(() => { if (mode === 'menu' && !document.hidden) quietCheck(); }, 4000); setInterval(() => { if (mode === 'menu' && !testing) later(); }, 700);
 /* ---------- diagnostic report ---------- */
 canvas.addEventListener('webglcontextlost', () => __log('WebGL context lost')); canvas.addEventListener('webglcontextrestored', () => __log('WebGL context restored'));
@@ -752,7 +753,7 @@ $('diag').onclick = async () => {
   if (ok) { getSelection().removeAllRanges(); tx.blur(); } $('diagMsg').textContent = ok ? 'Copied. Now paste it in your message.' : 'Could not copy by itself. Hold the text below, select all and copy.';
 };
 /* ---------- backup ---------- */
-let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'fit', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'hands', 'time', 'view', 'weather', 'fov', 'max', 'dist', 'fuel', 'top', 'best', 'real', 'look', 'fx', 'mb', 'dof'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
+let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'fit', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'hands', 'time', 'view', 'weather', 'fov', 'max', 'dist', 'fuel', 'top', 'best', 'bestV', 'look', 'fx', 'mb', 'dof'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
 const kmOf = s => f0(sum(s)) + ' km', dayOf = t => t ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : 'unknown date';
 $('bSave').onclick = () => {
   persist(); const day = new Date().toISOString().slice(0, 10), name = `DriverBro_backup_${day}_${Math.floor(total())}km.json`, text = JSON.stringify({ driverbro: VERSION, save }); incoming = null; bSay('');
