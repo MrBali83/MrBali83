@@ -58,7 +58,7 @@ export function setOrigin(ox, oz) {
 export const SHAPE = {
   glsl: TERRAIN_GLSL, uniforms: { uP: U.uP, uTown: U.uTown, uOz: U.uOz },
   land: `
-      sand=mix(vec3(.66,.43,.215),vec3(.90,.69,.43),smoothstep(.28,.74,n1.r*.6+n1.a*.4));
+      sand=mix(vec3(.72,.48,.25),vec3(.94,.74,.475),smoothstep(.28,.74,n1.r*.6+n1.a*.4));
       sand=mix(sand,vec3(.60,.36,.17),.55*smoothstep(.1,1.6,-vCv)); sand=mix(sand,vec3(.97,.80,.56),.65*smoothstep(.15,1.7,vCv));
 `,
   over: `

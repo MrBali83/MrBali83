@@ -13,3 +13,4 @@ export { Room, Track, newCode, cleanCode, goodCode, LEN as CODE } from './net.js
 export { Governor } from './governor.js';
 export * as sound from './sound.js';
 export * as geo from './geo.js';
+export { weathered } from './surface.js';

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, prism, taper, rod, merge, paint, at } from './engine/geo.js';
+import { weathered } from './engine/surface.js';
 import { U, height, inland, shore, RD, roadD, inTown, paved, townK } from './terrain.js';
 import { townTypes, townPlan, onRoad, signs, TOWNBRK } from './town.js';
 export const CH = 32;
@@ -8,25 +9,28 @@ const rng = (a, b) => { let s = 1; return () => hash(a, b, s++); };
 const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(i, j, 7) * (1 - u) + hash(i + 1, j, 7) * u) * (1 - v) + (hash(i, j + 1, 7) * (1 - u) + hash(i + 1, j + 1, 7) * u) * v; };
 export const RAMP = { L: 15, W: 7, H: 3.6 };
 
-function grassGeo() {
+function grassGeo(n = 38, fat = 1) { // the far version has fewer, wider, simpler blades
   const P = [], N = [], C = [], r = rng(5, 9), a0 = new THREE.Color('#6b4a27'), a1 = new THREE.Color('#ecd3a2');
-  for (let i = 0; i < 38; i++) {
-    const a = r() * 6.283, lean = .2 + r() * .85, h = .45 + r() * .75, R = r() * .42, w = .016 + r() * .018;
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.283, lean = .2 + r() * .85, h = .45 + r() * .75, R = r() * .42, w = (.016 + r() * .018) * fat;
     const cx = Math.cos(a), cz = Math.sin(a), bx = Math.cos(a + r() * 2) * R, bz = Math.sin(a + r() * 2) * R, px = -cz * w, pz = cx * w;
     const p = t => [bx + cx * lean * t * t * h, h * (t - .22 * t * t * lean), bz + cz * lean * t * t * h];
     const q0 = p(0), q1 = p(.55), q2 = p(1), v = [];
     const L = (q, s) => [q[0] + px * s, q[1], q[2] + pz * s];
-    v.push(L(q0, 1), L(q0, -1), L(q1, .8), L(q1, .8), L(q0, -1), L(q1, -.8), L(q1, .8), L(q1, -.8), q2);
+    fat > 1 ? v.push(L(q0, 1), L(q0, -1), q2) : v.push(L(q0, 1), L(q0, -1), L(q1, .8), L(q1, .8), L(q0, -1), L(q1, -.8), L(q1, .8), L(q1, -.8), q2);
     for (const k of v) { P.push(...k); N.push(cx * .35, .9, cz * .35); const c = a0.clone().lerp(a1, Math.min(1, k[1] / 1.1)); C.push(c.r, c.g, c.b); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
-function rockGeo(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
-  const pl = []; const r = rng(seed, 3); for (let i = 0; i < 13; i++) pl.push([new THREE.Vector3(r() - .5, (r() - .5) * .8, r() - .5).normalize(), .62 + r() * .26]);
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of pl) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k); } p.setXYZ(i, v.x, v.y * .8, v.z); }
-  g.computeVertexNormals(); paint(g, '#fff'); const c = g.attributes.color, col = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const t = THREE.MathUtils.clamp(p.getY(i) + .5, 0, 1); col.set('#8d5f3c').lerp(new THREE.Color('#c79a70'), t); c.setXYZ(i, col.r, col.g, col.b); }
+function rockGeo(seed) { // a boulder: big flat breaks, softened by weather, with lumps in between
+  const g = new THREE.IcosahedronGeometry(1, 4), p = g.attributes.position, v = new THREE.Vector3(), n = new THREE.Vector3();
+  const pl = [], r = rng(seed, 3); for (let i = 0; i < 15; i++) pl.push([new THREE.Vector3(r() - .5, (r() - .5) * .8, r() - .5).normalize(), .60 + r() * .27]);
+  const put = q => { n.copy(q).normalize(); q.copy(n); for (const [m, d] of pl) { const k = q.dot(m) - d; if (k > 0) q.addScaledVector(m, -k * (1 - .10 * Math.exp(-k * 9))); } const l = .5 * Math.sin(n.x * 5.1 + seed) * Math.sin(n.y * 6.3 + 1) * Math.sin(n.z * 5.7 + 2) + .3 * Math.sin(n.x * 13 + n.y * 9) * Math.sin(n.z * 12 - n.y * 7 + seed); q.multiplyScalar(1 + l * .085); q.y = q.y * .8 - .02 * Math.sin(q.y * 17); return q; };
+  const N = new Float32Array(p.count * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), u = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); t.set(-v.z, .013, v.x).normalize(); u.crossVectors(v, t); const e = .035; put(a.copy(v).addScaledVector(t, e)).sub(put(b.copy(v).addScaledVector(t, -e))); const c = put(b.copy(v).addScaledVector(u, e)).sub(put(new THREE.Vector3().copy(v).addScaledVector(u, -e))); a.cross(c).normalize(); if (a.dot(v) < 0) a.negate(); N.set([a.x, a.y, a.z], i * 3); }
+  for (let i = 0; i < p.count; i++) { put(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); paint(g, '#fff'); const c = g.attributes.color, col = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { col.set('#96673f').lerp(new THREE.Color('#cfa277'), THREE.MathUtils.clamp(p.getY(i) + .5, 0, 1)); c.setXYZ(i, col.r, col.g, col.b); }
   return g;
 }
 const cactusGeo = () => { const c = '#5f7f45', l = [], cap = (r, h, x, y, z, rz = 0) => { const g = new THREE.CapsuleGeometry(r, h, 5, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .10 * Math.cos(a * 10); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); return paint(at(g, x, y, z, 0, 0, rz), c); }; l.push(cap(.3, 3, 0, 1.6, 0), cap(.2, .6, .55, 1.6, 0, Math.PI / 2), cap(.2, 1.1, .92, 2.25, 0), cap(.18, .5, -.5, 2.1, 0, Math.PI / 2), cap(.18, .8, -.8, 2.55, 0)); return merge(l); };
@@ -34,14 +38,11 @@ function palmGeo() {
   const l = [], pts = [[0, -.4, 0], [.25, 1.4, 0], [.65, 3, 0], [1.2, 4.6, 0], [1.9, 6.0, 0]];
   for (let i = 0; i < 4; i++) l.push(rod(pts[i], pts[i + 1], .2 - i * .025, i % 2 ? '#8a6a45' : '#7a5b39', 8));
   const top = pts[4];
-  for (let i = 0; i < 11; i++) {
-    const a = i / 11 * 6.283 + (i % 2) * .2, L = 3 + (i % 3) * .3, up = .5 - (i % 3) * .25, P = [], cx = Math.cos(a), cz = Math.sin(a), n = 6;
-    const q = t => [top[0] + cx * L * t, top[1] + up * Math.sin(t * 2.2) * 1.4 - 1.9 * t * t, top[2] + cz * L * t], wd = t => .42 * Math.sin(Math.min(1, t * 1.15 + .12) * Math.PI) + .02;
-    for (let j = 0; j < n; j++) for (const s of [-1, 1]) {
-      const A = q(j / n), B = q((j + 1) / n), wa = wd(j / n), wb = wd((j + 1) / n), e = (Q, w) => [Q[0] - cz * w * s, Q[1] - w * .5, Q[2] + cx * w * s];
-      const a1 = e(A, wa), b1 = e(B, wb); s > 0 ? P.push(...A, ...a1, ...B, ...B, ...a1, ...b1) : P.push(...A, ...B, ...a1, ...B, ...b1, ...a1);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); l.push(paint(g, i % 3 ? '#6d8a3a' : '#8c9444'));
+  for (let i = 0; i < 15; i++) { // feathered fronds: a bent rib with leaflets hanging off both sides
+    const a = i / 15 * 6.283 + (i % 2) * .2, L = 2.9 + (i % 4) * .28, up = .62 - (i % 3) * .34, cx = Math.cos(a), cz = Math.sin(a), n = 11, P = [], C = [], c0 = new THREE.Color(i % 5 ? '#4f7030' : '#8d8440'), c1 = new THREE.Color(i % 5 ? '#93a84e' : '#c2aa62');
+    const q = t => [top[0] + cx * L * t, top[1] + up * Math.sin(t * 2.2) * 1.5 - 1.9 * t * t, top[2] + cz * L * t];
+    for (let j = 0; j < n; j++) for (const s of [-1, 1]) { const t = .08 + j / n * .92, A = q(t), B = q(Math.min(1, t + .085)), wd = .72 * Math.sin(Math.min(1, t * .85 + .2) * Math.PI) + .10, e = q(Math.min(1.12, t + .17)), T = [e[0] - cz * wd * s, e[1] - wd * (.42 + .12 * (j % 2)), e[2] + cx * wd * s]; P.push(...A, ...(s > 0 ? T : B), ...(s > 0 ? B : T)); for (const k of s > 0 ? [0, 1, 0] : [0, 0, 1]) { const c = k ? c1 : c0; C.push(c.r, c.g, c.b); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); { const N = g.attributes.normal; for (let k = 0; k < N.count; k++) { const v = new THREE.Vector3(N.getX(k), Math.abs(N.getY(k)) + .5, N.getZ(k)).normalize(); N.setXYZ(k, v.x, v.y, v.z); } } g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); l.push(g); for (let k = 0; k < 3; k++) l.push(rod(q(k / 3), q((k + 1) / 3), .028, '#8c7a45', 3));
   }
   l.push(cyl(.16, .16, .25, '#6b4a2a', top[0] + .2, top[1] - .2, .15), cyl(.16, .16, .25, '#6b4a2a', top[0] - .15, top[1] - .25, -.15)); return merge(l);
 }
@@ -84,13 +85,14 @@ const postGeo = () => merge([box(.26, 3.6, .26, '#5e4429', 0, 1.4, 0), box(.34, 
 const BRK = { cactus: { J: 5, r: .5, h: 3.5, soft: 1 }, wall: { J: 5, r: .3, h: 2.6, soft: .7 }, wallw: { J: 4.5, r: .3, h: 2.6, soft: .7 }, gate: { J: 2.5, r: .3, h: 1.6, soft: .7 }, fence: { J: 2, r: .25, h: 1.1, soft: .7 }, post: { J: 6, r: .25, h: 3, soft: 1 }, umbrella: { J: .35, r: .4, h: 2, soft: .5 }, pole: { J: 7, r: .25, h: 7, soft: 1, tree: 1 }, palm: { J: 26, r: .4, h: 6, soft: .8, tree: 1 }, ...TOWNBRK };
 export class World {
   constructor(scene) {
-    this.scene = scene; this.cache = new Map(); this.types = {}; this.ox = this.oz = 0; this.cols = []; this.ramps = []; this.crates = []; this.hit = new Set(); this.mills = []; this.density = 1;
-    const std = new THREE.MeshLambertMaterial({ vertexColors: true }), flat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), dbl = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.scene = scene; this.cache = new Map(); this.types = {}; this.ox = this.oz = 0; this.cols = []; this.ramps = []; this.crates = []; this.hit = new Set(); this.mills = []; this.density = 1; this.fine = 34; // m: up to here every blade of grass is drawn
+    const std = weathered(new THREE.MeshLambertMaterial({ vertexColors: true })), flat = weathered(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rock: true, dust: .7 }), stone = weathered(new THREE.MeshLambertMaterial({ vertexColors: true }), { rock: true, dust: .7 }), dbl = weathered(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { dust: .25 });
     const grass = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     grass.onBeforeCompile = sh => {
-      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uCar = U.uCar;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind; uniform vec3 uCar;')
+      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uCar = U.uCar; sh.uniforms.uSun = U.uSun; sh.uniforms.uSunC = U.uSunC;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind; uniform vec3 uCar; varying float vTip;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTip=clamp(position.y,0.,1.);
         #ifdef USE_INSTANCING
         { vec3 ip=instanceMatrix[3].xyz; float k=position.y*position.y; vec2 to=ip.xz-uCar.xz; float dd=length(to);
           float g=sin(uTime*2.1+ip.x*.22+ip.z*.17)+.5*sin(uTime*4.7+ip.x*.9+ip.z*.6); g=g*uWind+max(0.,uWind-1.)*.9;
@@ -101,10 +103,13 @@ export class World {
         #endif`)
         // both faces share the up-tilted normal so blades never flip to black
       ;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun,uSunC; varying float vTip;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);')
+        .replace('#include <opaque_fragment>', `{ // dark where the blades crowd together at the root, glowing when the sun stands behind them
+        outgoingLight*=mix(.70,1.08,smoothstep(0.,.55,vTip)); float k=max(dot(normalize(vViewPosition),-normalize((viewMatrix*vec4(uSun,0.)).xyz)),0.); k*=k; outgoingLight+=diffuseColor.rgb*reflectedLight.directDiffuse*k*k*1.5*vTip; }
+        #include <opaque_fragment>`);
     };
     const T = (n, geo, mat, cap, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = n !== 'grass'; m.count = 0; scene.add(m); this.types[n] = m; geo.computeBoundingSphere(); const b = geo.boundingSphere; Object.assign(m, { full: new Float32Array(cap * 16), tint: new Float32Array(cap * 3), rad: new Float32Array(cap), n: 0, R0: b.center.length() + b.radius, tall: n === 'grass' || n === 'pebble' ? 1 : b.center.y + b.radius }); return m; };
-    T('grass', grassGeo(), grass, 4200); T('rock0', rockGeo(1), flat, 200); T('rock1', rockGeo(2), flat, 200); T('pebble', (() => { const g = paint(new THREE.IcosahedronGeometry(1, 0), '#a87c55'); g.computeVertexNormals(); return g; })(), flat, 1100, false); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
+    T('grass', grassGeo(), grass, 4200); { const m = this.grassFar = new THREE.InstancedMesh(grassGeo(32, 1.25), grass, 4200); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(4200 * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } T('rock0', rockGeo(1), stone, 200); T('rock1', rockGeo(2), stone, 200); T('pebble', (() => { const g = paint(new THREE.IcosahedronGeometry(1, 0), '#a87c55'); g.computeVertexNormals(); return g; })(), flat, 1100, false); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
     T('ramp', rampGeo(), std, 10); T('crate', crateGeo(), std, 120); T('flag', flagGeo(), dbl, 120); T('mill', millGeo(), std, 6); T('rotor', rotorGeo(), std, 6); T('trailer', trailerGeo(), std, 6); T('umbrella', umbrellaGeo(), dbl, 12); T('boat', boatGeo(), std, 6); T('pole', pole(), std, 30); T('wall', wallGeo(0), std, 90); T('wallw', wallGeo(1), std, 60); T('roof', roofGeo(), std, 12); T('gate', gateGeo(), std, 20); T('fence', fenceGeo(), std, 90); T('post', postGeo(), std, 24); T('beam', beamGeo(), std, 12); townTypes(T);
     this.dyn = {}; for (const [k, g] of [['crate', this.types.crate.geometry], ['cactus', this.types.cactus.geometry], ['pole', this.types.pole.geometry], ['palm', this.types.palm.geometry], ['umbrella', this.types.umbrella.geometry], ['roof', this.types.roof.geometry], ['gate', this.types.gate.geometry], ['lamp', this.types.lamp.geometry], ['rail', this.types.rail.geometry], ['post1', this.types.post1.geometry], ['post2', this.types.post2.geometry], ['part', merge([box(.7, .05, .45, '#2a2624', 0, .5, 0), box(.2, .2, .2, '#4a4540', .3, .55, .1)])]]) { const m = this.dyn[k] = new THREE.InstancedMesh(g, this.types[k] ? this.types[k].material : std, 48); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } this.live = []; this.slot = new Map(); this.kind = new Map();
   }
@@ -184,10 +189,11 @@ export class World {
   cull(cam, sun, dt) {
     this.cullT = (this.cullT || 0) + dt; const p = cam.position, l = this.lastCam || (this.lastCam = new THREE.Vector3(1e9, 0, 0)), q = this.lastDir || (this.lastDir = new THREE.Quaternion()); const moved = p.distanceToSquared(l) > 6 || Math.abs(q.dot(cam.quaternion)) < .9998; if (!this.dirty && !(moved && this.cullT > .06)) return;
     this.dirty = false; this.cullT = 0; l.copy(p); q.copy(cam.quaternion); cam.updateMatrixWorld(); const F = this.fr || (this.fr = new THREE.Frustum()); F.setFromProjectionMatrix((this.pm || (this.pm = new THREE.Matrix4())).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = F.planes, far = sun.y > 0 ? Math.min(3.2, Math.hypot(sun.x, sun.z) / Math.max(.05, sun.y)) : 0;
-    for (const name in this.types) { if (name === 'rotor') continue; const m = this.types[name], A = m.full, B = m.instanceMatrix.array, C = m.instanceColor.array, D = m.tint, pad = 3.5 + (m.castShadow ? Math.min(20, m.tall * far) : 0); let c = 0;
+    for (const name in this.types) { if (name === 'rotor') continue; const m = this.types[name], A = m.full, B = m.instanceMatrix.array, C = m.instanceColor.array, D = m.tint, G = name === 'grass' ? this.grassFar : null, pad = 3.5 + (m.castShadow ? Math.min(20, m.tall * far) : 0); let c = 0, e = 0;
       for (let k = 0; k < m.n; k++) { const o = k * 16, R = m.rad[k] + pad; if (m.rad[k] <= 0) continue; const x = A[o + 12], y = A[o + 13], z = A[o + 14]; let ok = true; for (let i = 0; i < 6; i++) { const f = P[i], g = f.normal; if (g.x * x + g.y * y + g.z * z + f.constant < -R) { ok = false; break; } } if (!ok) continue;
+        if (G && (x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2 > this.fine * this.fine) { const B = G.instanceMatrix.array, C = G.instanceColor.array, w = e * 16; for (let i = 0; i < 16; i++) B[w + i] = A[o + i]; C[e * 3] = D[k * 3]; C[e * 3 + 1] = D[k * 3 + 1]; C[e * 3 + 2] = D[k * 3 + 2]; e++; continue; }
         const w = c * 16; for (let i = 0; i < 16; i++) B[w + i] = A[o + i]; C[c * 3] = D[k * 3]; C[c * 3 + 1] = D[k * 3 + 1]; C[c * 3 + 2] = D[k * 3 + 2]; c++; }
-      m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, c * 3); m.instanceColor.needsUpdate = true; } }
+      for (const [m2, n] of G ? [[m, c], [G, e]] : [[m, c]]) { m2.count = n; m2.visible = n > 0; if (n) { m2.instanceMatrix.clearUpdateRanges(); m2.instanceMatrix.addUpdateRange(0, n * 16); m2.instanceMatrix.needsUpdate = true; m2.instanceColor.clearUpdateRanges(); m2.instanceColor.addUpdateRange(0, n * 3); m2.instanceColor.needsUpdate = true; } } }
   }
   rampAt(x, z) { for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.cx + dz * r.cz, v = -dx * r.cz + dz * r.cx; if (u > 0 && u < RAMP.L && Math.abs(v) < RAMP.W / 2) return { y: r.y + u / RAMP.L * RAMP.H, r }; } return null; }
   toss(k, x, y, z, s, vx, vy, vz, ry = 0) { if (this.live.length >= 48) this.live.shift(); this.live.push({ k, piv: k === 'cactus' ? 1.7 : k === 'gate' ? .8 : k === 'roof' ? .3 : k === 'part' ? .5 : .1, x, y, z, s, vx, vy, vz, e: new THREE.Euler(0, ry, 0), w: [(Math.random() - .5) * 9, (Math.random() - .5) * 7, (Math.random() - .5) * 9], t: 0 }); }

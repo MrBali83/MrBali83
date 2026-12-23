@@ -23,12 +23,14 @@ export class Post {
     this.up = mk(`uniform sampler2D tC; uniform sampler2D tB; uniform vec2 uT; varying vec2 vU; void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.); s+=texture2D(tC,vU+o*uT).rgb*2.; s+=texture2D(tC,vU+(i==0?vec2(-2.,0.):i==1?vec2(2.,0.):i==2?vec2(0.,-2.):vec2(0.,2.))*uT).rgb; } gl_FragColor=vec4(s/12.*.75+texture2D(tB,vU).rgb,1.); }`, { tC: v(null), tB: v(null), uT: v(new THREE.Vector2()) });
     const share = { ...shape.uniforms }; for (const k of ['uOff', 'uTime', 'uNoise', 'uWet', 'uCar']) share[k] = U[k];
     this.mix = mk(`${VIEWPOS} uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SAFE}
-      uniform sampler2D tC,tA,tG,uNoise; uniform mat4 uP4,uPrev; uniform vec2 uPx; uniform vec3 uCar; uniform vec4 uBox; uniform float uWet,uGlow,uHeat,uExp,uBlur,uFocus,uOpen,uRefl; varying vec2 vU;
+      uniform sampler2D tC,tA,tG,uNoise; uniform mat4 uP4,uPrev; uniform vec2 uPx; uniform vec3 uCar; uniform vec4 uBox; uniform float uWet,uGlow,uHeat,uExp,uBlur,uFocus,uOpen,uRefl,uSharp; varying vec2 vU;
       vec3 neutral(vec3 c){ c*=uExp; float x=min(c.r,min(c.g,c.b)), o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)); if(p<.76) return c; float d=.24, np=1.-d*d/(p+d-.76); c*=np/p; return mix(c,vec3(np),1.-1./(.15*(p-np)+1.)); }
       vec3 srgb(vec3 c){ c=clamp(c,0.,1.); return mix(1.055*pow(max(c,vec3(1e-5)),vec3(.41666))-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308)))); }
       void main(){ vec2 u=vU; vec3 p=viewAt(u); float z=-p.z;
         if(uHeat>.01&&z>45.){ float k=uHeat*smoothstep(45.,130.,z); vec2 n=texture2D(uNoise,vec2(u.x*3.1,u.y*7.-uTime*.35)).ga-.5; vec2 q=u+n*vec2(.0032,.0050)*k; if(-viewAt(q).z>42.) u=q; } // hot air over the sand
         vec3 c=safe(texture2D(tC,u).rgb);
+        { // the scene is drawn a little smaller than the screen: bring the fine detail back, never brighter or darker than what is next to it
+          vec3 a=safe(texture2D(tC,u+vec2(uPx.x,0.)).rgb), b=safe(texture2D(tC,u-vec2(uPx.x,0.)).rgb), e=safe(texture2D(tC,u+vec2(0.,uPx.y)).rgb), f=safe(texture2D(tC,u-vec2(0.,uPx.y)).rgb); vec3 lo=min(c,min(min(a,b),min(e,f))), hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*uSharp,lo,hi); }
         #ifdef AO
         { vec2 h=uPx*2.; float a=0.,w=0.; for(int i=0;i<4;i++){ vec2 q=u+vec2(i==0||i==3?-1.:1.,i<2?-1.:1.)*h; float k=1./(.04+abs(-viewAt(q).z-z)); a+=texture2D(tA,q).r*k; w+=k; } a/=w; float l=dot(c,vec3(.3,.6,.1)); c*=mix(a,1.,smoothstep(1.2,3.,l)); }
         #endif
@@ -48,11 +50,14 @@ export class Post {
         if(uOpen>.01){ float co=clamp(abs(1./uFocus-1./max(z,.5))*uFocus*uOpen*1.6-uOpen*.22,0.,1.)*uOpen; if(co>.02){ vec3 s=c; float n=1.; vec2 a=vec2(uPx.x/uPx.y,1.)*.0125*co; for(int i=0;i<14;i++){ float f=sqrt((float(i)+.7)/14.), t=float(i)*2.39996; vec2 q=u+vec2(cos(t),sin(t))*f*a; float zz=-viewAt(q).z, k=zz<uFocus*.97&&z>uFocus?.04:clamp(abs(1./uFocus-1./max(zz,.5))*uFocus*uOpen*4.,.05,1.); s+=safe(texture2D(tC,q).rgb)*k; n+=k; } c=s/n; } }
         #endif
         c+=safe(texture2D(tG,vU).rgb)*uGlow;
-        gl_FragColor=vec4(srgb(neutral(c))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.,1.); }`,
-      { ...I, ...share, tC: v(null), tA: v(null), tG: v(null), uPrev: v(new THREE.Matrix4()), uBox: v(new THREE.Vector4(1, 0, 3, 1.5)), uGlow: v(.5), uHeat: v(0), uExp: v(1), uBlur: v(0), uFocus: v(8), uOpen: v(0), uRefl: v(0) });
+        c=srgb(neutral(c)); { float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.03); c+=(c*c*(3.-2.*c)-c)*.20; c+=mix(vec3(-.012,.002,.024),vec3(.008,.005,-.006),smoothstep(.12,.72,l)); } // cool shadows, warm light
+        gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.,1.); }`,
+      { ...I, ...share, tC: v(null), tA: v(null), tG: v(null), uPrev: v(new THREE.Matrix4()), uBox: v(new THREE.Vector4(1, 0, 3, 1.5)), uGlow: v(.5), uHeat: v(0), uExp: v(1), uBlur: v(0), uFocus: v(8), uOpen: v(0), uRefl: v(0), uSharp: v(.9) });
   }
   // level 1: glow and haze; level 2: also contact shadows and reflections
-  size(w, h, level) {
+  // k: size of the 3D picture against the screen
+  size(w, h, level, k = 1) {
+    w = Math.round(w * k); h = Math.round(h * k);
     if (this.dead || !level) { this.on = 0; this.free(); return; } if (this.w === w && this.h === h && this.on === level) return; this.free(); this.w = w; this.h = h; this.on = level; const T = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, ...o });
     this.a = T(w, h, { samples: (window.devicePixelRatio || 1) > 2 ? 2 : 4, depthBuffer: true }); this.a.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.ot = level > 1 ? T(w / 2, h / 2, { type: THREE.UnsignedByteType }) : null; this.g = []; for (let i = 0, d = 4; i < 4; i++, d *= 2) this.g.push(T(w / d, h / d)); this.u = this.g.slice(0, 3).map(t => T(t.width, t.height)); this.fresh = true; this.seen = 0;
   }

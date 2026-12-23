@@ -27,7 +27,7 @@ const $ = id => document.getElementById(id);
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
 const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
-const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, nick: '', fov: 0, hz: true, fx: true, mb: false, dof: true, fxMax: 2, weather: 'auto', src: 'me', real: null };
+const save = { km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, nick: '', fov: 0, hz: true, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const store = new Save(SAVE, phone), sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { const s = store.load();
@@ -140,9 +140,12 @@ function applyLevel(l) {
 }
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 6, 32, 32, 31); r.addColorStop(0, 'rgba(30,14,4,.75)'); r.addColorStop(1, 'rgba(30,14,4,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 })); m.rotation.order = 'YXZ'; m.renderOrder = 2; scene.add(m); return m; })();
 let W = 1, H = 1;
+// The light effects step down gently: first the 3D picture behind them gets smaller (it is sharpened to the full screen), then single effects go.
+const RUNGS = { 0: [[0, 1]], 1: [[1, .86], [1, .74], [1, .64], [0, 1]], 2: [[2, .86], [2, .74], [2, .64], [1, .64], [0, 1]] }, rungs = () => RUNGS[save.fx ? Q.fx : 0], rung = () => Math.min(save.rung || 0, rungs().length - 1);
+const fxNow = () => { const [l, k] = rungs()[rung()]; return [l, canvas.width * canvas.height > 1.7e6 ? k : Math.min(1, k + .14)]; }, FXN = ['off', 'some', 'all'], fxLog = { on: 0, all: 0, drop: '' };
 function resize() {
   W = innerWidth; H = innerHeight; cam.aspect = W / H; fit = W < H ? 1 : .74; cam.updateProjectionMatrix();
-  R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr) * gov.scale); R.setSize(W, H, false); post.size(canvas.width, canvas.height, save.fx ? Math.min(Q.fx, save.fxMax ?? 2) : 0);
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr) * gov.scale); R.setSize(W, H, false); post.size(canvas.width, canvas.height, ...fxNow());
   shadowBox(); originKey = '';
 }
 addEventListener('resize', () => Q && resize());
@@ -167,7 +170,7 @@ let pals = null, shineEnv = 1, heaven = null; // heaven: the sky of the friend w
 function sky(dt) {
   if (heaven) { heaven.clock = (heaven.clock + (heaven.run ? dt / 260 : 0)) % 1; clock = (clock + wrap((heaven.clock - clock) * 6.2832) / 6.2832 * Math.min(1, dt * 1.5) + 1) % 1; } else if (save.time === 'cycle') clock = (clock + dt / 260) % 1; else { let d = FIX[save.time] - clock; clock += d * Math.min(1, dt * 2.5); }
   let i = 0; while (SKY[i + 1][0] < clock) i++; const a = SKY[i], b = SKY[i + 1], k = (clock - a[0]) / (b[0] - a[0]), L = j => a[j] + (b[j] - a[j]) * k;
-  sun.color.lerpColors(a[1], b[1], k); sun.intensity = L(2); hemi.color.lerpColors(a[3], b[3], k); hemi.groundColor.lerpColors(a[4], b[4], k); hemi.intensity = L(5);
+  sun.color.lerpColors(a[1], b[1], k); sun.intensity = L(2); hemi.color.lerpColors(a[3], b[3], k); hemi.groundColor.lerpColors(a[4], b[4], k).multiplyScalar(1.65 - .65 * L(8)); /* sunlit sand lights the shaded sides from below */ hemi.intensity = L(5);
   { const c = weather.cloud, f = weather.flash * (1 - .4 * c); sun.intensity *= 1 - .80 * c; sun.shadow.intensity = .92 * (1 - .75 * c); hemi.intensity *= 1 + .30 * c - .25 * weather.storm; hemi.color.lerp(GREY.copy(hemi.color).multiplyScalar(.2).addScalar(.62 * (1 - .7 * L(8))), .75 * c); hemi.intensity += f * 2.2; dome.material.uniforms.uFl.value = f; }
   const el = L(6), az = L(7); sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)); U.uNight.value = L(8); U.uSun.value.copy(sunDir);
   U.uSunC.value.copy(sun.color).multiplyScalar(Math.min(1.5, sun.intensity * .5));
@@ -430,14 +433,15 @@ function step(dt) {
 }
 // the engine's governor keeps the picture smooth; this only says how DriverBro steps down
 const gov = new Governor({
-  effects: () => { if (!post.on) return false; save.fxMax = post.on - 1; resize(); persist(); return true; },
-  more: () => { const m = save.fxMax ?? 2; if (!save.fx || post.dead || m >= Q.fx) return false; save.fxMax = m + 1; resize(); persist(); return true; }, resize: () => resize(),
+  effects: () => { if (!post.on) return false; const [l, k] = fxNow(); fxLog.drop = `from ${FXN[l]} at ${Math.round(k * 100)}% with ${Math.round(fps)} FPS, ${new Date().toISOString().slice(11, 19)}`; save.rung = Math.min(rungs().length - 1, rung() + (fps < 40 ? 2 : 1)); resize(); persist(); return true; },
+  more: () => { if (!save.fx || post.dead || !rung()) return false; save.rung = rung() - 1; resize(); persist(); return true; }, resize: () => resize(),
   lower: () => { if (level === 'low') return false; save.autoQ = ORDER[ORDER.indexOf(level) - 1]; applyLevel(save.autoQ); persist(); return true; },
 });
 let hzOff = 0, mid = 0; const maxHz = () => { try { return app && app.maxHz ? app.maxHz() : 60; } catch (e) { return 60; } };
 function rate() { if (app && app.refresh) app.refresh(save.hz && !hzOff ? 120 : 60); }
 function tune() {
   if (testing || mode !== 'drive' || rep.on) return; if (save.hz && !hzOff && maxHz() > 70) { mid = fps > 62 && fps < 98 ? mid + 1 : 0; if (mid > 8) { hzOff = 1; mid = 0; rate(); } } // an even 60 looks better than a wobbling 80
+  fxLog.all++; if (post.on) fxLog.on++;
   if (save.q === 'auto') gov.tick(fps);
 }
 let lastT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 60, running = true; const frameCbs = [];
@@ -465,13 +469,13 @@ const gpu = () => { try { const g = R.getContext(), e = g.getExtension('WEBGL_de
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const measure = (skip, secs) => new Promise(res => { let n = 0, T = 0; const l = []; const f = dt => { if (n++ < skip) return; l.push(dt); T += dt; if (T >= secs || document.hidden) { frameCbs.splice(frameCbs.indexOf(f), 1); l.sort((a, b) => a - b); res({ fps: l.length / T, low: 1 / l[Math.min(l.length - 1, Math.floor(l.length * .95))] }); } }; frameCbs.push(f); });
 async function phoneTest() {
-  if (testing) return; const back = mode; testing = true; demo = true; closeSheets(); save.fxMax = 2; document.body.dataset.mode = 'test'; mode = 'drive'; $('test').classList.add('on'); $('tDone').hidden = true; $('tRun').hidden = false;
+  if (testing) return; const back = mode; testing = true; demo = true; closeSheets(); save.rung = 0; document.body.dataset.mode = 'test'; mode = 'drive'; $('test').classList.add('on'); $('tDone').hidden = true; $('tRun').hidden = false;
   const res = {}; let pick = 'low';
   for (const [i, l] of [...ORDER].reverse().entries()) {
-    $('tLvl').textContent = LEVELS[l].label; $('tBar').style.transform = `scaleX(${(i + .3) / 4})`; applyLevel(l); let m = await measure(30, 2.2); /* the first frames build the shaders, which says nothing about speed */ while (post.on && !(m.fps >= 52 && m.low >= 30)) { save.fxMax = post.on - 1; resize(); m = await measure(20, 1.6); } res[l] = Math.round(m.fps);
+    $('tLvl').textContent = LEVELS[l].label; $('tBar').style.transform = `scaleX(${(i + .3) / 4})`; applyLevel(l); let m = await measure(30, 2.2); /* the first frames build the shaders, which says nothing about speed */ while (post.on && !(m.fps >= 52 && m.low >= 30)) { save.rung = rung() + 1; resize(); m = await measure(20, 1.4); } res[l] = Math.round(m.fps);
     if (m.fps >= 52 && m.low >= 30) { pick = l; break; }
   }
-  $('tBar').style.transform = 'scaleX(1)'; gov.reset(); /* fxMax was measured above */  gov.calm = 20; hzOff = 0; applyLevel(pick); save.autoQ = pick; save.q = 'auto';
+  $('tBar').style.transform = 'scaleX(1)'; gov.reset(); /* the rung was measured above */  gov.calm = 20; hzOff = 0; applyLevel(pick); save.autoQ = pick; save.q = 'auto';
   save.test = { q: pick, fps: res[pick], gpu: gpu(), res: `${R.domElement.width} × ${R.domElement.height}`, date: new Date().toISOString().slice(0, 10) }; persist();
   $('tRun').hidden = true; $('tDone').hidden = false; $('tRes').textContent = LEVELS[pick].label; $('tInfo').textContent = `${save.test.fps} FPS at ${save.test.res}`; $('tGpu').textContent = save.test.gpu;
   const verdict = { ultra: 'Top phone. Everything is switched on.', high: 'Strong phone. Full shadows, dust and grass.', medium: 'Good phone. Sharp picture with lighter grass and dust.', low: 'Smooth driving first. Shadows are simplified.' }; $('tSay').textContent = verdict[pick];
@@ -569,7 +573,7 @@ function settings() {
   $('diagTx').hidden = true; $('diagMsg').textContent = '';
   $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
 }
-document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; save.fxMax = 2; gov.reset();  hzOff = 0; rate(); applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; save.rung = 0; gov.reset();  hzOff = 0; rate(); applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
 /* ---------- weather, also the real one where the player is ---------- */
 const COAST = [-22.7, 14.5]; // Swakopmund, Namibia: a real town between the desert and the sea
 let realRun = 0, realBusy = false, realNote = '', locCb = null, realTry = 0;
@@ -590,7 +594,7 @@ setInterval(() => { if (save.weather === 'real' && !document.hidden && navigator
 document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { save.weather = b.dataset.w; realRun++; realBusy = false; save.real = null; weather.real = null; realNote = ''; weather.next = 40; persist(); settings(); });
 document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { if (save.weather !== 'real' || save.src !== b.dataset.r) { save.real = null; weather.real = null; } save.weather = 'real'; save.src = b.dataset.r; realNote = ''; persist(); settings(); realWeather(true); });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { save.time = b.dataset.t; persist(); settings(); });
-$('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; for (const [b, k] of [['oFx', 'fx'], ['oMb', 'mb'], ['oDof', 'dof']]) $(b).onclick = () => { save[k] = !save[k]; if (k === 'fx') save.fxMax = 2; resize(); persist(); settings(); }; $('oHz').onclick = () => { save.hz = !save.hz; hzOff = 0; rate(); persist(); settings(); }; document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { save.fov = +b.dataset.f; persist(); settings(); }); $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
+$('oSound').onclick = () => { save.sound = !save.sound; A.setSound(save.sound); persist(); settings(); }; for (const [b, k] of [['oFx', 'fx'], ['oMb', 'mb'], ['oDof', 'dof']]) $(b).onclick = () => { save[k] = !save[k]; if (k === 'fx') save.rung = 0; resize(); persist(); settings(); }; $('oHz').onclick = () => { save.hz = !save.hz; hzOff = 0; rate(); persist(); settings(); }; document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { save.fov = +b.dataset.f; persist(); settings(); }); $('oFps').onclick = () => { save.fps = !save.fps; persist(); settings(); hud(); };
 function hands(n) { // two hands steer the car itself, which only feels right from behind it, so that view comes along the first time
   if (n === save.hands) return; save.hands = n; if (n === 2 && !save.view && !save.inside) { save.view = 1; save.up = true; } else if (n === 1 && save.up) { if (save.view === 1) save.view = 0; save.up = false; }
   grips(); pads.clear(); input.on = false; yawC = car.a; persist(); settings(); if (mode === 'drive') origin(true);
@@ -644,7 +648,7 @@ const VIEW = () => { // draws one frame and measures how much of it is pure blac
 function report() {
   const g = R.getContext(), t = f => { try { return f(); } catch (e) { return 'failed: ' + e.message; } }, i = R.info;
   return ['DriverBro ' + VERSION + ' build ' + BUILD, 'Time: ' + new Date().toISOString(), 'Phone: ' + navigator.userAgent, 'GPU: ' + gpu(), 'WebGL: ' + t(() => g.getParameter(g.VERSION)) + ', max texture ' + t(() => g.getParameter(g.MAX_TEXTURE_SIZE)) + ', lost ' + g.isContextLost(),
-    `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS, picture ${Math.round(gov.scale * 100)}%, screen up to ${maxHz()} Hz${hzOff ? ', settled at 60' : ''}, effects ${post.dead ? 'failed (' + post.why + ')' : ['off', 'some', 'all'][post.on] + (!save.fx ? ' (in Settings)' : post.on < Q.fx ? ' (dropped to stay smooth, tries again)' : '')}`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
+    `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}, drawing ${canvas.width}x${canvas.height}`, `Memory: ${navigator.deviceMemory || '?'} GB, cores ${navigator.hardwareConcurrency || '?'}`, `Graphics: ${save.q}, using ${level}, ${Math.round(fps)} FPS, picture ${Math.round(gov.scale * 100)}%, screen up to ${maxHz()} Hz${hzOff ? ', settled at 60' : ''}, effects ${post.dead ? 'failed (' + post.why + ')' : FXN[post.on] + (!save.fx ? ' (in Settings)' : post.on ? ` (3D at ${Math.round(post.w / canvas.width * 100)}%)` : ' (dropped to stay smooth, tries again)')}, on ${Math.round(100 * fxLog.on / Math.max(1, fxLog.all))}% of ${Math.round(fxLog.all / 2)} s${fxLog.drop ? ', last dropped ' + fxLog.drop : ''}`, 'Phone test: ' + (save.test ? `${save.test.q}, ${save.test.fps} FPS, ${save.test.res}, ${save.test.date}` : 'none'),
     'Picture: ' + t(VIEW), `Scene: ${i.memory.geometries} geometries, ${i.memory.textures} textures, ${i.render.triangles} triangles, ${i.render.calls} calls`, `Car: ${car.spec.name} at ${car.x.toFixed(1)}, ${car.y.toFixed(1)}, ${car.z.toFixed(1)}, facing ${car.a.toFixed(2)}, ground ${car.ground}`, `Sky: ${save.time}, clock ${clock.toFixed(3)}, night ${U.uNight.value.toFixed(2)}, weather ${save.weather} (${weather.label()})`,
     `Driving: ${two() ? 'two hands' : 'one hand'}, view ${save.inside ? 'inside' : save.view}`, 'Km: ' + JSON.stringify(save.km, (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v), 'Condition: ' + JSON.stringify(save.hp, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'Repair left: ' + (CARS.filter(c => fixLeft(c.id)).map(c => c.name + ' ' + mmss(fixLeft(c.id))).join(', ') || 'none'), 'Damage: ' + JSON.stringify(mechList(dmgOf(car.spec.id).mech), (k, v) => typeof v === 'number' ? Math.round(v * 100) : v), 'Sound: ' + save.sound, 'Saved to: ' + (phone ? 'phone file, ' + (parse(phone.load()) ? 'ok' : 'FAILED') : 'browser'), 'Friends: ' + pals.report(), 'Errors: ' + (__errs().length ? '\n' + __errs().join('\n') : 'none')].join('\n');
 }
@@ -701,5 +705,5 @@ window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); ret
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); if (!window.DB_MANUAL) { toMap(true, true); vista.rush = true; } step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { U, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
-document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; save.fxMax = 2; resize(); /* a new version gets a fresh chance to show everything */ persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });
+window.DB = { U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, show, get model() { return model; }, get level() { return level; } };
+document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; save.rung = 0; resize(); /* a new version gets a fresh chance to show everything */ persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

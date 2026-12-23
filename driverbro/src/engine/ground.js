@@ -76,6 +76,7 @@ export function makeGround(shape) {
       vec3 sand; ${shape.land}
       vec4 gr=texture2D(uNoise,w/4.);
       sand*=.93+.14*n2.r; sand*=1.+uDetail*(.20*(gr.b-.5)+.16*(n3.g-.5));
+      if(uDetail>.5){ vec3 vv=normalize(vViewPosition); vec2 gc=floor(w*42.); float gh=fract(sin(dot(gc,vec2(12.98,78.23)))*43758.5); sand+=vec3(1.,.93,.78)*step(.988,gh)*smoothstep(.72,1.,sin(gh*9e3+vv.x*31.+vv.y*23.))*(1.-smoothstep(5.,17.,length(vViewPosition)))*.55*(1.-uWet)*(1.-uNight); } // single grains catch the sun close by
       gCloud=mix(.70,1.,smoothstep(.40,.56,texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r)); gCloud=mix(gCloud,.85,uCov);
       float wet=1.-smoothstep(0.,5.5,sd+1.8*(n2.a-.5)); sand=mix(sand,sand*vec3(.60,.55,.52),max(wet*.85,uWet*.8));
       ${shape.over || ''}

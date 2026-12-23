@@ -57,7 +57,7 @@ function damageMat(o, glass) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.22,.215),s*.6*min(1.,vD*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.115,.105),bare*.85*min(1.,vD*1.6)); diffuseColor.rgb*=1.-.28*vD; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75,0.,1.));')
       .replace('#include <opaque_fragment>', `{ // clear lacquer over the paint, and glass: a sharp mirror of the sky, the horizon and the sun as they are now
-        vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=.075+.925*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
+        vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=${glass ? '.075+.925' : '.045+.80'}*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
         vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
         float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;
         ${glass ? '' : 'vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine; }
@@ -89,7 +89,7 @@ function lensUV(g) {
 }
 export function assemble(id, m, env, wheelGeo, decalMat) {
   const k = m.scale || 1, cut = CUT[id] || {}, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: 1.15 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), innerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: env, envMapIntensity: .55, side: THREE.DoubleSide }), mats = [paintMat, glassMat, innerMat];
+  const paintMat = damageMat({ envMap: env, roughness: .27, metalness: .18, envMapIntensity: .95 }), glassMat = damageMat({ envMap: env, roughness: .06, metalness: .55, envMapIntensity: 1.5 }, true), innerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: env, envMapIntensity: .55, side: THREE.DoubleSide }), mats = [paintMat, glassMat, innerMat];
   const lampOn = lensMat(0xfff2d0, 'head'), tailMat = lensMat(0x7a0d08, 'tail'), dead = new THREE.MeshStandardMaterial({ color: '#22262a', roughness: .35, metalness: .3 }), blinkMat = lensMat(0x8a5312, 'tail');
   const all = new THREE.Box3(); m.b.forEach(g => { g.computeBoundingBox(); }); const sh = m.b.reduce((a, g) => { const s = g.boundingBox, v = (s.max.x - s.min.x) * (s.max.z - s.min.z) * (s.max.y - s.min.y); return v > a[0] && !g.userData.glass ? [v, s] : a; }, [0, null])[1]; const HW = Math.max(sh.max.z, 0.6);
   // mirrors stand clear of the doors

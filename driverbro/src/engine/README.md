@@ -7,6 +7,7 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 | `ground.js` | endless ground with sea, waves, foam, wet sand, puddles, snow, long shadows. The game describes its land with a `shape` |
 | `vehicle.js` | rigid-body car on 4 or 6 wheels: tyres, suspension, gears, brakes, damage effects. `pilot` drives to a finger, `manual` takes pedals and a wheel |
 | `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome |
+| `surface.js` | `weathered(material)`: grain, stains, blown sand, dirt at the foot, rock layers, for any plain coloured material |
 | `post.js` | glow, contact shadows, reflections, heat haze, motion blur, depth of field |
 | `particles.js` | dust, smoke, fire, spray, tyre tracks, oil, loose panels, glass, wood |
 | `sound.js`, `motor.js` | engine sound from cylinders and revs, tyres, crashes, weather. No recordings |

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at } from './engine/geo.js';
+import { weathered } from './engine/surface.js';
 import { U, height, shore, slope, townX, townK, RD } from './terrain.js';
 // The coast road's furniture and the small desert towns on it. Pure white parts take the tint of each copy; glowing parts light up at night.
 const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, r, gr, b); return g; };
@@ -15,7 +16,7 @@ export function glowMat(o = {}) {
       }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if(vColor.r>1.5){ vec3 e=vColor.rgb/3.; diffuseColor.rgb=e.g>.85?vec3(.8):e.g<.3?vec3(.35,.03,.03):vec3(.07,.10,.12); totalEmissiveRadiance+=e*smoothstep(.12,.6,uNight)*1.05; }`); };
-  return m;
+  return weathered(m, { dust: .4, grain: .62 });
 }
 const win = (x, y, z, w, h, on = 1, s = 1) => { const f = box(w + .16, h + .16, .05, '#6b4a30', x, y, z), g = box(w, h, .05, '#121c22', x, y, z + s * .03); return [f, on ? lit(g) : g, box(w + .3, .08, .18, '#cdbb9a', x, y - h / 2 - .1, z + s * .05), box(.05, h, .03, '#6b4a30', x, y, z + s * .06)]; };
 const door = (x, z, c = '#2f6f78', s = 1) => [box(1.15, 2.15, .06, '#5a3d28', x, 1.07, z), box(.98, 2.0, .06, c, x, 1.02, z + s * .03), box(1.4, .14, .5, '#b7a486', x, .07, z + s * .25)];
