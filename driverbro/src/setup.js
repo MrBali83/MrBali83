@@ -31,8 +31,14 @@ export const HORN = {
 };
 // Tuning parts: name, bit, what they add to the power, and what you notice. They come on top of the real figures.
 export const TUNE = [['Air intake', 1, .05, 'Breathes and hisses'], ['Muffler delete', 2, .06, 'Loud, open exhaust'], ['ECU tuning', 4, .12, 'Sharper engine'], ['Turbo', 8, .25, 'Whistles and pushes']];
+// The parts make up three stages: 1 = intake and muffler, 2 = with the ECU, 3 = with the turbo. A full stage also changes how the car drives.
+export const STAGES = [['Stock', 0, 'As it left the factory'], ['Stage 1', 3, 'Breathes freely: more power, quicker steering'], ['Stage 2', 7, 'Lower and stiffer, stronger brakes, sports tyres'], ['Stage 3', 15, 'Race brakes and tyres, limited slip, no traction control: the wheels spin and the tail comes round']];
+export const stageOf = t => STAGES.reduce((a, [, b], i) => (t & b) === b ? i : a, 0);
+// wild: how easily full gas breaks the driven wheels loose
+const KIT = [null, { steer: 1.10 }, { steer: 1.18, br: 1.16, sag: .90, z: 1.10, lat: .85, mu: 1.04, soft: .95, wild: .35 }, { steer: 1.28, br: 1.32, sag: .82, z: 1.18, lat: .72, mu: 1.08, soft: .92, rg: .95, wild: 1 }];
+function kit(phys, t) { const s = stageOf(t), k = KIT[s], p = { ...phys }; if (k) for (const n in k) p[n] = (p[n] ?? 1) * k[n]; if (s === 3) { p.lock = Math.max(p.lock, .6); p.tc = p.esc = 0; } return p; }
 const plus = t => TUNE.reduce((a, [, b, p]) => a * (t & b ? 1 + p : 1), 1);
 export function tuned(spec, t) { // the same car with its parts: more pull, a higher top speed and another sound
   if (!t) return spec; const k = plus(t), v = Math.cbrt(k), e = { ...spec.motor }; if (t & 1) { e.grit = Math.min(.8, e.grit * 1.35); e.open = (e.open || 420) + 180; } if (t & 2) { e.vol *= 1.3; e.sat = (e.sat || 1) * 1.6; e.ring = (e.ring || 1) * 1.15; e.open = (e.open || 420) + 450; e.pop = Math.max(e.pop || 0, e.clat ? 0 : .8); } if (t & 4) { e.pop = e.clat ? 0 : Math.min(1.2, (e.pop || 0) + .35); } if (t & 8) e.turbo = (e.turbo || 0) + 1;
-  return { ...spec, vmax: spec.vmax * v, acc: spec.acc * k, hp: Math.round(spec.hp * k), motor: e, sound: spec.id + t, stats: [Math.min(1, spec.stats[0] * v), Math.min(1, spec.stats[1] * k), spec.stats[2]] };
+  return { ...spec, phys: kit(spec.phys, t), stage: stageOf(t), vmax: spec.vmax * v, acc: spec.acc * k, hp: Math.round(spec.hp * k), motor: e, sound: spec.id + t, stats: [Math.min(1, spec.stats[0] * v), Math.min(1, spec.stats[1] * k), Math.min(1, spec.stats[2] * (1 + .05 * Math.max(0, stageOf(t) - 1)))] };
 }

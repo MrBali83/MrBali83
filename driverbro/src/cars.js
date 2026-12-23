@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, GLASS } from './engine/geo.js';
 import { house, pod, tag, planes } from './house.js';
 import { assemble } from './body.js';
-import { SETUP, ENG, HORN, TUNE, tuned } from './setup.js';
+import { SETUP, ENG, HORN, TUNE, STAGES, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: '55 hp Yugo 55A. Small, stubborn, unbeatable', vmax: 29.2, acc: 13.76, first: 0.0815, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.57, .28, .55] },
@@ -337,4 +337,4 @@ export function buildCar(id, env, look) {
   const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
-export { HORN, TUNE, tuned };
+export { HORN, TUNE, STAGES, tuned };

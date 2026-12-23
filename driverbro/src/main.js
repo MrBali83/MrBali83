@@ -3,7 +3,7 @@ import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX
 import { U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, MIST, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
 import { complete, valid, setOwn, SLOTS } from './own.js';
 import { importer } from './importer.js';
-import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, tuned } from './cars.js';
+import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, STAGES, tuned } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
 import { readBackup, damage as readDamage } from './backup.js';
@@ -18,7 +18,7 @@ import { Replay } from './replay.js';
 import { World, CH, RAMP } from './world.js';
 import { Gulls } from './fx.js';
 import { STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
-import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS } from './damage.js';
+import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS, wheelName } from './damage.js';
 
 const app = window.PhoneApp; // the Android side, absent in a plain browser
 const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
@@ -63,13 +63,13 @@ let job = null; const repaired = id => { const l = fixLeft(id); return l ? Math.
 function worked(id) {
   const D = dmgOf(id), p = repaired(id), r = 1 - p, late = n => n.startsWith('win') ? 2 : /^(lamp|tail|mirror)/.test(n) ? 1 : 0, off = [...D.off].sort((a, b) => late(a) - late(b)), n = D.hits.length + off.length, at = p * n, k = Math.floor(at), left = Math.max(0, D.hits.length - k), hits = D.hits.slice(0, left), done = Math.max(0, k - D.hits.length); let now = '', spot = null;
   if (hits.length) { const h = spot = hits[left - 1]; hits[left - 1] = { ...h, s: h.s * (1 - (at - k)) }; now = 'Pulling out dents'; } else if (off[done]) now = (late(off[done]) === 2 ? 'Fitting glass: ' : 'Fitting: ') + (PARTS[off[done]] || 'Side window'); else now = 'Working on the engine';
-  const z = {}, mech = {}; for (const q in D.z) z[q] = D.z[q] * r; for (const q in D.mech) mech[q] = Array.isArray(D.mech[q]) ? D.mech[q].map(v => v * r) : D.mech[q] * r; return { id, p, hits, off: off.slice(done), z, mech, now, spot };
+  const z = {}, mech = {}; for (const q in D.z) z[q] = D.z[q] * r; for (const q in D.mech) mech[q] = Array.isArray(D.mech[q]) ? D.mech[q].map(v => v * r) : D.mech[q] * r; const rest = off.slice(done), nw = model.wheels.length; mech.gone = (D.mech.gone || []).map((g, i) => g > .5 && rest.includes(wheelName(i, nw)) ? 1 : 0); return { id, p, hits, off: rest, z, mech, now, spot };
 }
 const seen = () => rep.on ? rep.D : job && job.id === car.spec.id && mode === 'menu' ? job : dmgOf(car.spec.id);
 let jobT = 0;
 function jobTick(dt) {
   const id = car.spec.id; if (mode !== 'menu' || testing || !fixLeft(id)) { job = null; return; }
-  if ((jobT += dt) > .3 || !job || job.id !== id) { jobT = 0; job = worked(id); model.shown = null; model.rebuild(clean ? [] : job.hits); dress(model, job, clean); if (save.hp[id] <= 0 && !save.wet[id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(job.p))); }
+  if ((jobT += dt) > .3 || !job || job.id !== id) { jobT = 0; job = worked(id); car.mech = job.mech; model.shown = null; model.rebuild(clean ? [] : job.hits); dress(model, job, clean); if (save.hp[id] <= 0 && !save.wet[id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(job.p))); }
   if (job.spot && !clean && Math.random() < dt * 9) { const q = X.fromArray(job.spot.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); for (let i = 0; i < 5; i++) dust.emit(q.x, q.y, q.z, (Math.random() - .5) * 5, 1 + Math.random() * 3, (Math.random() - .5) * 5, .07, .02, .2 + Math.random() * .25, 1, 3); } // welding sparks
 }
 const burnt = p => .035 + .965 * Math.min(1, p / .35); // soot is cleaned off first
@@ -94,13 +94,20 @@ function lose(loss) { // take points off the car's condition
 }
 const TELL = { rad: 'Radiator leaking', engine: 'Engine damaged', trans: 'Gearbox damaged', brake: 'Brakes damaged', steer: 'Steering damaged', align: 'Wheels out of line', susp: 'Suspension damaged', tyre: 'Flat tyre' };
 let lastHit = 0;
+const HARD = { road: 1, wroad: 1, deck: 1 }, steelC = () => { const c = new THREE.Color(shown(car.spec.id).c || STOCK[car.spec.id][0]); return [c.r, c.g, c.b]; };
+function fly(names, kick, m = model, body = car) { // these parts leave the car
+  for (const n of names) { if (n.startsWith('wheel')) { const i = m.wheels.findIndex((_, i) => wheelName(i, m.wheels.length) === n); if (i >= 0) debris.wheel(m, i, body, Math.min(7, kick)); } else { const p = m.parts[n]; if (p && p.kind === 'paint') debris.part(m, p, body, kick); } }
+}
+function bang(q, S, wood, col, vx, vz) { // sparks, splinters of paint and plastic, and a cloud of dust where it hit
+  const k = Q.dust / 1100 * .6 + .4; if (!wood) { debris.sparks((8 + S * 46) * k | 0, q.x, q.y, q.z, vx * .45, vz * .45, 9 + S * 9); if (S > .3) { debris.burst('metal', S * 16 * k | 0, q.x, q.y + .2, q.z, vx * .55, vz * .55, 6 + S * 6, .9, col); debris.burst('metal', S * 12 * k | 0, q.x, q.y + .1, q.z, vx * .55, vz * .55, 5 + S * 5, .6, [.05, .05, .055]); } }
+  const g = height(q.x, q.z); if (S > .35) for (let i = 0; i < S * 16 * k; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5 * S; dust.emit(q.x + Math.cos(a), g + .3 + Math.random() * .8, q.z + Math.sin(a), vx * .35 + Math.cos(a) * v, 1 + Math.random() * 2.4, vz * .35 + Math.sin(a) * v, 1.2, 5 + S * 3, 1.5 + Math.random() * .8, .5); }
+}
 function impact(h) { // every contact of the body comes through here
   if (testing || mode !== 'drive' || wreck) return; const D = dmgOf(car.spec.id), was = mechList(D.mech), res = crash(D, h, model, car.spec.armor); if (!res) return;
   const o = car.ref(new THREE.Vector3()), q = h.p.clone().applyQuaternion(car.q).add(o), S = Math.min(1, res.S); shake = Math.max(shake, S * 1.5); hap.buzz(18 + S * 120); if (clockT - lastHit > .07) { h.kind === 'wood' ? A.wood(S) : A.crash(S); lastHit = clockT; } if (navigator.vibrate && S > .25) navigator.vibrate(20 + S * 60);
-  if (h.kind !== 'wood') for (let i = 0; i < 4 + S * 14; i++) dust.emit(q.x, q.y, q.z, car.vx * .3 + (Math.random() - .5) * 13, 2 + Math.random() * 6, car.vz * .3 + (Math.random() - .5) * 13, .16, .05, .25 + Math.random() * .3, 1, 3); // sparks
-  puff(3 + S * 8, 1); if (res.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); }
-  for (const n of res.off) { const p = model.parts[n]; if (p.kind === 'paint') debris.part(model, p, car, 3 + S * 5); } dress(model, D); rep.note({ k: 'hit', S, glass: res.glass, off: res.off, wood: h.kind === 'wood', p: h.p.toArray() });
-  const big = res.off.find(n => PARTS[n] && !n.startsWith('win')), now = mechList(D.mech), mech = Object.keys(now).find(k => was[k] < .4 && now[k] >= .4); lose(res.loss); if (!wreck) { if (mech) toast(TELL[mech], 1800); else if (big) toast(PARTS[big] + ' lost', 1500); }
+  bang(q, S, h.kind === 'wood', steelC(), car.vx, car.vz); puff(3 + S * 6, 1); if (res.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); }
+  fly(res.off, 3 + S * 6); dress(model, D); rep.note({ k: 'hit', S, glass: res.glass, off: res.off, wood: h.kind === 'wood', p: h.p.toArray() });
+  const big = res.off.find(n => n.startsWith('wheel')) || res.off.find(n => PARTS[n] && !n.startsWith('win')), now = mechList(D.mech), mech = Object.keys(now).find(k => was[k] < .4 && now[k] >= .4); lose(res.loss); if (!wreck) { if (big && big.startsWith('wheel')) toast(PARTS[big] + ' lost! Tap R for the tow truck, or limp on', 3000); else if (mech) toast(TELL[mech], 1800); else if (big) toast(PARTS[big] + ' lost', 1500); }
 }
 function fireball() {
   const j = () => Math.random() - .5;
@@ -113,7 +120,7 @@ function explode() {
   wreck = .001; input.on = false; startFix(car.spec.id); A.boom(); shake = 1.5; car.v.multiplyScalar(.5); car.v.y += 4.5; car.om.x += (Math.random() - .5) * 2.4; car.om.z += (Math.random() - .5) * 2.4;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); const j = () => Math.random() - .5;
   fireball();
-  for (const n of ['hood', 'doorL', 'doorR', 'doorBL', 'doorBR', 'boot', 'bumperF']) { const D = dmgOf(car.spec.id); if (model.parts[n] && !D.off.includes(n) && Math.random() < .5) { D.off.push(n); if (n === 'doorL') D.off.push('mirrorL', 'winDL'); if (n === 'doorR') D.off.push('mirrorR', 'winDR'); if (n === 'doorBL' || n === 'doorBR') D.off.push('winB' + n[5]); debris.part(model, model.parts[n], car, 7); } } { const D = dmgOf(car.spec.id); for (const n of ['winF', 'winB', 'winL', 'winR']) if (!D.off.includes(n)) D.off.push(n); dress(model, D); } A.glass(); debris.burst('glass', 40, car.x, car.y + 1.2, car.z, 0, 0, 12, 1);
+  for (const n of ['hood', 'doorL', 'doorR', 'doorBL', 'doorBR', 'boot', 'bumperF']) { const D = dmgOf(car.spec.id); if (model.parts[n] && !D.off.includes(n) && Math.random() < .5) { D.off.push(n); if (n === 'doorL') D.off.push('mirrorL', 'winDL'); if (n === 'doorR') D.off.push('mirrorR', 'winDR'); if (n === 'doorBL' || n === 'doorBR') D.off.push('winB' + n[5]); debris.part(model, model.parts[n], car, 7); } } { const D = dmgOf(car.spec.id), gone = D.mech.gone || (D.mech.gone = [0, 0, 0, 0, 0, 0]), nw = model.wheels.length, i = (Math.random() < .5 ? 0 : nw - 2) + (Math.random() * 2 | 0); if (!gone[i] && !gone[i ^ 1]) { gone[i] = 1; D.off.push(wheelName(i, nw)); fly([wheelName(i, nw)], 6); } debris.sparks(60, car.x, car.y + .8, car.z, 0, 0, 20); } { const D = dmgOf(car.spec.id); for (const n of ['winF', 'winB', 'winL', 'winR']) if (!D.off.includes(n)) D.off.push(n); dress(model, D); } A.glass(); debris.burst('glass', 40, car.x, car.y + 1.2, car.z, 0, 0, 12, 1);
   for (let i = 0; i < 5; i++) world.toss('part', car.x + j(), car.y + 1, car.z + j(), .6 + Math.random() * .7, j() * 20, 7 + Math.random() * 7, j() * 20);
   model.mats.forEach(m => m.color.setScalar(.035)); rep.note({ k: 'boom', S: 1 }); $('toast').classList.remove('on'); $('wreck').classList.add('on'); hud();
 }
@@ -323,7 +330,7 @@ const WAKE = []; let wakeT = 0, sprayT = 0; // newest place first
 function pose(dt) {
   const fx = Math.cos(car.a), fz = Math.sin(car.a), s = car.spec;
   if (!car.air) { airX = car.x; airZ = car.z; } model.root.quaternion.copy(car.q); car.ref(Z); model.root.position.set(Z.x - world.ox, Z.y, Z.z - world.oz);
-  const sp = Math.hypot(car.vx, car.vz), D = seen(), mech = D.mech; swing(model, dt, mode === 'drive', () => { if (mode === 'menu') A.thud(.35); }); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
+  const sp = Math.hypot(car.vx, car.vz), D = seen(), mech = D.mech; model.gust = mode === 'drive' && car.ground ? Math.min(1, sp / 28) * .45 : 0; model.gustT = clockT; swing(model, dt, mode === 'drive', () => { if (mode === 'menu') A.thud(.35); }); model.body.position.y = car.ground && !wreck ? Math.sin(clockT * (30 + car.rpm * 40)) * (.002 + mech.engine * .008) : 0;
   car.wheels.forEach((w, i) => { const v = model.wheels[i], f = mech.tyre[i]; v.steer.position.y = v.y0 + w.comp - car.s.sag; v.steer.rotation.set(-v.side * mech.susp[i] * .16, w.front ? -car.steer : 0, 0); v.spin.rotation.z = -w.spin; v.spin.scale.set(1, 1 - f * .10, 1 + f * .15); });
   blob.position.set(car.x - world.ox, (world.rampAt(car.x, car.z)?.y > height(car.x, car.z) && car.y > height(car.x, car.z) + .4 ? world.rampAt(car.x, car.z).y : height(car.x, car.z)) + .24, car.z - world.oz); blob.rotation.set(-Math.PI / 2, -car.a, 0); blob.scale.set(s.len * 2.75, R.shadowMap.enabled ? 3.5 : 5, 1); if (!R.shadowMap.enabled) { blob.position.x += .5; blob.position.z -= .35; } blob.visible = car.y - blob.position.y < .6;
   // the wake it leaves on the water, and the wave its body pushes
@@ -484,7 +491,7 @@ const rep = new Replay({ dmg: () => dmgOf(car.spec.id), hp: () => save.hp[car.sp
     if (e.k === 'smash') { const t = world.break(e.c, e.v, debris); t === 'metal' ? A.thud(.5) : A.wood(.6); }
     else if (e.k === 'boom') { fireball(); model.mats.forEach(m => m.color.setScalar(.035)); A.boom(); shake = 1.2; }
     else if (e.k === 'splash') A.splash();
-    else if (e.k === 'hit') { const q = X.fromArray(e.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); e.wood ? A.wood(e.S) : A.crash(e.S); shake = Math.max(shake, e.S); if (!e.wood) for (let i = 0; i < 6 + e.S * 22; i++) dust.emit(q.x, q.y, q.z, car.vx * .3 + j() * 13, 2 + Math.random() * 6, car.vz * .3 + j() * 13, .16, .05, .25 + Math.random() * .3, 1, 3); if (e.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); } for (const n of e.off) { const p = model.parts[n]; if (p && p.kind === 'paint') debris.part(model, p, car, 3 + e.S * 5); } } } });
+    else if (e.k === 'hit') { const q = X.fromArray(e.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); e.wood ? A.wood(e.S) : A.crash(e.S); shake = Math.max(shake, e.S); bang(q, e.S, e.wood, steelC(), car.vx, car.vz); if (e.glass) { A.glass(); debris.burst('glass', 26, q.x, q.y + .3, q.z, car.vx * .6, car.vz * .6, 6, .9); } fly(e.off, 3 + e.S * 6); } } });
 let repFrom = 'drive';
 function startReplay() {
   if (testing || rep.on || tow.busy || wreck || mode === 'menu' && rep.crash !== CARS[idx].id) return; const from = mode; if (from === 'menu') { inspect(false); setCar(CARS[idx].id); } heal(); input.on = false; clearTimeout(tapWait); A.initAudio();
@@ -518,6 +525,9 @@ function step(dt) {
   if (rep.on) { const d = rep.advance(dt, car, life); if (d < 0) { endReplay(); return; } clockT += dt; U.uTime.value = clockT % 3600; $('repB').style.transform = `scaleX(${rep.part})`; ring.visible = false; scenery(d, dt); return; }
   if (wreck && (wreck += dt) > 4.5 && mode === 'drive') setMode('menu');
   clockT += dt; U.uTime.value = clockT % 3600; sky(dt); const go = control(); if (two()) pads.update(dt); if (tow.hold) { car.thr = 0; steps.left = 0; } else { steps.run(dt, h => physics(h, go)); crates(); } pumps(dt); if (mode === 'drive' && !testing) chests.update(dt, car.x, car.y, car.z, world.ox, world.oz, wreck > 0 || tow.busy); else chests.hide(); if (tow.busy) { tow.update(dt, world.ox, world.oz, clockT); if (tow.phase === 'come' && (beepT += dt) > .55) { beepT = 0; A.beep(); } }
+  if (mode === 'drive' && !testing && !wreck && !rep.on) { const D = dmgOf(car.spec.id), v = Math.hypot(car.vx, car.vz); // fast driving rips off a hood or a trunk that hangs open, and a missing wheel drags sparks or sand
+    if (v > 24) for (const n of ['hood', 'boot']) if (D.z[n] > .66 && !D.off.includes(n) && model.parts[n] && Math.random() < dt * (v - 22) * .06) { D.off.push(n); fly([n], 4); dress(model, D); A.thud(.8); toast(PARTS[n] + ' torn off by the wind', 1700); }
+    (D.mech.gone || []).forEach((g, i) => { const w = car.wheels[i]; if (g > .5 && w && w.on && v > 2 && Math.random() < dt * 26) { if (HARD[w.surf]) { debris.sparks(3, w.px, w.py + .08, w.pz, car.vx * .5, car.vz * .5, 6); } else dust.emit(w.px, w.py + .2, w.pz, car.vx * .3, 1.4, car.vz * .3, .7, 3, 1.1, .5); } }); }
   if (hits.length) { let b = null; for (const h of hits) { const f = b && Math.hypot(h.p.x - b.p.x, h.p.z - b.p.z) < .8; if (f) { if (h.e * h.soft > b.e * b.soft) b = h; } else { if (b) impact(b); b = h; } } impact(b); hits.length = 0; } if (!wreck && mode === 'drive' && (car.over > .9 || car.pin.t > 2.8) && !told) { told = 1; toast('Stuck? Tap R for the tow truck', 2600); } if (told && car.over < .2 && car.pin.t < 1 && !tank.out) told = 0;
   if (car.over > (mode === 'drive' ? 7 : 1.6) && !wreck) { // nobody called the truck: help comes anyway
     car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
@@ -602,7 +612,7 @@ function setMode(m) { if (rep.on) { rep.stop(car, life); } if (m === 'drive') re
 function garage(tick) { // tick: the timer refresh, which leaves an open inspection alone
   if (!tick) { want = null; custom(false); if (inspecting) inspect(false); }
   const c = CARS[idx], free = unlocked(c.id), ok = mine(c.id), empty = free && !ok; if (!tick || !save.fix[c.id] && !save.fit[c.id]) setCar(c.id, car.spec.id !== c.id); if (tick && inspecting) { panel(); if (clean) before(true); }
-  const q = tuned(c, lookOf(c.id, save.look[c.id]).t); $('repC').hidden = rep.crash !== c.id; $('cName').textContent = c.name; $('cTag').textContent = c.tag + (q.hp > c.hp ? `. Tuned to ${q.hp} hp` : ''); ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${q.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven' + (save.top[c.id] ? `, top speed ${Math.round(save.top[c.id])} km/h` : '') + (save.chests ? `. ${save.chests} time chest${save.chests > 1 ? 's' : ''}` : '');
+  const q = tuned(c, lookOf(c.id, save.look[c.id]).t); $('repC').hidden = rep.crash !== c.id; $('cName').textContent = c.name; $('cTag').textContent = c.tag + (q.hp > c.hp ? `. ${q.stage ? STAGES[q.stage][0] : 'Tuned'}, ${q.hp} hp` : ''); ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${q.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven' + (save.top[c.id] ? `, top speed ${Math.round(save.top[c.id])} km/h` : '') + (save.chests ? `. ${save.chests} time chest${save.chests > 1 ? 's' : ''}` : '');
   $('dots').innerHTML = CARS.map((k, i) => `<i class="${i === idx ? 'on' : ''}${unlocked(k.id) ? '' : ' lk'}"></i>`).join('');
   const left = ok ? fixLeft(c.id) : 0, fit = ok ? fitLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !free || left > 0 || fit > 0; $('go').textContent = empty ? 'Import' : !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : fit ? 'Fitting ' + mmss(fit) : 'Drive'; if (tuning && (save.fit[c.id] || $('cuJob').dataset.on)) tuner();
   for (const b of ['chU', 'cuCh']) { $(b).hidden = !(save.chests && (left || fit)); $(b).textContent = `Finish now: use 1 of ${save.chests} time chest${save.chests > 1 ? 's' : ''}`; }
@@ -638,13 +648,13 @@ function tuner() {
   $('cuCol').innerHTML = [['Original', '', stock], ...PAINTS.map(([n, c]) => [n, c, c])].map(([n, c, s]) => `<button data-c="${c}" aria-label="${n}" aria-pressed="${l.c === c}" style="background:${s}"></button>`).join(''); $('cuNow').textContent = l.c ? PAINTS.find(p => p[1] === l.c)[0] : 'Original';
   $('cuRim').innerHTML = RIMS.map(([n], i) => `<button data-i="${i}" class="${l.r === i ? 'on' : ''}">${n}</button>`).join('');
   $('cuSize').innerHTML = ['Standard', 'Bigger', 'Biggest'].map((n, i) => `<button data-i="${i}" class="${l.s === i ? 'on' : ''}">${n}</button>`).join('');
-  const q = tuned(CARS[idx], l.t); $('cuHp').textContent = l.t ? `${CARS[idx].hp} to ${q.hp} hp` : `${q.hp} hp`; $('cuTune').innerHTML = TUNE.map(([n, b, p, t]) => `<button class="sw" data-b="${b}" role="switch" aria-checked="${!!(l.t & b)}"><span>${n === 'Turbo' && CARS[idx].motor.turbo ? 'Bigger turbo' : n}<small>+${Math.round(p * 100)}% power. ${t}</small></span><i></i></button>`).join('');
+  const q = tuned(CARS[idx], l.t); $('cuHp').textContent = l.t ? `${CARS[idx].hp} to ${q.hp} hp` : `${q.hp} hp`; $('cuStage').innerHTML = STAGES.map(([n, t], i) => `<button data-t="${t}" class="${l.t === t ? 'on' : ''}">${n}</button>`).join(''); $('cuSay').textContent = (STAGES.find(q => q[1] === l.t) || ['', 0, 'Your own mix of parts'])[2] + '.'; $('cuTune').innerHTML = TUNE.map(([n, b, p, t]) => `<button class="sw" data-b="${b}" role="switch" aria-checked="${!!(l.t & b)}"><span>${n === 'Turbo' && CARS[idx].motor.turbo ? 'Bigger turbo' : n}<small>+${Math.round(p * 100)}% power. ${t}</small></span><i></i></button>`).join('');
 }
 function restyle(o) { const id = CARS[idx].id; if (save.fit[id]) return; want = { id, l: { ...shown(id), ...o } }; remount(); A.click(); tuner(); }
 $('cuFit').onclick = () => { const id = CARS[idx].id, q = fitSteps(worn(id), shown(id)); if (!q.length || save.fit[id] || fixLeft(id)) return; want = null; save.fit[id] = { at: Date.now() + q.length * STEP_MS, q }; persist(); A.click(); remount(); tuner(); garage(true); };
 $('cuStop').onclick = () => { delete save.fit[CARS[idx].id]; persist(); remount(); tuner(); garage(true); };
 $('cuCol').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ c: b.dataset.c }); }; $('cuRim').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ r: +b.dataset.i }); }; $('cuSize').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ s: +b.dataset.i }); };
-$('cuTune').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: shown(CARS[idx].id).t ^ +b.dataset.b }); };
+$('cuStage').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: +b.dataset.t }); }; $('cuTune').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: shown(CARS[idx].id).t ^ +b.dataset.b }); };
 $('cuGear').onclick = () => restyle({ g: !shown(CARS[idx].id).g }); $('cuClose').onclick = () => custom(false); $('cuOrig').onclick = () => restyle({ c: '', g: !!STOCK[CARS[idx].id][1], r: 0, s: 0, t: 0 });
 function inspect(on) {
   inspecting = on; document.body.classList.toggle('insp', on); if (!on) { if (clean) before(false); orbit.ty = null; orbit.idle = 0; return; }
@@ -661,7 +671,7 @@ function panel(open) {
 }
 const look2 = (world0, p, z) => { orbit.ty = world0 - 1.02; orbit.tp = p; orbit.tz = z; };
 function before(v) { clean = v; const D = seen(); model.rebuild(v ? [] : D.hits); dress(model, D, v); $('iBA').textContent = v ? 'Show damage' : 'Show it undamaged'; $('iBA').setAttribute('aria-pressed', v); }
-const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], doorBL: [-1.8, .25], doorBR: [1.8, .25], roof: [.8, 1.1], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
+const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], doorBL: [-1.8, .25], doorBR: [1.8, .25], roof: [.8, 1.1], wheelFL: [-.9, .15], wheelFR: [.9, .15], wheelRL: [-2.2, .15], wheelRR: [2.2, .15], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
 $('insp').onclick = () => inspect(true); $('iClose').onclick = () => inspect(false); $('iBA').onclick = () => before(!clean); $('iList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = VIEWS[b.dataset.k]; if (v) look2(v[0], v[1], .58); };
 /* ---------- drive with friends ---------- */
 const flat = g => { const m = new THREE.Mesh(blob.geometry, blob.material); m.renderOrder = blob.renderOrder; return m; };
@@ -675,6 +685,7 @@ pals = new Friends({ scene, world, dust, env, car, toast, spot: nextTo, idle: ()
   me: () => { const id = mine(car.spec.id) && !imp.on ? car.spec.id : save.car, paused = $('settings').classList.contains('on') || document.hidden; return { name: save.nick || 'Driver', car: id, own: save.own[id], look: save.look[id], D: dmgOf(id), flags: (car.brake > .15 && Math.hypot(car.vx, car.vz) > 1 ? FLAG.brake : 0) | ((show.lights ?? U.uNight.value > .15) ? FLAG.lights : 0) | (show.hazard ? FLAG.hazard : 0) | (car.rev ? FLAG.back : 0) | (turnL.on < 0 ? FLAG.left : turnL.on > 0 ? FLAG.right : 0) | (show.high ? FLAG.high : 0) | (A.honking() ? FLAG.horn : 0) | FLAG.open.reduce((a, [k, b]) => a | (model.open[k] ? b : 0), 0) | (wreck && !flood.on ? FLAG.wreck : 0) | (mode === 'menu' ? FLAG.garage : 0) | (paused || testing || rep.on ? FLAG.away : 0) }; },
   share: () => { const w = weather.target(save.weather), a = v => Math.round(Math.min(1, Math.max(0, v || 0)) * 100) / 100; return [Math.round(clock * 1e4) / 1e4, a(w.cloud), a(w.rain), a(w.snow), a(w.fog), a(w.wind), a(w.storm), a(w.sand)]; },
   follow: s => { if (!s) { heaven = null; weather.room = null; return; } const was = heaven; heaven = { clock: s.clock, run: was ? Math.abs(s.clock - was.told) > .004 : false, told: s.clock }; const [cloud, rain, snow, fog, wind, storm, sand] = s.w; weather.room = { cloud, rain, snow, fog, wind, storm, sand }; },
+  lost: (f, l) => { const o = f.out, v = o.v || [0, 0, 0]; fly(l, 6, f.model, { q: f.model.root.quaternion, ref: t => t.set(...o.p), vx: v[0], vz: v[2], a: Math.atan2(v[2], v[0]) }); const [x, y, z] = o.p; if (Math.hypot(x - car.x, z - car.z) < 120) debris.sparks(24, x, y + .6, z, v[0] * .5, v[2] * .5, 13); },
   boom: (x, y, z, f) => { const j = () => Math.random() - .5, d = Math.hypot(x - car.x, z - car.z); for (let i = 0; i < 30; i++) dust.emit(x + j() * 2, y + .9, z + j() * 2, j() * 14, 2 + Math.random() * 7, j() * 14, 1.2, 4 + Math.random() * 3, 1 + Math.random() * .7, 1, 3); if (d < 90 && mode === 'drive') { A.boom(); shake = Math.max(shake, 1 - d / 90); } toast(f.name + ' is totaled', 1800); },
   changed: () => ride(),
 }, { url: STORE, key: KEY, prefix: 'driverbro' });
