@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { height, inland } from './terrain.js';
 // The last seconds of driving, played back with film cameras. Everything that moved is recorded 30 times a second into buffers that are reused.
-const HZ = 30, N = 360, CARS = 9, HERD = 64, CF = 10, HF = 8, lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const HZ = 30, N = 360, CARS = 9, HERD = 64, CF = 10, HF = 10, lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Replay {
   constructor(o) { this.o = o; this.f = []; this.i = 0; this.n = 0; this.t = 0; this.acc = 0; this.ev = []; this.on = false; this.base = null; this.qa = new THREE.Quaternion(); this.qb = new THREE.Quaternion(); this.P = new THREE.Vector3(); this.T = new THREE.Vector3(); this.fov = 40; }
   clear() { this.n = 0; this.i = 0; this.ev = []; this.t = 0; this.acc = 0; this.base = JSON.stringify(this.o.dmg()); this.crash = null; }
@@ -10,7 +10,7 @@ export class Replay {
   put(f, car, life, hp) {
     const a = f.a, { p, q, v } = car; a.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, car.rpm, car.gear, car.steer, car.thr, car.brake, car.slip, +car.ground, +car.rev, hp]); car.wheels.forEach((w, i) => { a[20 + i * 2] = w.comp; a[21 + i * 2] = w.spin; f.s[i] = w.surf; });
     f.nc = Math.min(CARS, life.cars.length); for (let i = 0; i < f.nc; i++) { const c = f.cr[i] = life.cars[i], k = i * CF; f.c[k] = c.x; f.c[k + 1] = c.y; f.c[k + 2] = c.z; f.c[k + 3] = c.a; f.c[k + 4] = c.bend; f.c[k + 5] = c.hit; f.c[k + 6] = +!!c.brake; f.c[k + 7] = c.roll; f.c[k + 8] = c.lift + c.hop; f.c[k + 9] = c.nd; }
-    let n = 0; for (const h of life.herd) { if (n >= HERD || Math.abs(h.x - p.x) > 80 || Math.abs(h.z - p.z) > 80) continue; f.hr[n] = h; const k = n++ * HF; f.h[k] = h.x; f.h[k + 1] = h.y ?? 0; f.h[k + 2] = h.z; f.h[k + 3] = h.a; f.h[k + 4] = h.ph; f.h[k + 5] = h.amp; f.h[k + 6] = h.leap || 0; f.h[k + 7] = h.v; } f.nh = n; return f;
+    let n = 0; for (const h of life.herd) { if (n >= HERD || Math.abs(h.x - p.x) > 80 || Math.abs(h.z - p.z) > 80) continue; f.hr[n] = h; const k = n++ * HF; f.h[k] = h.x; f.h[k + 1] = h.y ?? 0; f.h[k + 2] = h.z; f.h[k + 3] = h.a; f.h[k + 4] = h.ph; f.h[k + 5] = h.amp; f.h[k + 6] = h.leap || 0; f.h[k + 7] = h.v; f.h[k + 8] = h.gait || 0; f.h[k + 9] = h.look || 0; } f.nh = n; return f;
   }
   frame() { return { a: new Float64Array(34), s: [], c: new Float64Array(CARS * CF), cr: [], nc: 0, h: new Float64Array(HERD * HF), hr: [], nh: 0 }; }
   record(dt, car, life, hp) {
@@ -25,7 +25,7 @@ export class Replay {
     const a = A.a, b = B.a; car.p.set(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)); car.q.copy(this.qa.set(a[3], a[4], a[5], a[6]).slerp(this.qb.set(b[3], b[4], b[5], b[6]), t)).normalize(); car.v.set(lerp(a[7], b[7], t), lerp(a[8], b[8], t), lerp(a[9], b[9], t)); car.rpm = lerp(a[10], b[10], t); car.gear = a[11]; car.steer = lerp(a[12], b[12], t); car.thr = a[13]; car.brake = a[14]; car.slip = lerp(a[15], b[15], t); car.ground = !!a[16]; car.rev = !!a[17]; this.hp = a[18];
     car.wheels.forEach((w, i) => { w.comp = lerp(a[20 + i * 2], b[20 + i * 2], t); w.spin = lerp(a[21 + i * 2], b[21 + i * 2], t); w.surf = A.s[i]; }); car.axes();
     const near = (R, n, x, i) => R[i] === x ? i : R.indexOf(x) < n ? R.indexOf(x) : -1; life.cars = []; for (let i = 0; i < A.nc; i++) { const c = A.cr[i], j = near(B.cr, B.nc, c, i), k = i * CF, m = (j < 0 ? i : j) * CF, C = j < 0 ? A.c : B.c; c.x = lerp(A.c[k], C[m], t); c.y = lerp(A.c[k + 1], C[m + 1], t); c.z = lerp(A.c[k + 2], C[m + 2], t); c.a = A.c[k + 3] + wrap(C[m + 3] - A.c[k + 3]) * t; c.bend = A.c[k + 4]; c.hit = A.c[k + 5]; c.brake = !!A.c[k + 6]; c.roll = lerp(A.c[k + 7], C[m + 7], t); c.lift = lerp(A.c[k + 8], C[m + 8], t); c.hop = 0; c.nd = A.c[k + 9]; life.cars.push(c); }
-    life.herd = []; for (let i = 0; i < A.nh; i++) { const h = A.hr[i], j = near(B.hr, B.nh, h, i), k = i * HF, m = (j < 0 ? i : j) * HF, C = j < 0 ? A.h : B.h; h.x = lerp(A.h[k], C[m], t); h.y = lerp(A.h[k + 1], C[m + 1], t); h.z = lerp(A.h[k + 2], C[m + 2], t); h.a = A.h[k + 3] + wrap(C[m + 3] - A.h[k + 3]) * t; h.ph = lerp(A.h[k + 4], C[m + 4], t); h.amp = A.h[k + 5]; h.leap = A.h[k + 6]; life.herd.push(h); }
+    life.herd = []; for (let i = 0; i < A.nh; i++) { const h = A.hr[i], j = near(B.hr, B.nh, h, i), k = i * HF, m = (j < 0 ? i : j) * HF, C = j < 0 ? A.h : B.h; h.x = lerp(A.h[k], C[m], t); h.y = lerp(A.h[k + 1], C[m + 1], t); h.z = lerp(A.h[k + 2], C[m + 2], t); h.a = A.h[k + 3] + wrap(C[m + 3] - A.h[k + 3]) * t; h.ph = lerp(A.h[k + 4], C[m + 4], t); h.amp = A.h[k + 5]; h.leap = A.h[k + 6]; h.gait = lerp(A.h[k + 8], C[m + 8], t); h.look = lerp(A.h[k + 9], C[m + 9], t); life.herd.push(h); }
   }
   // the next big hit decides where time slows down
   get hit() { for (const e of this.ev) if (e.S > .22 && this.pt > e.t - .45 && this.pt < e.t + .8) return e; return null; }

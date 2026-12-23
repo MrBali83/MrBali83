@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
 import { U, makeGround, groundGeometry, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
-import { CARS, buildCar, STOCK, PAINTS, RIMS, lookOf, lookKey } from './cars.js';
+import { CARS, buildCar, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
 import { readBackup, damage as readDamage } from './backup.js';
@@ -207,7 +207,7 @@ function setCar(id, bounce = true) {
   const ok = unlocked(id); model.mats.forEach(m => m.color.setScalar(ok ? 1 : .07));
 }
 const input = { on: false, x: 0, y: 0 }, hap = new Haptics(); hap.on = save.hap !== false;
-const pads = new Pads($('ped'), $('whl'), () => { A.initAudio(); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } }); const grips = () => { const d = document.body.dataset; d.hands = save.hands; d.side = save.side ? 'l' : 'r'; d.swap = save.swap ? 1 : 0; d.wheel = save.wheel ? 1 : 0; pads.flip = !!save.swap; }; grips();
+const pads = new Pads($('ped'), $('whl'), () => { A.initAudio(); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } }, 74, on => honk(on)); const grips = () => { const d = document.body.dataset; d.hands = save.hands; d.side = save.side ? 'l' : 'r'; d.swap = save.swap ? 1 : 0; d.wheel = save.wheel ? 1 : 0; pads.flip = !!save.swap; }; grips();
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), tgt = new THREE.Vector3();
 function aim() { // finger -> point on the ground plane under the car
   v2.set(input.x / W * 2 - 1, -(input.y / H) * 2 + 1); ray.setFromCamera(v2, cam); const o = ray.ray.origin, d = ray.ray.direction; const t = (car.y + .4 - o.y) / Math.min(-.02, d.y); tgt.set(o.x + d.x * t, car.y + .4, o.z + d.z * t);
@@ -215,6 +215,9 @@ function aim() { // finger -> point on the ground plane under the car
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let tx = 0, tz = 0;
+const honk = on => { const go = on && mode === 'drive' && !wreck && !document.hidden; A.honk(go ? HORN[car.spec.id] : null); if (go) { hap.buzz(8); life.honk(car.x, car.z); } };
+for (const [b, k] of [['kLamp', 'lights'], ['kHaz', 'hazard']]) $(b).onclick = () => { if (mode === 'drive' && !wreck) work(k); };
+{ const b = $('kHorn'), off = () => honk(false); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); A.initAudio(); honk(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, off); }
 const two = () => save.hands === 2, pressing = () => two() ? pads.gas > .1 : input.on; // one hand or two hands, chosen in Settings
 function control() { // where the finger (or the demo driver) wants to go
   const go = (input.on && mode === 'drive' && !two() || demo) && !wreck; if (!go) return false;
@@ -321,10 +324,10 @@ function pose(dt) {
   const n = U.uNight.value, br = car.brake > .15 && sp > 1 ? 1 : 0;
   for (const m of model.mats) if (m.userData.env) m.envMapIntensity = m.userData.env * shineEnv; U.uCar.value.set(car.x - world.ox, car.y, car.z - world.oz); lamps(dt, n, br, fx, fz);
 }
-const show = { lights: null, high: false, hazard: false }, turnL = { on: 0, t: 0 }; let tick = 0; // garage extras: null lights means automatic
+const show = { lights: null, high: false, hazard: false }, turnL = { on: 0, t: 0 }; let tick = 0, keyed = -1; // garage extras: null lights means automatic
 function lamps(dt, n, br, fx, fz) {
   const D = seen(), on = !rep.on && show.lights !== null ? show.lights : n > .15, k = on ? Math.max(.75, n) : 0, L = !D.off.includes('lampL'), R = !D.off.includes('lampR'); model.lampMat.color.setRGB(.62 + k * .9, .60 + k * .8, .52 + k * .55); model.tailMat.color.setRGB(.35 + k * .5 + br * .6, .03, .03);
-  const hz = show.hazard && !rep.on || wreck > 0 && flood.on, t = clockT * 1.5 % 1 < .5; if (hz && t !== !!tick) { tick = t ? 1 : 0; if (mode === 'menu') A.click(); } { // indicators come on by themselves in a longer turn at town speed and go out when the wheels are straight again
+  const hz = show.hazard && !rep.on || wreck > 0 && flood.on, t = clockT * 1.5 % 1 < .5; if (hz && t !== !!tick) { tick = t ? 1 : 0; if (mode === 'menu' || mode === 'drive' && show.hazard) A.click(); } if (two()) { const l = (on ? 1 : 0) + (on && show.high ? 1 : 0), z = hz && t ? 1 : 0; if (l + z * 4 !== keyed) { keyed = l + z * 4; $('kLamp').dataset.v = l; $('kHaz').dataset.v = z; } } { // indicators come on by themselves in a longer turn at town speed and go out when the wheels are straight again
     const sp = Math.hypot(car.vx, car.vz), s = car.steer, turn = mode === 'drive' && !wreck && sp > 1.5 && sp < 13 && Math.abs(s) > .17 ? Math.sign(s) : 0; if (turn) { turnL.t = turnL.dir === turn ? Math.min(.8, turnL.t + dt) : 0; turnL.dir = turn; } else turnL.t = Math.max(0, turnL.t - dt * 1.4); turnL.on = turnL.t > .35 ? turnL.dir : turnL.t > 0 && turnL.on ? turnL.on : 0; }
   for (const [m, q] of [[model.blinkL, -1], [model.blinkR, 1]]) { const y = t && (hz || turnL.on === q); m.color.setRGB(y ? 1.6 : .42, y ? .72 : .2, y ? .06 : .04); }
   const back = mode === 'drive' && !wreck && (car.rev || car.thr < -.05); model.backMat.color.setScalar(back ? 1.6 : .55); { const dark = Math.min(1, n * 1.3 + weather.cloud * .10), TL = !D.off.includes('tailL'), TR = !D.off.includes('tailR'), k = ((TL ? .5 : 0) + (TR ? .5 : 0)) * dark; U.uRear.value.set(fx, fz, -model.geo.x0, br || back ? k : 0); U.uTailC.value.setRGB(br * 1.5 + (back ? .9 : 0), br * .10 + (back ? .88 : 0), br * .06 + (back ? .8 : 0)); }
@@ -596,7 +599,8 @@ function nextTo(x, z, f) { // put my car on open ground close to a friend
   car.upright(at || [x, Math.max(z, shore(x) + 13)]); origin(true); rep.clear(); world.lastCam && world.lastCam.set(1e9, 0, 0); persist();
 }
 pals = new Friends({ scene, world, dust, env, car, toast, spot: nextTo, idle: () => mode === 'menu' && !testing && !rep.on, night: () => U.uNight.value, shine: () => shineEnv, flat: () => !R.shadowMap.enabled, shade: flat, much: () => (Q.dust / 1100 * .6 + .4) * (1 - .88 * Math.max(weather.wet, weather.white)),
-  me: () => { const id = unlocked(car.spec.id) ? car.spec.id : save.car, paused = $('settings').classList.contains('on') || document.hidden; return { name: save.nick || 'Driver', car: id, look: save.look[id], D: dmgOf(id), flags: (car.brake > .15 && Math.hypot(car.vx, car.vz) > 1 ? FLAG.brake : 0) | ((show.lights ?? U.uNight.value > .15) ? FLAG.lights : 0) | (show.hazard ? FLAG.hazard : 0) | (car.rev ? FLAG.back : 0) | (turnL.on < 0 ? FLAG.left : turnL.on > 0 ? FLAG.right : 0) | (show.high ? FLAG.high : 0) | FLAG.open.reduce((a, [k, b]) => a | (model.open[k] ? b : 0), 0) | (wreck && !flood.on ? FLAG.wreck : 0) | (mode === 'menu' ? FLAG.garage : 0) | (paused || testing || rep.on ? FLAG.away : 0) }; },
+  honk: (on, f, loud) => A.honk(on && loud > .02 ? HORN[f.id] || HORN.astra : null, f, loud),
+  me: () => { const id = unlocked(car.spec.id) ? car.spec.id : save.car, paused = $('settings').classList.contains('on') || document.hidden; return { name: save.nick || 'Driver', car: id, look: save.look[id], D: dmgOf(id), flags: (car.brake > .15 && Math.hypot(car.vx, car.vz) > 1 ? FLAG.brake : 0) | ((show.lights ?? U.uNight.value > .15) ? FLAG.lights : 0) | (show.hazard ? FLAG.hazard : 0) | (car.rev ? FLAG.back : 0) | (turnL.on < 0 ? FLAG.left : turnL.on > 0 ? FLAG.right : 0) | (show.high ? FLAG.high : 0) | (A.honking() ? FLAG.horn : 0) | FLAG.open.reduce((a, [k, b]) => a | (model.open[k] ? b : 0), 0) | (wreck && !flood.on ? FLAG.wreck : 0) | (mode === 'menu' ? FLAG.garage : 0) | (paused || testing || rep.on ? FLAG.away : 0) }; },
   share: () => { const w = weather.target(save.weather), a = v => Math.round(Math.min(1, Math.max(0, v || 0)) * 100) / 100; return [Math.round(clock * 1e4) / 1e4, a(w.cloud), a(w.rain), a(w.snow), a(w.fog), a(w.wind), a(w.storm), a(w.sand)]; },
   follow: s => { if (!s) { heaven = null; weather.room = null; return; } const was = heaven; heaven = { clock: s.clock, run: was ? Math.abs(s.clock - was.told) > .004 : false, told: s.clock }; const [cloud, rain, snow, fog, wind, storm, sand] = s.w; weather.room = { cloud, rain, snow, fog, wind, storm, sand }; },
   boom: (x, y, z, f) => { const j = () => Math.random() - .5, d = Math.hypot(x - car.x, z - car.z); for (let i = 0; i < 30; i++) dust.emit(x + j() * 2, y + .9, z + j() * 2, j() * 14, 2 + Math.random() * 7, j() * 14, 1.2, 4 + Math.random() * 3, 1 + Math.random() * .7, 1, 3); if (d < 90 && mode === 'drive') { A.boom(); shake = Math.max(shake, 1 - d / 90); } toast(f.name + ' is totaled', 1800); },

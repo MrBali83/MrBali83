@@ -12,14 +12,14 @@ export function initAudio(test) {
   sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); rainN = noise('highpass', 2600, .3); windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
-export function pauseAudio(p) { if (C) p ? C.suspend() : C.resume(); }
+export function pauseAudio(p) { if (p) for (const k of [...hoot.keys()]) honk(null, k); if (C) p ? C.suspend() : C.resume(); }
 // o: on, id, motor (see motor.js), dt, sp 0..1, thr 0..1, rpm 0..1, gear, slip, air, surf, sea (distance), t, inside, mech, near {d, side, v, rate}
 export function drive(o) {
   if (!C) return; const n = C.currentTime, on = o.on, sp = on ? o.sp : 0, hard = o.surf === 'road' || o.surf === 'wroad' || o.surf === 'deck'; if (o.id) eng.load(o.id, o.motor); if (!eng.e) return;
   if (on && last.on && o.gear !== last.gear) { last.cut = 1; if (o.gear > last.gear) { thud(.06); burst('bandpass', 1500, 700, .07, .05, 2); if (eng.e.heavy) burst('highpass', 3400, 2200, .10, .28, .5, .05); } } last.cut = Math.max(0, (last.cut || 0) - o.dt / (eng.e.heavy ? .3 : .17)); last.gear = o.gear; last.on = on;
-  const m = o.mech || {}, live = on && n > (last.crank || 0), blow = eng.run(live, live ? o.rpm : .1, o.thr || 0, last.cut, o.inside, m.engine || 0, o.dt); if (blow) { burst('highpass', 5200, 1900, .10 * blow, .22, .6); }
+  const m = o.mech || {}, live = on && n > (last.crank || 0), blow = eng.run(live, live ? o.rpm : .1, o.thr || 0, last.cut, o.inside, m.engine || 0, o.dt); if (blow) { burst('highpass', 5200, 1900, .10 * blow, .22, .6); } if (eng.pops) for (let i = 0, w = .04; i < 2 + eng.pops * 5; i++, w += .05 + Math.random() * .13) { burst('bandpass', 260 + Math.random() * 380, 130, .34 * Math.min(1, eng.pops), .05, 1.1, w); }
   sand.g.gain.setTargetAtTime(!on || o.air || hard ? 0 : Math.min(.22, sp * .10 + o.slip * .14), n, .08); sand.b.frequency.setTargetAtTime(600 + sp * 900, n, .1); road.g.gain.setTargetAtTime(on && hard && !o.air ? Math.min(.2, sp * .26) : 0, n, .08); road.b.frequency.setTargetAtTime((o.inside ? 170 : 240) + sp * 420, n, .1);
-  const q = on && hard && !o.air ? Math.max(0, Math.min(1, (o.slip - .32) * 2.2)) * Math.min(1, sp * 6) * (o.surf === 'wroad' ? .25 : 1) : 0; sq.g.gain.setTargetAtTime(q * .16, n, q > .05 ? .03 : .07); sq.a.frequency.setTargetAtTime(690 + sp * 330 + q * 60, n, .05); sq.b.frequency.setTargetAtTime(1015 + sp * 400, n, .05);
+  const q = on && hard && !o.air ? Math.max(0, Math.min(1, (o.slip - .32) * 2.2)) * Math.min(1, sp * 6) * (o.surf === 'wroad' ? .25 : 1) : 0; sq.g.gain.setTargetAtTime(q * .2, n, q > .05 ? .03 : .07); sq.a.frequency.setTargetAtTime(690 + sp * 330 + q * 60, n, .05); sq.b.frequency.setTargetAtTime(1015 + sp * 400, n, .05);
   hiss.g.gain.setTargetAtTime(on ? Math.max(0, (m.rad || 0) - .3) * .05 : 0, n, .3); if (on && sp > .12 && (m.susp || 0) + (m.steer || 0) > .5 && Math.random() < o.dt * sp * 9) burst('bandpass', 1900 + Math.random() * 1600, 1200, .05, .035, 7); // loose metal
   const c = o.near; car2.g.gain.setTargetAtTime(on && c ? .30 / (1 + (c.d / 7) ** 2) : 0, n, .08); if (c) { car2.p.pan.setTargetAtTime(Math.max(-.9, Math.min(.9, c.side)), n, .06); car2.s.playbackRate.setTargetAtTime((.55 + c.v * .075) * c.rate, n, .06); }
   sea.g.gain.setTargetAtTime(Math.exp(-Math.max(0, o.sea) / 45) * (.10 + .07 * Math.sin(o.t * .7)), n, .3);
@@ -40,6 +40,14 @@ export function glass() { if (!C) return; burst('highpass', 5200, 3200, .35, .3,
 export function wood(v) { if (!C) return; for (let i = 0; i < 3 + v * 4; i++) burst('bandpass', 700 + Math.random() * 900, 260, .28 + v * .2, .09 + Math.random() * .1, 2.2, i * .035 * Math.random() * 2); thud(.25 + v * .3); }
 export function beep() { if (!C) return; const n = C.currentTime, o = C.createOscillator(), g = C.createGain(); o.type = 'square'; o.frequency.value = 1180; g.gain.setValueAtTime(.035, n); g.gain.setValueAtTime(.035, n + .22); g.gain.exponentialRampToValueAtTime(.0004, n + .25); o.connect(g); g.connect(master); o.start(n); o.stop(n + .27); }
 export function winch(t) { if (!C) return; burst('bandpass', 420, 640, .3, t, 5); burst('bandpass', 1500, 1700, .08, t, 9); }
+// The player's own horn, for as long as it is pressed. h: { f notes in Hz, vol, air an air horn that swells and has a rough edge, cut the brightest it gets }
+const hoot = new Map();
+export function honk(h, who = 'me', loud = 1) { // who: every car has its own horn
+  if (!C) return; const n = C.currentTime, was = hoot.get(who); if (was) { was.g.gain.cancelScheduledValues(n); was.g.gain.setTargetAtTime(0, n, h ? .01 : .035); for (const o of was.o) o.stop(n + .25); hoot.delete(who); } if (!h) return;
+  const g = C.createGain(), f = C.createBiquadFilter(), rise = h.air ? .07 : .012; f.type = 'lowpass'; f.frequency.setValueAtTime(h.cut * .4, n); f.frequency.linearRampToValueAtTime(h.cut, n + rise * 1.6); f.Q.value = 1.2; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(h.vol * loud / h.f.length, n + rise); f.connect(g).connect(master);
+  hoot.set(who, { g, o: h.f.flatMap(q => (h.air ? [-5, 6] : [0]).map(det => { const o = C.createOscillator(); o.type = h.air ? 'sawtooth' : 'square'; o.detune.value = det; o.frequency.setValueAtTime(q * (h.air ? .94 : .985), n); o.frequency.linearRampToValueAtTime(q, n + rise); o.connect(f); o.start(n); return o; })) });
+}
+export const honking = (who = 'me') => hoot.has(who);
 export function horn(v) { if (!C) return; const n = C.currentTime; for (const f of [392, 494]) { const o = C.createOscillator(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.045 * v, n + .02); g.gain.setValueAtTime(.045 * v, n + .38); g.gain.linearRampToValueAtTime(0, n + .45); o.connect(g).connect(master); o.start(n); o.stop(n + .5); } }
 export function click() { if (!C) return; burst('bandpass', 2600, 1900, .12, .03, 4); }
 export function weather(rain, wind, inside, t) { if (!C) return; const n = C.currentTime; rainN.g.gain.setTargetAtTime(rain * (inside ? .075 : .11), n, .5); rainN.b.frequency.setTargetAtTime(inside ? 1300 : 2600, n, .3); windN.g.gain.setTargetAtTime(Math.max(0, wind - .3) * (.10 + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3)), n, .4); windN.b.frequency.setTargetAtTime(300 + wind * 260 + 90 * Math.sin(t * .6), n, .4); }
