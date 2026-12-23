@@ -24,5 +24,6 @@ export function weathered(mat, { rock = false, dust = .5, grain = 1, foot = 1, s
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal=normalize(normal+(viewMatrix*vec4(gWa.rgb-.5,0.)).xyz*${rock ? '.85' : (.22 * grain).toFixed(2)});`);
   };
-  mat.customProgramCacheKey = () => 'weathered' + [rock, dust, grain, foot, sand, before && before.toString().length].join(); return mat;
+  // the key also holds the text of whatever was wrapped around this later (walking legs, dents); without it three.js hands every such material the same program
+  mat.customProgramCacheKey = () => 'weathered' + [rock, dust, grain, foot, sand, before && before.toString().length].join() + mat.onBeforeCompile; return mat;
 }
