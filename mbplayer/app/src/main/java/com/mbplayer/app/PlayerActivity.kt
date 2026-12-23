@@ -253,6 +253,7 @@ class PlayerActivity : AppCompatActivity() {
             if (owner === this@PlayerActivity) {
                 if (state == Player.STATE_READY && !startCounted && openedAt > 0) {
                     startCounted = true
+                    handler.postDelayed({ if (owner === this@PlayerActivity) prepareNeighbours() }, 3000)
                     if (retries > 0) ErrorLog.count(this@PlayerActivity, "recovered")
                     ErrorLog.count(this@PlayerActivity, "started")
                     ErrorLog.count(this@PlayerActivity, "start_ms", android.os.SystemClock.elapsedRealtime() - openedAt)
@@ -297,13 +298,33 @@ class PlayerActivity : AppCompatActivity() {
     /** Plays a random video from a subscribed channel (falls back to related videos). */
     private fun playRandomNext() {
         if (pickingNext) return
+        // Came back with ⏮ earlier? ⏭ goes forward to the same videos again, like a browser.
+        forwardStack.removeLastOrNull()?.let { url ->
+            goingForward = true
+            videoUrl = url
+            info = null
+            retries = 0
+            autoNext = true
+            loadVideo(0L)
+            return
+        }
+        // Already picked (and looked up) while this video played: switch at once.
+        val ready = preparedNext?.takeIf { preparedFor == loadedUrl && playlistName == null }
+        if (ready != null) {
+            preparedNext = null
+            videoUrl = ready
+            info = null
+            retries = 0
+            autoNext = true
+            loadVideo(0L)
+            return
+        }
         playlistName?.let { name ->
             val list = Library.playlist(this, name)
             val currentId = YoutubeLink.parse(videoUrl)?.id
             val i = list.indexOfFirst { YoutubeLink.parse(it.url)?.id == currentId }
             val next = list.getOrNull(i + 1)?.let { YoutubeLink.parse(it.url) }
             if (next != null) {
-                flash("Next in $name")
                 autoNext = true
                 videoUrl = next.url
                 info = null
@@ -314,7 +335,6 @@ class PlayerActivity : AppCompatActivity() {
             playlistName = null // end of playlist: continue with random picks
         }
         pickingNext = true
-        flash("Next video…")
         val current = YoutubeLink.parse(videoUrl)?.id
         val recent = Library.history(this).take(50).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
         val subs = Library.subscriptions(this).shuffled()
@@ -887,12 +907,68 @@ class PlayerActivity : AppCompatActivity() {
     private val backStack = ArrayDeque<String>()
     private var loadedUrl = ""
     private var goingBack = false
+    private var goingForward = false
+    /** Videos you went back from with ⏮ (⏭ returns to them). */
+    private val forwardStack = ArrayDeque<String>()
+
+    /** The next video, picked and looked up in the background while this one plays. */
+    private var preparedNext: String? = null
+    private var preparedFor = ""
+
+    /** Looked-up videos kept for an hour, so ⏮/⏭ back and forth start without asking YouTube again. */
+    private data class Cached(val info: StreamInfo, val at: Long)
+    private val infoCache = java.util.concurrent.ConcurrentHashMap<String, Cached>()
+    private fun cachedInfo(url: String): StreamInfo? =
+        infoCache[url]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < 60 * 60_000L }?.info
+    private val prefetcher = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private fun prefetch(url: String) {
+        if (cachedInfo(url) != null || prefetcher.isShutdown) return
+        prefetcher.execute {
+            runCatching { StreamInfo.getInfo(ServiceList.YouTube, url) }.getOrNull()?.let {
+                infoCache[url] = Cached(it, android.os.SystemClock.elapsedRealtime())
+            }
+        }
+    }
+
+    /** While a video plays: get the ⏭ and ⏮ videos ready so switching is instant. */
+    private fun prepareNeighbours() {
+        backStack.lastOrNull()?.let { prefetch(it) }
+        forwardStack.lastOrNull()?.let { prefetch(it); return }
+        if (playlistName != null || (preparedNext != null && preparedFor == loadedUrl)) return
+        val forUrl = loadedUrl
+        val current = YoutubeLink.parse(forUrl)?.id
+        val recent = Library.history(this).take(50).mapNotNull { YoutubeLink.parse(it.url)?.id }.toSet()
+        val subs = Library.subscriptions(this).shuffled()
+        val related = info?.relatedItems?.filterIsInstance<StreamInfoItem>().orEmpty()
+        if (prefetcher.isShutdown) return
+        prefetcher.execute {
+            fun pick(items: List<StreamInfoItem>): String? {
+                val ids = items.filter { YoutubeLink.parse(it.url)?.id != current }
+                return (ids.filter { YoutubeLink.parse(it.url)?.id !in recent }.ifEmpty { ids }).randomOrNull()?.url
+            }
+            var next: String? = null
+            for (ch in subs.take(3)) {
+                next = runCatching {
+                    val feed = ServiceList.YouTube.getFeedExtractor(ch.url)
+                    feed.fetchPage()
+                    pick(feed.initialPage.items.filterIsInstance<StreamInfoItem>())
+                }.getOrNull()
+                if (next != null) break
+            }
+            if (next == null) next = pick(related)
+            val link = next?.let { YoutubeLink.parse(it) } ?: return@execute
+            runCatching { StreamInfo.getInfo(ServiceList.YouTube, link.url) }.getOrNull()?.let {
+                infoCache[link.url] = Cached(it, android.os.SystemClock.elapsedRealtime())
+            }
+            runOnUiThread { if (loadedUrl == forUrl) { preparedNext = link.url; preparedFor = forUrl } }
+        }
+    }
 
     /** ⏮: back to the video you watched before; at the first one, back to its start. */
     private fun playPrevious() {
         val prev = backStack.removeLastOrNull()
         if (prev == null) { player.seekTo(0); return }
-        flash("Previous video")
+        forwardStack.addLast(loadedUrl)
         goingBack = true
         videoUrl = prev
         playlistName = null
@@ -903,6 +979,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun loadVideo(position: Long) {
         if (loadedUrl.isNotEmpty() && loadedUrl != videoUrl) {
+            // A video you picked yourself starts a new path: the old "forward" videos are dropped.
+            if (!goingBack && !goingForward) forwardStack.clear()
             if (!goingBack) {
                 backStack.remove(loadedUrl)
                 backStack.addLast(loadedUrl)
@@ -910,6 +988,7 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         goingBack = false
+        goingForward = false
         loadedUrl = videoUrl
         freshLinks.clear() // links are per video
         if (!resuming) resetZoom()
@@ -926,7 +1005,11 @@ class PlayerActivity : AppCompatActivity() {
         }
         thread {
             val infoStart = android.os.SystemClock.elapsedRealtime()
-            val result = runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
+            // A retry needs fresh links, so it always asks YouTube again.
+            val result = (if (retries == 0) cachedInfo(videoUrl) else null)?.let { Result.success(it) }
+                ?: runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
+            if (retries > 0 || infoCache[videoUrl] == null)
+                result.getOrNull()?.let { infoCache[videoUrl] = Cached(it, android.os.SystemClock.elapsedRealtime()) }
             if (result.isSuccess && !resuming && retries == 0) {
                 ErrorLog.count(this, "info_n")
                 ErrorLog.count(this, "info_ms", android.os.SystemClock.elapsedRealtime() - infoStart)
@@ -2036,6 +2119,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         Prefs.listeners -= prefsChanged
+        prefetcher.shutdownNow()
         if (!::player.isInitialized) return
         player.removeListener(errorListener)
         player.removeAnalyticsListener(dropListener)

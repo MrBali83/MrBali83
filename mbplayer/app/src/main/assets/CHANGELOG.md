@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.6
+- ⏮ / ⏭ work like a browser: after going back, ⏭ returns to the same videos in the same order. A new random video is only picked when there is nothing ahead, and it stays the same once picked.
+- Instant switching: while a video plays, the next and previous videos are already looked up in the background (one at a time), and looked-up videos are kept for an hour, so going back and forth starts without waiting for YouTube.
+- No more "Next video…" / "Previous video" text.
+
 ## 16.5
 - Videos blocked in your country now say so plainly ("Not available in your country") with OK and an optional web player, instead of retrying and offering Try again. The report counts them separately from real failures.
 - A video that fails to open is no longer also logged as a "Slow start".
