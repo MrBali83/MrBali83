@@ -43,6 +43,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
         @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
         @JavascriptInterface public String garage() { return driverbro(); }
+        /** Opens DriverBro. False when it is not installed. */
+        @JavascriptInterface public boolean openDriverBro() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("eu.mrbali83.driverbro");
+            if (i == null) return false;
+            try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
+        }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
