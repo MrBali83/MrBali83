@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
-import { box, cyl, prism, taper, rod, merge, paint, at, shell, skin, plate } from './geo.js';
+import { box, cyl, prism, taper, rod, merge, paint, at, shell, skin, plate } from './engine/geo.js';
 import { U, height, inland, shore, slope, roadD, inTown, paved, townX, townK, RD } from './terrain.js';
 import { glowMat, white, red, onRoad, townPlan } from './town.js';
 // Everything that moves on its own: traffic on the coast road, people, camels and goats. People and animals always get out of the way and cannot be hurt.

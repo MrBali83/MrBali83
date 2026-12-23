@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, prism, taper, rod, merge, paint, at } from './geo.js';
+import { box, cyl, prism, taper, rod, merge, paint, at } from './engine/geo.js';
 import { U, height, inland, shore, RD, roadD, inTown, paved, townK } from './terrain.js';
 import { townTypes, townPlan, onRoad, signs, TOWNBRK } from './town.js';
 export const CH = 32;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, TERRAIN_GLSL } from './terrain.js';
+import { U } from './uniforms.js';
 // The picture after the picture: the scene is drawn into a high-range buffer, then contact shadows, reflections on wet ground,
 // glow, heat haze and (as options) motion blur and depth of field are added in as few passes as a phone can take.
 const VERT = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -7,7 +7,7 @@ const VIEWPOS = `uniform sampler2D tDepth; uniform mat4 uPI; uniform mat4 uCW;
 vec3 viewAt(vec2 u){ float z=texture2D(tDepth,u).r; vec4 p=uPI*vec4(vec3(u,z)*2.-1.,1.); return p.xyz/p.w; }`;
 const SAFE = 'vec3 safe(vec3 c){ return clamp(c,vec3(0.),vec3(24.)); }';
 export class Post {
-  constructor(R) {
+  constructor(R, shape) { // shape: the same one the ground uses
     this.R = R; this.w = this.h = 0; this.on = 0; this.dead = false; this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.fresh = true; this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.quad); this.c = new THREE.Camera(); this.M = new THREE.Matrix4();
     const mk = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false }), v = value => ({ value }), I = this.I = { tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uP4: v(new THREE.Matrix4()), uPx: v(new THREE.Vector2()) };
     // contact shadows, half size: how much of the space just above each point is filled
@@ -21,8 +21,8 @@ export class Post {
     this.lift = mk(`${SAFE} uniform sampler2D tC; uniform vec2 uT; uniform float uMin; varying vec2 vU; void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.); vec3 c=min(safe(texture2D(tC,vU+o*uT).rgb),vec3(9.)); float l=max(c.r,max(c.g,c.b)); s+=c*max(0.,l-uMin)/max(l,.001)/(1.+l*.35); } gl_FragColor=vec4(s*.25,1.); }`, { tC: v(null), uT: v(new THREE.Vector2()), uMin: v(1) });
     this.down = mk(`uniform sampler2D tC; uniform vec2 uT; varying vec2 vU; void main(){ vec3 s=texture2D(tC,vU).rgb*4.; for(int i=0;i<4;i++) s+=texture2D(tC,vU+vec2(i==0||i==3?-1.:1.,i<2?-1.:1.)*uT).rgb; gl_FragColor=vec4(s/8.,1.); }`, { tC: v(null), uT: v(new THREE.Vector2()) });
     this.up = mk(`uniform sampler2D tC; uniform sampler2D tB; uniform vec2 uT; varying vec2 vU; void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.); s+=texture2D(tC,vU+o*uT).rgb*2.; s+=texture2D(tC,vU+(i==0?vec2(-2.,0.):i==1?vec2(2.,0.):i==2?vec2(0.,-2.):vec2(0.,2.))*uT).rgb; } gl_FragColor=vec4(s/12.*.75+texture2D(tB,vU).rgb,1.); }`, { tC: v(null), tB: v(null), uT: v(new THREE.Vector2()) });
-    const share = {}; for (const k of ['uP', 'uOz', 'uOff', 'uTime', 'uTown', 'uNoise', 'uWet', 'uCar']) share[k] = U[k];
-    this.mix = mk(`${VIEWPOS} ${TERRAIN_GLSL} ${SAFE}
+    const share = { ...shape.uniforms }; for (const k of ['uOff', 'uTime', 'uNoise', 'uWet', 'uCar']) share[k] = U[k];
+    this.mix = mk(`${VIEWPOS} uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SAFE}
       uniform sampler2D tC,tA,tG,uNoise; uniform mat4 uP4,uPrev; uniform vec2 uPx; uniform vec3 uCar; uniform vec4 uBox; uniform float uWet,uGlow,uHeat,uExp,uBlur,uFocus,uOpen,uRefl; varying vec2 vU;
       vec3 neutral(vec3 c){ c*=uExp; float x=min(c.r,min(c.g,c.b)), o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)); if(p<.76) return c; float d=.24, np=1.-d*d/(p+d-.76); c*=np/p; return mix(c,vec3(np),1.-1./(.15*(p-np)+1.)); }
       vec3 srgb(vec3 c){ c=clamp(c,0.,1.); return mix(1.055*pow(max(c,vec3(1e-5)),vec3(.41666))-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308)))); }

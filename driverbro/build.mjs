@@ -1,4 +1,10 @@
 import { build } from 'esbuild'; import fs from 'fs';
+// node build.mjs         the game, dist/index.html
+// node build.mjs sample  the small example of a new game on the same engine, dist/sample.html (never part of the app)
+if (process.argv[2] === 'sample') {
+  const r = await build({ entryPoints: ['sample/main.js'], bundle: true, minify: true, format: 'iife', target: 'chrome80', write: false, legalComments: 'none' });
+  const h = fs.readFileSync('sample/index.html', 'utf8').replace('/*JS*/', () => r.outputFiles[0].text.replace(/<\/script/g, '<\\/script')); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/sample.html', h); console.log('dist/sample.html', (h.length / 1024).toFixed(0) + ' KB'); process.exit(0);
+}
 const mf = fs.readFileSync('android/AndroidManifest.xml', 'utf8'), get = k => mf.match(new RegExp(`android:${k}="([^"]+)"`))[1];
 const r = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: 'chrome80', write: false, define: { __VERSION__: JSON.stringify(get('versionName')), __BUILD__: JSON.stringify(get('versionCode')) }, legalComments: 'none' });
 const f = w => `@font-face{font-family:"Saira Condensed";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(`node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-${w}-normal.woff2`).toString('base64')}) format("woff2")}`;

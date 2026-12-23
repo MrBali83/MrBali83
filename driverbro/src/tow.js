@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, prism, rod, merge, GLASS } from './geo.js';
+import { box, cyl, prism, rod, merge, GLASS } from './engine/geo.js';
 import { height } from './terrain.js';
 // The tow truck behind the R button. It backs up to the car, hooks it, puts it on its wheels, pulls it to open ground and drives off.
 const LEN = 7.2, UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ez = t => t * t * (3 - 2 * t), cl = t => Math.min(1, Math.max(0, t));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
-import { box, cyl, merge, paint } from './geo.js';
+import { box, cyl, merge, paint } from './engine/geo.js';
 import { cabin, doorTrim, bay, trunk } from './inside.js';
 import { U } from './terrain.js';
 // Turns a modelled car into separate panels that can open, dent, crack and fall off.

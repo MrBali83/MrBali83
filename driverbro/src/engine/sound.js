@@ -1,4 +1,5 @@
-import { Engine, loop, ENG } from './engine.js';
+import { Engine, loop } from './motor.js';
+const PASSING = { cyl: 4, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24 }; // an ordinary car driving by
 let C, eng, road, sq, car2, hiss, last = {}, sand, sea, rainN, windN, master, on = true;
 export function initAudio(test) {
   if (C) { C.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = test || new A();
@@ -7,15 +8,15 @@ export function initAudio(test) {
   const noise = (type, f, q) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(master); s.start(); return { b, g }; };
   eng = new Engine(C, master); road = noise('lowpass', 260, .4); hiss = noise('highpass', 4200, .4);
   { const a = C.createOscillator(), b = C.createOscillator(), w = C.createOscillator(), wg = C.createGain(), f = C.createBiquadFilter(), g = C.createGain(); a.type = b.type = 'sawtooth'; w.frequency.value = 23; wg.gain.value = 26; w.connect(wg); wg.connect(a.frequency); wg.connect(b.frequency); f.type = 'bandpass'; f.Q.value = 3.5; f.frequency.value = 1250; g.gain.value = 0; a.connect(f); b.connect(f); f.connect(g).connect(master); a.start(); b.start(); w.start(); sq = { a, b, f, g }; } // tyres on asphalt
-  { const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); s.buffer = loop(C, ENG.astra, 2200, false); s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(master); s.start(); car2 = { s, g, p }; } // the nearest other car
+  { const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); s.buffer = loop(C, PASSING, 2200, false); s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(master); s.start(); car2 = { s, g, p }; } // the nearest other car
   sand = noise('bandpass', 900, .6); sea = noise('lowpass', 520, .3); rainN = noise('highpass', 2600, .3); windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (C) p ? C.suspend() : C.resume(); }
-// o: on, id, dt, sp 0..1, thr 0..1, rpm 0..1, gear, slip, air, surf, sea (distance), t, inside, mech, near {d, side, v, rate}
+// o: on, id, motor (see motor.js), dt, sp 0..1, thr 0..1, rpm 0..1, gear, slip, air, surf, sea (distance), t, inside, mech, near {d, side, v, rate}
 export function drive(o) {
-  if (!C) return; const n = C.currentTime, on = o.on, sp = on ? o.sp : 0, hard = o.surf === 'road' || o.surf === 'wroad' || o.surf === 'deck'; if (o.id) eng.load(o.id); if (!eng.e) return;
-  if (on && last.on && o.gear !== last.gear) { last.cut = 1; if (o.gear > last.gear) { thud(.06); burst('bandpass', 1500, 700, .07, .05, 2); if (o.id === 'hauler') burst('highpass', 3400, 2200, .10, .28, .5, .05); } } last.cut = Math.max(0, (last.cut || 0) - o.dt / (o.id === 'hauler' ? .3 : .17)); last.gear = o.gear; last.on = on;
+  if (!C) return; const n = C.currentTime, on = o.on, sp = on ? o.sp : 0, hard = o.surf === 'road' || o.surf === 'wroad' || o.surf === 'deck'; if (o.id) eng.load(o.id, o.motor); if (!eng.e) return;
+  if (on && last.on && o.gear !== last.gear) { last.cut = 1; if (o.gear > last.gear) { thud(.06); burst('bandpass', 1500, 700, .07, .05, 2); if (eng.e.heavy) burst('highpass', 3400, 2200, .10, .28, .5, .05); } } last.cut = Math.max(0, (last.cut || 0) - o.dt / (eng.e.heavy ? .3 : .17)); last.gear = o.gear; last.on = on;
   const m = o.mech || {}, live = on && n > (last.crank || 0), blow = eng.run(live, live ? o.rpm : .1, o.thr || 0, last.cut, o.inside, m.engine || 0, o.dt); if (blow) { burst('highpass', 5200, 1900, .10 * blow, .22, .6); }
   sand.g.gain.setTargetAtTime(!on || o.air || hard ? 0 : Math.min(.22, sp * .10 + o.slip * .14), n, .08); sand.b.frequency.setTargetAtTime(600 + sp * 900, n, .1); road.g.gain.setTargetAtTime(on && hard && !o.air ? Math.min(.2, sp * .26) : 0, n, .08); road.b.frequency.setTargetAtTime((o.inside ? 170 : 240) + sp * 420, n, .1);
   const q = on && hard && !o.air ? Math.max(0, Math.min(1, (o.slip - .32) * 2.2)) * Math.min(1, sp * 6) * (o.surf === 'wroad' ? .25 : 1) : 0; sq.g.gain.setTargetAtTime(q * .16, n, q > .05 ? .03 : .07); sq.a.frequency.setTargetAtTime(690 + sp * 330 + q * 60, n, .05); sq.b.frequency.setTargetAtTime(1015 + sp * 400, n, .05);
@@ -23,7 +24,7 @@ export function drive(o) {
   const c = o.near; car2.g.gain.setTargetAtTime(on && c ? .30 / (1 + (c.d / 7) ** 2) : 0, n, .08); if (c) { car2.p.pan.setTargetAtTime(Math.max(-.9, Math.min(.9, c.side)), n, .06); car2.s.playbackRate.setTargetAtTime((.55 + c.v * .075) * c.rate, n, .06); }
   sea.g.gain.setTargetAtTime(Math.exp(-Math.max(0, o.sea) / 45) * (.10 + .07 * Math.sin(o.t * .7)), n, .3);
 }
-export function starter(id) { if (!C) return; const n = C.currentTime, L = id === 'hauler' ? .85 : .55; last.crank = n + L; for (let i = 0; i < L / .085; i++) burst('bandpass', 620 + (i % 2) * 130, 420, .16, .075, 2.4, i * .085); }
+export function starter(motor) { if (!C) return; const n = C.currentTime, L = motor.heavy ? .85 : .55; last.crank = n + L; for (let i = 0; i < L / .085; i++) burst('bandpass', 620 + (i % 2) * 130, 420, .16, .075, 2.4, i * .085); }
 export function bump(v) { if (!C || C.currentTime < (last.bump || 0)) return; last.bump = C.currentTime + .09; thud(Math.min(.32, v)); burst('bandpass', 420, 170, Math.min(.2, v * .7), .08, 1.5); }
 export const graph = () => ({ C, eng, sq, road, sand, car2, last });
 export function thud(v) { if (!C) return; const n = C.currentTime, o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(130, n); o.frequency.exponentialRampToValueAtTime(38, n + .18); g.gain.setValueAtTime(Math.min(.6, v), n); g.gain.exponentialRampToValueAtTime(.001, n + .25); o.connect(g); g.connect(master); o.start(); o.stop(n + .3); }

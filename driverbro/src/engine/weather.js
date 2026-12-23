@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U } from './terrain.js';
+import { U } from './uniforms.js';
 // Weather: a handful of 0..1 amounts that drift towards a target. Light, sky, sand, grip, dust, grass and sound all read them.
 const K = ['cloud', 'rain', 'snow', 'fog', 'wind', 'storm', 'sand'];
 const of = o => ({ cloud: 0, rain: 0, snow: 0, fog: 0, wind: .3, storm: 0, sand: 0, ...o });

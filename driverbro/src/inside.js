@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, rod, paint, at } from './geo.js';
+import { box, cyl, rod, paint, at } from './engine/geo.js';
 // What you find behind the doors, under the hood and in the boot. Units are the modeller's, like CUT in body.js.
 const LOOK = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],

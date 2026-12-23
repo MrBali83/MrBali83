@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { box, cyl, prism, taper, rod, merge, paint, at, loft, shell, plate, skin, GLASS } from './geo.js';
+import { box, cyl, prism, taper, rod, merge, paint, at, loft, shell, plate, skin, GLASS } from './engine/geo.js';
 import { assemble } from './body.js';
-import { SETUP } from './vehicle.js';
+import { SETUP, ENG } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: 'Small, stubborn, unbeatable', vmax: 30, acc: 15, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.66, .6, .55] },
@@ -12,7 +12,7 @@ export const CARS = [
   { id: 'scorpion', name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 36, acc: 24, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.95, .95, .5] },
   { id: 'atlas', name: 'ML 550', tag: 'Overlander with a V8 and a roof tent', vmax: 33, acc: 19, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.8, .75, .95] },
   { id: 'hauler', name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 28, acc: 12, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.55, .45, .72] },
-];
+].map(c => ({ ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
 // tyre with grooves in the tread, rounded shoulders and a raised ring on the sidewall
 const tyre = (r, w, off) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
 // one cast wheel face: a disc with `n` rounded windows cut out of it, so the brake disc shows behind the spokes

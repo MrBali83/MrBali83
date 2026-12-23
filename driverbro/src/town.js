@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, prism, rod, merge, paint, at } from './geo.js';
+import { box, cyl, prism, rod, merge, paint, at } from './engine/geo.js';
 import { U, height, shore, slope, townX, townK, RD } from './terrain.js';
 // The coast road's furniture and the small desert towns on it. Pure white parts take the tint of each copy; glowing parts light up at night.
 const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, r, gr, b); return g; };

@@ -1,15 +1,6 @@
 // Engine sound without recordings: every cylinder fires a pulse that rings through the exhaust. One full cycle set is drawn into two short loops
 // (calm at low revs, hard at high revs) and played at the speed of the crankshaft, so pitch and beat are those of a real engine with that many cylinders.
-export const ENG = { // cyl, idle and red line in rpm, exhaust resonances in Hz, g = how strongly each cylinder is heard, grit = noise, clat = diesel knock
-  nomad: { cyl: 4, idle: 880, red: 6000, res: [118, 310, 900], g: [1, .86, .95, .8], grit: .5, vol: .95 },
-  astra: { cyl: 4, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .8 },
-  zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 210, 560], g: [1, .92, .97, .9], grit: .28, vol: .8 },
-  bmw: { cyl: 6, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .96, .98, 1, .95, .97], grit: .16, vol: .9 },
-  mazda: { cyl: 4, idle: 950, red: 7400, res: [74, 190, 520], g: [1, .82, .96, .78], grit: .5, vol: 1.05, turbo: 1 },
-  scorpion: { cyl: 4, idle: 920, red: 5600, res: [104, 275, 760], g: [1, .55, .9, .62], grit: .7, vol: 1 },
-  atlas: { cyl: 8, idle: 620, red: 6400, res: [66, 165, 430], g: [1, .62, .9, 1.05, .6, 1, .7, .85], grit: .25, vol: 1 },
-  hauler: { cyl: 6, idle: 560, red: 2300, res: [58, 140, 390], g: [1, .9, .95, 1, .88, .94], grit: .35, clat: 1, vol: 1.15, turbo: 1 },
-};
+// A motor: { cyl, idle and red line in rpm, res exhaust resonances in Hz, g how strongly each cylinder is heard, grit noise, clat diesel knock, vol, turbo, heavy (slow clutch, air brakes) }
 export const rpmOf = (e, r) => e.idle + Math.min(1.05, Math.max(0, (r - .16) / .84)) * (e.red - e.idle);
 export function loop(C, e, ref, hard) {
   const sr = C.sampleRate, cyc = 120 / ref, turns = Math.max(4, Math.round(.42 / cyc)), n = Math.round(cyc * turns * sr), b = C.createBuffer(1, n, sr), d = b.getChannelData(0); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - .5;
@@ -24,8 +15,8 @@ export class Engine {
     this.C = C; this.lp = C.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .8; this.g = C.createGain(); this.g.gain.value = 0; this.lp.connect(this.g).connect(out); this.lay = [0, 1].map(() => { const g = C.createGain(); g.gain.value = 0; g.connect(this.lp); return { g }; });
     this.tur = C.createOscillator(); this.tg = C.createGain(); this.tg.gain.value = 0; this.tur.connect(this.tg).connect(out); this.tur.start(); this.made = {}; this.boost = 0; this.id = '';
   }
-  load(id) {
-    if (this.id === id) return; this.id = id; const e = this.e = ENG[id], m = this.made[id] || (this.made[id] = [loop(this.C, e, e.idle * 1.7, false), loop(this.C, e, e.red * .72, true)]);
+  load(id, motor) {
+    if (this.id === id) return; this.id = id; const e = this.e = motor, m = this.made[id] || (this.made[id] = [loop(this.C, e, e.idle * 1.7, false), loop(this.C, e, e.red * .72, true)]);
     this.lay.forEach((l, i) => { if (l.s) l.s.stop(); const s = l.s = this.C.createBufferSource(); s.buffer = m[i]; s.loop = true; s.connect(l.g); s.start(); l.ref = i ? e.red * .72 : e.idle * 1.7; });
   }
   // r = 0..1 on the rev counter, thr = 0..1, cut = 0..1 while the clutch is open
