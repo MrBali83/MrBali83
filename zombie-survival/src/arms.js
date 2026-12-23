@@ -24,6 +24,8 @@ export const gearOf = (save, id) => { const g = save.gear && typeof save.gear ==
 const TYPE = { // heat: seconds of fire until it is too hot. cool: seconds until it is cold again. arc: how far it turns from straight ahead
   guns: { hurt: 9, rate: 5.5, reach: 19, spread: .07, arc: 1.35, heat: 5, cool: 6, sound: 'rifle', len: .8, up: .17 }, gatling: { hurt: 12, rate: 17, reach: 23, spread: .09, arc: 9, heat: 6, cool: 8, sound: 'truck', len: 1.35, up: .46 }, turrets: { hurt: 8, rate: 2.6, reach: 14, spread: .06, arc: 9, sound: 'pistol', len: .72, up: .19 },
 };
+const TURN = 2.2; // radians a second: the gatling is heavy
+export const RIP = 3; // seconds a big one needs to tear something off
 const REACH = 2, SUN = 16, DARK = 32; // metres round the car; seconds to charge in the sun and at night (the battery helps)
 
 export class Arms { // G: the game's side, see main.js
@@ -36,6 +38,7 @@ export class Arms { // G: the game's side, see main.js
   barrels(k) { const g = this.gear; return !g ? [] : k === 'gatling' ? g.gat ? [g.gat] : [] : g[k]; }
   get fitted() { return Object.keys(AMMO).filter(k => this.barrels(k).length); }
   get low() { return this.fitted.some(k => this.ammo[k] < AMMO[k] * .15); }
+  get short() { return this.fitted.some(k => this.ammo[k] < AMMO[k] * .9); }
   release() { for (const k in this.guns) this.guns[k].held = false; }
   refill(dt) { let more = false; for (const k of this.fitted) if (this.ammo[k] < AMMO[k]) { this.ammo[k] = Math.min(AMMO[k], this.ammo[k] + AMMO[k] * dt / 4); more = true; } return more; } // true while there is something to fill
   shock() { // everything dead within reach of the bodywork dies, also what hangs on it
@@ -54,7 +57,7 @@ export class Arms { // G: the game's side, see main.js
     const drop = got ? got.y + 1.2 * got.size - by : this.G.height(bx + dx * best, bz + dz * best) + .3 - by; shots.push({ x: bx, y: by, z: bz, a: dir, u: 0, far: Math.max(.4, best), s: drop / Math.max(1, best) }); if (shots.length > 48) shots.shift(); if (got) hit(got, T.hurt * (got.slot ? .22 : 1), dx, dz, T === TYPE.gatling ? .5 : .7);
     flash.position.set(bx, by + .2, bz); flash.userData.v = Math.max(flash.userData.v || 0, T === TYPE.turrets ? .5 : 1); if (R01() < .5) dust.emit(bx + dx * .1, by, bz + dz * .1, car.vx + dx * 3, .3, car.vz + dz * 3, .16, .5, .07, .95, 3); if (R01() < .4) debris.shard('metal', P.x, by, P.z, car.vx - dz * 2, 2.4, car.vz + dx * 2, .28, [.85, .6, .2]); if (this.quiet <= 0) { this.quiet = .075; noise.shot(T.sound); }
   }
-  aimAt(w, T, z, dt) { const { car } = this.G; w.aim = z; let to = 0, tilt = 0; if (z) { this.at(w, this.P); to = wrap(Math.atan2(z.z - this.P.z, z.x - this.P.x) - car.a); tilt = Math.atan2(z.y + 1.2 - this.P.y - T.up * (w.s || 1), Math.hypot(z.x - this.P.x, z.z - this.P.z)); } to = clamp(to, -T.arc, T.arc); const e = T.arc > 3 ? wrap(to - w.a) : to - w.a; w.a = wrap(w.a + e * Math.min(1, dt * (z ? 11 : 3))); w.kick *= Math.exp(-dt * 20); w.o.rotation.set(0, -w.a, 0); w.m.rotation.z = clamp(tilt, -.5, .2); w.m.position.x = -w.kick * .035; return !!z && Math.abs(e) < .14; }
+  aimAt(w, T, z, dt) { const { car } = this.G, heavy = T === TYPE.gatling; w.aim = z; let to = heavy ? w.a : 0, tilt = heavy ? w.tilt || 0 : 0; /* the gatling stays where it last pointed */ if (z) { this.at(w, this.P); to = wrap(Math.atan2(z.z - this.P.z, z.x - this.P.x) - car.a); tilt = Math.atan2(z.y + 1.2 - this.P.y - T.up * (w.s || 1), Math.hypot(z.x - this.P.x, z.z - this.P.z)); } to = clamp(to, -T.arc, T.arc); const e = T.arc > 3 ? wrap(to - w.a) : to - w.a; if (heavy) { const v = z ? clamp(e * 6, -TURN, TURN) : 0; w.v = (w.v || 0) + clamp(v - (w.v || 0), -dt * 9, dt * 9); w.a = wrap(w.a + w.v * dt); w.tilt = (w.tilt || 0) + (tilt - (w.tilt || 0)) * Math.min(1, dt * 4); tilt = w.tilt; } else w.a = wrap(w.a + e * Math.min(1, dt * (z ? 11 : 3))); w.kick *= Math.exp(-dt * 20); w.o.rotation.set(0, -w.a, 0); w.m.rotation.z = clamp(tilt, -.5, .2); w.m.position.x = -w.kick * .035; return !!z && Math.abs(e) < .14; }
   update(dt, play, sun) {
     const { car, height } = this.G, g = this.gear; this.zap = Math.max(0, this.zap - dt); this.quiet -= dt; if (g && play) {
       if ((this.wait -= dt) < 0) { this.wait = .15; this.look(); } this.taken = new Set(); if (g.wires && this.charge < 1 && (this.charge += dt / (DARK + (SUN - DARK) * sun)) >= 1) { this.charge = 1; this.G.ready(); }
