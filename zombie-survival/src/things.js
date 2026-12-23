@@ -14,6 +14,7 @@ export function makeThings(scene) {
   return {
     list: [],
     add(kind, crate, x, y, z) { let s = pool.find(p => !p.used); if (!s) { const i = this.list.findIndex(o => !o.crate); if (i < 0) return; s = this.list[i].s; this.list.splice(i, 1); } s.used = true; s.m.geometry = shapes[crate && kind !== 'can' ? 'crate' : kind]; s.m.visible = s.r.visible = true; this.list.push({ kind, crate, x, y, z, s, t: 0 }); },
+    drop(o) { const i = this.list.indexOf(o); if (i >= 0) { this.list.splice(i, 1); this.gone(o); } },
     gone(o) { o.s.used = o.s.m.visible = o.s.r.visible = false; }, clear() { for (const o of this.list) this.gone(o); this.list.length = 0; },
     near(p, r, take) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (Math.hypot(o.x - p.x, o.z - p.z) < r + (o.crate ? .4 : 0)) { this.list.splice(i, 1); this.gone(o); take(o); } } },
     update(dt, t, dark) { mat.emissiveIntensity = .22 + dark * .35; for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; o.t += dt; if (!o.crate && o.t > 45) { this.list.splice(i, 1); this.gone(o); continue; } const k = Math.min(1, o.t * 4); o.s.m.position.set(o.x, o.y + (o.crate ? 0 : .12 + .08 * Math.sin(t * 3 + o.x)), o.z); o.s.m.rotation.y = o.crate ? o.x : t * 1.2; o.s.m.scale.setScalar((o.crate ? 1.1 : 1.15) * k * (o.t > 40 && !o.crate && Math.sin(t * 14) < 0 ? .01 : 1)); o.s.r.position.set(o.x, o.y + .05, o.z); o.s.r.scale.setScalar((o.crate ? 1.35 : .8) + .10 * Math.sin(t * 4)); } },

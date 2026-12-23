@@ -5,6 +5,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const CELL = 8, HALF = 128, W = HALF * 2 / CELL, bins = Array.from({ length: W * W }, () => []); // what stands near a place
 export function index() { for (const b of bins) b.length = 0; walls.length = 0; for (const c of cols) { const r = c.r + 1.5, x0 = clamp((c.x - r + HALF) / CELL | 0, 0, W - 1), x1 = clamp((c.x + r + HALF) / CELL | 0, 0, W - 1), z0 = clamp((c.z - r + HALF) / CELL | 0, 0, W - 1), z1 = clamp((c.z + r + HALF) / CELL | 0, 0, W - 1); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) bins[z * W + x].push(c); } }
 const near = (x, z) => bins[clamp((z + HALF) / CELL | 0, 0, W - 1) * W + clamp((x + HALF) / CELL | 0, 0, W - 1)];
+export const around = (x, z) => { const s = new Set(); for (const a of [-3, 0, 3]) for (const b of [-3, 0, 3]) for (const c of near(x + a, z + b)) s.add(c); return [...s]; }; // everything within a car's length
 const gap = (c, x, z) => { const dx = x - c.x, dz = z - c.z; if (!c.hx) return Math.hypot(dx, dz) - c.r; return Math.hypot(Math.max(0, Math.abs(dx * c.ca + dz * c.sa) - c.hx), Math.max(0, Math.abs(-dx * c.sa + dz * c.ca) - c.hz)); };
 export const free = (x, z, r) => Math.hypot(x, z) < EDGE && inland(x, z) > 3 && near(x, z).every(c => gap(c, x, z) > r);
 export function pushOut(p, r, list = near(p.x, p.z)) { // moves p, true when something was in the way

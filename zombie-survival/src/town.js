@@ -11,7 +11,7 @@ const put = (list, x, z, ry, y = 0) => { const Y = height(x, z) + y; for (const 
 const shine = (list, x, z, ry) => { const Y = height(x, z); for (const g of list) glow.push(at(g, x, Y, z, 0, ry, 0)); };
 const block = (x, z, hx, hz, ry, h, more = {}) => cols.push({ x, z, hx, hz, ca: Math.cos(ry), sa: -Math.sin(ry), pr: .12, r: Math.hypot(hx, hz), h, ...more });
 const post = (x, z, r, h, more = {}) => cols.push({ x, z, r, h, ...more });
-const things = [], loose = (t, make) => (...a) => { const n = [solid.length, glow.length, cols.length, lamps.length, fires.length]; make(...a); const o = { t, s0: n[0], s1: solid.length, g0: n[1], g1: glow.length, cols: cols.slice(n[2]), lamps: lamps.slice(n[3]), fires: fires.slice(n[4]) }; for (const c of o.cols) Object.assign(c, { brk: o, J: KINDS[t].J, soft: KINDS[t].soft, kind: c.kind || 'wood', pr0: c.pr }); o.x = o.cols[0].x; o.z = o.cols[0].z; things.push(o); }; // a car can knock these down
+const wrecks = [], things = [], loose = (t, make) => (...a) => { const n = [solid.length, glow.length, cols.length, lamps.length, fires.length]; make(...a); const o = { t, s0: n[0], s1: solid.length, g0: n[1], g1: glow.length, cols: cols.slice(n[2]), lamps: lamps.slice(n[3]), fires: fires.slice(n[4]) }; for (const c of o.cols) Object.assign(c, { brk: o, J: KINDS[t].J, soft: KINDS[t].soft, kind: c.kind || 'wood', pr0: c.pr }); o.x = o.cols[0].x; o.z = o.cols[0].z; things.push(o); }; // a car can knock these down
 const lit = c => { const k = new THREE.Color(c); return '#' + k.getHexString(); };
 
 /* ---------- buildings: local front is +z ---------- */
@@ -44,7 +44,7 @@ function wreck(x, z, ry, c) {
   l.push(prism(van ? [[-2.0, .95], [1.1, .95], [.6, 1.85], [-1.95, 1.85]] : [[-1.6, .95], [1.0, .95], [.35, 1.46], [-1.1, 1.46]], 1.5, '#0d1114', .05), prism(van ? [[-1.95, 1.8], [.65, 1.8], [.5, 1.92], [-1.9, 1.92]] : [[-1.15, 1.42], [.4, 1.42], [.3, 1.5], [-1.05, 1.5]], 1.46, c, .03));
   for (const wx of [-1.35, 1.35]) for (const s of [-1, 1]) if (rnd() < .8) l.push(cyl(.33, .33, .22, T, wx, .33, s * .78, Math.PI / 2, 0, 0, 12), cyl(.17, .17, .24, '#5e5b55', wx, .33, s * .78, Math.PI / 2, 0, 0, 8));
   l.push(box(.08, .14, 1.3, '#a9a79c', 2.17, .68, 0), box(.09, .22, 1.7, '#2a2b2c', 2.2, .5, 0), box(.09, .22, 1.7, '#2a2b2c', -2.2, .5, 0), box(span(.6, 1), .02, span(.5, 1), '#6b3417', span(.9, 1.6), .985, span(-.4, .4)), box(span(.5, .9), .02, .7, '#6b3417', span(-.8, 0), van ? 1.935 : 1.512, span(-.2, .2)));
-  put(l, x, z, ry, -.03); block(x, z, 2.2, .9, ry, van ? 1.9 : 1.5, { low: !van, kind: 'metal' });
+  const s0 = solid.length; put(l, x, z, ry, -.03); const o = { t: 'wreck', s0, s1: solid.length, g0: 0, g1: 0 }; wrecks.push(o); block(x, z, 2.2, .9, ry, van ? 1.9 : 1.5, { low: !van, kind: 'metal', van, a0: ry, wreck: o });
 }
 const tree = loose('tree', function (x, z) {
   const l = [], c = '#3b2f26', H = span(3.4, 5.2); l.push(rod([0, -.3, 0], [.12, H * .55, .05], .17, c, 7), rod([.12, H * .5, .05], [.02, H, -.1], .11, c, 6)); for (let i = 0; i < 8; i++) { const a = i * 2.4 + rnd(), y = H * span(.42, .95), r = span(.8, 1.7), p = [Math.cos(a) * r, y + span(.4, 1), Math.sin(a) * r]; l.push(rod([.08, y, 0], p, .05, c, 4)); for (const q of [-.6, .6]) l.push(rod(p, [p[0] + Math.cos(a + q) * .6, p[1] + .35, p[2] + Math.sin(a + q) * .6], .025, c, 3)); }
@@ -118,13 +118,13 @@ function townStreets() {
 const maps = [], fill = (to, from) => { to.length = 0; to.push(...from); };
 export function useMap(scene, n) { // builds a map the first time it is needed and puts it on the stage
   setMap(n); for (const m of maps) if (m) m.group.visible = false; let m = maps[n];
-  if (!m) { things.length = cols.length = lamps.length = fires.length = 0; seed = 77 + n * 1000; const group = new THREE.Group(); (n ? desert : townStreets)(); m = maps[n] = { group, ...build(group, n), cols: [...cols], lamps: [...lamps], fires: [...fires] }; scene.add(group); }
+  if (!m) { wrecks.length = things.length = cols.length = lamps.length = fires.length = 0; seed = 77 + n * 1000; const group = new THREE.Group(); (n ? desert : townStreets)(); m = maps[n] = { group, ...build(group, n), cols: [...cols], lamps: [...lamps], fires: [...fires] }; scene.add(group); }
   standing(m); m.group.visible = true; return m;
 }
 export const standing = m => { fill(cols, m.cols); fill(lamps, m.lamps); fill(fires, m.fires); };
 export function gone(o) { for (const [l, k] of [[cols, 'cols'], [lamps, 'lamps'], [fires, 'fires']]) for (const e of o[k]) { const i = l.indexOf(e); if (i >= 0) l.splice(i, 1); } for (const c of o.cols) if (c.hx) c.pr = -99; } // it stops nobody any more, and its light is out
 function build(scene, desert) {
-  ranges(solid, things, 's0', 's1', 'sr'); ranges(glow, things, 'g0', 'g1', 'gr');
+  ranges(solid, things, 's0', 's1', 'sr'); ranges(solid, wrecks, 's0', 's1', 'sr'); ranges(glow, things, 'g0', 'g1', 'gr');
   const mat = seeThrough(weathered(new THREE.MeshLambertMaterial({ vertexColors: true }), { dust: desert ? .45 : .28, sand: desert ? [.62, .44, .27] : [.36, .30, .22] })), o = new THREE.Mesh(merge(solid), mat); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o);
   const gm = seeThrough(new THREE.MeshBasicMaterial({ vertexColors: true })), g = new THREE.Mesh(merge(glow), gm); scene.add(g);
   const c = document.createElement('canvas'), W = 512, H = 128; c.width = W; c.height = H * SIGN.length; const k = c.getContext('2d'); k.fillStyle = '#0b0c0e'; k.fillRect(0, 0, W, c.height); k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = '86px "Saira Stencil One", sans-serif'; SIGN.forEach((s, j) => { k.fillStyle = ['#7fe0c0', '#ff6a4a', '#ffc04a', '#6fd06a', '#8dff9a', '#ff5a8a'][j]; k.save(); k.translate(W / 2, j * H + H / 2 + 5); const w = k.measureText(s).width; k.scale(Math.min(1.25, 460 / w), 1); k.fillText(s, 0, 0); k.restore(); });

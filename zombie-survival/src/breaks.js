@@ -22,6 +22,10 @@ export class Breaks {
       this.live.push(b); if (this.live.length > MOST) this.drop(this.live.shift());
     }
   }
+  lift(o, map, x, y, z, a) { // takes something out of the map whole, as a shape of its own around (x, y, z) and turned straight
+    const cuts = [], src = map.solid.geometry.attributes, n = o.sr.reduce((s, r) => s + r[1] * 3, 0), A = ['position', 'normal', 'color'].map(() => new Float32Array(n)); let at = 0; for (const r of o.sr) { const s = r[0] * 3, e = s + r[1] * 3; A[1].set(src.normal.array.subarray(s, e), at); A[2].set(src.color.array.subarray(s, e), at); const was = this.cut(map.solid, r); A[0].set(was, at); cuts.push([map.solid, r, was]); at += was.length; }
+    this.out.push({ o: { cols: [] }, map, cuts }); const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(A[i], 3))); g.translate(-x, -y, -z); g.rotateY(-a); g.computeBoundingSphere(); g.boundingSphere.radius += .5; const m = new THREE.Mesh(g, map.solid.material); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); this.scene.add(m); return m;
+  }
   drop(b) { this.scene.remove(b.m); b.m.geometry.dispose(); }
   update(dt, thud) {
     for (let i = this.live.length - 1; i >= 0; i--) {
