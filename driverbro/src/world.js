@@ -106,7 +106,7 @@ export class World {
     const T = (n, geo, mat, cap, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = n !== 'grass'; m.count = 0; scene.add(m); this.types[n] = m; geo.computeBoundingSphere(); const b = geo.boundingSphere; Object.assign(m, { full: new Float32Array(cap * 16), tint: new Float32Array(cap * 3), rad: new Float32Array(cap), n: 0, R0: b.center.length() + b.radius, tall: n === 'grass' || n === 'pebble' ? 1 : b.center.y + b.radius }); return m; };
     T('grass', grassGeo(), grass, 4200); T('rock0', rockGeo(1), flat, 200); T('rock1', rockGeo(2), flat, 200); T('pebble', (() => { const g = paint(new THREE.IcosahedronGeometry(1, 0), '#a87c55'); g.computeVertexNormals(); return g; })(), flat, 1100, false); T('cactus', cactusGeo(), std, 60); T('palm', palmGeo(), dbl, 60); T('bush', bushGeo(), std, 160);
     T('ramp', rampGeo(), std, 10); T('crate', crateGeo(), std, 120); T('flag', flagGeo(), dbl, 120); T('mill', millGeo(), std, 6); T('rotor', rotorGeo(), std, 6); T('trailer', trailerGeo(), std, 6); T('umbrella', umbrellaGeo(), dbl, 12); T('boat', boatGeo(), std, 6); T('pole', pole(), std, 30); T('wall', wallGeo(0), std, 90); T('wallw', wallGeo(1), std, 60); T('roof', roofGeo(), std, 12); T('gate', gateGeo(), std, 20); T('fence', fenceGeo(), std, 90); T('post', postGeo(), std, 24); T('beam', beamGeo(), std, 12); townTypes(T);
-    this.dyn = {}; for (const [k, g] of [['crate', this.types.crate.geometry], ['cactus', this.types.cactus.geometry], ['pole', this.types.pole.geometry], ['palm', this.types.palm.geometry], ['umbrella', this.types.umbrella.geometry], ['roof', this.types.roof.geometry], ['gate', this.types.gate.geometry], ['lamp', this.types.lamp.geometry], ['rail', this.types.rail.geometry], ['post1', this.types.post1.geometry], ['post2', this.types.post2.geometry], ['part', merge([box(.7, .05, .45, '#2a2624', 0, .5, 0), box(.2, .2, .2, '#4a4540', .3, .55, .1)])]]) { const m = this.dyn[k] = new THREE.InstancedMesh(g, this.types[k] ? this.types[k].material : std, 48); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } this.live = []; this.slot = new Map();
+    this.dyn = {}; for (const [k, g] of [['crate', this.types.crate.geometry], ['cactus', this.types.cactus.geometry], ['pole', this.types.pole.geometry], ['palm', this.types.palm.geometry], ['umbrella', this.types.umbrella.geometry], ['roof', this.types.roof.geometry], ['gate', this.types.gate.geometry], ['lamp', this.types.lamp.geometry], ['rail', this.types.rail.geometry], ['post1', this.types.post1.geometry], ['post2', this.types.post2.geometry], ['part', merge([box(.7, .05, .45, '#2a2624', 0, .5, 0), box(.2, .2, .2, '#4a4540', .3, .55, .1)])]]) { const m = this.dyn[k] = new THREE.InstancedMesh(g, this.types[k] ? this.types[k].material : std, 48); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); } this.live = []; this.slot = new Map(); this.kind = new Map();
   }
   // Map view: everything out to the horizon, without the small stuff. Built a few chunks per frame, then kept until the origin moves.
   vista(on, reach, n = 60) {
@@ -166,7 +166,7 @@ export class World {
     c = { I: J, cols: D, ramps }; if (lite) return c; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
   }
   refill(cx, cz, R) {
-    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear();
+    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear(); this.kind.clear();
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     for (const k in this.types) n[k] = 0;
     for (let j = -3; j <= (this.wide ? 3 : 2); j++) for (let i = -R; i <= R; i++) {
@@ -175,7 +175,7 @@ export class World {
         if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
         const m = this.types[o.t], k = n[o.t]; if (k >= m.instanceMatrix.count) continue;
         P.set(o.x - this.ox, o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); M.compose(P, Q, Sc).toArray(m.full, k * 16); m.rad[k] = m.R0 * o.s * Math.max(1, o.sy);
-        const c3 = o.c || [1, 1, 1]; m.tint.set(c3, k * 3); if (BRK[o.t] || o.t === 'roof' || o.t === 'beam' || o.t === 'pool' || o.t[0] === 'f') this.slot.set(o.id, k); if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
+        const c3 = o.c || [1, 1, 1]; m.tint.set(c3, k * 3); if (BRK[o.t] || o.t === 'roof' || o.t === 'beam' || o.t === 'pool' || o.t[0] === 'f') { this.slot.set(o.id, k); this.kind.set(o.id, o.t); } if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
       }
     }
     for (const k in this.types) this.types[k].n = n[k]; this.dirty = true; if (this.onRefill) this.onRefill();
@@ -191,6 +191,9 @@ export class World {
   }
   rampAt(x, z) { for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.cx + dz * r.cz, v = -dx * r.cz + dz * r.cx; if (u > 0 && u < RAMP.L && Math.abs(v) < RAMP.W / 2) return { y: r.y + u / RAMP.L * RAMP.H, r }; } return null; }
   toss(k, x, y, z, s, vx, vy, vz, ry = 0) { if (this.live.length >= 48) this.live.shift(); this.live.push({ k, piv: k === 'cactus' ? 1.7 : k === 'gate' ? .8 : k === 'roof' ? .3 : k === 'part' ? .5 : .1, x, y, z, s, vx, vy, vz, e: new THREE.Euler(0, ry, 0), w: [(Math.random() - .5) * 9, (Math.random() - .5) * 7, (Math.random() - .5) * 9], t: 0 }); }
+  gone(ids) { // broken by a friend: it is simply not there any more
+    const S = new Set(ids); for (const id of S) { this.hit.add(id); const k = this.slot.get(id), t = this.kind.get(id); if (k !== undefined) { this.types[t].rad[k] = 0; this.dirty = true; } } this.cols = this.cols.filter(c => !c.brk || !S.has(c.brk.id)); for (const c of this.crates) if (S.has(c.id) && !c.gone) { c.gone = true; this.types.crate.rad[c.k] = 0; this.dirty = true; }
+  }
   hide(o) { const k = this.slot.get(o.id); this.hit.add(o.id); if (this.log) this.log.push(o.id); if (k !== undefined) { this.types[o.t].rad[k] = 0; this.dirty = true; } if (o.pal) for (const e of o.pal) this.hide(e); }
   // something gave way: remove it, throw the pieces. Returns what broke so the caller can add sound and dust.
   break(c, car, debris) {

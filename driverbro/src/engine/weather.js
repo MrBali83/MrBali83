@@ -6,7 +6,7 @@ const of = o => ({ cloud: 0, rain: 0, snow: 0, fog: 0, wind: .3, storm: 0, sand:
 export const KINDS = { clear: of({ cloud: .1 }), cloudy: of({ cloud: .75, wind: .45 }), rain: of({ cloud: .85, rain: .7, fog: .18, wind: .5 }), fog: of({ cloud: .55, fog: 1, wind: .1 }), storm: of({ cloud: 1, rain: 1, fog: .28, wind: 1, storm: 1 }), sand: of({ cloud: .30, wind: 1, sand: 1 }) };
 export class Weather {
   constructor(scene) {
-    Object.assign(this, KINDS.clear); this.wet = 0; this.white = 0; this.flash = 0; this.next = 60; this.t = 0; this.bolt = 9; this.auto = 'clear'; this.real = null; this.onThunder = null;
+    Object.assign(this, KINDS.clear); this.wet = 0; this.white = 0; this.flash = 0; this.next = 60; this.t = 0; this.bolt = 9; this.auto = 'clear'; this.real = null; this.onThunder = null; this.room = null; /* amounts that overrule everything, for players who share one sky */
     const cap = 1500, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(cap * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3(44, 26, 44) }, uV: { value: new THREE.Vector3(0, -30, 0) }, uLen: { value: 1 }, uW: { value: .0011 }, uCol: { value: new THREE.Color() }, uA: { value: 0 }, uSnowy: { value: 0 } },
       vertexShader: `attribute vec4 aS; uniform float uT,uLen,uW,uSnowy; uniform vec3 uC,uB,uV; varying vec2 vP; varying float vF;
@@ -19,7 +19,7 @@ export class Weather {
       }` });
     this.cap = cap; this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false; scene.add(this.mesh);
   }
-  target(mode) { return mode === 'real' ? this.real || KINDS.clear : mode === 'auto' ? KINDS[this.auto] : KINDS[mode] || KINDS.clear; }
+  target(mode) { return this.room ? this.room : mode === 'real' ? this.real || KINDS.clear : mode === 'auto' ? KINDS[this.auto] : KINDS[mode] || KINDS.clear; }
   update(dt, mode, focus, ox, oz, amount, light, high) {
     this.t += dt; if (mode === 'auto' && (this.next -= dt) < 0) { const r = Math.random(); this.auto = this.auto !== 'clear' && r < .7 ? 'clear' : ['clear', 'cloudy', 'rain', 'fog', 'storm', 'sand'][r * 6 | 0]; this.next = (this.auto === 'clear' ? 150 : 60) + Math.random() * 60; }
     const T = this.target(mode), k = 1 - Math.exp(-dt * .35); for (const n of K) { this[n] += (T[n] - this[n]) * k; if (Math.abs(T[n] - this[n]) < .002) this[n] = T[n]; }

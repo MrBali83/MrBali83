@@ -9,6 +9,7 @@ export { Dust, Tracks, Drips, Debris } from './particles.js';
 export { Touch } from './touch.js';
 export { Pads } from './pads.js';
 export { Save, parse } from './save.js';
+export { Room, Track, newCode, cleanCode, goodCode, LEN as CODE } from './net.js';
 export { Governor } from './governor.js';
 export * as sound from './sound.js';
 export * as geo from './geo.js';
