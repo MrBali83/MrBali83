@@ -3,10 +3,11 @@
 import { numbers } from 'engine';
 import { CARS, lookOf, loaded, tuned } from 'driverbro/cars.js';
 import { SLOTS, valid, setOwn } from 'driverbro/own.js';
+import * as rules from 'driverbro/garage.js';
 import { fitted, progress, readFit } from 'driverbro/fitting.js';
-const FREE = ['nomad', 'astra', 'zafira'], AT = { mazda: 100, bmw: 200, scorpion: 500, atlas: 1000 }, EACH = 500; // DriverBro's own rules, to be shared once it offers them
+const { AT, NEED_EACH: EACH } = rules; // DriverBro's own rules
 const SEATS = { nomad: 4, astra: 4, zafira: 6, bmw: 4, mazda: 4, atlas: 4, hauler: 5 }, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4 }; // free seats beside the driver. No open cars, buses or diggers: nothing would keep the dead out
-export const garage = { at: 0, km: {}, look: {}, own: {} }, total = () => Object.values(garage.km).reduce((a, b) => a + b, 0);
+export const garage = { at: 0, km: {}, look: {}, own: {} }, total = () => rules.total(garage);
 // a DriverBro save, or the backup file made from one -> what this game needs of it, or null
 export function readGarage(text, now = Date.now()) {
   let s; try { s = JSON.parse(text); } catch (e) { return null; } if (s && s.driverbro && s.save) s = s.save; if (!s || typeof s !== 'object' || !s.km || typeof s.km !== 'object' || Array.isArray(s.km)) return null;
@@ -17,7 +18,7 @@ export function useGarage(g) { // also with what an older run of this game store
   const ok = g && typeof g === 'object' ? g : {}; garage.at = Number.isFinite(ok.at) ? ok.at : 0; garage.km = numbers(ok.km, 0, 1e7); garage.look = ok.look && typeof ok.look === 'object' ? ok.look : {}; garage.own = {};
   for (const id of SLOTS) { const d = valid(ok.own && ok.own[id]); if (d) { garage.own[id] = d; setOwn(id, d); } }
 }
-export const unlocked = id => { const k = n => garage.km[n] || 0; return FREE.includes(id) || id === 'own1' ? true : id === 'own2' ? k('hauler') >= EACH : id === 'hauler' ? unlocked('atlas') && k('scorpion') >= EACH && k('atlas') >= EACH : total() >= AT[id]; };
+export const unlocked = id => rules.unlocked(garage, id);
 export const need = id => id === 'hauler' ? `${EACH} km in the Scorpion and in the ML 550` : `${AT[id]} km`;
 export const rides = () => [...Object.keys(SEATS), ...SLOTS.filter(id => garage.own[id] && SEATS_OWN[garage.own[id].b])];
 export const lookFor = id => lookOf(id, garage.look[id]);
