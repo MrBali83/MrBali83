@@ -16,4 +16,4 @@ export function benches(model) {
       spots.forEach((x, i) => { const p = people[i * 2 + (s < 0 ? 0 : 1)]; if (!p) return; const X = (x - a) * PX, H = c.height, col = p.map(v => Math.round(255 * Math.sqrt(Math.min(1, v)) * .72)); g.fillStyle = `rgb(${col})`; g.beginPath(); g.ellipse(X, H * 1.08, 25, H * .42, 0, 0, 7); g.fill(); g.fillStyle = '#8a5a3c'; g.fillRect(X - 6, H * .52, 12, H * .2); g.fillStyle = ['#1d1510', '#3a2415', '#0f0d0c'][i % 3]; g.beginPath(); g.ellipse(X, H * .40, 14, 18, 0, 0, 7); g.fill(); }); t.needsUpdate = true; }
   } };
 }
-export const place = i => PLACES[(i >> 1) + (i & 1) * 5]; // left, right, left, ... so that both benches fill evenly
+export const place = i => PLACES[((i >> 1) + (i & 1) * 5) % PLACES.length]; // left, right, left, ... so that both benches fill evenly
