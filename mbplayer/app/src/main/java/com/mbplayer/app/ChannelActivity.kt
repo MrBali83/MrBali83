@@ -32,6 +32,7 @@ class ChannelActivity : AppCompatActivity() {
     }
 
     private val adapter = VideoAdapter { item ->
+        InfoCache.prefetch(item.url)
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
     }
     private val items = mutableListOf<Video>()

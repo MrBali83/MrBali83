@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.9
+- Faster app: the store now gets the optimised "release" build instead of the slower debug build. Same signing key, so it updates over your current MBplayer and Google sign-in keeps working.
+- Videos start loading the moment you tap them, before the player opens. Videos looked up in the last hour (watched, or ⏮/⏭ ready) reopen without waiting for YouTube, anywhere in the app.
+
 ## 16.8
 - Videos blocked by a copyright claim now say so ("Blocked by a copyright claim") instead of opening YouTube's player with an empty page. OK takes you back to the video before.
 - The same for country-blocked videos: OK takes you back instead of leaving an empty page.

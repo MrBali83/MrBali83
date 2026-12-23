@@ -156,6 +156,7 @@ class WebPlayerActivity : AppCompatActivity() {
 
     /** Tapping a video below opens it in MBplayer's own player. */
     private val adapter = VideoAdapter { item ->
+        InfoCache.prefetch(item.url)
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, item.url))
         finish()
     }

@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
                 reelsLauncher.launch(Intent(this, ReelsActivity::class.java).putExtra(ReelsActivity.EXTRA_SHORT, item.url))
                 return@VideoAdapter
             }
+            InfoCache.prefetch(item.url) // start YouTube's lookup now, while the player screen opens
             startActivity(
                 Intent(this, PlayerActivity::class.java)
                     .putExtra(PlayerActivity.EXTRA_URL, item.url)
@@ -130,6 +131,7 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         YoutubeLink.parse(link)?.let {
+            InfoCache.prefetch(link)
             startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_URL, link))
             return true
         }

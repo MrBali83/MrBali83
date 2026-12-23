@@ -11,8 +11,8 @@ android {
         applicationId = "com.mbplayer.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 129
-        versionName = "16.8"
+        versionCode = 130
+        versionName = "16.9"
     }
 
     signingConfigs {
@@ -22,6 +22,17 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        // The store gets this optimised (non-debuggable) build. Same key as before, so it
+        // installs over earlier versions and Google sign-in keeps matching the registered SHA-1.
+        // Code shrinking stays off: it can break YouTube extraction.
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 

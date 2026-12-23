@@ -915,18 +915,13 @@ class PlayerActivity : AppCompatActivity() {
     private var preparedNext: String? = null
     private var preparedFor = ""
 
-    /** Looked-up videos kept for an hour, so ⏮/⏭ back and forth start without asking YouTube again. */
-    private data class Cached(val info: StreamInfo, val at: Long)
-    private val infoCache = java.util.concurrent.ConcurrentHashMap<String, Cached>()
-    private fun cachedInfo(url: String): StreamInfo? =
-        infoCache[url]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < 60 * 60_000L }?.info
+    // Looked-up videos live in InfoCache (app-wide, kept an hour), so ⏮/⏭ and re-opens skip YouTube's wait.
+    private fun cachedInfo(url: String): StreamInfo? = InfoCache.cached(url)
     private val prefetcher = java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun prefetch(url: String) {
         if (cachedInfo(url) != null || prefetcher.isShutdown) return
         prefetcher.execute {
-            runCatching { StreamInfo.getInfo(ServiceList.YouTube, url) }.getOrNull()?.let {
-                infoCache[url] = Cached(it, android.os.SystemClock.elapsedRealtime())
-            }
+            runCatching { StreamInfo.getInfo(ServiceList.YouTube, url) }.getOrNull()?.let { InfoCache.put(url, it) }
         }
     }
 
@@ -957,9 +952,7 @@ class PlayerActivity : AppCompatActivity() {
             }
             if (next == null) next = pick(related)
             val link = next?.let { YoutubeLink.parse(it) } ?: return@execute
-            runCatching { StreamInfo.getInfo(ServiceList.YouTube, link.url) }.getOrNull()?.let {
-                infoCache[link.url] = Cached(it, android.os.SystemClock.elapsedRealtime())
-            }
+            runCatching { StreamInfo.getInfo(ServiceList.YouTube, link.url) }.getOrNull()?.let { InfoCache.put(link.url, it) }
             runOnUiThread { if (loadedUrl == forUrl) { preparedNext = link.url; preparedFor = forUrl } }
         }
     }
@@ -1005,11 +998,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         thread {
             val infoStart = android.os.SystemClock.elapsedRealtime()
-            // A retry needs fresh links, so it always asks YouTube again.
-            val result = (if (retries == 0) cachedInfo(videoUrl) else null)?.let { Result.success(it) }
-                ?: runCatching { StreamInfo.getInfo(ServiceList.YouTube, videoUrl) }
-            if (retries > 0 || infoCache[videoUrl] == null)
-                result.getOrNull()?.let { infoCache[videoUrl] = Cached(it, android.os.SystemClock.elapsedRealtime()) }
+            // Uses the lookup started at the tap (or a recent one); a retry needs fresh links, so it asks YouTube again.
+            val result = runCatching { InfoCache.get(videoUrl, fresh = retries > 0) }
             if (result.isSuccess && !resuming && retries == 0) {
                 ErrorLog.count(this, "info_n")
                 ErrorLog.count(this, "info_ms", android.os.SystemClock.elapsedRealtime() - infoStart)
