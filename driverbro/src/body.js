@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
-import { box, cyl, merge, paint } from './engine/geo.js';
+import { box, curve, cyl, merge, paint } from './engine/geo.js';
 import { cabin, doorTrim, bay, trunk, room } from './inside.js';
 import { U } from './terrain.js';
 // Turns a modelled car into separate panels that can open, dent, crack and fall off.
@@ -53,6 +53,7 @@ function damageMat(o, glass) {
         if(uIn>.5&&uRain>.02){ // drops on the glass, some running down
           vec2 q=vec2(vO.z,vO.y-vO.x*.6)*26.; float col=floor(q.x), sp=fract(sin(col*91.7)*437.5); q.y+=uTime*(.4+sp*2.4)*step(.55,sp); vec2 b=floor(q), f=fract(q); vec2 h=cell(b); float on=step(1.-uRain*.6,fract(h.x*7.3+h.y*3.1+floor(uTime*.35+h.x*5.)*.37)); float dr=1.-smoothstep(.10,.26,length((f-.25-.5*h)*vec2(1.,.75)));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.50,.72),dr*on); diffuseColor.a=max(diffuseColor.a,dr*on*.5); }` : `#include <color_fragment>
+      if(!gl_FrontFacing) diffuseColor.rgb=mix(vec3(.060,.060,.064),diffuseColor.rgb,.04); // the inner side of roof, doors and lids is lined, not painted
       gScr=0.; if(vD>.01){ // scratches along the panel, then primer and bare metal
         float n=texture2D(uNoise,vec2(vO.x*.35+vO.z*.21,(vO.y+vO.z*.4)*3.1)).g, m=texture2D(uNoise,vec2(vO.x+vO.z*.7,vO.y*1.3+vO.z)*.9).a;
         float s=smoothstep(.66-.22*vD,.72-.20*vD,n); float bare=smoothstep(.80-.30*vD,.86-.28*vD,m); gScr=max(s*.6,bare);
@@ -110,10 +111,11 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   const HATCH = ['nomad', 'astra', 'zafira', 'atlas'].includes(id) || !!cut.hatch; let B = rest, r; const IN = {}, inn = [];
   if (cut.door) { const [a, b, c, d] = cut.door; for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, s, s * HW * .72]]); put(s < 0 ? 'doorL' : 'doorR', r); } }
   if (cut.back) { const [a, b, c, d, x, y, y2] = cut.back, n = [y2 - y, x - a], side = s => [2, s, s * HW * .72]; for (const s of [-1, 1]) for (const P of [[[0, 1, x], [0, -1, b], [1, 1, c], [1, -1, d], side(s)], [[0, 1, a], [0, -1, x], [1, -1, d], ['cut', n, x * n[0] + y * n[1]], side(s)]]) { [r, B] = region(B, P); put(s < 0 ? 'doorBL' : 'doorBR', r); } }
+  if (cut.seat) for (const q of [cut.door, cut.back && [cut.back[0], cut.back[1], cut.back[2], cut.back[3]]]) if (q) { [r, B] = region(B, [[0, 1, q[0] + .01], [0, -1, q[1] + .02], [1, 1, q[2] + .06], [1, -1, q[3]], [2, 1, -HW * .80], [2, -1, HW * .80]]); B.push(...r.filter(t => Math.abs(t[0][4] + t[1][4] + t[2][4]) / 3 > .75)); } // nothing of the wheel arches reaches into the cabin
   for (const [q, n] of [[cut.door, 'door'], [cut.back, 'doorB']]) if (q) for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, q[0]], [0, -1, q[1]], [1, 1, q[3]], [1, -1, SILL[id]], [2, s, s * HW * .82]]); put(n + (s < 0 ? 'L' : 'R'), r); }
   if (cut.back) for (const s of [-1, 1]) inn.push(box(.085, SILL[id] - cut.back[2], .06, '#1b1c1f', cut.back[1], (SILL[id] + cut.back[2]) / 2, s * HW * .86)); // the post between the doors
   if (id === 'hauler') { [r, B] = region(B, [[0, 1, -1.91], [0, -1, -.99], [1, 1, 1.34], [1, -1, 3.06], [2, 1, 1.2]]); IN.room = room(); } // the wall behind the cabin door is left out
-  if (cut.hood) { const [a, b, c, d] = cut.hood; [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .86], [2, -1, HW * .86]]); const ny = t => (t[0][4] + t[1][4] + t[2][4]) / 3, my = t => (t[0][1] + t[1][1] + t[2][1]) / 3, up = r.filter(t => ny(t) > .3 || ny(t) < -.3 && my(t) > c + .08); B.push(...r.filter(t => !up.includes(t))); put('hood', up);
+  if (cut.hood) { const [a, b, c, d] = cut.hood; [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .86], [2, -1, HW * .86]]); const ny = t => (t[0][4] + t[1][4] + t[2][4]) / 3, my = t => (t[0][1] + t[1][1] + t[2][1]) / 3, hx = t => (t[0][0] + t[1][0] + t[2][0]) / 3, hz = t => Math.abs(t[0][2] + t[1][2] + t[2][2]) / 3, up = r.filter(t => cut.deck && hz(t) < HW * .88 && my(t) < curve(cut.deck, hx(t)) - (cut.mid ? .03 : .06) ? 0 : ny(t) > .3 || !cut.deck && ny(t) < -.3 && my(t) > c + .08); B.push(...r.filter(t => !up.includes(t))); put('hood', up);
     if (id === 'nomad') { let q; [q, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c - .3], [1, -1, c + .02], [2, 1, -HW * .86], [2, -1, HW * .86]]); B.push(...q.filter(t => Math.abs(ny(t)) < .97)); } } // its body block has a flat lid at engine height
   if (cut.boot) { const [, b, c, d] = cut.boot; [r, B] = region(B, [[0, -1, b], [1, 1, c], [1, -1, d], [2, 1, -HW * .84], [2, -1, HW * .84]]); put('boot', r); }
   if (cut.bf) { [r, B] = region(B, [[0, 1, cut.bf[0]], [1, -1, cut.bf[1]]]); put('bumperF', r); }

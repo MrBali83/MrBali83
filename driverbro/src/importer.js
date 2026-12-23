@@ -34,7 +34,7 @@ export function importer(h) {
     group($('mEng'), car.eng.map(e => e.n + (e.hp ? `, ${e.guess ? 'about ' : ''}${e.hp} hp` : '')), car.j, j => { car.j = j; draw(); }); $('mEngT').textContent = car.engines.length ? 'Engine' : 'Fuel'; group($('mCol'), COLOURS.map(q => q[0]), car.c, c => { car.c = c; draw(); }); [...$('mCol').children].forEach((b, i) => { b.style.background = COLOURS[i][1]; b.setAttribute('aria-label', COLOURS[i][0]); b.setAttribute('aria-pressed', i === car.c); b.textContent = ''; });
   }
   $('mBack').onclick = () => { h.click(); step(1); };
-  $('mShow').onclick = () => { h.click(); const b = car.bodies[car.i], e = car.eng[car.j], big = ['bus', 'digger', 'van'].includes(b.b); src = { n: car.n, y: car.y, b: b.b, l: b.l, h: b.h || car.h, w: car.w, wb: car.wb, kg: car.kg && car.kg + (b.b === 'estate' && car.bodies[0].b !== 'estate' ? 75 : 0), d: car.d, f: e.f, hp: e.hp, top: e.top, acc: e.acc, cyl: e.cyl, c: COLOURS[car.c][1], e: e.guess ? ['hp'] : [] }; if (big && !e.hp) src.f = 'diesel'; step(3); show(); };
+  $('mShow').onclick = () => { h.click(); const b = car.bodies[car.i], e = car.eng[car.j], big = ['bus', 'digger', 'van'].includes(b.b); src = { n: car.n, y: car.y, b: b.b, l: b.l, h: b.h || car.h, w: b.w || car.w, wb: b.wb || car.wb, kg: b.kg || car.kg && car.kg + (b.b === 'estate' && car.bodies[0].b !== 'estate' ? 75 : 0), d: car.d, f: e.f, hp: e.hp, top: e.top, acc: e.acc, cyl: e.cyl, c: COLOURS[car.c][1], e: e.guess ? ['hp'] : [] }; if (big && !e.hp) src.f = 'diesel'; step(3); show(); };
   /* ---------- 3: the car itself ---------- */
   function show() { clearTimeout(late); figures(); h.show(id, complete(src)); }
   function figures() {

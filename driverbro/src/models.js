@@ -1,6 +1,7 @@
 // Popular vehicles, so that an import works without internet. Figures are rounded catalogue values.
 // Brand;Model;years;bodies;length width height wheelbase in mm;kg;driven wheels;engines: name,fuel,hp,top speed,0 to 100,cylinders / ...
 // fuel p d h e. A body may carry its own length and height as body:length:height.
+import { CARS } from './catalog.js';
 const RAW = `
 Honda;Accord;2003-2008;saloon,estate:4750:1480;4665 1760 1445 2720;1480;f;2.0 i-VTEC,p,155,215,9.6,4/2.4 i-VTEC,p,190,227,7.9,4/2.2 i-CTDi diesel,d,140,198,10.1,4
 Honda;Accord;2008-2015;saloon,estate:4740:1470;4725 1840 1440 2705;1550;f;2.0 i-VTEC,p,156,215,9.4,4/2.4 i-VTEC,p,201,227,7.9,4/2.2 i-DTEC diesel,d,150,212,9.6,4
@@ -114,7 +115,14 @@ const FU = { p: 'petrol', d: 'diesel', h: 'hybrid', e: 'electric' };
 export const MODELS = RAW.trim().split('\n').map(r => { const [brand, name, ys, bs, dim, kg, d, en] = r.split(';'), [l, w, h, wb] = dim.split(' ').map(Number), [from, to] = ys.split('-').map(Number); return { brand, name, from, to, w, wb, kg: +kg, d,
   bodies: bs.split(',').map(b => { const [k, L, H] = b.split(':'); return { b: k, l: +L || l, h: +H || h }; }), engines: en.split('/').map(e => { const [n, f, hp, top, acc, cyl] = e.split(','); return { n, f: FU[f], hp: +hp, top: +top, acc: +acc, cyl: +cyl }; }) }; });
 const flat = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const NICK = [[/\bvw\b/, 'volkswagen'], [/\bmercedes\b(?! benz)/, 'mercedes benz'], [/\bgolf (mk|vi*|iv)\b ?/, 'golf '], [/\bbagger\b/, 'excavator'], [/\bmk ?(\d)/, '$1'], [/\b(tourer|touring|variant|avant|kombi|karavan|break|sw|wagon|estate|diesel|petrol|sedan|saloon|coupe|car)\b/g, ' '], [/\bmonster\b/, '']];
+// the measured cars join the list wherever it has no better entry of its own; their power is a typical figure
+for (const c of CARS) {
+  if (MODELS.some(m => !m.cat && m.brand === c.brand && (flat(m.name) + ' ').startsWith(flat(c.name) + ' ') && Math.min(m.to, c.to) - Math.max(m.from, c.from) + 1 >= (c.to - c.from + 1) / 2 && m.bodies.some(b => b.b === c.b || b.b === 'coupe' && c.b === 'super' || b.b === 'super' && c.b === 'coupe'))) continue;
+  const body = { b: c.b, l: c.l, w: c.w, h: c.h, wb: c.wb, kg: c.kg }, m = MODELS.find(m => m.cat && m.brand === c.brand && m.name === c.name && Math.abs(m.from - c.from) < 4 && Math.abs(m.to - c.to) < 4 && !m.bodies.some(b => b.b === c.b)); if (m) { m.bodies.push(body); m.from = Math.min(m.from, c.from); m.to = Math.max(m.to, c.to); continue; }
+  const e = { n: c.f[0].toUpperCase() + c.f.slice(1), f: c.f, hp: c.hp, cyl: c.cyl, guess: true }, two = c.f === 'petrol' && c.cyl < 7 && c.hp < 400 && !['super', 'coupe', 'cabrio'].includes(c.b);
+  MODELS.push({ cat: 1, brand: c.brand, name: c.name, from: c.from, to: c.to, w: c.w, wb: c.wb, kg: c.kg, d: c.d, bodies: [body], engines: two ? [e, { n: 'Diesel', f: 'diesel', hp: Math.round(c.hp * .15) * 5, cyl: c.cyl, guess: true }] : [e] });
+}
+const NICK = [[/\bbmw m(\d)\b/, 'bmw $1 series'], [/\baudi (?:rs|s)(\d)\b/, 'audi a$1'], [/\baudi (?:rs ?|s)q(\d)\b/, 'audi q$1'], [/\bbmw (\d)\d\d ?[a-z]*\b/, 'bmw $1 series'], [/\b(mercedes(?: benz)?) ([abcegs]) ?\d{2,3}\b/, '$1 $2 class'], [/\bvw\b/, 'volkswagen'], [/\bmercedes\b(?! benz)/, 'mercedes benz'], [/\bgolf (mk|vi*|iv)\b ?/, 'golf '], [/\bbagger\b/, 'excavator'], [/\bmk ?(\d)/, '$1'], [/\b(tourer|touring|variant|avant|kombi|karavan|break|sw|wagon|estate|diesel|petrol|sedan|saloon|coupe|car)\b/g, ' '], [/\bmonster\b/, '']];
 export function find(text) { // the cars that fit what was typed, best first. A year narrows it down
   let q = ' ' + flat(text) + ' '; for (const [a, b] of NICK) q = q.replace(a, b); const year = +(q.match(/\b(19[3-9]\d|20[0-3]\d)\b/) || [])[0] || 0, W = q.replace(/\b(19[3-9]\d|20[0-3]\d)\b/, ' ').split(' ').filter(Boolean); if (!W.length) return { year, list: [] };
   const list = []; for (const m of MODELS) { const t = flat(m.brand + ' ' + m.name).split(' '), all = t.join(''); let s = 0; for (const w of W) { if (t.includes(w)) s += 3; else if (t.some(x => x.startsWith(w)) || w.length > 2 && all.includes(w)) s += 2; else s -= 4; } if (s > 0) list.push([s + (year ? year >= m.from && year <= m.to ? 2 : -Math.min(1.9, Math.min(Math.abs(year - m.from), Math.abs(year - m.to)) * .3) : 0), m]); }

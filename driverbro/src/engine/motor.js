@@ -22,7 +22,8 @@ export class Engine {
     this.tur = C.createOscillator(); this.tg = C.createGain(); this.tg.gain.value = 0; this.tur.connect(this.tg).connect(out); this.tur.start(); this.made = {}; this.boost = 0; this.id = '';
   }
   load(id, motor) {
-    if (this.id === id) return; this.id = id; const e = this.e = motor, at = [e.idle * 1.7, e.red * .5, e.red * .88], m = this.made[id] || (this.made[id] = at.map((r, i) => loop(this.C, e, r, i)));
+    if (this.id === id && this.e === motor) return; this.id = id; const key = JSON.stringify(motor); if (key === this.key) { this.e = motor; return; } this.key = key; // an imported car can be swapped for another one in the same place, so the sound follows the engine itself
+    if (Object.keys(this.made).length > 9) this.made = {}; const e = this.e = motor, at = [e.idle * 1.7, e.red * .5, e.red * .88], m = this.made[key] || (this.made[key] = at.map((r, i) => loop(this.C, e, r, i)));
     { const [f, db] = e.body || [200, 0]; this.eq.frequency.value = f; this.eq.gain.value = db; } this.was = 0; this.lay.forEach((l, i) => { if (l.s) l.s.stop(); const s = l.s = this.C.createBufferSource(); s.buffer = m[i]; s.loop = true; s.connect(l.g); s.start(); l.ref = at[i]; });
   }
   // r = 0..1 on the rev counter, thr = 0..1, cut = 0..1 while the clutch is open
