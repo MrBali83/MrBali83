@@ -57,7 +57,7 @@ export class Arms { // G: the game's side, see main.js
   release() { for (const k in this.guns) this.guns[k].held = false; }
   refill(dt) { let more = false; for (const k of this.fitted) if (this.ammo[k] < this.max[k]) { this.ammo[k] = Math.min(this.max[k], this.ammo[k] + this.max[k] * dt / 4); more = true; } return more; } // true while there is something to fill
   get reach() { return REACH[this.gear && this.gear.want.shock || 1]; }
-  blocked(x, z, dx, dz, far, wide) { for (const p of this.G.folk) { if (p.life <= 0 || p.home) continue; const ex = p.x - x, ez = p.z - z, u = ex * dx + ez * dz; if (u > .2 && u < far && Math.abs(-ex * dz + ez * dx) < wide + (p.k === 'camel' ? .5 : 0)) return p; } return null; } // somebody living in the line of fire
+  blocked(x, z, dx, dz, far, wide) { for (const p of this.G.folk) { if (p.life <= 0 || p.home) continue; const ex = p.x - x, ez = p.z - z, u = ex * dx + ez * dz; if (u > .2 && u < far && Math.abs(-ex * dz + ez * dx) < wide + (p.k !== 'man' && p.k !== 'robe' ? .4 : 0)) return p; } return null; } // somebody living in the line of fire
   risky(w) { const z = w.aim; if (!z || z.slot) return false; this.at(w, this.P); const a = this.G.car.a + w.a; return !!this.blocked(this.P.x, this.P.z, Math.cos(a), Math.sin(a), Math.hypot(z.x - this.P.x, z.z - this.P.z), .5); } // the automatic waits, a finger on the button does not
   shock() { // everything dead within reach of the bodywork dies, also what hangs on it
     if (!this.gear || !this.gear.wires || this.charge < 1) { noise.dry(); return false; } this.charge = 0; this.zap = .55; const { car, dead, hit } = this.G, g = car.geo, l = [];

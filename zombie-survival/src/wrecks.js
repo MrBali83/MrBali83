@@ -8,7 +8,7 @@ export class Wrecks {
   constructor(scene, breaks, on) { this.scene = scene; this.breaks = breaks; this.on = on; this.live = []; } // on: { bump(x, y, z, v), knock(thing), hit(wreck) }
   ready(list) { for (const c of list) if (c.van !== undefined && !c.push) { c.m = c.van ? 1.7 : 1.15; c.vx = c.vz = c.w = 0; c.push = (jx, jz, px, pz, vn) => this.push(c, jx, jz, px, pz, vn); } }
   push(c, jx, jz, px, pz, vn) {
-    c.to = null; c.byMe = 1;    c.vx += jx / c.m; c.vz += jz / c.m; c.w += ((pz - c.z) * jx - (px - c.x) * jz) / (c.m * IN); c.still = 0; if (!c.mesh && Math.hypot(c.vx, c.vz) > .05) this.free(c); if (vn > 1.5 && c.mesh) { this.dent(c, px, pz, jx, jz, vn); this.on.bump(px, c.y + .7, pz, vn); }
+    c.to = null; c.byMe = 1;    c.vx += jx / c.m; c.vz += jz / c.m; c.w += ((pz - c.z) * jx - (px - c.x) * jz) / (c.m * IN); c.still = 0; if (!c.mesh && Math.hypot(c.vx, c.vz) > .05) this.free(c); if (vn > 1.5 && c.mesh) { this.dent(c, px, pz, jx, jz, vn); this.on.bump(px, c.y + .7, pz, vn); this.on.crashed(c, vn); }
   }
   free(c) { const o = c.wreck, m = c.mesh = this.breaks.lift(o, this.map, c.x, height(c.x, c.z), c.z, c.a0); c.home = { x: c.x, z: c.z, ca: c.ca, sa: c.sa }; c.a = c.a0; m.rotation.y = c.a; this.live.push(c); }
   put(c, x, z, a, now) { if (Math.hypot(x - c.x, z - c.z) < .03 && Math.abs(a - (c.a ?? c.a0)) < .03) return; if (!c.mesh) this.free(c); c.byMe = 0; c.vx = c.vz = c.w = 0; c.to = { x, z, a }; c.still = 0; if (now) { const w = { x: c.x, z: c.z, r: c.r }; Object.assign(c, c.to); this.lay(c); c.to = null; c.still = 1; ways.opened(w); ways.opened(c); } } // a friend pushed it there
@@ -26,5 +26,5 @@ export class Wrecks {
       { q.x = c.x; q.z = c.z; ways.pushOut(q, .1, [], -6); c.x = q.x; c.z = q.z; } c.y = height(c.x, c.z); c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.a; if (v > 1) this.on.hit(c, v); if (Math.hypot(c.x - c.was.x, c.z - c.was.z) > .7) { ways.opened({ x: c.was.x, z: c.was.z, r: c.r }); ways.opened(c); c.was = { x: c.x, z: c.z }; }
     }
   }
-  mend() { for (const c of this.live) { this.scene.remove(c.mesh); c.mesh.geometry.dispose(); Object.assign(c, c.home, { mesh: null, to: null, byMe: 0, a: undefined, vx: 0, vz: 0, w: 0, was: null, still: 0, bent: 0, y: undefined }); } this.live.length = 0; }
+  mend() { for (const c of this.live) { this.scene.remove(c.mesh); c.mesh.geometry.dispose(); Object.assign(c, c.home, { mesh: null, to: null, byMe: 0, a: undefined, vx: 0, vz: 0, w: 0, was: null, still: 0, bent: 0, paid: 0, y: undefined }); } this.live.length = 0; }
 }
