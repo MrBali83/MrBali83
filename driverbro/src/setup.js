@@ -11,18 +11,18 @@ export const SETUP = {
 };
 export const ENG = {
   // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
-  nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .95, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
-  astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .8 },
+  nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .8, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
+  astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .92 },
   zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 250, 680], g: [1, .92, .97, .9], grit: .28, vol: .8, body: [170, 3] },
   // straight six: even, silky, singing towards the red line
   bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .34, vol: .92, ring: 1.0, body: [680, 4], tone: [2, 0, -2, 0, -1, 1, 2] },
   // tuned four with a sports exhaust and a turbo: hard, bright, crackles when the gas is let go
-  mazda: { cyl: 4, squeal: 1.08, idle: 950, red: 7400, res: [96, 290, 860], g: [1, .8, .97, .76], grit: .8, vol: 1.1, turbo: .6, ring: 1.15, sat: 1.9, open: 1000, body: [1150, 6], air: 1.6, odd: .6, pop: 1, tone: [-4, 4, 1, -3, 0, 3, 1] },
+  mazda: { cyl: 4, squeal: 1.08, idle: 950, red: 7400, res: [96, 290, 860], g: [1, .8, .97, .76], grit: .8, vol: .92, turbo: .6, ring: 1.15, sat: 1.9, open: 1000, body: [1150, 6], air: 1.6, odd: .6, pop: 1, tone: [-4, 4, 1, -3, 0, 3, 1] },
   scorpion: { cyl: 4, squeal: .92, idle: 920, red: 5600, res: [104, 275, 760], g: [1, .55, .9, .62], off: [0, .12, 0, .16], grit: .7, vol: 1, open: 650, pop: .5 },
   // big petrol V8 with the uneven beat of its two banks, like an American muscle car
-  atlas: { cyl: 8, squeal: .86, idle: 620, red: 6400, res: [74, 158, 345], g: [1.1, .5, .8, 1.15, .45, 1, .5, .85], off: [0, .3, 0, -.12, .32, 0, .26, -.1], grit: .22, vol: 1.25, ring: 1.5, sat: 2.2, open: 650, body: [260, 6], pop: .6 },
+  atlas: { cyl: 8, squeal: .86, idle: 620, red: 6400, res: [74, 158, 345], g: [1.1, .5, .8, 1.15, .45, 1, .5, .85], off: [0, .3, 0, -.12, .32, 0, .26, -.1], grit: .22, vol: 1.05, ring: 1.5, sat: 2.2, open: 650, body: [260, 6], pop: .6 },
   // big slow V8 diesel like a Mercedes Actros: slow uneven beat of the whole engine about ten times a second, a heavy low knock, and overtones between 140 and 500 Hz that make it deep on a phone speaker too
-  hauler: { cyl: 8, squeal: .72, idle: 560, red: 2000, res: [68, 142, 300], g: [1.1, .62, .86, 1.12, .55, 1, .66, .9], off: [0, .16, 0, -.08, .18, 0, .14, -.06], grit: .9, clat: 1.5, knock: 460, vol: 1.1, turbo: .3, heavy: 1, ring: 1.9, sat: 2.4, open: 1500, body: [190, 7], air: 1, odd: .6, tone: [-6, 2, 4, 5, 6, 3, 0] },
+  hauler: { cyl: 8, squeal: .72, idle: 560, red: 2000, res: [68, 142, 300], g: [1.1, .62, .86, 1.12, .55, 1, .66, .9], off: [0, .16, 0, -.08, .18, 0, .14, -.06], grit: .9, clat: 1.5, knock: 460, vol: .72, turbo: .3, heavy: 1, ring: 1.9, sat: 2.4, open: 1500, body: [190, 7], air: 1, odd: .6, tone: [-6, 2, 4, 5, 6, 3, 0] },
 };
 // The horn of each car, see honk() in engine/sound.js
 export const HORN = {
@@ -36,7 +36,7 @@ export const STAGES = [['Stock', 0, 'As it left the factory'], ['Stage 1', 3, 'B
 export const stageOf = t => STAGES.reduce((a, [, b], i) => (t & b) === b ? i : a, 0);
 // wild: how easily full gas breaks the driven wheels loose
 const KIT = [null, { steer: 1.10 }, { steer: 1.18, br: 1.16, sag: .90, z: 1.10, lat: .85, mu: 1.04, soft: .95, wild: .35 }, { steer: 1.28, br: 1.32, sag: .82, z: 1.18, lat: .72, mu: 1.08, soft: .92, rg: .95, wild: 1 }];
-function kit(phys, t) { const s = stageOf(t), k = KIT[s], p = { ...phys }; if (k) for (const n in k) p[n] = (p[n] ?? 1) * k[n]; if (s === 3) { p.lock = Math.max(p.lock, .6); p.tc = p.esc = 0; } return p; }
+function kit(phys, t) { const s = stageOf(t), k = KIT[s], p = { ...phys }; if (k) for (const n in k) p[n] = (p[n] ?? 1) * k[n]; if (s === 3) { p.lock = Math.max(p.lock, .6); p.tc = p.esc = 0; p.aero = Math.max(p.aero || 0, .15); } return p; }
 const plus = t => TUNE.reduce((a, [, b, p]) => a * (t & b ? 1 + p : 1), 1);
 export function tuned(spec, t) { // the same car with its parts: more pull, a higher top speed and another sound
   if (!t) return spec; const k = plus(t), v = Math.cbrt(k), e = { ...spec.motor }; if (t & 1) { e.grit = Math.min(.8, e.grit * 1.35); e.open = (e.open || 420) + 180; } if (t & 2) { e.vol *= 1.3; e.sat = (e.sat || 1) * 1.6; e.ring = (e.ring || 1) * 1.15; e.open = (e.open || 420) + 450; e.pop = Math.max(e.pop || 0, e.clat ? 0 : .8); } if (t & 4) { e.pop = e.clat ? 0 : Math.min(1.2, (e.pop || 0) + .35); } if (t & 8) e.turbo = (e.turbo || 0) + 1;

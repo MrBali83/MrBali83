@@ -10,7 +10,7 @@ const st = (km, x = {}) => ({ q: 'high', km: { nomad: 0, scorpion: 0, atlas: 0, 
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.driverbro1).km.nomad >= 1000), true);
     await p.evaluate(() => { document.getElementById('unlock').click(); document.getElementById('gear2').click(); }); await p.waitForTimeout(500); await shot('e4'); await p.evaluate(() => { document.getElementById('settings').scrollTop = 9999; }); await shot('e5');
     assert.equal(await p.evaluate(() => __back()), true); assert.equal(await p.evaluate(() => __back()), true); assert.equal(await p.evaluate(() => __back()), false);
-  }, { store: st({ nomad: 999.7 }) });
+  }, { store: st({ nomad: 999.85 }) });
   // truck needs 500 km in EACH car
   await T(async ({ p, run }) => {
     await p.evaluate(() => DB.setMode('drive')); await run(2); await run(1, 330, 480); assert.equal(await p.evaluate(() => document.getElementById('unlock').className), ''); 

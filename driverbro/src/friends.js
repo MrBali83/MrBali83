@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Room, Track, newCode, cleanCode, goodCode, CODE } from './engine/index.js';
 import { CARS, buildCar, lookOf, lookKey } from './cars.js';
 import { SLOTS, valid, guest, guestOf } from './own.js';
-import { dress, swing, fresh, PARTS, WINS } from './damage.js';
+import { dress, swing, fresh, PARTS, WINS } from './engine/damage.js';
 import { height, inland } from './terrain.js';
 
 // Driving with friends: a private room for up to four phones. Every phone drives its own car and tells the others where it is, how it looks and

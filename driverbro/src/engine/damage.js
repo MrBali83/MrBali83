@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { freshMech } from './engine/vehicle.js';
+import { freshMech } from './vehicle.js';
 // What a crash does to the car: dents where it was hit, parts that crack, hang or fall off, and mechanical faults.
 export const fresh = () => ({ hits: [], z: {}, off: [], mech: freshMech() });
 const cl = v => Math.min(1, Math.max(0, v)), r3 = v => Math.round(v * 1000) / 1000;

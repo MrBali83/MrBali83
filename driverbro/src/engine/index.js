@@ -18,3 +18,5 @@ export { Timer } from './timer.js';
 export * as sound from './sound.js';
 export * as geo from './geo.js';
 export { weathered } from './surface.js';
+export { crash, landing, dress, swing, fresh, mechList, wheelName, PARTS, MECH, WINS } from './damage.js';
+export { panel, sheet, wreckable, panelMat, dent, rebuild } from './dents.js';

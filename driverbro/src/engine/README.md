@@ -6,9 +6,12 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 |---|---|
 | `ground.js` | endless ground with sea, waves, foam, wet sand, puddles, snow, long shadows. The game describes its land with a `shape` |
 | `vehicle.js` | rigid-body car on 4 or 6 wheels: tyres, suspension, gears, brakes, damage effects. `pilot` drives to a finger, `manual` takes pedals and a wheel |
-| `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome |
+| `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome with clouds, stars and, if wanted, far mountains (`uHills`) |
 | `surface.js` | `weathered(material)`: grain, stains, blown sand, dirt at the foot, rock layers, for any plain coloured material |
 | `post.js` | glow, contact shadows, reflections, heat haze, motion blur, depth of field |
+| `damage.js` | what a crash does: dents, cracked glass, parts and wheels that come off, mechanical faults, doors that swing |
+| `dents.js` | `sheet`, `panel`, `wreckable`: turns coloured panels into a car that bends, scratches and can be repaired |
+| `steps.js`, `timer.js` | physics in equal steps at any frame rate; time spent per picture |
 | `particles.js` | dust, smoke, fire, spray, tyre tracks, oil, loose panels, glass, wood |
 | `sound.js`, `motor.js` | engine sound from cylinders and revs, tyres, crashes, weather. No recordings |
 | `touch.js`, `pads.js` | one-finger steering, taps, spin and zoom, two fingers to turn the view; two-hand pedals and wheel |
@@ -19,3 +22,7 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 
 A new game in five steps: copy `sample/`, change `SHAPE` and the matching `height`, describe a car (`phys`, `MOTOR`, `GEO`), add your rules in `step`, call `post.render`.
 Rules: metres, seconds, tonnes. `height()` in JavaScript and `heightL()` in GLSL must give the same land. Nothing in this folder may import from outside it (`test/3.js` checks that).
+
+What a game must bring itself: its land (`SHAPE` + `height`), its car models, rules, menus and texts.
+The engine is complete for driving games when this list holds, and the tests check it: drive, crash and repair (`test/3.js`), sound of every engine type (`test/28.js`), same physics at every frame rate, play with friends, saves that survive an update.
+Not part of the engine yet: walking people as players, weapons, missions. They belong to the game that needs them.

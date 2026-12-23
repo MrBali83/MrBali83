@@ -2,21 +2,23 @@ import { Engine, loop } from './motor.js';
 import { rainLoop } from './rain.js';
 import RAIN from './rain.ogg';
 const PASSING = { cyl: 4, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24 }; // an ordinary car driving by
-let C, eng, road, sq, bo, car2, hiss, last = {}, sand, scrub, pad, grind, sea, spray, fall, windN, master, on = true;
+let C, eng, road, sq, bo, car2, hiss, last = {}, sand, scrub, pad, grind, metal, sea, spray, fall, windN, master, out, vol = .6, on = true;
 export function initAudio(test) {
   if (C) { C.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = test || new A();
-  master = C.createGain(); master.gain.value = on ? .8 : 0; const cmp = C.createDynamicsCompressor(); master.connect(cmp); cmp.connect(C.destination);
+  master = C.createGain(); master.gain.value = on ? .8 : 0; const cmp = C.createDynamicsCompressor(); master.connect(cmp); out = C.createGain(); out.gain.value = level(); cmp.connect(out); out.connect(C.destination); // the volume comes after the compressor, which would undo it
   const nb = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const noise = (type, f, q) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(master); s.start(); return { b, g }; };
   eng = new Engine(C, master); road = noise('lowpass', 260, .4); hiss = noise('highpass', 4200, .4);
   { const set = (b, k2) => { const g = C.createGain(), s = [0, 1].map(k => { const q = C.createBufferSource(), v = C.createGain(); q.buffer = b; q.loop = true; v.gain.value = k ? k2 : 1; q.connect(v).connect(g); q.start(0, k * 1.3); return q; }); g.gain.value = 0; g.connect(master); return { s, g }; }; sq = set(screech(C, [[900, 1, 0], [1375, .55, 1]], .16, .42), .2); bo = set(screech(C, [[1290, 1, 0], [1610, .8, 1], [1040, .7, 1]], .34, .75), .45); } // tyres sliding on asphalt, and spinning ones
-  scrub = noise('bandpass', 1150, .7); pad = noise('bandpass', 2300, 1.1); grind = noise('bandpass', 480, .9);
+  scrub = noise('bandpass', 1150, .7); metal = noise('bandpass', 1900, 2.2); pad = noise('bandpass', 2300, 1.1); grind = noise('bandpass', 480, .9);
   { const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); s.buffer = loop(C, PASSING, 2200, 1); s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(master); s.start(); car2 = { s, g, p }; } // the nearest other car
   sand = noise('bandpass', 560, .35); sea = noise('lowpass', 520, .3); spray = noise('bandpass', 2700, .45); { const f = C.createBiquadFilter(), g = C.createGain(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 6000; g.gain.value = 0; f.connect(g).connect(master); fall = { f, g, s: null }; rainLoop(C, RAIN).then(b => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.connect(f); s.start(); fall.s = s; }, () => {}); } windN = noise('bandpass', 340, .5); initAudio.nb = nb;
 }
+const level = () => vol ** 1.5;
+export function setVolume(v) { vol = Math.min(1, Math.max(0, +v || 0)); if (C) out.gain.setTargetAtTime(level(), C.currentTime, .03); }
 export function setSound(v) { on = v; if (C) master.gain.setTargetAtTime(v ? .8 : 0, C.currentTime, .05); }
 export function pauseAudio(p) { if (p) for (const k of [...hoot.keys()]) honk(null, k); if (C) p ? C.suspend() : C.resume(); }
-// o: on, id, motor (see motor.js), dt, sp 0..1, thr 0..1, rpm 0..1, gear, slip, air, surf, sea (distance), t, inside, mech, near {d, side, v, rate}
+// o: on, id, motor (see motor.js), dt, sp 0..1, thr 0..1, rpm 0..1, gear, slip, air, rub 0..1 (metal scraping), surf, sea (distance), t, inside, mech, near {d, side, v, rate}
 export function drive(o) {
   if (!C) return; const n = C.currentTime, on = o.on, sp = on ? o.sp : 0, hard = o.surf === 'road' || o.surf === 'wroad' || o.surf === 'deck'; if (o.id) eng.load(o.id, o.motor); if (!eng.e) return;
   if (on && last.on && o.gear !== last.gear) { last.cut = 1; if (o.gear > last.gear) { thud(.06); if (eng.e.heavy) burst('highpass', 3400, 2200, .10, .28, .5, .05); } } last.cut = Math.max(0, (last.cut || 0) - o.dt / (eng.e.heavy ? .3 : .17)); last.gear = o.gear; last.on = on;
@@ -30,6 +32,7 @@ export function drive(o) {
   scrub.g.gain.setTargetAtTime(slide * (1.15 - slide) * .24 + (hard ? br * Math.min(1, sp * 2) * .05 : 0), n, .05); scrub.b.frequency.setTargetAtTime(700 + sp * 900, n, .08);
   pad.g.gain.setTargetAtTime(hard ? br * .022 * (1.3 - Math.min(1, sp)) : 0, n, .06); pad.b.frequency.setTargetAtTime(1500 + sp * 1700, n, .06); // brake pads on the discs
   grind.g.gain.setTargetAtTime(!hard && on && !o.air ? Math.min(.26, br * (.19 + sp * .15)) * (.8 + .2 * Math.sin(o.t * 31)) : 0, n, .05); grind.b.frequency.setTargetAtTime(340 + sp * 420, n, .08); // wheels ploughing through sand
+  { const r = on ? Math.min(1, o.rub || 0) : 0; metal.g.gain.setTargetAtTime(r * (.16 + .16 * Math.random()), n, r ? .02 : .06); metal.b.frequency.setTargetAtTime(1500 + Math.random() * 1300, n, .03); } // metal dragged along rock, a wall or the road: a rough, unsteady rasp
   if (on && last.br > .35 && sp < .035 && last.sp >= .035) { if (hard && !(eng.e && eng.e.heavy)) squeak(.05 + Math.random() * .03); } // the last little squeak before a stop
   if (eng.e.heavy && on && last.br > .3 && !(o.brake > .05)) burst('highpass', 2600, 4200, .13, .42, .5); last.br = on ? o.brake || 0 : 0; last.sp = sp; // a truck lets the air out of its brakes
   hiss.g.gain.setTargetAtTime(on ? Math.max(0, (m.rad || 0) - .3) * .05 : 0, n, .3); if (on && sp > .12 && (m.susp || 0) + (m.steer || 0) > .5 && Math.random() < o.dt * sp * 9) burst('bandpass', 1900 + Math.random() * 1600, 1200, .05, .035, 7); // loose metal

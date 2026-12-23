@@ -7,7 +7,7 @@ import { Vector3 as V3, Quaternion } from 'three';
 // spec:  { vmax top speed on asphalt, acc pull in first gear, first (optional: speed at the red line in first gear as a share of vmax), turn, phys }. geo: { wheels: [[x, y, z, r]] one per axle, x0, x1, hw }
 // spec.phys: br brake strength, rg grip of the rear tyres against the front (above 1 the nose pushes wide first, below 1 the tail comes round),
 // m mass, ff share of weight on the front axle, hc centre of mass height, h roof height, sag static spring travel, z damping, mu tyre grip,
-// soft how much loose ground slows it down at speed (1 a road car, less with big tyres), lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aids: abs, tc, esc
+// soft how much loose ground slows it down at speed (1 a road car, less with big tyres), lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aero downforce at 40 m/s as a share of the weight, aids: abs, tc, esc
 export const G = 18;
 // grip, rolling drag, slip at which the tyre peaks
 export const SURF = { sand: [1, .022, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15], gravel: [1.06, .020, .17], mud: [.52, .050, .24] };
@@ -141,7 +141,7 @@ export class Vehicle {
       const fn = T[4].copy(n).multiplyScalar(N); fo.add(fn); tq.add(T[5].crossVectors(rr, fn)); const ft = T[4].copy(fd).multiplyScalar(Fx); fo.add(ft); const r2 = T[6].copy(rr).addScaledVector(U, -rr.dot(U) * .22); tq.add(T[5].crossVectors(r2, ft)); ft.copy(sd2).multiplyScalar(Fy); fo.add(ft); r2.copy(rr).addScaledVector(U, -rr.dot(U) * (1 - s.lat * 1.35)); tq.add(T[5].crossVectors(r2, ft)); w.px = P.x; w.py = P.y; w.pz = P.z;
     }
     this.on = on; const grounded = on > 1; if (grounded) { if (!this.ground && this.air > .22) this.onLand && this.onLand(this.air, this.vyIn); this.air = 0; } else { this.air += dt; this.vyIn = v.y; } this.ground = grounded; this.burn = grounded ? burn : 0; /* driven wheels that spin faster than the car moves */ this.slip = grounded ? Math.min(1, slip) : 0;
-    fo.addScaledVector(v, -this.kd * sp);
+    fo.addScaledVector(v, -this.kd * sp); if (s.aero && vf > 6 && on) fo.addScaledVector(U, -s.aero * m * G * Math.min(1.3, (vf / 40) ** 2)); // wings and a flat floor press the car onto the road
     { // the wind leans on the side of the car, a little ahead of its middle and above its centre of mass: tall cars sway and drift, more at speed
       if (this.flap) { const vf2 = v.dot(F); fo.addScaledVector(F, -this.flap * .0013 * m * vf2 * Math.abs(vf2)); } // open or missing panels catch the air
       const side = (this.gale.x * R.x + this.gale.z * R.z) - v.dot(R) * .4, f = clamp(.0016 * s.h * (this.x1 - this.x0) * side * Math.abs(side) * clamp(sp / 8, 0, 1), -m * 3.2, m * 3.2); if (f) { fo.addScaledVector(R, f); tq.add(T[5].crossVectors(T[4].copy(U).multiplyScalar((s.h * .55 - s.hc) * 2.6 + .25).addScaledVector(F, (this.x1 - this.x0) * .05), T[6].copy(R).multiplyScalar(f))); } }
@@ -174,6 +174,7 @@ export class Vehicle {
   }
   hitAt(r0, n0, j, vn, soft, kind, mu) { // apply an impulse with friction and report it
     const r = T[10].copy(r0), n = T[11].copy(n0), J = new V3().copy(n).multiplyScalar(j), vt = this.velAt(r, T[1]).clone(); vt.addScaledVector(n, -vt.dot(n)); const l = vt.length(); if (l > .05) J.addScaledVector(vt, -Math.min(mu * j, l / this.em(r, vt.clone().divideScalar(l))) / l); this.impulse(J, r);
+    if (l > 2.5 && Math.hypot(this.v.x, this.v.z) > 2 && kind !== 'wood' && (!this.rub || l > this.rub.v)) /* bouncing on the spot is no scrape */ this.rub = { x: this.p.x + r.x, y: this.p.y + r.y, z: this.p.z + r.z, v: l, r: r.clone(), n: n.clone(), kind }; // metal drags along something; the game takes it and sets it back to null
     if (vn > 2 && this.onHit) { Q1.copy(this.q).conjugate(); const lp = r.clone().applyQuaternion(Q1).add(this.c), ld = n.clone().applyQuaternion(Q1); this.onHit({ p: lp, d: ld, e: .5 * j * vn / this.m, j, v: vn, soft, kind }); }
   }
   // round obstacles against the car's box. A breakable one gives way once it has taken its impulse J, so heavy cars plough through.
