@@ -1,0 +1,14 @@
+// Cruise control and the reversing alarm, both DriverBro's. node test/cruise.cjs
+const T = require('./page.cjs');
+T(async ({ p, run, shot, errors }) => {
+  let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); }, E = (f, a) => p.evaluate(f, a), box = s => p.locator(s).boundingBox(), hits = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  await E(() => { GAME.bring(GAME.readGarage('{"km":{"nomad":3000,"scorpion":600,"atlas":600}}')); });
+  for (const [w, h] of [[384, 832], [832, 384]]) for (const hands of [1, 2]) for (const id of ['atlas', 'hauler']) {
+    await p.setViewportSize({ width: w, height: h }); await E(([id, n]) => { const G = GAME; G.title(); G.save.gear[id] = { armour: 3, gatling: 2, guns: 2, shock: 1, turrets: 2 }; G.setHands(n); G.choose(id); G.save.ride = id; G.begin(); G.save.view = 1; G.run.toCome = 0; G.run.folkT = 1e9; G.dead.length = G.folk.length = 0; G.place(2.1, 45, -Math.PI / 2); G.step(1 / 60); G.draw(); }, [id, hands]);
+    const c = await box('#kCru'), others = []; for (const s of ['#gun', '#kGun', '#kGat', '#kZap', '#kTur', '#kHorn1', '#kLamp', '#kHaz', '#whl']) { const o = await p.locator(s).isVisible() ? await box(s) : null; if (hits(c, o)) others.push(s); } if (hands === 2) { const top = await box('#top'), ped = await box('#ped'), g = await box('#gun'), clash = []; for (const s of ['#gun', '#kGun', '#kGat', '#kZap', '#kTur']) if (await p.locator(s).isVisible()) { const o = await box(s); if (o.y < Math.max(top.y + top.height, (await box('#gauge, .gg')).y + 14) || hits(o, ped) || o.x > w * .45 || o.x < 0) clash.push(s + JSON.stringify(o)); for (const q of ['#kLamp', '#kHaz', '#whl']) if (hits(o, await box(q))) clash.push(s + q); } ok(`${id} ${w}: weapons above the pedals, on their side`, !clash.length, clash.join(' ')); }
+    ok(`${id} ${w} ${hands} hand: visible and clear of the rest`, !!c && !others.length && c.x >= 0 && c.y > 60, others.join() + ' ' + JSON.stringify(c)); await shot(`cr_${id}_${w}_${hands}`);
+  }
+  await E(() => { const G = GAME; G.car.vx = G.car.F.x * 9; G.car.vz = G.car.F.z * 9; }); await p.locator('#kCru').click(); const v = await E(() => { const G = GAME; for (let i = 0; i < 120; i++) { G.dead.length = 0; G.step(1 / 60); } return [G.cruise.on, Math.hypot(G.car.vx, G.car.vz)]; }); ok('holds the speed', v[0] && Math.abs(v[1] - 9) < 1.3, String(v));
+  ok('the brake ends it', await E(() => { const G = GAME; for (let i = 0; i < 20; i++) { G.pads.brake = 1; G.pads.update = () => { G.pads.brake = 1; }; G.step(1 / 60); } delete G.pads.update; return !G.cruise.on; })); ok('not on small cars', await E(() => { GAME.title(); GAME.choose('astra'); GAME.begin(); GAME.step(1 / 60); return document.getElementById('kCru').hidden; }));
+  ok('no errors', !errors.length, errors[0] || ''); if (bad) process.exitCode = 1;
+}).catch(e => { console.error(e); process.exit(1); });
