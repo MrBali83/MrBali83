@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay.CleanGram.Accent.Teal" parent="">
+        <item name="colorPrimary">#1F7A66</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#C6F1E2</item>
+        <item name="colorOnPrimaryContainer">#00201A</item>
+    </style>
+    <style name="ThemeOverlay.CleanGram.Accent.Pink" parent="">
+        <item name="colorPrimary">#B4236C</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFD9E4</item>
+        <item name="colorOnPrimaryContainer">#3E0021</item>
+    </style>
+    <style name="ThemeOverlay.CleanGram.Accent.Blue" parent="">
+        <item name="colorPrimary">#2557B8</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D9E2FF</item>
+        <item name="colorOnPrimaryContainer">#001944</item>
+    </style>
+    <style name="ThemeOverlay.CleanGram.Accent.Purple" parent="">
+        <item name="colorPrimary">#6B3FD1</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E9DDFF</item>
+        <item name="colorOnPrimaryContainer">#22005D</item>
+    </style>
+    <style name="ThemeOverlay.CleanGram.Accent.Orange" parent="">
+        <item name="colorPrimary">#A65300</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFDCC6</item>
+        <item name="colorOnPrimaryContainer">#311300</item>
+    </style>
+</resources>
