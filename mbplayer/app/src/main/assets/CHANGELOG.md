@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.8
+- Videos blocked by a copyright claim now say so ("Blocked by a copyright claim") instead of opening YouTube's player with an empty page. OK takes you back to the video before.
+- The same for country-blocked videos: OK takes you back instead of leaving an empty page.
+- The problem report now records each update: which version it came from, whether Android asked to confirm, and who Android has on record as MBplayer's installer, so the cause of any question can be found.
+
 ## 16.7
 - Updating never shows an extra MBplayer question: after you press Update (or Check for updates) you only see the percentage. If Android's silent install can't start, Android's own install screen opens directly instead of the old "Update downloaded / Install" dialog.
 

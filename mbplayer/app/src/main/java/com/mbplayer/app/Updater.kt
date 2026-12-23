@@ -166,18 +166,41 @@ object Updater {
                         activity, id, Intent(activity, InstallReceiver::class.java), flags
                     )
                     activity.getSharedPreferences("update", android.content.Context.MODE_PRIVATE)
-                        .edit().putBoolean("restart", true).commit()
+                        .edit().putBoolean("restart", true).putBoolean("asked", false)
+                        .putString("from", currentVersion(activity)).commit()
+                    ErrorLog.add(activity, "Update", "Installing ${apk.name.removePrefix("MBplayer-").removeSuffix(".apk")} " +
+                        "over ${currentVersion(activity)}", installerInfo(activity))
                     session.commit(callback.intentSender)
                 }
             }
             result.onFailure {
+                ErrorLog.add(activity, "Update", it)
                 activity.runOnUiThread { onFail() }
             }
         }
     }
 
+    /** Who Android has on record as MBplayer's installer, for the problem report. */
+    fun installerInfo(ctx: android.content.Context): String {
+        val pm = ctx.packageManager
+        val who = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val i = pm.getInstallSourceInfo(ctx.packageName)
+                var t = "installer=${i.installingPackageName}, started by=${i.initiatingPackageName}"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) t += ", update owner=${i.updateOwnerPackageName}"
+                t
+            } else @Suppress("DEPRECATION") "installer=${pm.getInstallerPackageName(ctx.packageName)}"
+        }.getOrElse { "installer=unknown (${it.javaClass.simpleName})" }
+        val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || pm.canRequestPackageInstalls()
+        val silentPerm = ctx.checkSelfPermission("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION") ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        return "$who, install permission=$canInstall, update-without-asking permission=$silentPerm, " +
+            "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), MBplayer targets ${ctx.applicationInfo.targetSdkVersion}"
+    }
+
     /** Classic installer screen, used if the session install can't start. */
     private fun fallbackInstall(activity: Activity, apk: File, reason: String?) {
+        ErrorLog.add(activity, "Update", "Silent install couldn't start: Android's install screen opened", installerInfo(activity))
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
         runCatching {
             activity.startActivity(

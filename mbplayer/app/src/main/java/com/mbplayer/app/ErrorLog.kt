@@ -22,6 +22,7 @@ object ErrorLog {
         val m = generateSequence(e) { it.cause }.mapNotNull { it.message }.joinToString(" | ")
         return when {
             m.contains("country", true) -> "Blocked in your country by the video's owner"
+            m.contains("claimed content", true) || m.contains("copyright", true) -> "Blocked by a copyright claim (no player can show it)"
             m.contains("UNPLAYABLE") -> "YouTube refuses this video to other apps"
             m.contains("age", true) && m.contains("restrict", true) -> "Age-restricted video"
             m.contains("private", true) -> "Private video"
@@ -107,6 +108,7 @@ object ErrorLog {
             Waits for loading (incl. after jumps): ${stat(ctx, "stalls")}
             Open failures: ${stat(ctx, "open_failed")}
             Blocked in your country: ${stat(ctx, "country_blocked")}
+            Blocked by copyright claims: ${stat(ctx, "claim_blocked")}
             Slow starts (over 8 s): ${stat(ctx, "stuck")}
             Playback errors: ${stat(ctx, "play_errors")}
             Auto-recovered: ${stat(ctx, "recovered")}

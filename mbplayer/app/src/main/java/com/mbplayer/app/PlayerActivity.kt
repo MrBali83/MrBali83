@@ -1046,6 +1046,7 @@ class PlayerActivity : AppCompatActivity() {
                     ErrorLog.count(this, when {
                         YtLimit.isBotBlock(e) -> "bot"
                         e is org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException -> "country_blocked"
+                        isClaimBlock(e) -> "claim_blocked"
                         else -> "open_failed"
                     })
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
@@ -1061,7 +1062,15 @@ class PlayerActivity : AppCompatActivity() {
                     val refusedId = YoutubeLink.parse(videoUrl)?.id
                     if (e is org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException) {
                         // The owner blocked it in your country: trying again can't help.
-                        blockedInCountry(refusedId)
+                        blocked("Not available in your country",
+                            "The owner of this video has blocked it in your country, so YouTube won't play it here. " +
+                                "Trying again won't help. YouTube's own player usually shows the same block.", refusedId)
+                    } else if (isClaimBlock(e)) {
+                        // Taken down over a copyright claim: no player (not even YouTube's) can show it.
+                        blocked("Blocked by a copyright claim",
+                            (e.message?.substringAfter("\"", "")?.substringBeforeLast("\"")?.takeIf { it.isNotBlank() }
+                                ?: "YouTube blocked this video because of a copyright claim.") +
+                                "\n\nNo player can show it, YouTube's own app included.", null)
                     } else if (refused && refusedId != null) {
                         // YouTube refuses this video to non-YouTube apps (typically "made for kids"
                         // videos): play it straight away in YouTube's own player, laid out like ours.
@@ -1553,14 +1562,21 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Native playback failed: say why, and let you choose (never switch to the web player silently). */
     /** Country block (the uploader's choice): say so plainly, offer YouTube's own player just in case. */
-    private fun blockedInCountry(id: String?) {
+    private fun isClaimBlock(e: Throwable) =
+        e.message?.let { it.contains("claimed content", true) || it.contains("copyright", true) } == true
+
+    /** A video YouTube won't play here. OK takes you back to the video before (or out of the player). */
+    private fun blocked(title: String, message: String, id: String?) {
         findViewById<View>(R.id.loading).visibility = View.GONE
         if (isFinishing || isDestroyed) return
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Not available in your country")
-            .setMessage("The owner of this video has blocked it in your country, so YouTube won't play it here. " +
-                "Trying again won't help. YouTube's own player usually shows the same block.")
-            .setPositiveButton("OK", null)
+            .setTitle(title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton("OK") { _, _ ->
+                if (backStack.isEmpty()) finish()
+                else { playPrevious(); forwardStack.removeLastOrNull() } // don't come back to the blocked one with ⏭
+            }
         if (id != null) dialog.setNeutralButton("Try web player") { _, _ ->
             startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
             finish()
