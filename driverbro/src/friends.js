@@ -68,7 +68,7 @@ export class Friends {
   park(f) { if (!f.model) return; this.g.scene.remove(f.model.root); if (f.shade) this.g.scene.remove(f.shade); if (f.beams) f.beams.off(); (this.spare[f.model.look] || (this.spare[f.model.look] = [])).push(f.model); f.model = null; }
   wear(f, id, D, look) {
     if (f.id !== id) f.look = null; if (look) f.look = lookOf(id, look); const L = lookKey(id, f.look);
-    if (f.id !== id || !f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id) || guestOf(id); f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); f.model.root.visible = false; this.g.scene.add(f.model.root); if (f.shade) this.g.scene.add(f.shade); f.spin = 0; f.burnt = null;
+    if (f.id !== id || !f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id) || guestOf(id); f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); if (this.g.slim && !f.model.slim) { f.model.slim = true; this.g.slim(f.model); } f.model.root.visible = false; this.g.scene.add(f.model.root); if (f.shade) this.g.scene.add(f.shade); f.spin = 0; f.burnt = null;
       const g = f.model.geo, c = f.col, b = f.body; c.hx = b.hx = (g.x1 - g.x0) / 2; b.mx = (g.x1 + g.x0) / 2; c.hz = b.hw = b.r = g.hw; c.r = Math.hypot(c.hx, c.hz); c.h = f.spec.phys.h; c.m = f.spec.phys.m; f.D = fresh(); f.model.rebuild([]); dress(f.model, f.D); this.g.changed(); }
     if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); }
   }

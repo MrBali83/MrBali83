@@ -25,6 +25,7 @@ export const ENG = {
   hauler: { cyl: 8, squeal: .72, idle: 560, red: 2000, res: [68, 142, 300], g: [1.1, .62, .86, 1.12, .55, 1, .66, .9], off: [0, .16, 0, -.08, .18, 0, .14, -.06], grit: .9, clat: 1.5, knock: 460, vol: .72, turbo: .3, heavy: 1, ring: 1.9, sat: 2.4, open: 1500, body: [190, 7], air: 1, odd: .6, tone: [-6, 2, 4, 5, 6, 3, 0] },
 };
 // The horn of each car, see honk() in engine/sound.js
+export const CRUISE = ['atlas', 'hauler']; // cars with cruise control
 export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
   scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },

@@ -24,7 +24,7 @@ export class Post {
     this.up = mk(`uniform sampler2D tC; uniform sampler2D tB; uniform vec2 uT; varying vec2 vU; void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.); s+=texture2D(tC,vU+o*uT).rgb*2.; s+=texture2D(tC,vU+(i==0?vec2(-2.,0.):i==1?vec2(2.,0.):i==2?vec2(0.,-2.):vec2(0.,2.))*uT).rgb; } gl_FragColor=vec4(s/12.*.75+texture2D(tB,vU).rgb,1.); }`, { tC: v(null), tB: v(null), uT: v(new THREE.Vector2()) });
     const share = { ...shape.uniforms }; for (const k of ['uOff', 'uTime', 'uNoise', 'uWet', 'uCar']) share[k] = U[k];
     this.mix = mk(`${VIEWPOS} uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SAFE}
-      uniform sampler2D tC,tA,tG,uNoise; uniform mat4 uP4,uPrev; uniform vec2 uPx; uniform vec3 uCar; uniform vec4 uBox; uniform float uWet,uGlow,uHeat,uExp,uBlur,uFocus,uOpen,uRefl,uSharp; varying vec2 vU;
+      uniform sampler2D tC,tA,tG,uNoise; uniform mat4 uP4,uPrev; uniform vec2 uPx; uniform vec3 uCar; uniform vec4 uBox; uniform vec3 uAir,uSunD; uniform float uWet,uGlow,uHeat,uExp,uBlur,uFocus,uOpen,uRefl,uSharp; varying vec2 vU;
       vec3 neutral(vec3 c){ c*=uExp; float x=min(c.r,min(c.g,c.b)), o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)); if(p<.76) return c; float d=.24, np=1.-d*d/(p+d-.76); c*=np/p; return mix(c,vec3(np),1.-1./(.15*(p-np)+1.)); }
       vec3 srgb(vec3 c){ c=clamp(c,0.,1.); return mix(1.055*pow(max(c,vec3(1e-5)),vec3(.41666))-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308)))); }
       void main(){ vec2 u=vU; vec3 p=viewAt(u); float z=-p.z;
@@ -46,6 +46,7 @@ export class Post {
               if(hit>0.){ vec2 e=smoothstep(vec2(0.),vec2(.08),hu)*smoothstep(vec2(0.),vec2(.08),1.-hu); vec2 bl=vec2(uPx.x/uPx.y,1.9)*.0062*(1.-min(1.,pud+max(0.,sea-.6)))*min(1.,3.2/z)*(1.+t*2.2); vec3 mc=min(safe(texture2D(tC,hu).rgb),vec3(4.)); if(bl.y>.001){ mc*=.24; for(int i=0;i<6;i++){ float an=(float(i)+jit)*1.0472; mc+=min(safe(texture2D(tC,hu+vec2(cos(an),sin(an))*bl*(i%2==0?1.:.5)).rgb),vec3(4.))*.1267; } } // wet sand is no mirror: it blurs what it shows
               c=mix(c,mc,clamp(m*fr*2.1,0.,.72)*e.x*e.y*near*uRefl*(1.-smoothstep(60.,90.,z))); } } } } }
         #endif
+        if(uAir.r>.004){ vec3 dr=wp-uCW[3].xyz; dr/=max(length(dr),.01); float s=max(dot(dr,uSunD),0.); s*=s; c+=uAir*(.12*s+.88*s*s*s)*(1.-exp(-max(z-9.,0.)*.011))*exp(-max(dr.y,0.)*7.); } // dust in the air lights up towards the sun
         #ifdef BLUR
         if(uBlur>.01){ vec3 r=wp-uCar; vec2 q=vec2(dot(r.xz,uBox.xy),dot(r.xz,vec2(-uBox.y,uBox.x))); if(abs(q.x)>uBox.z||abs(q.y)>uBox.w){ vec4 o=uPrev*vec4(wp,1.); vec2 mv=(u-(o.xy/o.w*.5+.5))*uBlur; float l=length(mv); mv*=min(1.,.045/max(l,1e-5)); if(l>.0012){ vec3 s=c; float n=1.; for(int i=1;i<7;i++){ vec2 a=u-mv*(float(i)/6.); vec3 rr=(uCW*vec4(viewAt(a),1.)).xyz-uCar; vec2 b=vec2(dot(rr.xz,uBox.xy),dot(rr.xz,vec2(-uBox.y,uBox.x))); if(abs(b.x)<uBox.z&&abs(b.y)<uBox.w) continue; s+=safe(texture2D(tC,a).rgb); n+=1.; } c=s/n; } } }
         #endif
@@ -55,7 +56,7 @@ export class Post {
         c+=safe(texture2D(tG,vU).rgb)*uGlow;
         c=srgb(neutral(c)); { float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.03); c+=(c*c*(3.-2.*c)-c)*.20; c+=mix(vec3(-.012,.002,.024),vec3(.008,.005,-.006),smoothstep(.12,.72,l)); } // cool shadows, warm light
         gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.,1.); }`,
-      { ...I, ...share, tC: v(null), tA: v(null), tG: v(null), uPrev: v(new THREE.Matrix4()), uBox: v(new THREE.Vector4(1, 0, 3, 1.5)), uGlow: v(.5), uHeat: v(0), uExp: v(1), uBlur: v(0), uFocus: v(8), uOpen: v(0), uRefl: v(0), uSharp: v(.9) });
+      { ...I, ...share, tC: v(null), tA: v(null), tG: v(null), uPrev: v(new THREE.Matrix4()), uBox: v(new THREE.Vector4(1, 0, 3, 1.5)), uGlow: v(.5), uHeat: v(0), uExp: v(1), uBlur: v(0), uFocus: v(8), uOpen: v(0), uRefl: v(0), uSharp: v(.9), uAir: v(new THREE.Color(0)), uSunD: v(new THREE.Vector3(0, 1, 0)) });
   }
   // level 1: glow and haze; level 2: also contact shadows and reflections
   // k: size of the 3D picture against the screen
@@ -76,7 +77,7 @@ export class Post {
     let last = this.g[3]; for (let i = 2; i >= 0; i--) { const q = this.up.uniforms; q.tC.value = last.texture; q.uT.value.set(...px(last)).multiplyScalar(.5); q.tB.value = this.g[i].texture; this.pass(this.up, this.u[i]); last = this.u[i]; }
     const m = this.mix, q = m.uniforms, D = {}; if (this.ot) D.AO = 1; if (this.ot && o.refl > .01) D.REFL = 1; if (o.blur > 0) D.BLUR = 1; if (o.open > .01) D.LENS = 1; const key = Object.keys(D).join(); if (key !== this.key) { this.key = key; m.defines = D; m.needsUpdate = true; }
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); q.uPrev.value.copy(this.fresh || o.cut ? this.vp : this.prev); if (o.shift && (o.shift[0] || o.shift[1])) q.uPrev.value.multiply(this.M.makeTranslation(-o.shift[0], 0, -o.shift[1])); this.fresh = false;
-    q.tC.value = this.a.texture; q.tA.value = this.ot && this.ot.texture; q.tG.value = last.texture; q.uExp.value = R.toneMappingExposure; q.uHeat.value = o.heat; q.uBlur.value = o.blur; q.uFocus.value = o.focus; q.uOpen.value = o.open; q.uRefl.value = o.refl; q.uGlow.value = o.glow; q.uBox.value.set(...o.box);
+    q.tC.value = this.a.texture; q.tA.value = this.ot && this.ot.texture; q.tG.value = last.texture; q.uExp.value = R.toneMappingExposure; q.uHeat.value = o.heat; q.uBlur.value = o.blur; q.uFocus.value = o.focus; q.uOpen.value = o.open; q.uRefl.value = o.refl; q.uGlow.value = o.glow; q.uBox.value.set(...o.box); q.uSunD.value.copy(U.uSun.value).normalize(); q.uAir.value.copy(U.uSunC.value).multiplyScalar((o.air ?? 0) * (1 - U.uNight.value) * (1 - U.uCov.value));
     this.pass(m, null); this.prev.copy(this.vp); R.shadowMap.autoUpdate = auto; if (this.seen < 3 && ++this.seen === 3) this.check(m);
   }
   warm(blur) { // builds every version of the last pass ahead of time: it is the biggest shader, and switching to a new version would stop the picture

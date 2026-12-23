@@ -5,10 +5,12 @@ import { U, height, shore, slope, townX, townK, RD, HW, LINK } from './terrain.j
 // The coast road's furniture and the small desert towns on it. Pure white parts take the tint of each copy; glowing parts light up at night.
 const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, r, gr, b); return g; };
 export const lit = g => glow(g, 3, 2.1, 1.05), white = g => glow(g, 3, 2.85, 2.3), red = g => glow(g, 3, .2, .15);
-export function glowMat(o = {}) {
+export function glowMat(o = {}, wall = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = sh => { sh.uniforms.uNight = U.uNight;
+    if (wall) for (const k of ['vertexShader', 'fragmentShader']) sh[k] = sh[k].replace('#include <common>', '#include <common>\nvarying float vWall;');
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      ${wall ? 'vWall=step(.995,min(color.r,min(color.g,color.b)))*step(color.r,1.5);' : ''}
       { vec3 k=color.rgb; bool tint=min(k.r,min(k.g,k.b))>.97&&k.r<1.5;
       #ifdef USE_INSTANCING_COLOR
       vColor.rgb=tint?instanceColor.rgb:k;
@@ -16,7 +18,7 @@ export function glowMat(o = {}) {
       }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if(vColor.r>1.5){ vec3 e=vColor.rgb/3.; diffuseColor.rgb=e.g>.85?vec3(.8):e.g<.3?vec3(.35,.03,.03):vec3(.07,.10,.12); totalEmissiveRadiance+=e*smoothstep(.12,.6,uNight)*1.05; }`); };
-  return weathered(m, { dust: .4, grain: .62 });
+  return weathered(m, { dust: .4, grain: .62, wall });
 }
 const win = (x, y, z, w, h, on = 1, s = 1) => { const f = box(w + .16, h + .16, .05, '#6b4a30', x, y, z), g = box(w, h, .05, '#121c22', x, y, z + s * .03); return [f, on ? lit(g) : g, box(w + .3, .08, .18, '#cdbb9a', x, y - h / 2 - .1, z + s * .05), box(.05, h, .03, '#6b4a30', x, y, z + s * .06)]; };
 const door = (x, z, c = '#2f6f78', s = 1) => [box(1.15, 2.15, .06, '#5a3d28', x, 1.07, z), box(.98, 2.0, .06, c, x, 1.02, z + s * .03), box(1.4, .14, .5, '#b7a486', x, .07, z + s * .25)];
@@ -32,7 +34,7 @@ function tall() { // two floors with a balcony and an outside stair
 }
 function shop() { // wide lit window, striped awning, sign board in the tint of the copy
   const l = shellBox(10, 4.2, 7.6, .3).map(g => g); for (const g of l.slice(0, 1).concat(l.slice(2, 6))) { const c = new THREE.Color('#e8d9bb'); glow(g, c.r, c.g, c.b); }
-  l.push(box(5.4, 2.1, .06, '#4a3a2c', -1.6, 1.6, 3.82), lit(box(2.5, 1.85, .05, W, -2.95, 1.6, 3.86)), lit(box(2.5, 1.85, .05, W, -.25, 1.6, 3.86)), ...door(3.2, 3.82, '#3c5a3a'), box(8.6, .95, .14, W, 0, 4.05, 3.92), box(6.2, .12, .05, '#fdf6e4', 0, 4.18, 4.01), box(4.0, .12, .05, '#fdf6e4', 0, 3.92, 4.01));
+  l.push(box(5.4, 2.1, .06, '#4a3a2c', -1.6, 1.6, 3.82), lit(box(2.5, 1.85, .05, W, -2.95, 1.6, 3.86)), lit(box(2.5, 1.85, .05, W, -.25, 1.6, 3.86)), ...door(3.2, 3.82, '#3c5a3a'), glow(box(8.6, .95, .14, W, 0, 4.05, 3.92), .985, .985, .985), box(6.2, .12, .05, '#fdf6e4', 0, 4.18, 4.01), box(4.0, .12, .05, '#fdf6e4', 0, 3.92, 4.01));
   for (let i = 0; i < 9; i++) l.push(box(.95, .05, 1.7, i % 2 ? '#f1e8d2' : W, -3.8 + i * .95, 2.95, 4.6, .3)); for (const x of [-4.2, 4.2]) l.push(rod([x, 0, 5.3], [x, 2.7, 5.3], .04, '#55585e'));
   l.push(box(.7, .5, .7, '#c9773a', -4.1, .25, 4.6), box(.7, .4, .7, '#7c9a45', -3.3, .2, 4.7), box(.6, .95, .5, '#b5442b', 4.4, .5, 4.4)); return merge(l);
 }
@@ -63,8 +65,8 @@ function sheet() {
 }
 export const face = (u, v, w, h, sx, sy, y) => { const g = new THREE.PlaneGeometry(sx, sy); const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, (u + a.getX(i) * w) / 512, 1 - (v + (1 - a.getY(i)) * h) / 512); g.translate(0, y, .07); return g.toNonIndexed(); };
 export function townTypes(T) { // T(name, geometry, material, capacity, castsShadow)
-  const m = glowMat(), s = signMat();
-  T('house', house(), m, 40); T('tall', tall(), m, 24); T('shop', shop(), m, 24); T('dome', dome(), m, 10); T('fuel', fuel(), m, 4); T('tank', tank(), m, 4); T('stall', stall(), m, 16); T('lamp', lamp(), m, 40); T('rail', rail(), m, 90); T('post1', post(), m, 40); T('post2', posts(), m, 8);
+  const m = glowMat(), b = glowMat({}, true), s = signMat();
+  T('house', house(), b, 40); T('tall', tall(), b, 24); T('shop', shop(), m, 24); T('dome', dome(), b, 10); T('fuel', fuel(), m, 4); T('tank', tank(), m, 4); T('stall', stall(), m, 16); T('lamp', lamp(), m, 40); T('rail', rail(), m, 90); T('post1', post(), m, 40); T('post2', posts(), m, 8);
   T('fTown', face(0, 0, 512, 128, 3.6, .95, 2.9), s, 8, false); T('fFast', face(0, 256, 512, 128, 3.6, .95, 2.9), s, 8, false); T('fCamel', face(0, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fCurve', face(128, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fFifty', face(256, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false);
   T('pool', new THREE.CircleGeometry(5.6, 20).rotateX(-Math.PI / 2).toNonIndexed(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uNight: U.uNight }, vertexShader: 'varying vec2 vP; void main(){ vP=position.xz/5.6; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uNight; varying vec2 vP; void main(){ float r=1.-min(1.,length(vP)); gl_FragColor=vec4(vec3(1.,.74,.42)*r*r*.42*smoothstep(.12,.6,uNight),1.); }' }), 40, false);
 }

@@ -77,7 +77,8 @@ export class Vehicle {
           this.stuck = Math.abs(vf) < .45 && this.ground ? this.stuck + dt : 0; if (this.stuck > .8) { this.tries = this.t - (this.tried ?? -9) < 6 ? Math.min(this.tries + 1, 4) : 0; this.back = 1.1 + this.tries * .5; this.tried = this.t + this.back; this.stuck = 0; } // back out further each time
         }
       } else brk = .5;
-    } else { brk = sp > 1 ? .30 : .8; this.stuck = 0; this.back = 0; if (sp < .9) this.rev = false; }
+    } else { brk = sp > 1 ? .30 : .8; this.stuck = 0; this.back = 0; if (sp < .9) this.rev = false; if (this.cruise) { brk = 0; st = clamp(Math.atan2(vl + w * this.lf, Math.max(Math.abs(vf), 2.5)) - w * .55, -.3, .3); } } // cruise control: no finger means straight on
+    if (this.cruise) thr = Math.min(thr, 0);
     this.controls(dt, st, thr, brk, hb, go, Math.hypot(tx, tz) > 4);
   }
   /* ---- two hands: pedals and a wheel. gas and brake 0..1, steer -1..1 ---- */
@@ -93,6 +94,7 @@ export class Vehicle {
     this.controls(dt, st, thr, brk, 0, gas > .1 || brake > .1, true);
   }
   controls(dt, st, thr, brk, hb, go, pushing) { // the wheel and pedals move at their own speed; damage pulls at them
+    const cr = this.cruise; if (cr && !this.rev && thr >= 0) { if (brk < .1) brk = thr > cr.thr ? 0 : cr.brk; thr = brk > 0 ? 0 : Math.max(thr, cr.thr); } // see cruise.js
     const { mech } = this, sp = Math.hypot(this.v.x, this.v.z), k = this.pin; if (!go || Math.hypot(this.p.x - k.x, this.p.z - k.z) > 3) { k.x = this.p.x; k.z = this.p.z; k.t = 0; } else if (pushing) k.t += dt;
     st += mech.align * .22 * Math.min(1, sp / 8) + mech.steer * .10 * Math.sin(this.t * 7) * Math.min(1, sp / 10);
     const rate = this.s.steer * (1 - .75 * mech.steer) * dt; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb;
