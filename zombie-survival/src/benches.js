@@ -1,0 +1,19 @@
+// The back of the truck: two benches, five and five, where DriverBro has its kitchen. Whoever sits there can be seen through the door and in the windows.
+import * as THREE from 'three';
+import { geo } from 'engine';
+const { box, merge } = geo, W = '#b9b19c', F = '#4a4238', B = '#6a4f34', L = '#3b3f35', X0 = -3.75, X1 = .95, FLOOR = 1.33;
+export const PLACES = [-3.35, -2.45, -1.55, -.65, .25].map(x => [x, -.86, Math.PI / 2]).concat([-3.4, -2.75, -2.1, -.45, .3].map(x => [x, .86, -Math.PI / 2])), SEAT = 1.02; // x, z, which way they look. The gap on the right is the door
+const PANES = [[-1, [[-3.4, -2.6], [-2.1, -1.3], [-.77, .17]]], [1, [[-3.38, -2.42], [-.53, .33]]]], Y0 = 2.27, Y1 = 2.77, PX = 190;
+export function benches(model) {
+  if (model.parts.room) model.parts.room.mesh.visible = false; const l = [box(X1 - X0, .04, 2.36, F, (X0 + X1) / 2, FLOOR, 0), box(X1 - X0, .04, 2.36, W, (X0 + X1) / 2, 3.05, 0), box(.04, 1.7, 2.36, W, X0, 2.2, 0), box(.04, 1.7, 2.36, W, X1, 2.2, 0), box(X1 - X0, 1.7, .04, W, (X0 + X1) / 2, 2.2, -1.19), box(1.75, 1.7, .04, W, X0 + .875, 2.2, 1.19), box(1.85, 1.7, .04, W, X1 - .925, 2.2, 1.19)];
+  for (const [a, b, z] of [[X0, X1, -.92], [X0, -1.95, .92], [-.92, X1, .92]]) { const s = Math.sign(z), m = (a + b) / 2, w = b - a - .06; l.push(box(w, .07, .46, B, m, 1.76, z), box(w, .34, .05, B, m, 2.06, s * 1.13), box(w, .38, .04, L, m, 1.54, z - s * .16)); }
+  l.push(box(.5, .05, .12, '#fff0c8', -2.2, 3.01, 0), box(.5, .05, .12, '#fff0c8', -.4, 3.01, 0)); const lamp = new THREE.Mesh(merge(l), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#5a4326', emissiveIntensity: .55 })); lamp.receiveShadow = true; model.body.add(lamp);
+  const panes = PANES.map(([s, list]) => { const c = document.createElement('canvas'), a = Math.min(...list.map(q => q[0])), b = Math.max(...list.map(q => q[1])); c.width = Math.ceil((b - a) * PX); c.height = Math.ceil((Y1 - Y0) * PX); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const P = [], U = [], q = (x, y) => { P.push(x, y, s * 1.2935); U.push((x - a) / (b - a), (y - Y0) / (Y1 - Y0)); }; for (const [x0, x1] of list) for (const [x, y] of s > 0 ? [[x0, Y0], [x1, Y0], [x1, Y1], [x0, Y0], [x1, Y1], [x0, Y1]] : [[x1, Y0], [x0, Y0], [x0, Y1], [x1, Y0], [x0, Y1], [x1, Y1]]) q(x, y); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t })); m.visible = false; model.body.add(m); return { c, t, m, a, s, list }; });
+  let key = '';
+  return { show(people) { // people: the colours they wear, in the order of PLACES
+    const k = people.map(c => c.map(v => Math.round(v * 20)).join()).join(';'); if (k === key) return; key = k;
+    for (const { c, t, m, a, s, list } of panes) { m.visible = people.length > 0; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, '#d8a964'); gr.addColorStop(1, '#8a6238'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); const spots = list.flatMap(([x0, x1], i) => { const n = s < 0 ? [2, 2, 1][i] : [3, 2][i]; return Array.from({ length: n }, (_, j) => x0 + (x1 - x0) * (j + .5) / n); }); // one head for everybody on this side
+      spots.forEach((x, i) => { const p = people[i * 2 + (s < 0 ? 0 : 1)]; if (!p) return; const X = (x - a) * PX, H = c.height, col = p.map(v => Math.round(255 * Math.sqrt(Math.min(1, v)) * .72)); g.fillStyle = `rgb(${col})`; g.beginPath(); g.ellipse(X, H * 1.08, 25, H * .42, 0, 0, 7); g.fill(); g.fillStyle = '#8a5a3c'; g.fillRect(X - 6, H * .52, 12, H * .2); g.fillStyle = ['#1d1510', '#3a2415', '#0f0d0c'][i % 3]; g.beginPath(); g.ellipse(X, H * .40, 14, 18, 0, 0, 7); g.fill(); }); t.needsUpdate = true; }
+  } };
+}
+export const place = i => PLACES[(i >> 1) + (i & 1) * 5]; // left, right, left, ... so that both benches fill evenly
