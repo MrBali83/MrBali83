@@ -8,6 +8,7 @@ import { SHAPE, height, inland, street, EDGE } from './land.js';
 import { buildTown, cols, lamps, fires, PEEK } from './town.js';
 import * as ways from './ways.js';
 import * as noise from './noise.js';
+import { updates } from './update.js';
 import { Crowd, deadGeometry, survivorGeometry, gunGeometry, bodyMaterial, rim } from './people.js';
 import { makeThings } from './things.js';
 import { slotsOf } from './seats.js';
@@ -43,7 +44,7 @@ const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.62, .76, 30).rotat
 const homeRing = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.3, 48).rotateX(-Math.PI / 2), rings.material); homeRing.position.set(HOME.x, height(HOME.x, HOME.z) + .13, HOME.z); scene.add(homeRing);
 
 /* ================= state ================= */
-const store = new Save('zombie-survival'), save = adopt({ best: 0, saved: 0, kills: 0, runs: 0, sound: true, ride: 'nomad' }, store.load() || {}); let mode = 'title', t = 0, shake = 0, zoom = 1, night = 1, level = 2, model = null, ride = null, D = undamaged();
+const store = new Save('zombie-survival', window.PhoneStore), save = adopt({ best: 0, saved: 0, kills: 0, runs: 0, sound: true, ride: 'nomad' }, store.load() || {}); let mode = 'title', t = 0, shake = 0, zoom = 1, night = 1, level = 2, model = null, ride = null, D = undamaged();
 const input = { on: false, x: 0, y: 0 }, me = {}, run = {}, dead = [], folk = [], models = {}, near = [], P = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), S3 = new THREE.Vector3(), E3 = new THREE.Euler(), V3 = new THREE.Vector3(), way = { x: 0, z: 0 };
 const perk = k => run.perk[k] || 0, alive = () => dead.reduce((n, z) => n + (z.life > 0), 0), speed = () => Math.hypot(car.vx, car.vz);
 
@@ -236,4 +237,5 @@ let last = 0, n = 0, T = 0; function frame(now) { requestAnimationFrame(frame); 
 
 ways.mapWays(); ways.leadTo(0, 0); fresh(); poster(); size(); zoom = .4; camera(1, true); show();
 window.GAME = { me, run, dead, folk, car, input, cam, weather, post, gov, things, R, step, draw, begin, wave, spawn, perkUp, choose, take, end, ways, save, camera, hanging, HOME, RIDES, title, place, get model() { return model; }, get D() { return D; }, set mode(v) { mode = v; show(); }, get mode() { return mode; }, set night(v) { night = v; }, version: __VERSION__ };
-if (!window.MANUAL) requestAnimationFrame(frame);
+window.__back = () => { if (mode === 'title') return false; if (mode === 'play') rest(); else if (mode === 'rest') resume(); else if (mode === 'over') title(); return true; }; // the phone's back button
+if (!window.MANUAL) { updates($('upd'), __VERSION__, () => mode === 'title'); requestAnimationFrame(frame); if (window.PhoneApp) setTimeout(() => n + T > 0 && window.PhoneApp.started(), 1500); }
