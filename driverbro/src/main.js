@@ -283,6 +283,7 @@ function physics(dt, go) {
   gale(); if (cruise.on) { if (mode !== 'drive' || wreck || tow.busy || !hasCruise()) cruise.stop(); else cruise.run(dt, two() ? pads.brake > .1 : go && (Math.hypot(tx, tz) < 2.2 || Math.abs(wrap(Math.atan2(tz, tx) - car.a)) > 1.9)); }
   const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, pads); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
   if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
+  if (d > 1) physics.sea = 0; else if (d < 0 && !physics.sea && mode === 'drive' && !testing && !wreck && car.temp > .8) { physics.sea = 1; toast('The sea cools the engine', 1800); }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
   if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
   if (mode === 'drive' && !testing && !wreck) { const m = Math.min(1, Math.hypot(car.p.x - lx, car.p.z - lz)); odo(m); use(m, dt); clocks(dt); }
@@ -380,7 +381,7 @@ function pose(dt) {
       else dust.emit(x, .10, z, vx * .9, up * .8, vz * .9, .3 + .2 * F, 1.0 + 2.2 * F, .55 + Math.random() * .5, .34 + .34 * F, MIST); }
   }
   if (!wreck && mode === 'drive' && !testing) { // leaks: steam from the radiator, oil on the sand
-    const j = () => Math.random() - .5, nx = model.geo.x1 * .8; if (mech.rad > .3 && Math.random() < dt * (mech.rad * 10 + Math.max(0, car.temp - .7) * 60)) dust.emit(car.x + fx * nx + j() * .6, car.y + 1, car.z + fz * nx + j() * .6, car.vx * .5 + j(), 2.4, car.vz * .5 + j(), .4, 2.2, 1.1, .4, 2, 1);
+    const j = () => Math.random() - .5, nx = model.geo.x1 * .8; if ((mech.rad > .3 || d < 0 && car.temp > .7) && Math.random() < dt * (mech.rad * 10 + Math.max(0, car.temp - .7) * 60)) dust.emit(car.x + fx * nx + j() * .6, car.y + 1, car.z + fz * nx + j() * .6, car.vx * .5 + j(), 2.4, car.vz * .5 + j(), .4, 2.2, 1.1, .4, 2, 1);
     if (mech.engine > .35 && sp > 1 && Math.random() < dt * mech.engine * 7) drips.add(car.x + fx * .8 + j() * .3, car.z + fz * .8 + j() * .3, .08 + Math.random() * .16, world.ox, world.oz); }
   const hp = testing ? 100 : rep.on ? rep.hp : save.hp[s.id], fixing = mode === 'menu' && fixLeft(s.id) > 0; if (wreck || hp < 55 || fixing) {
     smokeAcc += dt * (wreck ? 26 : hp < 30 ? 22 : 9); const bx = wreck ? 0 : s.len * (s.id === 'scorpion' ? -.55 : .6), j = () => Math.random() - .5;
@@ -727,6 +728,10 @@ function ride() { // the friends sheet and the button that opens it
   const L = $('fList'); L.textContent = ''; for (const f of pals.list) { const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), g = document.createElement('button'); b.textContent = f.name; s.textContent = f.spec.name; g.textContent = 'Go there'; g.className = 'sec'; g.onclick = () => { if (!f.now || wreck || tow.busy) return; const { p } = f.out; nextTo(p[0], p[2], f); closeSheets(); toast('Next to ' + f.name, 1600); }; d.append(b, s, g); L.append(d); }
 }
 const nick = () => { save.nick = $('fName').value.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14); persist(); };
+$('zom').onclick = () => { // our other game reads this garage from the saved file, so everything has to be on the disk first
+  persist(); let ok = false; try { ok = !!(app && app.zombie && app.zombie()); } catch (e) { __log('zombie game: ' + e.message); }
+  if (!ok) { toast('Zombie Survivor Drive is not installed yet. Opening the store.', 2600); setTimeout(() => { location.href = 'https://www.mrbali83.eu/store/'; }, 900); }
+};
 $('fr').onclick = () => { A.initAudio(); $('fName').value = save.nick; if (!pals.on) pals.why = ''; ride(); $('ride').classList.add('on'); }; $('fClose').onclick = () => closeSheets(); $('fName').onchange = nick;
 $('fNew').onclick = () => { nick(); pals.came = false; pals.open(); ride(); };
 $('fGo').onclick = () => { nick(); const c = cleanCode($('fType').value); if (!goodCode(c)) { pals.why = c.length < CODE ? `The code has ${CODE} letters and numbers.` : 'That code is not right. It never has I, L, O, 0 or 1.'; ride(); return; } $('fType').blur(); pals.came = true; pals.enter(c); ride(); };

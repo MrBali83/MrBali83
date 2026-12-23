@@ -1,5 +1,6 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.5.0', '23 Dec 2026', ['New button in the garage: opens Zombie Survivor Drive, with your cars, their tuning and their look', 'Driving in the sea cools the engine. Deep water still floods the car']],
   ['4.4.1', '23 Dec 2026', ['The dream car now unlocks after 220 km in the truck instead of 500 km']],
   ['4.4.0', '23 Dec 2026', ['Cruise control for the ML 550 and the truck: a button above the gas pedal holds your speed, the brake ends it', 'The truck beeps while it reverses', 'Town houses with crumbling plaster, mud bricks and painted walls', 'Bluer sky with real clouds, and dust in the air that glows towards the sun', 'Coast road and town streets with repaired patches', 'Car shadows cost much less to draw']],
   ['4.3.0', '23 Dec 2026', ['Engine sounds measured against real recordings and matched: V6, V10, V12, five-cylinder, BMW straight-six diesel and TDI', 'A V12 now sings low and smooth, a V10 stays the bright one, a five-cylinder growls deeper', 'An open exhaust on a four-cylinder drones low instead of getting sharper, and is not as loud']],

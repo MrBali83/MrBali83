@@ -37,6 +37,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void locate(boolean ask) { runOnUiThread(() -> place.find(ask)); }
         @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
         @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
+        /** Opens our zombie game, which reads the garage by itself. False when it is not installed. */
+        @JavascriptInterface public boolean zombie() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("eu.mrbali83.zombiedrive");
+            if (i == null) return false;
+            try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
+        }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
