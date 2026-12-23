@@ -9,6 +9,6 @@ const rule = (km, want) => T(async ({ p }) => assert.equal(await locked(p), want
     console.log(r); assert.equal(r[0][0], 'warn'); assert(r[0][1] === 100); assert.equal(r[1][1], 'Flooded'); assert(r[1][3] > 295000); await run(.7); await shot('r0'); await run(4.5); assert.equal(await p.evaluate(() => document.body.dataset.mode), 'menu'); await run(1.5); await p.waitForTimeout(500); await shot('r1');
     await p.evaluate(() => DB.pick('hauler')); await run(.6); await shot('r2'); await p.evaluate(() => DB.pick('mazda')); await run(.6); await shot('r3');
   }, { store: { ...st({ nomad: 36 }), q: 'high' } });
-  await T(async ({ p, run }) => { await p.evaluate(() => DB.setMode('drive')); for (let i = 0; i < 4; i++) await run(1, 330, 480); assert.equal(await p.textContent('#uName'), 'Mazda 626'); console.log(await p.textContent('#uSub')); }, { store: st({ nomad: 99.8 }) });
+  await T(async ({ p, run }) => { await p.evaluate(() => DB.setMode('drive')); for (let i = 0; i < 12; i++) await run(1, 330, 480); assert.equal(await p.textContent('#uName'), 'Mazda 626'); console.log(await p.textContent('#uSub')); }, { store: st({ nomad: 99.8 }) });
   console.log('rules ok');
 })().catch(e => { console.error(e); process.exit(1); });

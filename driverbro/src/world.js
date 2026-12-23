@@ -89,8 +89,8 @@ export class World {
     const std = weathered(new THREE.MeshLambertMaterial({ vertexColors: true })), flat = weathered(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rock: true, dust: .7 }), stone = weathered(new THREE.MeshLambertMaterial({ vertexColors: true }), { rock: true, dust: .7 }), dbl = weathered(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { dust: .25 });
     const grass = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     grass.onBeforeCompile = sh => {
-      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uCar = U.uCar; sh.uniforms.uSun = U.uSun; sh.uniforms.uSunC = U.uSunC;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind; uniform vec3 uCar; varying float vTip;')
+      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uCar = U.uCar; sh.uniforms.uSun = U.uSun; sh.uniforms.uSunC = U.uSunC; sh.uniforms.uClear = U.uClear;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind,uClear; uniform vec3 uCar; varying float vTip;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTip=clamp(position.y,0.,1.);
         #ifdef USE_INSTANCING
@@ -99,7 +99,8 @@ export class World {
           vec3 off=vec3(.16+.13*g,0.,.05*g)*k;
           float pu=(1.-smoothstep(.8,3.1,dd))*(1.-smoothstep(.5,2.5,abs(ip.y-uCar.y))); vec2 dir=to/max(dd,.1);
           off+=vec3(dir.x,-.75,dir.y)*pu*position.y*1.1;
-          mat3 im=mat3(instanceMatrix); transformed+=(off*im)/dot(im[0],im[0]); transformed.y=max(transformed.y,.02); }
+          mat3 im=mat3(instanceMatrix); transformed+=(off*im)/dot(im[0],im[0]); transformed.y=max(transformed.y,.02);
+          transformed*=smoothstep(uClear*.7,uClear+.1,dd)*smoothstep(1.5+uClear*.5,3.+uClear,distance(ip,cameraPosition)); } // nothing grows between the camera and the car
         #endif`)
         // both faces share the up-tilted normal so blades never flip to black
       ;

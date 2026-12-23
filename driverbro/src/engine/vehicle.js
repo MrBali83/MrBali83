@@ -10,9 +10,9 @@ import { Vector3 as V3, Quaternion } from 'three';
 // soft how much loose ground slows it down at speed (1 a road car, less with big tyres), lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aids: abs, tc, esc
 export const G = 18;
 // grip, rolling drag, slip at which the tyre peaks
-export const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15], gravel: [1.06, .020, .17], mud: [.52, .050, .24] };
+export const SURF = { sand: [1, .022, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15], gravel: [1.06, .020, .17], mud: [.52, .050, .24] };
 export const ROUGH = { sand: .011, damp: .009, wet: .004, road: .0015, wroad: .0015, snow: .006, gravel: .008, mud: .007 };
-export const SOFT = { sand: .0013, snow: .0018, damp: .0006, wet: .0004, gravel: .0006, mud: .0020 }; // extra rolling drag per m/s: loose ground eats speed
+export const SOFT = { sand: .0007, snow: .0018, damp: .0006, wet: .0004, gravel: .0006, mud: .0020 }; // extra rolling drag per m/s: loose ground eats speed
 export const LOOSE = { sand: .13, snow: .10, damp: .05, wet: .04, gravel: .06, mud: .15 }; // how much loose ground pushes back against a sliding tyre
 export const SINK = { sand: .10, mud: .15, snow: .10, damp: .06, wet: .05, gravel: .03 }; // how deep a wheel that keeps spinning digs itself in, metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -33,7 +33,7 @@ export class Vehicle {
     this.wheels = []; ax.forEach(([x, y, z, r], i) => { const load = n === 2 ? (i === 0 ? s.ff : 1 - s.ff) / 2 : 1 / (2 * n); for (const q of [-1, 1]) { const N0 = s.m * G * load, k = N0 / s.sag; this.wheels.push({ x: x - cx, y: y - s.hc, z: q * z, r, side: q, axle: i, front: i === 0, N0, k, d: 2 * s.z * Math.sqrt(k * s.m * load), comp: s.sag, N: N0, u: 0, lag: 0, dig: 0, spin: 0, on: true, sx: 0, sy: 0, drive: s.drive === '4' || (s.drive === 'f') === (i === 0), surf: 'sand', px: 0, pz: 0, py: 0 }); } });
     this.nd = this.wheels.filter(w => w.drive).length; this.lf = ax[0][0] - cx; this.lr = cx - ax[n - 1][0];
     // speed at the red line in each gear
-    const top = spec.vmax * 1.12, first = spec.vmax * (spec.first || .30); this.S = [first, ...Array.from({ length: s.gears }, (_, i) => first * (top / first) ** (i / (s.gears - 1)))]; this.Fmax = s.m * spec.acc * 1.18;
+    const top = spec.vmax * 1.12, first = spec.vmax * (spec.first || .30); this.S = [first, ...Array.from({ length: s.gears }, (_, i) => first * (top / first) ** (i / (s.gears - 1)))]; this.S[0] = Math.max(first, spec.vmax * .17); this.Fmax = s.m * spec.acc * 1.18;
     this.kd = (this.Fmax * this.S[1] / this.S[s.gears] * this.curve(1 / 1.12) - s.m * G * SURF.road[1]) / spec.vmax ** 2;
     const x0 = geo.x0 - cx, x1 = geo.x1 - cx, w = geo.hw, lo = Math.min(.36, s.hc * .7) - s.hc, up = s.h - s.hc, mid = s.h * .55 - s.hc; this.hull = []; for (const z of [-w, w]) this.hull.push([x0, lo, z], [x1, lo, z], [x0, mid, z], [x1, mid, z], [x0 * .55, up, z * .72], [x1 * (n > 2 ? .9 : .22), up, z * .72]); this.x0 = x0; this.x1 = x1;
     this.gear = 1; this.setRef(ref.x, ref.y, ref.z);
@@ -72,7 +72,7 @@ export class Vehicle {
           const bf = Math.atan2(vl + w * this.lf, Math.max(Math.abs(vf), 2.5)), slow = clamp(sp / 6, 0, 1); st = clamp(bf + clamp((want - w) * .55 + want * .05, -.30, .30), -.62, .62) * slow + clamp(e * 1.3, -.62, .62) * (1 - slow);
           thr = clamp((dist - 1.5) / 9, .35, 1); const k = clamp((ae - .45) / 1.1, 0, 1), vt = this.spec.vmax * (1 - k) + (this.s.m > 5 ? 8 : 12.5) * k; if (sp > vt + 1.5) { thr = 0; brk = clamp((sp - vt) / 9, 0, 1); } else thr *= 1 - .35 * k;
           if (ae > 1.25 && sp > 9 && this.s.m < 5) { hb = 1; brk *= .4; } // flick the tail round for tight turns
-          this.stuck = Math.abs(vf) < .8 && this.ground ? this.stuck + dt : 0; if (this.stuck > .8) { this.tries = this.t - (this.tried ?? -9) < 6 ? Math.min(this.tries + 1, 4) : 0; this.back = 1.1 + this.tries * .5; this.tried = this.t + this.back; this.stuck = 0; } // back out further each time
+          this.stuck = Math.abs(vf) < .45 && this.ground ? this.stuck + dt : 0; if (this.stuck > .8) { this.tries = this.t - (this.tried ?? -9) < 6 ? Math.min(this.tries + 1, 4) : 0; this.back = 1.1 + this.tries * .5; this.tried = this.t + this.back; this.stuck = 0; } // back out further each time
         }
       } else brk = .5;
     } else { brk = sp > 1 ? .30 : .8; this.stuck = 0; this.back = 0; if (sp < .9) this.rev = false; }
@@ -104,7 +104,7 @@ export class Vehicle {
     if (this.shift > 0) this.shift -= dt; else if (this.rev) this.gear = 1; else if (!rev) { const top = Math.max(2, s.gears - Math.floor(mech.trans * 2.4)); if (r > (thr > .6 ? .95 : .72) && Math.abs(vf) > S[gi] * .68 && this.gear < top) { this.gear++; this.shift = (.13 + mech.trans * .5) * (m > 5 ? 1.8 : 1); this.onShift && this.onShift(); } else if (this.gear > 1 && (Math.abs(vf) < S[this.gear - 1] * .60 || this.gear > top)) { this.gear--; this.shift = .07; } }
     const miss = mech.engine > .45 && Math.sin(this.t * 31) * Math.sin(this.t * 7.3) > 1.15 - mech.engine ? 0 : 1; // misfire
     this.boost += ((s.turbo ? thr * clamp((r - .25) * 3, 0, 1) : 1) - this.boost) * Math.min(1, dt * 3.5); const tur = s.turbo ? .72 + .42 * this.boost : 1;
-    let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .16)) * thr * tur * (1 - .72 * mech.engine) * miss * this.power * (rev ? -.6 : 1);
+    let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .22)) * thr * tur * (1 - .72 * mech.engine) * miss * this.power * (rev ? -.6 : 1);
     this.rpm += (clamp(Math.max(r, .16 + thr * .10) + (this.shift > 0 ? -.08 : 0), 0, 1.08) - this.rpm) * Math.min(1, dt * 14); if (dead) this.rpm *= Math.exp(-dt * 4);
     /* cooling: a holed radiator overheats, overheating wears the engine */
     this.temp += ((.45 + thr * .25 + mech.rad * (.35 + thr * .75) - Math.min(.12, sp * .004)) - this.temp) * dt * .06; if (this.temp > 1 && !dead) mech.engine = Math.min(1, mech.engine + (this.temp - 1) * dt * .05);

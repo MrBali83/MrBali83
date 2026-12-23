@@ -3,7 +3,7 @@
 //   'look'  turn and zoom: one finger drags, two fingers pinch.
 //   'off'   nothing is reported.
 // on: { block() true swallows a new touch, press() a finger goes down in steer mode, tap(x, y) , double(x, y), lookTap(x, y, time) true when it used the tap up,
-//       lookDouble(x, y), drag(dx, dy, travelled), pinch(ratio), turn(angle in radians, clockwise positive, dx, dy) }
+//       lookDouble(x, y), drag(dx, dy, travelled), pinch(ratio), turn(angle in radians, clockwise positive, dx, dy), zoom(ratio) the same two fingers pinching in steer mode }
 export class Touch {
   constructor(el, mode, on, input = { on: false, x: 0, y: 0 }) {
     this.mode = mode; this.on = on; this.input = input; this.id = null; this.pts = new Map(); this.downs = new Map(); this.moved = 0; this.gap = 0; this.hold = 0; this.tapT = this.tapX = this.tapY = 0;
@@ -26,7 +26,7 @@ export class Touch {
       if (this.pts.size === 1) { this.moved += Math.abs(dx) + Math.abs(dy); if (this.on.drag) this.on.drag(dx, dy, this.moved); } else if (this.pts.size === 2) { const d = this.spread(); if (this.on.pinch) this.on.pinch(this.gap / Math.max(20, d)); this.gap = d; }
     }
     if (q && this.mode() === 'steer') {
-      if (this.pts.size !== 2) this.pts.set(e.pointerId, [e.clientX, e.clientY]); else { const a = this.angle(); this.pts.set(e.pointerId, [e.clientX, e.clientY]); const d = this.angle() - a; if (this.on.turn && this.spread() > 30) this.on.turn(Math.atan2(Math.sin(d), Math.cos(d)), (e.clientX - q[0]) / 2, (e.clientY - q[1]) / 2); }
+      if (this.pts.size !== 2) this.pts.set(e.pointerId, [e.clientX, e.clientY]); else { const a = this.angle(), g = this.spread(); this.pts.set(e.pointerId, [e.clientX, e.clientY]); const d = this.angle() - a; if (this.on.turn && this.spread() > 30) this.on.turn(Math.atan2(Math.sin(d), Math.cos(d)), (e.clientX - q[0]) / 2, (e.clientY - q[1]) / 2); if (this.on.zoom && this.spread() > 30 && g > 30) this.on.zoom(g / this.spread()); }
     }
     if (e.pointerId === this.id) { this.input.x = e.clientX; this.input.y = e.clientY; }
   }

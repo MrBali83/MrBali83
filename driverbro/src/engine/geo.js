@@ -40,7 +40,7 @@ export function loft(st, c, crease = .62) {
   return fromTris(P, c, crease);
 }
 // smooth curve through [x,value] points that never overshoots them (monotone cubic)
-const lerpT = (t, x) => {
+export const curve = (t, x) => {
   let i = 0; while (i < t.length - 2 && x > t[i + 1][0]) i++; const d = j => (t[j + 1][1] - t[j][1]) / (t[j + 1][0] - t[j][0]), m = j => { if (j <= 0) return d(0); if (j >= t.length - 1) return d(t.length - 2); const p = d(j - 1), q = d(j); return p * q <= 0 ? 0 : 2 * p * q / (p + q); };
   const [a, b] = [t[i], t[i + 1]], h = b[0] - a[0], u = Math.min(1, Math.max(0, (x - a[0]) / h)), u2 = u * u, u3 = u2 * u; return a[1] * (2 * u3 - 3 * u2 + 1) + h * m(i) * (u3 - 2 * u2 + u) + b[1] * (3 * u2 - 2 * u3) + h * m(i + 1) * (u3 - u2);
 };
@@ -53,11 +53,11 @@ export function skin(g, c, off, planes) {
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return paint(o, c);
 }
 // Lower body with real wheel openings. deck/width/sill are [x,value] tables from back to front.
-export function shell({ deck, width, sill, arches, crown = .03, belt = .55, bulge = .03 }, c) {
+export function shell({ deck, width, sill, arches, crown = .03, belt = .55, bulge = .03, flare = 0 }, c) {
   const x0 = deck[0][0], x1 = deck[deck.length - 1][0], xs = new Set([...deck, ...width, ...sill].map(a => a[0])); for (let i = 0; i <= 34; i++) xs.add(x0 + (x1 - x0) * i / 34);
   for (const [x, , r] of arches) for (let i = 0; i <= 14; i++) xs.add(x - r * Math.cos(i / 14 * Math.PI)); 
   const X = [...xs].filter(x => x >= x0 && x <= x1).sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1] > .004);
-  return loft(X.map(x => { let yb = lerpT(sill, x); for (const [ax, ay, r] of arches) if (Math.abs(x - ax) < r) yb = Math.max(yb, ay + Math.sqrt(r * r - (x - ax) ** 2)); const y = lerpT(deck, x), w = lerpT(width, x), s = lerpT(sill, x), b = Math.max(s + (y - s) * belt, yb + .03); return { x, p: [[w * .5, yb], [w - .015, yb], [w, Math.min(yb + .05, b - .01)], [w + bulge * .72, yb + (b - yb) * .6], [w + bulge, b], [w + bulge * .78, b + (y - .07 - b) * .55], [w, Math.max(b + .01, y - .07)], [w - .016, y - .032], [w - .05, y - .005], [w * .8, y + crown * .42], [w * .55, y + crown * .8], [0, y + crown]] }; }), c);
+  return loft(X.map(x => { let yb = curve(sill, x); for (const [ax, ay, r] of arches) if (Math.abs(x - ax) < r) yb = Math.max(yb, ay + Math.sqrt(r * r - (x - ax) ** 2)); const y = curve(deck, x), w = curve(width, x), s = curve(sill, x), fl = arches.reduce((m, [ax, , r]) => { const u = Math.max(0, 1 - Math.abs(x - ax) / (r * 1.5)); return Math.max(m, flare * u * u * (3 - 2 * u)); }, 0), b = Math.max(s + (y - s) * belt, yb + .03); return { x, p: [[w * .5, yb], [w - .015 + fl, yb], [w + fl, Math.min(yb + .05, b - .01)], [w + bulge * .72 + fl * .9, yb + (b - yb) * .6], [w + bulge + fl * .6, b], [w + bulge * .78 + fl * .25, b + (y - .07 - b) * .55], [w, Math.max(b + .01, y - .07)], [w - .016, y - .032], [w - .05, y - .005], [w * .8, y + crown * .42], [w * .55, y + crown * .8], [0, y + crown]] }; }), c);
 }
 // thin plate through 4 corner points, pushed outwards from the car's centre line
 export function plate(a, b, d, e, th, c) {

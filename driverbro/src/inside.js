@@ -44,6 +44,6 @@ export function bay(id, cut, HW) { // engine compartment
   return l;
 }
 export function trunk(id, cut, HW) { // boot well with what a desert driver carries
-  const [, b, c, d] = cut.boot, w = HW * 1.44, D = '#25262a', deep = .46, x = b + deep / 2 - .06, l = [box(deep + .1, .03, w, D, x, c + .02, 0), box(.04, d - c, w, D, b + deep, (c + d) / 2, 0)]; for (const s of [-1, 1]) l.push(box(deep, d - c - .04, .04, D, x, (c + d) / 2 - .02, s * w * .5));
+  const [, b, c] = cut.boot, d = { bmw: .97, mazda: .94 }[id] || cut.boot[3], w = HW * 1.44, D = '#25262a', deep = .46, x = b + deep / 2 - .06, l = [box(deep + .1, .03, w, D, x, c + .02, 0), box(.04, d - c, w, D, b + deep, (c + d) / 2, 0)]; for (const s of [-1, 1]) l.push(box(deep, d - c - .04, .04, D, x, (c + d) / 2 - .02, s * w * .5));
   l.push(box(.18, .13, .34, '#b3261e', x + .02, c + .10, -w * .22), box(.05, .025, .14, K, x + .02, c + .18, -w * .22), box(.16, .20, .12, '#4e5a3a', x + .04, c + .135, w * .16), box(.05, .03, .06, K, x + .04, c + .245, w * .16), box(.16, .09, .20, '#e9e7df', x - .02, c + .08, w * .36), box(.02, .05, .015, '#c8261c', x - .102, c + .08, w * .36), box(.02, .015, .05, '#c8261c', x - .103, c + .08, w * .36)); return l;
 }

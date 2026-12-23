@@ -25,7 +25,7 @@ export function crash(D, h, model, armor) { // h from Vehicle.hitAt. Returns { l
 export function landing(D, v) { const k = (v - 13) * .02; if (k <= 0) return 0; for (let i = 0; i < 6; i++) D.mech.susp[i] = cl(D.mech.susp[i] + k * (.6 + Math.random() * .8)); return k * 30; }
 // show what has cracked, hangs open or is missing
 export function dress(model, D, clean) {
-  for (const n in model.parts) { const p = model.parts[n], gone = !clean && D.off.includes(n); if (p.kind === 'lamp') { p.mesh.material = gone ? model.dead : p.mat; } else if (p.kind !== 'inner') p.mesh.visible = !gone && !(n === 'winB' && model.hatch && !clean && D.off.includes('boot')); }
+  for (const n in model.parts) { const p = model.parts[n], gone = !clean && D.off.includes(n.replace('tailB', 'tail')); if (p.kind === 'lamp') { p.mesh.material = gone ? model.dead : p.mat; } else if (p.kind !== 'inner') p.mesh.visible = !gone && !(n === 'winB' && model.hatch && !clean && D.off.includes('boot')); }
   const h = n => clean || D.off.includes(n) ? 0 : D.z[n] || 0; model.bent = { hood: Math.max(0, h('hood') - .55) * .55, boot: Math.max(0, h('boot') - .5) * .6, doorL: Math.max(0, h('doorL') - .7) * .5, doorR: Math.max(0, h('doorR') - .7) * .5 };
 }
 const ease = t => t * t * (3 - 2 * t);
