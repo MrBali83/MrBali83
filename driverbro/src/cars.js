@@ -35,8 +35,17 @@ function wheel(r, w, rim, style, spokes) {
 }
 // roof skin with soft edges; tables run back to front
 const roof = (x0, x1, w0, w1, y, th, c) => { const N = 12; return loft([...Array(N + 1)].map((_, i) => { const t = i / N, x = x0 + (x1 - x0) * t, e = Math.min(1, Math.min(t, 1 - t) * 9 + .35), w = w0 + (w1 - w0) * t, yy = y + .03 * Math.sin(t * Math.PI); return { x, p: [[w * .9, yy - .02], [w + .01, yy], [w, yy + th * .6 * e], [w * .86, yy + th * e], [0, yy + th * e + .025]] }; }), c); };
-function yugo() {
-  const C = '#c4120f', D = '#1b1b1f', b = [], lamp = [], tail = [];
+const shade = (c, k) => '#' + new THREE.Color(c).convertLinearToSRGB().multiplyScalar(k).convertSRGBToLinear().getHexString();
+// overland gear for any roof: rack, tent bag, two cans and a light bar between x0 (rear) and x1 (front), at height y, half as wide as 2w
+function gear(b, lamp, x0, x1, y, w, small) {
+  const D = '#1b1c1f', n = x1 - x0, Y = y + .10; for (const s of [-1, 1]) { for (const x of [x0 + .08, (x0 + x1) / 2, x1 - .08]) b.push(rod([x, y - .04, s * w * .96], [x, Y + .09, s * w * 1.02], .017, D)); b.push(rod([x0, Y, s * w], [x1, Y, s * w], .02, D), rod([x0, Y + .09, s * w * 1.02], [x1, Y + .09, s * w * 1.02], .014, D)); }
+  for (const x of [x0, x1]) b.push(rod([x, Y + .09, -w * 1.02], [x, Y + .09, w * 1.02], .014, D)); const k = Math.max(4, Math.round(n / .2)); for (let i = 0; i <= k; i++) b.push(box(.05, .016, w * 2, D, x0 + n * i / k, Y, 0));
+  const t = n * (small ? .44 : .56), tx = x0 + .06 + t / 2; b.push(box(t, .19, w * 1.5, '#b89a6a', tx, Y + .11, -w * .2), box(t + .03, .03, w * 1.54, '#3a3a36', tx, Y + .215, -w * .2)); for (const q of [-.28, .28]) b.push(box(.045, .2, w * 1.55, D, tx + t * q, Y + .113, -w * .2));
+  b.push(box(t * .8, .07, w * .3, '#e2661c', tx, Y + .05, w * .78)); const cx = x0 + .06 + t + (n - t - .1) * .42; for (const [z, c] of [[-w * .5, '#a3201a'], [0, '#5b6440']]) b.push(box(.2, .26, w * .36, c, cx, Y + .14, z), box(.07, .04, .04, D, cx, Y + .285, z));
+  b.push(box(.07, .09, w * 1.8, D, x1 + .02, Y + .07, 0)); lamp.push(box(.02, .055, w * 1.7, '#fff', x1 + .06, Y + .07, 0));
+}
+function yugo(L) {
+  const C = L.c, dark = shade(C, .47), D = '#1b1b1f', b = [], lamp = [], tail = [];
   const body = shell({ deck: [[-1.76, .74], [-1.72, .86], [-1.6, .9], [.72, .9], [.8, .885], [1.62, .80], [1.73, .75], [1.76, .64]], width: [[-1.76, .70], [-1.66, .765], [-1.2, .78], [1.1, .78], [1.62, .755], [1.76, .70]], sill: [[-1.76, .34], [-1.6, .27], [1.6, .25], [1.76, .32]], arches: [[1.13, .3, .345], [-1.05, .3, .345]], bulge: .02 }, C); b.push(body);
   // cabin
   b.push(taper([-1.66, .80, .715, .88], [-1.27, .24, .59, 1.365], GLASS)); b.push(roof(-1.34, .27, .60, .59, 1.35, .05, C));
@@ -46,24 +55,26 @@ function yugo() {
     post(.72, .81, .19, .26); post(-.30, -.21, -.30, -.23); post(-1.67, -1.30, -1.28, -1.06); post(-.92, -.89, -.90, -.87, D);
     b.push(plate(S(-1.6, -1.2, .0, s), S(.8, .2, .0, s), S(.8, .2, .05, s), S(-1.6, -1.2, .05, s), .02, D));
     b.push(rod([.81, .885, s * .70], [.25, 1.36, s * .585], .028, C), rod([-1.67, .885, s * .70], [-1.28, 1.36, s * .585], .035, C));
-    b.push(skin(body, D, .014, [[0, 0, s, .70], [0, 1, 0, .502], [0, -1, 0, -.578], [1, 0, 0, -1.62], [-1, 0, 0, -1.62]]), box(.012, .56, .012, '#5c0806', .70, .62, s * .795), box(.012, .56, .012, '#5c0806', -.30, .62, s * .797), box(.15, .028, .025, D, -.17, .80, s * .795));
+    b.push(skin(body, D, .014, [[0, 0, s, .70], [0, 1, 0, .502], [0, -1, 0, -.578], [1, 0, 0, -1.62], [-1, 0, 0, -1.62]]), box(.012, .56, .012, dark, .70, .62, s * .795), box(.012, .56, .012, dark, -.30, .62, s * .797), box(.15, .028, .025, D, -.17, .80, s * .795));
     b.push(box(.09, .10, .17, D, .56, .97, s * .83), box(.012, .075, .13, '#93a4ad', .51, .97, s * .83));
     lamp.push(box(.03, .15, .24, '#fff', 1.765, .66, s * .53)); b.push(box(.03, .15, .09, '#e08a1e', 1.755, .66, s * .70), box(.03, .17, .07, '#e08a1e', -1.765, .70, s * .67));
     tail.push(box(.03, .17, .22, '#fff', -1.768, .70, s * .51));
-    b.push(rod([.80, .93, s * .32 - .1], [.60, 1.06, s * .32 + .22], .008, D, 4), box(.5, .012, .3, '#a00d0b', 1.25, .872, s * .36, 0, 0, -.1));
+    b.push(rod([.80, .93, s * .32 - .1], [.60, 1.06, s * .32 + .22], .008, D, 4), box(.5, .012, .3, shade(C, .82), 1.25, .872, s * .36, 0, 0, -.1));
   }
   b.push(box(.035, .17, .84, D, 1.76, .66, 0)); for (let i = 0; i < 4; i++) b.push(box(.02, .012, .82, '#55565c', 1.782, .60 + i * .04, 0)); b.push(box(.02, .07, .07, CHR, 1.79, .66, 0));
   b.push(box(.13, .13, 1.58, D, 1.80, .42, 0), box(.13, .13, 1.58, D, -1.80, .44, 0), box(.02, .10, .42, '#eef0f0', -1.785, .62, 0), box(.02, .09, .40, '#eef0f0', 1.872, .42, 0), box(.022, .05, .30, '#20242c', 1.873, .42, 0), box(.022, .055, .32, '#20242c', -1.787, .62, 0));
-  for (let i = 0; i < 5; i++) b.push(box(.035, .012, .42, '#5c0806', .92 + i * .055, .915 - i * .004, 0, 0, 0, -.1)); // bonnet vents
+  for (let i = 0; i < 5; i++) b.push(box(.035, .012, .42, dark, .92 + i * .055, .915 - i * .004, 0, 0, 0, -.1)); // bonnet vents
   b.push(rod([.12, 1.4, -.4], [-.25, 1.95, -.4], .007, D, 4), cyl(.035, .035, .3, '#77777c', -1.78, .27, .42, 0, 0, Math.PI / 2));
   // holiday roof rack, as every Yugo on the coast had
-  for (const x of [-.95, -.15]) b.push(rod([x, 1.47, -.55], [x, 1.47, .55], .016, CHR), rod([x, 1.36, -.55], [x, 1.47, -.55], .014, CHR), rod([x, 1.36, .55], [x, 1.47, .55], .014, CHR));
-  for (const z of [-.5, -.17, .17, .5]) b.push(rod([-1.05, 1.485, z], [-.02, 1.485, z], .012, CHR));
-  b.push(box(.62, .2, .42, '#7a4a26', -.62, 1.6, -.22), box(.64, .205, .05, '#c99a55', -.62, 1.6, -.32), box(.64, .205, .05, '#c99a55', -.62, 1.6, -.12), box(.5, .15, .34, '#2f6f8f', -.52, 1.57, .27), box(.06, .03, .14, D, -.29, 1.62, -.22));
+  if (L.g) {
+    for (const x of [-.95, -.15]) b.push(rod([x, 1.47, -.55], [x, 1.47, .55], .016, CHR), rod([x, 1.36, -.55], [x, 1.47, -.55], .014, CHR), rod([x, 1.36, .55], [x, 1.47, .55], .014, CHR));
+    for (const z of [-.5, -.17, .17, .5]) b.push(rod([-1.05, 1.485, z], [-.02, 1.485, z], .012, CHR));
+    b.push(box(.62, .2, .42, '#7a4a26', -.62, 1.6, -.22), box(.64, .205, .05, '#c99a55', -.62, 1.6, -.32), box(.64, .205, .05, '#c99a55', -.62, 1.6, -.12), box(.5, .15, .34, '#2f6f8f', -.52, 1.57, .27), box(.06, .03, .14, D, -.29, 1.62, -.22));
+  }
   return { b, lamp, tail, scale: 1.18, wheels: [[1.13, .3, .68, .3, .19], [-1.05, .3, .68, .3, .19]], rim: '#c9cbce', style: 'steel' };
 }
-function scorpion() {
-  const C = '#f0641e', D = '#26272c', b = [], lamp = [], tail = [];
+function scorpion(L) {
+  const C = L.c, D = '#26272c', b = [], lamp = [], tail = [];
   b.push(prism([[-1.3, .42], [1.15, .36], [1.95, .56], [1.9, .68], [.95, .86], [.5, .8], [-1.2, .8]], 1.05, C, .06));
   b.push(prism([[-.75, .8], [.55, .8], [.45, .9], [-.7, .95]], .96, D, .03));
   b.push(box(1.1, .02, .26, '#fff', 1.2, .815, 0, 0, 0, -.2));
@@ -81,6 +92,7 @@ function scorpion() {
   b.push(box(.6, .42, .6, '#8d9096', -1.35, .92, 0), box(.36, .16, .4, C, -1.35, 1.2, 0));
   b.push(paint(at(new THREE.SphereGeometry(.18, 12, 8), -.32, 1.33, -.25), '#f3f1e8'), box(.3, .36, .36, '#2c63b8', -.36, 1.05, -.25));
   b.push(rod([-1.7, .85, 0], [-1.95, 2.3, 0], .012, D), box(.34, .2, .01, '#ffd23c', -1.8, 2.22, 0));
+  if (L.g) gear(b, lamp, -.70, .12, 1.68, .42, 1);
   return { b, lamp, tail, wheels: [[1.4, .4, .98, .4, .26], [-1.35, .5, 1.0, .5, .42]], rim: '#ffd23c' };
 }
 // Early-2000s Opel family: rounded nose, swept lamps, chrome bar in the grille
@@ -128,22 +140,23 @@ function opel(o) {
   b.push(box(.09, .06, hw * 1.72, seam, R + .02, .52, 0), box(.02, .10, .46, '#eef0f0', N + .012, .46, 0), box(.022, .055, .34, '#20242c', N + .013, .46, 0), box(.02, .10, .46, '#eef0f0', R - .02, o.plateY, 0), box(.022, .055, .34, '#20242c', R - .021, o.plateY, 0));
   b.push(rod([K.t0 + .25, K.h + .05, 0], [K.t0 - .05, K.h + .32, 0], .01, D, 4), cyl(.032, .032, .16, '#8b8d92', R + .05, .325, .42, 0, 0, Math.PI / 2, 12), cyl(.025, .025, .162, '#0c0c0e', R + .049, .325, .42, 0, 0, Math.PI / 2, 10), box(.16, .09, hw * 1.2, D, R + .12, .335, 0));
   if (o.spoiler) b.push(box(.2, .03, K.wt * 1.75, C, K.t0 - .12, K.h + .015, 0, 0, 0, .1));
+  if (o.g) gear(b, lamp, K.t0, K.t1 + .06, K.h + .045, K.wt - .04);
   return { b, lamp, tail, scale: o.scale, wheels: wx.map(x => [x, wr + .005, hw - .09, wr, .21]), rim: o.mz ? '#e8e9ea' : '#c3c7cb', style: 'road', spokes: o.spokes };
 }
-const astra = () => opel({ C: '#1748a8', spokes: [5, .74, 1], seam: '#0b2350', scale: 1.1, nose: 2.05, tail: -2.03, hw: .84, wx: [1.31, -1.28], wr: .315, lampY: .60,
+const astra = L => opel({ C: L.c, g: L.g, spokes: [5, .74, 1], seam: shade(L.c, .5), scale: 1.1, nose: 2.05, tail: -2.03, hw: .84, wx: [1.31, -1.28], wr: .315, lampY: .60,
   deck: [[-2.03, .60], [-2.0, .84], [-1.92, .93], [-1.6, .955], [.95, .95], [1.1, .925], [1.6, .84], [1.9, .75], [2.05, .60]],
   cab: { b0: -1.86, b1: 1.08, t0: -1.32, t1: .26, wb: .775, wt: .60, y: .945, h: 1.415 }, posts: [[.98, 1.09, .19, .28], [-.16, -.07, -.18, -.10, 1], [-1.12, -1.03, -1.02, -.95, 1], [-1.86, -1.36, -1.33, -1.12]], doors: [.86, -.12, -.98], handles: [.06, -.86], tailLamp: [.68, .92, .52], tailLean: .06, plateY: .72, spoiler: 1 });
-const zafira = () => opel({ C: '#8f999f', spokes: [7, .70], seam: '#4d5459', scale: 1.1, nose: 2.15, tail: -2.17, hw: .865, wx: [1.40, -1.30], wr: .32, lampY: .64,
+const zafira = L => opel({ C: L.c, g: L.g, spokes: [7, .70], seam: shade(L.c, .5), scale: 1.1, nose: 2.15, tail: -2.17, hw: .865, wx: [1.40, -1.30], wr: .32, lampY: .64,
   deck: [[-2.17, .60], [-2.15, .90], [-2.08, 1.0], [-1.7, 1.02], [1.08, 1.0], [1.25, .97], [1.7, .88], [2.0, .78], [2.15, .62]],
   cab: { b0: -2.08, b1: 1.26, t0: -1.86, t1: .36, wb: .80, wt: .655, y: 1.0, h: 1.62 }, posts: [[1.16, 1.27, .29, .38], [.80, .86, .22, .27, 1], [-.12, -.03, -.13, -.05, 1], [-1.06, -.97, -1.02, -.94, 1], [-2.08, -1.84, -1.86, -1.68]], doors: [.94, -.08, -.99], handles: [.10, -.86], tailLamp: [.86, 1.32, .60], tailLean: .05, plateY: .82, rails: 1 });
-const bmw = () => opel({ C: '#eef0ee', spokes: [10, .62], seam: '#8b9093', scale: 1.08, bmw: 1, nose: 2.24, tail: -2.22, hw: .855, wx: [1.45, -1.27], wr: .325, lampY: .62,
+const bmw = L => opel({ C: L.c, g: L.g, spokes: [10, .62], seam: shade(L.c, .5), scale: 1.08, bmw: 1, nose: 2.24, tail: -2.22, hw: .855, wx: [1.45, -1.27], wr: .325, lampY: .62,
   deck: [[-2.22, .66], [-2.19, .95], [-2.1, 1.0], [-1.6, 1.005], [-1.3, .985], [.85, .965], [1.0, .945], [1.7, .87], [2.08, .79], [2.24, .64]],
   cab: { b0: -1.66, b1: .98, t0: -1.0, t1: .10, wb: .765, wt: .575, y: .975, h: 1.41 }, posts: [[.88, .99, .03, .12], [-.27, -.18, -.28, -.20, 1], [-1.66, -1.08, -1.0, -.90]], doors: [.80, -.22, -1.0], handles: [-.02, -.84], tailLamp: [.72, .92, .58], tailLean: .03, plateY: .76 });
-const mazda = () => opel({ C: '#1583d8', spokes: [6, .76, 1], seam: '#0c3f6b', scale: 1.09, mz: 1, nose: 2.24, tail: -2.2, hw: .86, wx: [1.36, -1.22], wr: .335, lampY: .62,
+const mazda = L => opel({ C: L.c, g: L.g, spokes: [6, .76, 1], seam: shade(L.c, .5), scale: 1.09, mz: 1, nose: 2.24, tail: -2.2, hw: .86, wx: [1.36, -1.22], wr: .335, lampY: .62,
   deck: [[-2.2, .62], [-2.18, .93], [-2.1, .975], [-1.5, .985], [-1.2, .965], [.85, .945], [1.0, .925], [1.7, .85], [2.1, .78], [2.2, .74], [2.24, .60]],
   cab: { b0: -1.72, b1: 1.0, t0: -.86, t1: .06, wb: .765, wt: .565, y: .955, h: 1.335 }, posts: [[.90, 1.01, -.01, .08], [-.52, -.42, -.50, -.42], [-1.72, -1.24, -.86, -.80]], doors: [.80, -.52], handles: [-.36], tailLamp: [.74, .87, .60], tailLean: .02, plateY: .60 });
-function ml550() {
-  const C = '#59646b', D = '#17181b', T = '#b89a6a', O = '#e2661c', b = [], lamp = [], tail = [];
+function ml550(L) {
+  const C = L.c, D = '#17181b', T = '#b89a6a', O = '#e2661c', b = [], lamp = [], tail = [];
   const body = shell({ deck: [[-2.36, 1.02], [-2.32, 1.24], [-2.2, 1.29], [.9, 1.29], [1.02, 1.265], [1.9, 1.2], [2.22, 1.12], [2.34, 1.0], [2.38, .86]], width: [[-2.36, .82], [-2.2, .92], [-1.4, .96], [1.4, .96], [2.0, .92], [2.25, .84], [2.38, .72]], sill: [[-2.36, .66], [-2.1, .56], [2.1, .56], [2.38, .66]], arches: [[1.47, .47, .56], [-1.44, .47, .56]], bulge: .035, belt: .5 }, C); b.push(body);
   b.push(taper([-2.28, 1.02, .885, 1.27], [-1.98, .22, .745, 1.84], GLASS)); b.push(roof(-2.08, .27, .76, .755, 1.82, .055, C));
   const S = (xb, xt, k, s) => [xb + (xt - xb) * k, 1.275 + .565 * k, s * (.893 - .14 * k)];
@@ -152,7 +165,7 @@ function ml550() {
     post(.90, 1.03, .13, .24); post(-.14, -.05, -.16, -.09, D); post(-1.62, -1.12, -1.18, -.92); post(-2.3, -2.2, -2.0, -1.93, D); // the ML's leaning rear pillar
     b.push(rod([1.03, 1.275, s * .875], [.24, 1.83, s * .75], .034, C), plate(S(-2.2, -1.9, 0, s), S(.95, .2, 0, s), S(.95, .2, .05, s), S(-2.2, -1.9, .05, s), .024, CHR));
     for (const x of [1.47, -1.44]) b.push(paint(at(new THREE.TorusGeometry(.585, .06, 6, 18, Math.PI), x, .47, s * .965), D));
-    b.push(box(1.62, .07, .2, D, .02, .5, s * 1.02), box(1.7, .06, .03, D, .02, .74, s * .985), box(.014, .62, .012, '#30373b', .86, .96, s * .99), box(.014, .62, .012, '#30373b', -.12, .96, s * 1.0), box(.014, .62, .012, '#30373b', -1.02, .96, s * .995), box(.2, .035, .03, CHR, .02, 1.12, s * .995), box(.2, .035, .03, CHR, -.88, 1.12, s * .995));
+    b.push(box(1.62, .07, .2, D, .02, .5, s * 1.02), box(1.7, .06, .03, D, .02, .74, s * .985), box(.014, .62, .012, shade(C, .55), .86, .96, s * .99), box(.014, .62, .012, shade(C, .55), -.12, .96, s * 1.0), box(.014, .62, .012, shade(C, .55), -1.02, .96, s * .995), box(.2, .035, .03, CHR, .02, 1.12, s * .995), box(.2, .035, .03, CHR, -.88, 1.12, s * .995));
     b.push(box(.14, .17, .24, C, .78, 1.42, s * 1.06), box(.014, .13, .19, '#93a4ad', .70, 1.42, s * 1.06));
     { const cut = (c, o, x, z, y0, y1) => skin(body, c, o, [[1, 0, 0, x], [0, 0, s, z], [0, 1, 0, y0], [0, -1, 0, -y1]]); b.push(cut('#15171a', .006, 1.92, .485, .895, 1.125)); lamp.push(cut('#fff', .013, 2.04, .50, .91, 1.11)); b.push(skin(body, '#e79a2c', .013, [[1, 0, 0, 1.935], [-1, 0, 0, -2.03], [0, 0, s, .5], [0, 1, 0, .91], [0, -1, 0, -1.11]])); } tail.push(plate([-2.35, .92, s * .55], [-2.22, .92, s * .93], [-2.22, 1.2, s * .93], [-2.34, 1.2, s * .6], .03, '#fff'));
     for (const x of [-1.85, -.85, .05]) b.push(rod([x, 1.86, s * .7], [x, 1.98, s * .72], .02, D)); b.push(rod([-2.05, 1.99, s * .74], [.42, 1.99, s * .74], .028, D), rod([-2.05, 2.07, s * .76], [.42, 2.07, s * .76], .016, D));
@@ -162,21 +175,23 @@ function ml550() {
   b.push(plate([2.36, .84, -.42], [2.36, .84, .42], [2.27, 1.09, .46], [2.27, 1.09, -.46], .02, D)); for (const y of [.91, 1.01]) b.push(box(.05, .045, .84, CHR, 2.40 - (y - .84) * .36, y, 0)); b.push(cyl(.075, .075, .03, CHR, 2.385, .96, 0, 0, 0, 1.25, 16));
   b.push(box(.2, .2, 1.72, D, 2.42, .62, 0), cyl(.08, .08, .5, '#8b8d90', 2.52, .7, 0, Math.PI / 2, 0, 0, 12), rod([2.5, .72, -.48], [2.46, 1.16, -.42], .035, D), rod([2.5, .72, .48], [2.46, 1.16, .42], .035, D), rod([2.46, 1.16, -.42], [2.46, 1.16, .42], .035, D));
   for (const z of [-.24, .24]) lamp.push(cyl(.1, .1, .07, '#fff', 2.52, 1.0, z, 0, 0, Math.PI / 2, 14));
-  b.push(box(.95, .02, .5, '#4b555b', 1.45, 1.265, 0, 0, 0, -.06), box(.2, .16, 1.7, D, -2.42, .64, 0));
-  // roof: slats, tent, boards, cans, light bar, awning
-  for (let i = 0; i < 9; i++) b.push(box(.07, .02, 1.46, D, -1.98 + i * .29, 1.995, 0));
-  b.push(box(1.32, .24, 1.2, T, -1.28, 2.14, .06), box(1.36, .035, 1.24, '#3a3a36', -1.28, 2.27, .06), box(1.38, .05, .05, D, -1.28, 2.14, -.32), box(1.38, .05, .05, D, -1.28, 2.14, .44));
-  b.push(box(1.0, .1, .26, O, -.05, 2.06, -.55), box(.96, .03, .2, '#b84c10', -.05, 2.12, -.55)); for (const z of [.12, .40]) b.push(box(.34, .3, .2, z < .3 ? '#a3201a' : '#5b6440', -.32, 2.16, z), box(.1, .05, .05, D, -.32, 2.33, z));
-  b.push(cyl(.27, .27, .16, RUB, .1, 2.09, .2, 0, 0, 0, 18), cyl(.15, .15, .18, '#a9adb0', .1, 2.09, .2, 0, 0, 0, 14));
-  b.push(cyl(.085, .085, 2.1, '#3d423a', -.95, 1.98, .9, 0, 0, Math.PI / 2, 10), box(.09, .11, 1.3, D, .43, 2.06, 0)); lamp.push(box(.02, .07, 1.2, '#fff', .48, 2.06, 0));
-  b.push(rod([1.05, 1.25, -.97], [.98, 1.42, -.97], .045, D, 8), rod([.98, 1.42, -.97], [.32, 1.95, -.83], .045, D, 8), box(.16, .16, .11, D, .3, 2.0, -.83));
-  b.push(at(tyre(.43, .25, true), -2.55, 1.18, .28, 0, Math.PI / 2, 0), cyl(.25, .25, .27, '#a9adb0', -2.555, 1.18, .28, 0, 0, Math.PI / 2, 14), box(.03, .11, .44, '#eef0f0', -2.53, .78, -.45), box(.034, .06, .34, '#20242c', -2.532, .78, -.45));
-  for (const z of [-.72, -.42]) b.push(rod([-2.42, .75, z], [-2.2, 1.95, z], .022, D)); for (let i = 0; i < 5; i++) b.push(rod([-2.4 + i * .045, .9 + i * .24, -.72], [-2.4 + i * .045, .9 + i * .24, -.42], .018, D));
-  b.push(rod([1.9, 1.2, .8], [1.8, 2.5, .8], .012, D, 4));
+  b.push(box(.95, .02, .5, shade(C, .84), 1.45, 1.265, 0, 0, 0, -.06), box(.2, .16, 1.7, D, -2.42, .64, 0));
+  b.push(box(.03, .11, .44, '#eef0f0', -2.53, .78, -.45), box(.034, .06, .34, '#20242c', -2.532, .78, -.45));
+  if (L.g) { // roof: slats, tent, boards, cans, light bar, awning
+    for (let i = 0; i < 9; i++) b.push(box(.07, .02, 1.46, D, -1.98 + i * .29, 1.995, 0));
+    b.push(box(1.32, .24, 1.2, T, -1.28, 2.14, .06), box(1.36, .035, 1.24, '#3a3a36', -1.28, 2.27, .06), box(1.38, .05, .05, D, -1.28, 2.14, -.32), box(1.38, .05, .05, D, -1.28, 2.14, .44));
+    b.push(box(1.0, .1, .26, O, -.05, 2.06, -.55), box(.96, .03, .2, '#b84c10', -.05, 2.12, -.55)); for (const z of [.12, .40]) b.push(box(.34, .3, .2, z < .3 ? '#a3201a' : '#5b6440', -.32, 2.16, z), box(.1, .05, .05, D, -.32, 2.33, z));
+    b.push(cyl(.27, .27, .16, RUB, .1, 2.09, .2, 0, 0, 0, 18), cyl(.15, .15, .18, '#a9adb0', .1, 2.09, .2, 0, 0, 0, 14));
+    b.push(cyl(.085, .085, 2.1, '#3d423a', -.95, 1.98, .9, 0, 0, Math.PI / 2, 10), box(.09, .11, 1.3, D, .43, 2.06, 0)); lamp.push(box(.02, .07, 1.2, '#fff', .48, 2.06, 0));
+    b.push(rod([1.05, 1.25, -.97], [.98, 1.42, -.97], .045, D, 8), rod([.98, 1.42, -.97], [.32, 1.95, -.83], .045, D, 8), box(.16, .16, .11, D, .3, 2.0, -.83));
+    b.push(at(tyre(.43, .25, true), -2.55, 1.18, .28, 0, Math.PI / 2, 0), cyl(.25, .25, .27, '#a9adb0', -2.555, 1.18, .28, 0, 0, Math.PI / 2, 14));
+    for (const z of [-.72, -.42]) b.push(rod([-2.42, .75, z], [-2.2, 1.95, z], .022, D)); for (let i = 0; i < 5; i++) b.push(rod([-2.4 + i * .045, .9 + i * .24, -.72], [-2.4 + i * .045, .9 + i * .24, -.42], .018, D));
+    b.push(rod([1.9, 1.2, .8], [1.8, 2.5, .8], .012, D, 4));
+  }
   return { b, lamp, tail, scale: 1.05, wheels: [[1.47, .47, .86, .47, .3], [-1.44, .47, .86, .47, .3]], rim: '#a9adb0' };
 }
-function explorer() {
-  const C = '#c9b98f', D = '#1b1c1f', G = '#4b4f45', W = '#e6dcc0', b = [], lamp = [], tail = [];
+function explorer(L) {
+  const C = L.c, D = '#1b1c1f', G = '#4b4f45', W = '#e6dcc0', b = [], lamp = [], tail = [];
   b.push(box(7.5, .24, .95, D, -.15, 1.02, 0)); for (const x of [2.55, -1.35, -2.8]) b.push(cyl(.1, .1, 1.9, '#33353a', x, .66, 0, Math.PI / 2, 0, 0), cyl(.24, .24, .4, '#33353a', x, .66, 0, Math.PI / 2, 0, 0, 12));
   // cab-over cab
   b.push(shell({ deck: [[1.55, 2.02], [3.48, 2.02], [3.62, 1.96], [3.70, 1.5]], width: [[1.55, 1.14], [3.4, 1.14], [3.62, 1.08], [3.70, 1.02]], sill: [[1.55, 1.0], [3.7, .82]], arches: [[2.55, .66, .80]], bulge: .02, crown: .01 }, C));
@@ -184,7 +199,7 @@ function explorer() {
   const S = (x0, x1, k, s) => [x0 + (x1 - x0) * k, 2.0 + .78 * k, s * (1.108 - .08 * k)];
   for (const s of [-1, 1]) {
     const post = (a, q, c, d) => b.push(plate(S(a, c, 0, s), S(q, d, 0, s), S(q, d, 1, s), S(a, c, 1, s), .02, C)); post(1.56, 2.12, 1.6, 2.12); post(3.42, 3.57, 3.15, 3.29); b.push(rod([3.58, 2.0, s * 1.08], [3.30, 2.78, s * 1.0], .05, C));
-    b.push(box(.016, 1.0, .014, '#7d7253', 2.14, 1.52, s * 1.155), box(.2, .05, .04, D, 2.3, 1.86, s * 1.165), box(.10, .46, .24, D, 3.42, 2.38, s * 1.36), rod([3.4, 2.6, s * 1.05], [3.42, 2.55, s * 1.3], .025, D));
+    b.push(box(.016, 1.0, .014, shade(C, .6), 2.14, 1.52, s * 1.155), box(.2, .05, .04, D, 2.3, 1.86, s * 1.165), box(.10, .46, .24, D, 3.42, 2.38, s * 1.36), rod([3.4, 2.6, s * 1.05], [3.42, 2.55, s * 1.3], .025, D));
     b.push(paint(at(new THREE.TorusGeometry(.82, .075, 6, 18, Math.PI), 2.55, .66, s * 1.12), D)); for (const x of [-1.35, -2.8]) b.push(paint(at(new THREE.TorusGeometry(.74, .07, 6, 18, Math.PI), x, .66, s * 1.12), D));
     lamp.push(box(.05, .2, .34, '#fff', 3.735, 1.02, s * .80)); b.push(box(.05, .07, .34, '#e79a2c', 3.735, 1.17, s * .80), box(.12, .34, .46, D, 3.68, 1.05, s * .80)); tail.push(box(.05, .14, .36, '#fff', -3.98, 1.06, s * .9));
     // side lockers, fuel tank, tent-style windows
@@ -196,18 +211,18 @@ function explorer() {
   // nose: grille with ring emblem, bull bar, winch
   b.push(box(.05, .62, 1.1, D, 3.69, 1.52, 0)); for (let i = 0; i < 4; i++) b.push(box(.05, .035, 1.06, '#9b9d9f', 3.72, 1.30 + i * .15, 0)); b.push(paint(at(new THREE.TorusGeometry(.15, .02, 6, 24), 3.755, 1.53, 0, 0, Math.PI / 2, 0), CHR)); for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944; b.push(rod([3.757, 1.53, 0], [3.757, 1.53 + Math.sin(a) * .15, Math.cos(a) * .15], .012, CHR, 4)); }
   b.push(box(.3, .32, 2.3, D, 3.78, .76, 0), cyl(.1, .1, .6, '#8b8d90', 3.95, .82, 0, Math.PI / 2, 0, 0, 12)); for (const z of [-.95, -.4, .4, .95]) b.push(rod([3.92, .85, z], [3.88, 1.42, z * .97], .035, D)); b.push(rod([3.88, 1.42, -.92], [3.88, 1.42, .92], .04, D), rod([3.9, 1.12, -.93], [3.9, 1.12, .93], .03, D));
-  b.push(box(.03, .05, 1.7, '#7d7253', 3.5, 2.03, 0)); for (const z of [-.45, .35]) b.push(rod([3.62, 2.04, z], [3.45, 2.42, z + .3], .014, D, 4));
+  b.push(box(.03, .05, 1.7, shade(C, .6), 3.5, 2.03, 0)); for (const z of [-.45, .35]) b.push(rod([3.62, 2.04, z], [3.45, 2.42, z + .3], .014, D, 4));
   // cab roof rack with spare and cans
-  for (let i = 0; i < 6; i++) b.push(box(.06, .03, 1.9, D, 1.85 + i * .28, 3.0, 0)); for (const s of [-1, 1]) b.push(rod([1.75, 3.08, s * .96], [3.4, 3.08, s * .96], .03, D)); b.push(cyl(.5, .5, .3, RUB, 2.3, 3.18, -.3, 0, 0, 0, 20), cyl(.27, .27, .32, '#a9adb0', 2.3, 3.18, -.3, 0, 0, 0, 14)); for (const z of [.42, .68]) b.push(box(.4, .36, .2, z < .5 ? '#a3201a' : '#5b6440', 2.3, 3.2, z));
+  if (L.g) { for (let i = 0; i < 6; i++) b.push(box(.06, .03, 1.9, D, 1.85 + i * .28, 3.0, 0)); for (const s of [-1, 1]) b.push(rod([1.75, 3.08, s * .96], [3.4, 3.08, s * .96], .03, D)); b.push(cyl(.5, .5, .3, RUB, 2.3, 3.18, -.3, 0, 0, 0, 20), cyl(.27, .27, .32, '#a9adb0', 2.3, 3.18, -.3, 0, 0, 0, 14)); for (const z of [.42, .68]) b.push(box(.4, .36, .2, z < .5 ? '#a3201a' : '#5b6440', 2.3, 3.2, z)); }
   // living box with bevelled roof edge
   b.push(prism([[-3.95, 1.24], [1.36, 1.24], [1.36, 3.18], [1.16, 3.42], [-3.8, 3.42], [-3.95, 3.26]], 2.5, W, .05), box(.1, 1.7, 1.2, D, 1.44, 2.2, 0));
   b.push(box(.92, 1.72, .03, '#d4c8a6', -1.45, 2.2, 1.262), box(.5, .42, .035, GLASS, -1.45, 2.68, 1.272), box(.05, .16, .05, CHR, -1.1, 2.12, 1.285), box(.8, .05, .5, D, -1.45, 1.2, 1.45), box(.8, .05, .4, D, -1.45, .82, 1.62), rod([-1.8, 1.2, 1.3], [-1.8, .8, 1.75], .02, D), rod([-1.1, 1.2, 1.3], [-1.1, .8, 1.75], .02, D));
   // roof: solar panels, hatches, boards, awning
   for (const [x, z] of [[-3.05, -.58], [-3.05, .58], [-1.75, -.58], [-1.75, .58]]) { b.push(box(1.22, .05, 1.06, '#b9bec2', x, 3.48, z), box(1.16, .055, 1.0, '#12264a', x, 3.485, z)); for (const q of [-.29, 0, .29]) b.push(box(.012, .058, 1.0, '#5a6f96', x + q, 3.486, z)); b.push(box(1.16, .058, .012, '#5a6f96', x, 3.486, z)); }
-  b.push(box(.75, .14, .75, '#dfe3e4', -.55, 3.5, -.5), box(.6, .15, .6, '#8fa3ad', -.55, 3.51, -.5), box(.8, .22, .6, '#f1efe6', .5, 3.54, .45), box(.5, .02, .4, D, .5, 3.66, .45)); for (const z of [.35, .68]) b.push(box(1.1, .06, .26, '#e2661c', -.5, 3.47, z));
-  b.push(cyl(.1, .1, 3.6, G, -1.0, 3.34, 1.33, 0, 0, Math.PI / 2, 10));
+  b.push(box(.75, .14, .75, '#dfe3e4', -.55, 3.5, -.5), box(.6, .15, .6, '#8fa3ad', -.55, 3.51, -.5), box(.8, .22, .6, '#f1efe6', .5, 3.54, .45), box(.5, .02, .4, D, .5, 3.66, .45)); if (L.g) for (const z of [.35, .68]) b.push(box(1.1, .06, .26, '#e2661c', -.5, 3.47, z));
+  if (L.g) b.push(cyl(.1, .1, 3.6, G, -1.0, 3.34, 1.33, 0, 0, Math.PI / 2, 10));
   // tail: spares, ladder
-  for (const z of [-.62, .55]) b.push(at(tyre(.58, .34, true), -4.16, 1.86, z, 0, Math.PI / 2, 0), cyl(.32, .32, .36, '#a9adb0', -4.17, 1.86, z, 0, 0, Math.PI / 2, 14)); for (const z of [-.15, .1]) b.push(rod([-4.05, 1.2, z], [-4.0, 3.5, z], .025, D)); for (let i = 0; i < 7; i++) b.push(rod([-4.05, 1.35 + i * .3, -.15], [-4.05, 1.35 + i * .3, .1], .018, D));
+  if (L.g) for (const z of [-.62, .55]) b.push(at(tyre(.58, .34, true), -4.16, 1.86, z, 0, Math.PI / 2, 0), cyl(.32, .32, .36, '#a9adb0', -4.17, 1.86, z, 0, 0, Math.PI / 2, 14)); for (const z of [-.15, .1]) b.push(rod([-4.05, 1.2, z], [-4.0, 3.5, z], .025, D)); for (let i = 0; i < 7; i++) b.push(rod([-4.05, 1.35 + i * .3, -.15], [-4.05, 1.35 + i * .3, .1], .018, D));
   b.push(box(.16, .2, 2.3, D, -3.94, .86, 0), box(.03, .12, .46, '#eef0f0', -4.03, .88, 0), cyl(.07, .07, 1.9, D, 1.48, 2.3, -1.12, 0, 0, 0, 10), box(.2, .22, .18, D, 1.5, 3.3, -1.12));
   return { b, lamp, tail, wheels: [[2.55, .66, .98, .66, .42], [-1.35, .66, .98, .66, .42], [-2.8, .66, .98, .66, .42]], rim: '#8d8f86', style: 'offroad', decal: [2.3, .5, -1.9, 1.95, 1.285] };
 }
@@ -216,8 +231,15 @@ function decal() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const g = c.getContext('2d'); g.fillStyle = '#3c4038'; g.font = '700 200px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('#MrBali83', 512, 178);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-export function buildCar(id, env) {
-  const m = BUILD[id](), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes), dm); M.top = SETUP[id].h; return M;
+// how a car can be changed: c paint, g overland gear on the roof, r rims (0 = its own)
+export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1] };
+export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e8b90c'], ['Green', '#1f5a35'], ['Blue', '#1748a8'], ['Turquoise', '#0f8a92'], ['Purple', '#5a2a86'], ['Sand', '#c2a878'], ['White', '#eef0ee'], ['Silver', '#9aa3a9'], ['Black', '#17181b']];
+export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
+export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0 }); // anything unknown becomes the original
+export const lookKey = (id, l) => { const q = lookOf(id, l); return id + q.c + (q.g ? '+' : '-') + q.r; };
+export function buildCar(id, env, look) {
+  const l = lookOf(id, look), m = BUILD[id]({ c: l.c || STOCK[id][0], g: l.g }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
+  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; }
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes), dm); M.top = SETUP[id].h; M.look = lookKey(id, l); return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });

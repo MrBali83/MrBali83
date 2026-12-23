@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at } from './engine/geo.js';
 import { weathered } from './engine/surface.js';
-import { U, height, shore, slope, townX, townK, RD } from './terrain.js';
+import { U, height, shore, slope, townX, townK, RD, HW, LINK } from './terrain.js';
 // The coast road's furniture and the small desert towns on it. Pure white parts take the tint of each copy; glowing parts light up at night.
 const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, r, gr, b); return g; };
 export const lit = g => glow(g, 3, 2.1, 1.05), white = g => glow(g, 3, 2.85, 2.3), red = g => glow(g, 3, .2, .15);
@@ -49,19 +49,20 @@ const post = () => merge([rod([0, -.3, 0], [0, 2.9, 0], .045, '#8f9496', 6)]), p
 // sign faces share one drawn sheet
 export const NAME = 'BALI BAY';
 function sheet() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#8f9496'; g.fillRect(0, 0, 512, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d'); g.fillStyle = '#8f9496'; g.fillRect(0, 0, 512, 384); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#1f6b4a'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112); g.fillStyle = '#fff'; g.font = '700 62px Saira, sans-serif'; g.fillText(NAME, 256, 52); g.font = '600 26px Saira, sans-serif'; g.fillText('mrbali83.eu', 256, 98);
   const tri = x => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x + 64, 134); g.lineTo(x + 124, 250); g.lineTo(x + 4, 250); g.closePath(); g.fill(); g.strokeStyle = '#c22a20'; g.lineWidth = 11; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x + 64, 143); g.lineTo(x + 115, 243); g.lineTo(x + 13, 243); g.closePath(); g.stroke(); };
   tri(0); g.fillStyle = '#15120f'; g.beginPath(); g.ellipse(62, 212, 19, 8, 0, 0, 7); g.ellipse(62, 203, 9, 9, 0, 0, 7); g.fill(); g.lineWidth = 4; g.strokeStyle = '#15120f'; g.beginPath(); for (const x of [47, 54, 71, 78]) { g.moveTo(x, 214); g.lineTo(x, 234); } g.moveTo(78, 210); g.quadraticCurveTo(90, 210, 88, 194); g.lineTo(95, 194); g.stroke();
   tri(128); g.lineWidth = 9; g.beginPath(); g.moveTo(180, 234); g.quadraticCurveTo(180, 212, 192, 206); g.quadraticCurveTo(204, 200, 202, 184); g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.arc(320, 192, 60, 0, 7); g.fill(); g.strokeStyle = '#c22a20'; g.lineWidth = 13; g.beginPath(); g.arc(320, 192, 51, 0, 7); g.stroke(); g.fillStyle = '#15120f'; g.font = '700 58px Saira, sans-serif'; g.fillText('50', 320, 196);
+  g.fillStyle = '#1d4f8f'; g.fillRect(0, 256, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 264, 496, 112); g.fillStyle = '#fff'; g.font = '700 54px Saira, sans-serif'; g.fillText('DESERT ROAD', 256, 306); g.font = '600 30px Saira, sans-serif'; g.fillText('Straight ahead. No limit', 256, 352);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const face = (u, v, w, h, sx, sy, y) => { const g = new THREE.PlaneGeometry(sx, sy); const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, (u + a.getX(i) * w) / 512, 1 - (v + (1 - a.getY(i)) * h) / 256); g.translate(0, y, .07); return g.toNonIndexed(); };
+const face = (u, v, w, h, sx, sy, y) => { const g = new THREE.PlaneGeometry(sx, sy); const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, (u + a.getX(i) * w) / 512, 1 - (v + (1 - a.getY(i)) * h) / 384); g.translate(0, y, .07); return g.toNonIndexed(); };
 export function townTypes(T) { // T(name, geometry, material, capacity, castsShadow)
   const m = glowMat(), s = new THREE.MeshLambertMaterial({ map: sheet(), transparent: true, alphaTest: .5, side: THREE.DoubleSide });
   T('house', house(), m, 40); T('tall', tall(), m, 24); T('shop', shop(), m, 24); T('dome', dome(), m, 10); T('fuel', fuel(), m, 4); T('tank', tank(), m, 4); T('stall', stall(), m, 16); T('lamp', lamp(), m, 40); T('rail', rail(), m, 90); T('post1', post(), m, 40); T('post2', posts(), m, 8);
-  T('fTown', face(0, 0, 512, 128, 3.6, .95, 2.9), s, 8, false); T('fCamel', face(0, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fCurve', face(128, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fFifty', face(256, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false);
+  T('fTown', face(0, 0, 512, 128, 3.6, .95, 2.9), s, 8, false); T('fFast', face(0, 256, 512, 128, 3.6, .95, 2.9), s, 8, false); T('fCamel', face(0, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fCurve', face(128, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false); T('fFifty', face(256, 128, 128, 128, 1.05, 1.05, 2.55), s, 16, false);
   T('pool', new THREE.CircleGeometry(5.6, 20).rotateX(-Math.PI / 2).toNonIndexed(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uNight: U.uNight }, vertexShader: 'varying vec2 vP; void main(){ vP=position.xz/5.6; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uNight; varying vec2 vP; void main(){ float r=1.-min(1.,length(vP)); gl_FragColor=vec4(vec3(1.,.74,.42)*r*r*.42*smoothstep(.12,.6,uNight),1.); }' }), 40, false);
 }
 export const TOWNBRK = { lamp: { J: 7, r: .22, h: 5.5, soft: 1, tree: 1 }, stall: { J: 1.6, r: .7, h: 2.2, soft: .5 }, rail: { J: 9, r: .22, h: .9, soft: .9 }, post1: { J: .8, r: .12, h: 2.8, soft: .5 }, post2: { J: 2.5, r: .15, h: 3.2, soft: .6 } };
@@ -69,10 +70,17 @@ const SOLID = { house: [[0, 0, 5, 3.8, 3.9]], tall: [[0, 0, 4.8, 3.8, 7]], shop:
 const rnd = s => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0; let t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 const PAINT = [[.86, .66, .45], [.93, .80, .60], [.80, .55, .38], [.95, .90, .78], [.75, .62, .47], [.90, .72, .62]], SIGN = [[.72, .16, .10], [.09, .34, .42], [.85, .52, .10], [.16, .36, .16]];
 export const onRoad = (x, side) => { const s = slope(x), l = Math.sqrt(1 + s * s), z = shore(x) + RD; return { x: x - s / l * side, z: z + side / l, a: Math.atan2(s, 1) }; }; // a point beside the road, and the road's direction there
+const solids = (t, x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return (SOLID[t] || []).map(([lx, lz, hx, hz, h]) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c, hx, hz, ca: c, sa: -s, r: Math.hypot(hx, hz), pr: Math.min(1, hz * .9), h: h + 1, y: height(x, z), kind: 'rock' })); };
+const lone = new Map();
+export function lonePlan(k) { // the station on its own beside the straight road, between town k and the next one; every second gap has one
+  if (k % 2) return null; if (lone.has(k)) return lone.get(k); const X = (townX(k) + townX(k + 1)) / 2, z = HW + 19, L = [{ t: 'fuel', x: X, z, ry: Math.PI, c: SIGN[(k / 2 & 3)], s: 1 }];
+  for (const [u, v] of [[-13, 5], [12, 7], [15, 2]]) L.push({ t: 'palm', x: X + u, z: z + v, ry: u, s: .9 + (u & 3) * .1 }); for (const u of [-11, 11]) { const e = { t: 'lamp', x: X + u, z: HW + 8.6, ry: Math.PI, s: 1 }; L.push(e, { t: 'pool', x: X + u, z: HW + 6.7, ry: 0, dy: .05, s: 1, of: e }); }
+  const p = { L, B: solids('fuel', X, z, Math.PI), X, z }; lone.set(k, p); if (lone.size > 20) lone.delete(lone.keys().next().value); return p;
+}
 const plans = new Map();
 export function townPlan(k) { // everything in town k: [{ t, x, z, ry, c, s }], and boxes that stop a car
   if (plans.has(k)) return plans.get(k); const r = rnd(k * 7919 + 17), X = townX(k), L = [], B = [];
-  const put = (t, u, side, o = {}) => { const p = onRoad(X + u, side), ry = (side > 0 ? Math.PI - p.a : -p.a) + (o.turn || 0), e = { t, x: p.x, z: p.z, ry, c: o.c, s: o.s ?? 1 }; L.push(e); const c = Math.cos(ry), s = Math.sin(ry); for (const [lx, lz, hx, hz, h] of SOLID[t] || []) B.push({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, hx, hz, ca: c, sa: -s, r: Math.hypot(hx, hz), pr: Math.min(1, hz * .9), h: h + 1, y: height(p.x, p.z), kind: 'rock' }); return e; };
+  const put = (t, u, side, o = {}) => { const p = onRoad(X + u, side), ry = (side > 0 ? Math.PI - p.a : -p.a) + (o.turn || 0), e = { t, x: p.x, z: p.z, ry, c: o.c, s: o.s ?? 1 }; L.push(e); B.push(...solids(t, p.x, p.z, ry)); return e; };
   const fuelAt = r() < .5 ? -1 : 1, plaza = r() < .5 ? -8 : 8, tankAt = r() < .5 ? -24 : 24;
   for (const side of [-1, 1]) for (const row of [15, 31]) for (const u of [-65, -50, -24, -8, 8, 24, 50, 65]) {
     if (row === 15 && u === 50 * fuelAt && side === fuelAt) { put('fuel', u + 7 * fuelAt, side * 17, { c: SIGN[(r() * 4) | 0] }); continue; } if (row === 15 && u === 65 * fuelAt && side === fuelAt) continue;
@@ -82,6 +90,7 @@ export function townPlan(k) { // everything in town k: [{ t, x, z, ry, c, s }], 
   }
   for (const u of [-68, -46, -18, 0, 18, 46, 68]) for (const side of [-1, 1]) if ((u / 2 | 0) % 2 === (side > 0 ? 0 : 1) || Math.abs(u) === 46) { const e = put('lamp', u, side * 5.1); const p = onRoad(X + u, side * 3.2); L.push({ t: 'pool', x: p.x, z: p.z, ry: 0, dy: .05, s: 1, of: e }); }
   for (const d of [-1, 1]) { sign('post2', 'fTown', X - d * 96, d * 7, d); sign('post1', 'fFifty', X - d * 84, d * 5.6, d); }
+  { const p = onRoad(X + LINK + 6, 10.2), e = { t: 'post2', x: p.x, z: p.z, ry: Math.PI, s: 1 }; L.push(e, { t: 'fFast', x: p.x, z: p.z, ry: Math.PI, s: 1, of: e }); } // points to the side road
   function pt(x, side) { const p = onRoad(x, side); return { x: p.x, z: p.z }; }
   function sign(post, f, x, side, d) { signs(L, post, f, x, side, d); }
   const plan = { L, B, X }; plans.set(k, plan); if (plans.size > 12) plans.delete(plans.keys().next().value); return plan;

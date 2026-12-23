@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { box, cyl, prism, taper, rod, merge, paint, at } from './engine/geo.js';
 import { weathered } from './engine/surface.js';
-import { U, height, inland, shore, RD, roadD, inTown, paved, townK } from './terrain.js';
-import { townTypes, townPlan, onRoad, signs, TOWNBRK } from './town.js';
+import { U, height, inland, shore, RD, roadD, inTown, paved, townK, straight } from './terrain.js';
+import { townTypes, townPlan, lonePlan, onRoad, signs, TOWNBRK } from './town.js';
 export const CH = 32;
 const hash = (a, b, s) => { let h = (a * 374761393 + b * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const rng = (a, b) => { let s = 1; return () => hash(a, b, s++); };
@@ -130,7 +130,7 @@ export class World {
     const free = (x, z, R) => cols.every(k => Math.hypot(k.x - x, k.z - z) > k.r + R) && ramps.every(k => Math.hypot(k.x + k.cx * 7 - x, k.z + k.cz * 7 - z) > 12 + R);
     const brk = (o, xs) => { const b = BRK[o.t], c = Math.cos(o.ry), s = -Math.sin(o.ry); for (const k of xs || [0]) cols.push({ x: o.x + c * k, z: o.z + s * k, r: b.r * (o.t === 'cactus' ? o.s : 1), h: b.h, J: b.J, soft: b.soft, brk: o }); return o; };
     const last = () => I[I.length - 1], level = (x, z, R) => { const a = [height(x, z), height(x + R, z), height(x - R, z), height(x, z + R), height(x, z - R)]; return Math.max(...a) - Math.min(...a); };
-    const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24);
+    const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24) && !straight(mx, mz, 30) && ![-1, 0].some(k => { const p = lonePlan(townK(mx) + k); return p && Math.hypot(p.X - mx, p.z - mz) < 45; });
     if (md > 26 && !near && wild) {
       if (roll < .10) {
         const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = height(x, z) - .05; ramps.push({ x, z, y, cx: cxr, cz: czr }); add('ramp', x, z, { ry: -a, y });
@@ -161,13 +161,15 @@ export class World {
     }
     // the road and the towns: clear what grew there, then set their own things down
     const plan = townPlan(townK(mx)), close = Math.abs(mx - plan.X) < 140, box = (x, z) => plan.B.some(b => { const u = x - b.x, v = z - b.z; return Math.abs(u * b.ca + v * b.sa) < b.hx + .4 && Math.abs(-u * b.sa + v * b.ca) < b.hz + .4; });
-    const keep = (x, z, t, q) => { const a = Math.abs(roadD(x, z)); if (inTown(x, z, 1)) return t === 'grass' && q < .3 && a > 9.5 && !paved(x, z) && !box(x, z); return a > (t === 'grass' ? 4.9 : t === 'pebble' ? 4.6 : 7.5); };
+    const alone = [-1, 0].map(k => lonePlan(townK(mx) + k)).filter(p => p && Math.abs(p.X - mx) < 60 && Math.abs(p.z - mz) < 60);
+    const keep = (x, z, t, q) => { if (straight(x, z, t === 'grass' || t === 'pebble' ? .6 : 3) || alone.some(p => Math.abs(p.X - x) < 13 && Math.abs(p.z - z) < 11)) return false; const a = Math.abs(roadD(x, z)); if (inTown(x, z, 1)) return t === 'grass' && q < .3 && a > 9.5 && !paved(x, z) && !box(x, z); return a > (t === 'grass' ? 4.9 : t === 'pebble' ? 4.6 : 7.5); };
     const J = I.filter(o => keep(o.x, o.z, o.t, o.q)), D = cols.filter(k => keep(k.x, k.z, '', 1)), here = (x, z) => x >= X && x < X + CH && z >= Z && z < Z + CH;
     const lay = (o, id) => { const e = { y: height(o.x, o.z) + (o.dy || 0), sy: 1, rx: 0, q: 0, ...o, id }; J.push(e); const b = BRK[o.t]; if (b) for (const k of o.t === 'rail' ? [-1.5, 0, 1.5] : o.t === 'post2' ? [-1.5, 1.5] : [0]) D.push({ x: e.x + Math.cos(e.ry) * k, z: e.z - Math.sin(e.ry) * k, r: b.r, h: b.h, J: b.J, soft: b.soft, brk: e }); return e; };
     const L = []; for (let k = 0; k < 2; k++) { const x = X + k * 16 + 8, q = onRoad(x, 9.2); L.push({ t: 'pole', x: q.x, z: q.z, ry: -q.a, rx: (hash(cx, k, 41) - .5) * .16, s: 1 }); }
     const h1 = hash(cx, 3, 40), h2 = hash(cx, 5, 42), dir = h2 < .5 ? 1 : -1; if (h1 < .26) for (let k = 0; k < 8; k++) { const q = onRoad(X + 2 + k * 4, -5.4); L.push({ t: 'rail', x: q.x, z: q.z, ry: -q.a, s: 1 }); } else if (h1 < .48) signs(L, 'post1', h1 < .38 ? 'fCamel' : 'fCurve', X + 16, dir * 5.9, dir);
     const all = (l, tag, ok) => { const m = new Map(); l.forEach((o, i) => { if (!here(o.x, o.z) && !(o.of && m.has(o.of)) || !ok(o)) return; const e = lay(o, tag + i); m.set(o, e); if (o.of && m.has(o.of)) (m.get(o.of).pal ||= []).push(e); }); };
     all(L, 'R' + key + ':', o => !inTown(o.x, o.z, 22)); if (close) { all(plan.L, 'T' + townK(mx) + ':', () => true); for (const b of plan.B) if (here(b.x, b.z)) D.push(b); }
+    for (const p of alone) { all(p.L, 'H' + Math.round(p.X) + ':', () => true); for (const b of p.B) if (here(b.x, b.z)) D.push(b); }
     c = { I: J, cols: D, ramps }; if (lite) return c; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;
   }
   // makes the chunks just outside the filled ones, one per picture, so that crossing a border does not have to make a whole row at once

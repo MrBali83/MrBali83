@@ -7,7 +7,7 @@ T(async ({ p, shot, run }) => {
   const b = await st(); console.log('spin', a.yaw.toFixed(2), '->', b.yaw.toFixed(2)); assert(Math.abs(b.yaw - a.yaw) > 1.2);
   await touch('touchStart', [180, 330], [230, 330]); for (let i = 1; i <= 8; i++) await touch('touchMove', [180 - i * 8, 330], [230 + i * 8, 330]); await touch('touchEnd');
   const c = await st(); console.log('pinch', b.zoom.toFixed(2), '->', c.zoom.toFixed(2)); assert(c.zoom < b.zoom - .1); await shot('k_zoom');
-  const seen = new Set(); let prev = c; for (let i = 0; i < 6; i++) { for (let k = 0; k < 2; k++) { await touch('touchStart', [206, 340]); await touch('touchEnd'); } await p.waitForTimeout(450); const n = await st(); seen.add(n.open + n.show); assert(n.open + n.show !== prev.open + prev.show, 'double tap ' + i + ' did nothing'); prev = n; } console.log('double tap states', seen.size); await run(1); await shot('k_tap');
+  const seen = new Set(); let prev = c; for (let i = 0; i < 6; i++) { await touch('touchStart', [206, 340]); await touch('touchEnd'); await p.waitForTimeout(450); const n = await st(); seen.add(n.open + n.show); assert(n.open + n.show !== prev.open + prev.show, 'tap ' + i + ' did nothing'); prev = n; } console.log('tap states', seen.size); await run(1); await shot('k_tap');
   // damage, then the panel
   await p.click('#go'); await run(1);
   for (let i = 0; i < 4; i++) await p.evaluate(() => { const c = DB.car, x = 20, z = 70; let k; c.x = x; c.z = z; DB.step(1 / 60); k = { x: c.x + 9, z: c.z, r: 1, h: 3 }; c.a = 0; c.y = DB.h(x, z) + .05; c.stop(); c.vx = 21; for (let i = 0; i < 45; i++) { DB.world.cols.length = 0; DB.world.cols.push(k); DB.step(1 / 60); } });
