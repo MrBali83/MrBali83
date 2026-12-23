@@ -10,6 +10,7 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf } from './seats.js';
 import { benches } from './benches.js';
 
+export const VERSION = 8; // of what the phones tell each other: only the same number plays together
 const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
@@ -27,9 +28,9 @@ export class Coop {
   // g: what the game offers: { scene, car, me, run, dead, folk, shots, env, height, ... } and the calls used below
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {};
-    this.room = new Room({ max: 4, version: 7, ...net, info: () => ({ name: g.name() }), on: {
-      state: (s, why) => { this.why = why; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
-      join: p => { this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { if (!p.pal) return; const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
+    this.room = new Room({ max: 4, version: VERSION, ...net, info: () => ({ name: g.name(), open: this.public }), on: {
+      state: (s, why) => { this.why = why; if (s === 'off') this.public = false; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
+      join: p => { this.heed(p); this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { this.heed(p); if (!p.pal) return; const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
       leave: p => { if (!p.pal) return; if (this.room.on) g.say('', `${p.pal.name} left`, 2); this.remove(p); }, data: (p, k, d) => { if (p.pal) this.data(p.pal, k, d); },
       event: (k, x) => { if (k === 'dry') g.say('', 'Backup connection used up for this month', 3); if (k === 'version') this.why = x ? 'Your friend has a newer version. Update your game first.' : 'Your friend has an older version and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 100);
@@ -46,8 +47,13 @@ export class Coop {
   world() { const a = this.awake.filter(f => f.st), l = (a.length ? a : this.playing.filter(f => f.st)).sort((a, b) => a.j - b.j || (a.peer.id < b.peer.id ? -1 : 1)); return l.length ? { ...l[0].st, from: l[0] } : null; } // the run the others are in
   seat() { const ids = [this.room.id, ...this.room.peers.keys()].sort(); return Math.max(0, ids.indexOf(this.room.id)); }
   id() { return this.room.on ? this.room.id.slice(0, 3) + (this.n++).toString(36) : 'AAA' + (this.n++).toString(36); }
-  open() { this.enter(newCode()); }
-  enter(code) { this.why = ''; this.told = ''; this.room.enter(code); }
+  open(all = false) { this.enter(newCode()); this.made = true; this.public = all; } // all: everybody sees it in the list
+  enter(code) { this.why = ''; this.told = ''; this.room.enter(code); this.made = this.public = false; }
+  heed(p) { if (!this.made && p.info.open === true) this.public = true; } // whoever joins an open room keeps it open when the others leave. My own private room stays private, whatever arrives
+  get ad() { // what the list says about this room. One phone speaks for all
+    if (!this.on || !this.room.live || !this.public || this.away || document.hidden) return null; const now = performance.now(); if (this.list.some(f => !(f.flags & F.away) && now - f.last < 4000 && f.peer.id < this.room.id)) return null;
+    const g = this.g, st = !g.run.on && this.world(); return { code: this.room.code, n: Math.min(4, 1 + this.all.size), m: st ? st.m : g.map(), l: g.run.on ? Math.min(999, g.run.level) : st ? st.l : 0, name: nice(g.name()) };
+  }
   leave() { this.stop(); this.room.leave(); }
 
   /* ---------- a run ---------- */
@@ -179,4 +185,4 @@ export class Coop {
   shine(f, fx, fz, high, n) { const m = f.pool || (f.pool = pool(this.g.scene)), P = m.geometry.attributes.position, U = m.geometry.attributes.uv, far = high ? 44 : 26, wide = high ? 8.5 : 6.5, x1 = f.model.geo.x1 + .4; m.visible = true; for (let i = 0, j = 0; j < NZ; j++) for (let q = 0; q < NX; q++, i++) { const u = (q / (NX - 1)) ** 1.6, a = x1 + u * far, b = (j / (NZ - 1) * 2 - 1) * wide, x = fx * a - fz * b, z = fz * a + fx * b; P.setXYZ(i, x, this.g.height(f.x + x, f.z + z) + .12 + u * .2 - f.y, z); U.setXY(i, u, j / (NZ - 1)); } P.needsUpdate = U.needsUpdate = true; m.position.set(f.x, f.y, f.z); m.material.color.setScalar(n * (high ? .55 : .36)); }
   report() { return this.on ? `${this.room.state}, ${this.all.size} friends (${this.list.map(f => `${f.peer.direct ? 'direct' : 'relay'}${f.play ? ', playing' : ''}`).join('; ')}), ${this.live ? this.boss ? 'leading' : 'following' : 'not in a run together'}, ${this.g.dead.filter(z => z.far).length} zombies moved by others` : 'off'; }
 }
-export { cleanCode, goodCode, CODE, F as FLAG };
+export { nice, cleanCode, goodCode, CODE, F as FLAG };
