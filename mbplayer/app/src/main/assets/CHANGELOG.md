@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.7
+- Updating never shows an extra MBplayer question: after you press Update (or Check for updates) you only see the percentage. If Android's silent install can't start, Android's own install screen opens directly instead of the old "Update downloaded / Install" dialog.
+
 ## 16.6
 - ⏮ / ⏭ work like a browser: after going back, ⏭ returns to the same videos in the same order. A new random video is only picked when there is nothing ahead, and it stays the same once picked.
 - Instant switching: while a video plays, the next and previous videos are already looked up in the background (one at a time), and looked-up videos are kept for an hour, so going back and forth starts without waiting for YouTube.

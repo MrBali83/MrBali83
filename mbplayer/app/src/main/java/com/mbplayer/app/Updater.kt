@@ -125,30 +125,14 @@ object Updater {
                 if (activity.isFinishing) return@runOnUiThread
                 result.onSuccess { apk ->
                     progress.setMessage("Installing… MBplayer restarts by itself")
-                    install(activity, apk) { progress.dismiss(); showInstall(activity, apk, saved) }
+                    install(activity, apk) {
+                        // Session install couldn't start: go straight to Android's own install screen (no extra MBplayer dialog).
+                        progress.dismiss()
+                        fallbackInstall(activity, apk, if (saved != null) "copy in Downloads/MBplayer" else null)
+                    }
                 }.onFailure { progress.dismiss(); toast(activity, "Update failed: ${it.message}") }
             }
         }
-    }
-
-    private fun showInstall(activity: Activity, apk: File, saved: String?) {
-        val where = if (saved != null) "\n\nA copy is also in Downloads/MBplayer. If installing here doesn't work, " +
-            "open it from My Files → Downloads → MBplayer." else ""
-        val needsAllow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()
-        val allow = if (needsAllow) "\n\nIf Android asks, turn on \"Allow from this source\", then go back." else ""
-        AlertDialog.Builder(activity)
-            .setTitle("Update downloaded")
-            .setMessage("Tap Install to update MBplayer.$allow$where")
-            .setCancelable(false)
-            .setPositiveButton("Install") { _, _ -> install(activity, apk) { fallbackInstall(activity, apk, null) } }
-            .setNeutralButton("Open Downloads") { _, _ ->
-                runCatching {
-                    activity.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }.onFailure { toast(activity, "Open My Files → Downloads → MBplayer") }
-            }
-            .setNegativeButton("Later", null)
-            .show()
     }
 
     /**
