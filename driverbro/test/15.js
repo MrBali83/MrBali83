@@ -1,0 +1,18 @@
+// several fingers: every button works while a thumb holds a pedal, and the horn sounds only in the centre of the wheel
+const T = require('./shots.js'), assert = require('assert');
+const fingers = size => T(async ({ p, run }) => {
+  const cdp = await p.context().newCDPSession(p), held = new Map(), send = (type, only) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...held].map(([id, [x, y]]) => ({ id, x, y })) }), down = async (id, x, y) => { held.set(id, [x, y]); await send('touchStart'); await p.waitForTimeout(40); }, move = async (id, x, y) => { held.set(id, [x, y]); await send('touchMove'); }, up = async id => { const [x, y] = held.get(id); held.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: held.size ? [{ id, x, y }] : [] }); // with others still down, the list names the finger that leaves
+    };
+  const mid = s => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }, s), tap = async (id, s) => { const [x, y] = await mid(s); await down(id, x, y); await p.waitForTimeout(60); await up(id); await p.waitForTimeout(60); };
+  await p.evaluate(() => { DB.setMode('drive'); DB.show.lights = false; DB.show.high = false; DB.show.hazard = false; document.getElementById('hint').classList.remove('on'); window.H = []; const h = DB.pads.horn; DB.pads.horn = on => { H.push(on); h(on); }; }); await run(.3);
+  const S = () => p.evaluate(() => ({ gas: DB.pads.gas, lights: DB.show.lights, high: DB.show.high, hazard: DB.show.hazard, set: document.getElementById('settings').classList.contains('on') })), ped = await p.evaluate(() => { const r = DB.pads.el.getBoundingClientRect(); return [r.left + r.width * .75, r.top + r.height / 2]; });
+  await down(1, ...ped); let s = await S(); assert.equal(s.gas, 1); await tap(2, '#kLamp'); s = await S(); assert(s.lights && s.gas === 1, 'lights ' + JSON.stringify(s)); await tap(2, '#kLamp'); s = await S(); assert(s.high && s.gas === 1, 'high beams with the gas held'); await tap(2, '#kHaz'); s = await S(); assert(s.hazard && s.gas === 1);
+  // the button is down first, then the pedal is pressed
+  await up(1); { const [x, y] = await mid('#kHaz'); await down(3, x, y); await down(1, ...ped); await up(3); await p.waitForTimeout(80); } s = await S(); assert(!s.hazard && s.gas === 1, 'pressed at the same time');
+  // sliding off a button does nothing
+  { const [x, y] = await mid('#kHaz'); await down(2, x, y); await move(2, x, y - 90); await up(2); } assert(!(await S()).hazard);
+  // alone it is one click, not two
+  await up(1); await tap(2, '#kHaz'); await p.waitForTimeout(500); assert((await S()).hazard, 'one tap, one change');
+  const [wx, wy, w] = await p.evaluate(() => { const r = DB.pads.wheel.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }); const horn = async (dx, dy, ms) => { await p.evaluate(() => { H.length = 0; }); await down(5, wx + dx * w, wy + dy * w); await p.waitForTimeout(ms); await up(5); await p.waitForTimeout(260); return p.evaluate(() => H.length); };
+  assert.equal(await horn(0, 0, 200), 2, 'the centre honks'); for (const [dx, dy] of [[.17, 0], [-.17, 0], [0, .17], [0, -.17], [.3, .1]]) assert.equal(await horn(dx, dy, 250), 0, `no horn at ${dx} ${dy}`); console.log('fingers ok', size.w, w); }, { ...size, store: { km: { nomad: 500 }, q: 'low', time: 'night', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, hands: 2 } });
+Promise.all([fingers({ w: 412, h: 892 }), fingers({ w: 892, h: 412 })]).catch(e => { console.error(e); process.exit(1); });

@@ -9,7 +9,7 @@ export { Steps } from './steps.js';
 export { Vehicle, SURF, ROUGH, LOOSE, G, freshMech } from './vehicle.js';
 export { Dust, Tracks, Drips, Debris } from './particles.js';
 export { Haptics } from './haptics.js';
-export { Touch } from './touch.js';
+export { Touch, manyFingers } from './touch.js';
 export { Pads } from './pads.js';
 export { Save, parse } from './save.js';
 export { Room, Track, newCode, cleanCode, goodCode, LEN as CODE } from './net.js';

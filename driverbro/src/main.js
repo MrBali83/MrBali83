@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
-import { U, makeGround, groundGeometry, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
-import { CARS, buildCar, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN } from './cars.js';
+import { U, makeGround, groundGeometry, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
+import { CARS, buildCar, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, TUNE, tuned } from './cars.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
 import { readBackup, damage as readDamage } from './backup.js';
@@ -14,7 +14,8 @@ import { Friends, cleanCode, goodCode, CODE, FLAG } from './friends.js';
 import { Replay } from './replay.js';
 import { World, CH, RAMP } from './world.js';
 import { Gulls } from './fx.js';
-import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH } from './damage.js';
+import { STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
+import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS } from './damage.js';
 
 const app = window.PhoneApp; // the Android side, absent in a plain browser
 const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
@@ -29,14 +30,14 @@ const $ = id => document.getElementById(id);
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
 const each = v => Object.fromEntries(CARS.map(c => [c.id, v])), FREE = ['nomad', 'astra', 'zafira']; // cars you own from the start
-const save = { zoom: 1, km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, hap: true, nick: '', fov: 0, max: 120, dist: 0, fuel: each(1), top: {}, best: {}, look: {}, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null };
+const save = { zoom: 1, km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, fit: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, hap: true, nick: '', fov: 0, max: 120, dist: 0, fuel: each(1), top: {}, best: {}, look: {}, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { const s = store.load();
   if (s) { // every version of the progress since 1.0 is read; what is missing gets its default, what is damaged is left out
-    if (s.max === undefined && s.hz === false) s.max = 60; delete s.hz; takeOver(save, s); save.km = { ...each(0), ...numbers(s.km, 0, 1e7) }; save.hp = { ...each(100), ...numbers(s.hp, 0, 100) }; save.fuel = { ...each(1), ...numbers(s.fuel, 0, 1) }; save.fix = numbers(s.fix, 0, 1e14); save.top = numbers(s.top, 0, 400); save.best = s.real ? numbers(s.best, .5, 600) : {}; save.real = 1; // times from before the real figures of 3.2 no longer count
+    if (s.max === undefined && s.hz === false) s.max = 60; delete s.hz; takeOver(save, s); save.km = { ...each(0), ...numbers(s.km, 0, 1e7) }; save.hp = { ...each(100), ...numbers(s.hp, 0, 100) }; save.fuel = { ...each(1), ...numbers(s.fuel, 0, 1) }; save.fix = numbers(s.fix, 0, 1e14); save.fit = readFit(s.fit, Object.keys(save.km), Date.now()); save.top = numbers(s.top, 0, 400); save.best = s.real ? numbers(s.best, .5, 600) : {}; save.real = 1; // times from before the real figures of 3.2 no longer count
     save.dmg = {};
-    for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), 'winDL', 'winDR'], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
+    for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), ...WINS], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
 const persist = () => store.write(save);
 const total = () => Object.values(save.km).reduce((a, b) => a + b, 0);
@@ -65,6 +66,19 @@ function jobTick(dt) {
   if (job.spot && !clean && Math.random() < dt * 9) { const q = X.fromArray(job.spot.p).applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); for (let i = 0; i < 5; i++) dust.emit(q.x, q.y, q.z, (Math.random() - .5) * 5, 1 + Math.random() * 3, (Math.random() - .5) * 5, .07, .02, .2 + Math.random() * .25, 1, 3); } // welding sparks
 }
 const burnt = p => .035 + .965 * Math.min(1, p / .35); // soot is cleaned off first
+// Changes to a car: `want` is what the player is looking at in the customising panel, save.look what is on the car, save.fit what is being fitted.
+let want = null, bench = null; const worn = id => lookOf(id, save.look[id]), shown = id => want && want.id === id ? want.l : worn(id);
+function fitLeft(id) { const f = save.fit[id]; if (!f) return 0; const s = progress(f, Date.now()); if (s.done) { for (const e of f.q.splice(0, s.done)) save.look[id] = fitted(worn(id), e); if (!f.q.length) delete save.fit[id]; persist(); } return s.left; }
+function remount() { const id = car.spec.id, open = { ...model.open }, sw = { ...model.sw }; job = null; offBench(); setCar(id, false); Object.assign(model.open, open); Object.assign(model.sw, sw); if (clean) before(true); }
+function offBench() { if (!bench) return; bench.m.wheels.forEach((w, i) => { w.spin.geometry = bench.own[i]; }); scrap(bench.next); bench = null; }
+function fitTick(dt) { // the work on the car in the garage: panels are painted one by one, wheels swapped one by one, sparks and mist where it happens
+  const id = car.spec.id; if (mode !== 'menu' || testing || rep.on) { offBench(); return; } const left = fitLeft(id); if (model.look !== lookKey(id, shown(id))) { remount(); if (tuning) tuner(); garage(true); return; } if (!left) { offBench(); return; }
+  const f = save.fit[id], e = f.q[0], p = progress(f, Date.now()).p, k = e[0], key = JSON.stringify(e); if (!bench || bench.m !== model || bench.key !== key) { offBench(); const next = buildCar(id, env, fitted(worn(id), e)); bench = { m: model, key, next, own: model.wheels.map(w => w.spin.geometry), n: 0, list: Object.keys(model.parts).filter(n => model.parts[n].kind !== 'inner' && model.parts[n].kind !== 'glass' && next.parts[n]).sort((a, b) => model.parts[b].c.x - model.parts[a].c.x) }; }
+  const n = k === 'c' ? bench.list.length : k === 'w' ? model.wheels.length : 0, at = Math.min(n, Math.floor(p * n)); let spot = null;
+  for (; bench.n < at; bench.n++) if (k === 'c') { const a = model.parts[bench.list[bench.n]].mesh.geometry.attributes.color, b = bench.next.parts[bench.list[bench.n]].mesh.geometry.attributes.color; if (a && b && a.array.length === b.array.length) { a.array.set(b.array); a.needsUpdate = true; } } else model.wheels[bench.n].spin.geometry = bench.next.wheels[bench.n].spin.geometry;
+  if (Math.random() > dt * 9) return; const g = car.geo, r = Math.random; if (k === 'c') spot = X.copy(model.parts[bench.list[Math.min(at, n - 1)]].c); else if (k === 'w') { const w = model.wheels[Math.min(at, n - 1)]; spot = X.set(w.steer.position.x, w.steer.position.y, w.steer.position.z); } else if (k === 'g') spot = X.set(-r() * 1.2, model.top, (r() - .5) * g.hw); else spot = k === 'b2' ? X.set(g.x0 + .1, .35, 0) : X.set(g.x1 * .72, model.top * .55, (r() - .5) * g.hw);
+  const q = spot.applyQuaternion(car.q).add(car.ref(new THREE.Vector3())); for (let i = 0; i < 5; i++) if (k === 'c') dust.emit(q.x, q.y, q.z, (r() - .5) * 1.6, r() * .9, (r() - .5) * 1.6, .16, .5, .5 + r() * .4, .4, 1); else dust.emit(q.x, q.y, q.z, (r() - .5) * 5, 1 + r() * 3, (r() - .5) * 5, .07, .02, .2 + r() * .25, 1, 3);
+}
 const startFix = id => { save.fix[id] = Date.now() + fixTime(id); persist(); };
 let wreck = 0; // seconds since the explosion, 0 = fine
 function lose(loss) { // take points off the car's condition
@@ -92,7 +106,7 @@ function explode() {
   wreck = .001; input.on = false; startFix(car.spec.id); A.boom(); shake = 1.5; car.v.multiplyScalar(.5); car.v.y += 4.5; car.om.x += (Math.random() - .5) * 2.4; car.om.z += (Math.random() - .5) * 2.4;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); const j = () => Math.random() - .5;
   fireball();
-  for (const n of ['hood', 'doorL', 'doorR', 'boot', 'bumperF']) { const D = dmgOf(car.spec.id); if (model.parts[n] && !D.off.includes(n) && Math.random() < .5) { D.off.push(n); if (n === 'doorL') D.off.push('mirrorL', 'winDL'); if (n === 'doorR') D.off.push('mirrorR', 'winDR'); debris.part(model, model.parts[n], car, 7); } } { const D = dmgOf(car.spec.id); for (const n of ['winF', 'winB', 'winL', 'winR']) if (!D.off.includes(n)) D.off.push(n); dress(model, D); } A.glass(); debris.burst('glass', 40, car.x, car.y + 1.2, car.z, 0, 0, 12, 1);
+  for (const n of ['hood', 'doorL', 'doorR', 'doorBL', 'doorBR', 'boot', 'bumperF']) { const D = dmgOf(car.spec.id); if (model.parts[n] && !D.off.includes(n) && Math.random() < .5) { D.off.push(n); if (n === 'doorL') D.off.push('mirrorL', 'winDL'); if (n === 'doorR') D.off.push('mirrorR', 'winDR'); if (n === 'doorBL' || n === 'doorBR') D.off.push('winB' + n[5]); debris.part(model, model.parts[n], car, 7); } } { const D = dmgOf(car.spec.id); for (const n of ['winF', 'winB', 'winL', 'winR']) if (!D.off.includes(n)) D.off.push(n); dress(model, D); } A.glass(); debris.burst('glass', 40, car.x, car.y + 1.2, car.z, 0, 0, 12, 1);
   for (let i = 0; i < 5; i++) world.toss('part', car.x + j(), car.y + 1, car.z + j(), .6 + Math.random() * .7, j() * 20, 7 + Math.random() * 7, j() * 20);
   model.mats.forEach(m => m.color.setScalar(.035)); rep.note({ k: 'boom', S: 1 }); $('toast').classList.remove('on'); $('wreck').classList.add('on'); hud();
 }
@@ -203,7 +217,7 @@ car.onLand = (t, vy) => { land(-Math.min(0, vy), t); }; car.onFault = () => __lo
 car.setup(CARS[0], buildCar.dims()); car.x = 0; car.z = shore(0) + 13; car.y = height(0, car.z); car.a = -.25;
 const scrap = m => { m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const q of [...m.mats, m.lampMat, m.tailMat, m.blinkL, m.blinkR, m.backMat, m.dead]) q.dispose(); };
 function setCar(id, bounce = true) {
-  if (model) scene.remove(model.root); { const L = save.look[id], old = models[id]; if (old && old.look !== lookKey(id, L)) { delete models[id]; scene.remove(old.root); scrap(old); } } model = models[id] || (models[id] = buildCar(id, env, save.look[id])); $('whlA').innerHTML = wheelArt(id); scene.add(model.root); car.setup(CARS.find(c => c.id === id), model.geo); const D = dmgOf(id); if (model.shown !== D) { model.rebuild(D.hits); model.shown = D; } dress(model, D); car.mech = D.mech; car.aids = save.aids; if (bounce) { car.y += .16; } blob.scale.set((model.geo.x1 - model.geo.x0) * 1.35, 1, 1);
+  if (model) scene.remove(model.root); { const L = shown(id), old = models[id]; if (old && old.look !== lookKey(id, L)) { delete models[id]; scene.remove(old.root); scrap(old); } model = models[id] || (models[id] = buildCar(id, env, L)); }  $('whlA').innerHTML = wheelArt(id); scene.add(model.root); car.setup(tuned(CARS.find(c => c.id === id), shown(id).t), model.geo); const D = dmgOf(id); if (model.shown !== D) { model.rebuild(D.hits); model.shown = D; } dress(model, D); car.mech = D.mech; car.aids = save.aids; if (bounce) { car.y += .16; } blob.scale.set((model.geo.x1 - model.geo.x0) * 1.35, 1, 1);
   const ok = unlocked(id); model.mats.forEach(m => m.color.setScalar(ok ? 1 : .07));
 }
 const input = { on: false, x: 0, y: 0 }, hap = new Haptics(); hap.on = save.hap !== false;
@@ -372,7 +386,7 @@ const hoods = {}; function hoodAt() { const id = car.spec.id; if (hoods[id]) ret
 function pit() { return pits[car.spec.id] || (pits[car.spec.id] = cockpit(model, { id: car.spec.id, top: car.s.h / (model.k || 1) })); }
 let sitKey = '';
 function sit(on) { // what is hidden and how clear the glass is: seated, in the garage (you can look in), or driving seen from outside
-  const see = on ? 1 : mode === 'menu' || rep.on ? .70 : 0, hood = onHood(), key = see + car.spec.id + hood; if (key === sitKey) return; sitKey = key; inNow = on; for (const id in pits) pits[id].show(false); if (on) pit().show(true); U.uIn.value = see; cam.near = on ? .12 : hood ? .15 : rep.on ? .3 : 1; document.body.classList.toggle('in', on);
+  const see = on ? 1 : mode === 'menu' || rep.on ? .70 : 0, hood = onHood(), key = see + model.look + hood; if (key === sitKey) return; sitKey = key; inNow = on; for (const id in pits) pits[id].show(false); if (on) pit().show(true); U.uIn.value = see; cam.near = on ? .12 : hood ? .15 : rep.on ? .3 : 1; document.body.classList.toggle('in', on);
   for (const id in models) { const m = models[id].glassMat, clear = see > 0 && models[id] === model, P = models[id].parts; if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; } if (P.lid) P.lid.mesh.visible = !clear; if (P.dash) P.dash.mesh.visible = !(on && models[id] === model); }
 }
 // the view turned with two fingers: a around the car, up its height. It snaps home when it is let go nearly straight, and behind the car it always swings back
@@ -465,7 +479,7 @@ const comp = []; let bumpV = 0;
 function sound(dt) { // what the ears need to know
   const on = mode === 'drive' && !testing && !wreck, w = car.wheels, D = seen().mech; let near = null, bd = 60; bumpV = 0; w.forEach((q, i) => { if (dt > 0) bumpV = Math.max(bumpV, Math.abs(q.comp - (comp[i] ?? q.comp)) / dt); comp[i] = q.comp; }); if (on && car.ground && bumpV > 1.3) A.bump((bumpV - 1.3) * .07); hap.run(dt, { on: on && !rep.on, slip: car.ground && car.v.length() > 4 ? Math.max(0, car.slip * 1.6 - .5) : 0, abs: car.s.abs && car.aids && car.brake > .7 && car.v.length() > 6, bump: car.ground ? bumpV : 0, sp: car.v.length() / 36 });
   for (const c of life.cars.concat(pals.sounds())) { if (c.hit) continue; const dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz); if (d < bd) { bd = d; const r = X.set(1, 0, 0).applyQuaternion(cam.quaternion), vr = ((c.vx - car.vx) * dx + (c.vz - car.vz) * dz) / (d || 1); near = { d, side: (dx * r.x + dz * r.z) / (d + 3), v: c.v, rate: Math.max(.8, Math.min(1.25, 1 - vr / 110)) }; } }
-  A.drive({ on, id: car.spec.id, motor: car.spec.motor, dt: Math.max(dt, .001), sp: Math.min(1.15, Math.hypot(car.vx, car.vz) / 36), thr: Math.abs(car.thr), rpm: car.rpm, gear: car.rev || car.thr < -.05 ? 0 : car.gear, slip: car.slip, air: !car.ground, surf: w[w.length - 1].surf, sea: inland(car.x, car.z), t: clockT, inside: inNow, mech: { engine: D.engine, rad: D.rad, susp: Math.max(...D.susp), steer: D.steer }, near });
+  A.drive({ on, id: car.spec.sound || car.spec.id, motor: car.spec.motor, dt: Math.max(dt, .001), sp: Math.min(1.15, Math.hypot(car.vx, car.vz) / 36), thr: Math.abs(car.thr), rpm: car.rpm, gear: car.rev || car.thr < -.05 ? 0 : car.gear, slip: car.slip, air: !car.ground, surf: w[w.length - 1].surf, sea: inland(car.x, car.z), t: clockT, inside: inNow, mech: { engine: D.engine, rad: D.rad, susp: Math.max(...D.susp), steer: D.steer }, near });
 }
 function scenery(dt, real) { // everything that is drawn; dt is game time, real is the camera's time
   origin(); world.ahead(); pose(dt); pals.update(dt, rep.on || testing); world.update(dt, clockT); weather.update(dt, testing ? 'clear' : save.weather, X.set(car.x - world.ox, car.y + 6, car.z - world.oz), world.ox, world.oz, { low: 350, medium: 700, high: 1100, ultra: 1500 }[level], lightC, !far()); A.weather(weather.rain, weather.wind, inNow, clockT); dust.wind = .9 + weather.wind * 4; dust.update(dt, world.ox, world.oz); tracks.update(dt); debris.update(dt, world.ox, world.oz); gulls.update(dt, clockT, car, world.ox, world.oz, Q.gulls); camera(real); life.draw(world.ox, world.oz); pals.tags(cam, W, H, !rep.on && !testing && !inspecting); sound(dt);
@@ -479,7 +493,7 @@ function step(dt) {
   if (car.over > (mode === 'drive' ? 7 : 1.6) && !wreck) { // nobody called the truck: help comes anyway
     car.upright(); if (mode === 'drive') toast('Back on your wheels', 1400); }
   if (car.pin.t > 12 && !wreck) { const at = car.wayOut(); car.pin.t = 0; if (at) { car.upright(at); toast('Pulled free', 1400); } }
-  wind(dt); life.update(dt, car, { low: 4, medium: 5, high: 6, ultra: 7 }[level], pals.bodies); jobTick(dt); const lead = steps.left; car.p.addScaledVector(car.v, lead); /* the picture shows the car where it is now, between two steps */ if (mode === 'drive' && !testing && !tow.busy) rep.record(dt, car, life, save.hp[car.spec.id]); else if (tow.busy) rep.n = 0; scenery(dt, dt); car.p.addScaledVector(car.v, -lead);
+  wind(dt); life.update(dt, car, { low: 4, medium: 5, high: 6, ultra: 7 }[level], pals.bodies); jobTick(dt); fitTick(dt); const lead = steps.left; car.p.addScaledVector(car.v, lead); /* the picture shows the car where it is now, between two steps */ if (mode === 'drive' && !testing && !tow.busy) rep.record(dt, car, life, save.hp[car.spec.id]); else if (tow.busy) rep.n = 0; scenery(dt, dt); car.p.addScaledVector(car.v, -lead);
   const press = input.on && !two() && mode === 'drive' && !low(); ring.visible = press; if (press) { aim(); ring.position.set(tgt.x, height(tgt.x + world.ox, tgt.z + world.oz) + .4, tgt.z); if (ring.position.y < .3) ring.position.y = .3; ring.scale.setScalar(1.15 + Math.sin(clockT * 7) * .08); }
 }
 // the engine's governor keeps the picture smooth; this only says how DriverBro steps down
@@ -543,37 +557,44 @@ async function phoneTest() {
 
 /* ---------- screens ---------- */
 let idx = CARS.findIndex(c => c.id === save.car);
-setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id] || $('go').textContent.startsWith('Repairing'))) garage(true); }, 500); // the frame loop may end the repair first, so the button is checked too
+setInterval(() => { if (mode === 'menu' && !testing && (save.fix[CARS[idx].id] || save.fit[CARS[idx].id] || /ing /.test($('go').textContent))) garage(true); }, 500); // the frame loop may end the repair first, so the button is checked too
 function setMode(m) { if (rep.on) { rep.stop(car, life); } if (m === 'drive') rep.clear(); else if (mode === 'drive' && wreck && rep.n > 60) rep.crash = car.spec.id; tow.end(); clearTimeout(tapWait); heal(); $('toast').classList.remove('on'); orbit.idle = 9; orbit.ty = null; if (m !== 'drive' || orbit.zoom < 3) { orbit.yaw = 0; orbit.pitch = .5; } orbit.zoom = 1; vista.go = 0; inspect(false); for (const k in model.open) model.open[k] = 0; show.hazard = false; show.lights = null; if (m === 'menu') { if (inland(car.x, car.z) < 7) { car.z = shore(car.x) + 13; car.y = height(car.x, car.z); } const a = car.a; car.stop(); car.a = a; car.y = Math.max(car.y, height(car.x, car.z)); } mode = m; document.body.dataset.mode = m; input.on = false; pads.clear(); if (m === 'menu') { idx = CARS.findIndex(c => c.id === save.car); garage(); persist(); } else hud(); }
 function garage(tick) { // tick: the timer refresh, which leaves an open inspection alone
-  if (!tick) { custom(false); if (inspecting) inspect(false); }
-  const c = CARS[idx], ok = unlocked(c.id); if (!tick || !save.fix[c.id]) setCar(c.id, car.spec !== c); if (tick && inspecting) { panel(); if (clean) before(true); }
-  $('repC').hidden = rep.crash !== c.id; $('cName').textContent = c.name; $('cTag').textContent = c.tag; ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${c.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven' + (save.top[c.id] ? `, top speed ${Math.round(save.top[c.id])} km/h` : '');
+  if (!tick) { want = null; custom(false); if (inspecting) inspect(false); }
+  const c = CARS[idx], ok = unlocked(c.id); if (!tick || !save.fix[c.id] && !save.fit[c.id]) setCar(c.id, car.spec.id !== c.id); if (tick && inspecting) { panel(); if (clean) before(true); }
+  const q = tuned(c, lookOf(c.id, save.look[c.id]).t); $('repC').hidden = rep.crash !== c.id; $('cName').textContent = c.name; $('cTag').textContent = c.tag + (q.hp > c.hp ? `. Tuned to ${q.hp} hp` : ''); ['sSpeed', 'sAcc', 'sGrip'].forEach((k, i) => $(k).style.transform = `scaleX(${q.stats[i]})`); $('cKm').textContent = f0(save.km[c.id]) + ' km driven' + (save.top[c.id] ? `, top speed ${Math.round(save.top[c.id])} km/h` : '');
   $('dots').innerHTML = CARS.map((k, i) => `<i class="${i === idx ? 'on' : ''}${unlocked(k.id) ? '' : ' lk'}"></i>`).join('');
-  const left = ok ? fixLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !ok || left > 0; $('go').textContent = !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : 'Drive';
-  $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(repaired(c.id)))); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
+  const left = ok ? fixLeft(c.id) : 0, fit = ok ? fitLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !ok || left > 0 || fit > 0; $('go').textContent = !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : fit ? 'Fitting ' + mmss(fit) : 'Drive'; if (tuning && (save.fit[c.id] || $('cuJob').dataset.on)) tuner();
+  $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || fit > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(repaired(c.id)))); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok;
   if (!ok) L.innerHTML = c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
 function pickCar(d) { if (orbit.zoom > 3) toMap(false); idx = (idx + d + CARS.length) % CARS.length; if (unlocked(CARS[idx].id)) { save.car = CARS[idx].id; persist(); } garage(); }
 $('map').onclick = () => toMap(!(orbit.zoom > 3 || vista.go > 1)); $('prev').onclick = () => pickCar(-1); $('next').onclick = () => pickCar(1);
 $('fix').onclick = () => { startFix(CARS[idx].id); garage(); };
-$('go').onclick = () => { if (!unlocked(CARS[idx].id) || fixLeft(CARS[idx].id)) return; save.car = CARS[idx].id; persist(); A.initAudio(); A.starter(CARS[idx].motor); setMode('drive'); if (!save.seen.hint) $('hint').classList.add('on'); };
+$('go').onclick = () => { if (!unlocked(CARS[idx].id) || fixLeft(CARS[idx].id) || fitLeft(CARS[idx].id)) return; if (model.look !== lookKey(CARS[idx].id, shown(CARS[idx].id))) setCar(CARS[idx].id, false); save.car = CARS[idx].id; persist(); A.initAudio(); A.starter(CARS[idx].motor); setMode('drive'); if (!save.seen.hint) $('hint').classList.add('on'); };
 /* ---------- damage inspection ---------- */
 let inspecting = false, clean = false, tuning = false;
 /* ---------- customise: paint, overland gear, rims ---------- */
 function custom(on) {
-  const id = CARS[idx].id; if (on && (!unlocked(id) || mode !== 'menu')) return; if (on === tuning) return; tuning = on; document.body.classList.toggle('cust', on); if (!on) { orbit.ty = null; orbit.idle = 0; persist(); return; }
+  const id = CARS[idx].id; if (on && (!unlocked(id) || mode !== 'menu')) return; if (on === tuning) return; tuning = on; document.body.classList.toggle('cust', on); if (!on) { orbit.ty = null; orbit.idle = 0; if (want) { want = null; remount(); } return; }
   tuner(); look2(1.02 + (inspecting ? 0 : -.25), .5, .9);
 }
 function tuner() {
-  const id = CARS[idx].id, l = lookOf(id, save.look[id]), stock = STOCK[id][0]; $('cuName').textContent = CARS[idx].name; $('cuGear').setAttribute('aria-checked', l.g);
+  const id = CARS[idx].id, l = shown(id), stock = STOCK[id][0], f = save.fit[id], todo = fitSteps(worn(id), l), busy = !f && fixLeft(id) > 0; $('cuJob').dataset.on = f ? 1 : ''; $('cuJob').hidden = !f; $('cuOpt').hidden = !!f; $('cuFit').hidden = !!f || !todo.length; $('cuFit').disabled = busy;
+  $('cuFit').textContent = busy ? 'First the repair, then this' : `Fit ${todo.length === 1 ? 'it' : todo.length + ' changes'}, ${mmss(todo.length * STEP_MS)}`; if (f) { const s = progress(f, Date.now()); $('cuJob').querySelector('b').textContent = stepName(f.q[0]); $('cuJob').querySelector('span').textContent = mmss(s.left - (f.q.length - 1) * STEP_MS); $('cuJob').querySelector('i').style.transform = `scaleX(${s.p})`; $('cuNext').textContent = f.q.length > 1 ? 'Then: ' + f.q.slice(1).map(stepName).join('. ') : ''; return; }
+  $('cuName').textContent = CARS[idx].name; $('cuGear').setAttribute('aria-checked', l.g);
   $('cuCol').innerHTML = [['Original', '', stock], ...PAINTS.map(([n, c]) => [n, c, c])].map(([n, c, s]) => `<button data-c="${c}" aria-label="${n}" aria-pressed="${l.c === c}" style="background:${s}"></button>`).join(''); $('cuNow').textContent = l.c ? PAINTS.find(p => p[1] === l.c)[0] : 'Original';
   $('cuRim').innerHTML = RIMS.map(([n], i) => `<button data-i="${i}" class="${l.r === i ? 'on' : ''}">${n}</button>`).join('');
+  $('cuSize').innerHTML = ['Standard', 'Bigger', 'Biggest'].map((n, i) => `<button data-i="${i}" class="${l.s === i ? 'on' : ''}">${n}</button>`).join('');
+  const q = tuned(CARS[idx], l.t); $('cuHp').textContent = l.t ? `${CARS[idx].hp} to ${q.hp} hp` : `${q.hp} hp`; $('cuTune').innerHTML = TUNE.map(([n, b, p, t]) => `<button class="sw" data-b="${b}" role="switch" aria-checked="${!!(l.t & b)}"><span>${n === 'Turbo' && CARS[idx].motor.turbo ? 'Bigger turbo' : n}<small>+${Math.round(p * 100)}% power. ${t}</small></span><i></i></button>`).join('');
 }
-function restyle(o) { const id = CARS[idx].id, open = { ...model.open }, sw = { ...model.sw }; save.look[id] = { ...lookOf(id, save.look[id]), ...o }; job = null; setCar(id, false); Object.assign(model.open, open); Object.assign(model.sw, sw); if (clean) before(true); A.click(); tuner(); persist(); }
-$('cuCol').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ c: b.dataset.c }); }; $('cuRim').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ r: +b.dataset.i }); };
-$('cuGear').onclick = () => restyle({ g: !lookOf(CARS[idx].id, save.look[CARS[idx].id]).g }); $('cuClose').onclick = () => custom(false); $('cuOrig').onclick = () => restyle({ c: '', g: !!STOCK[CARS[idx].id][1], r: 0 });
+function restyle(o) { const id = CARS[idx].id; if (save.fit[id]) return; want = { id, l: { ...shown(id), ...o } }; remount(); A.click(); tuner(); }
+$('cuFit').onclick = () => { const id = CARS[idx].id, q = fitSteps(worn(id), shown(id)); if (!q.length || save.fit[id] || fixLeft(id)) return; want = null; save.fit[id] = { at: Date.now() + q.length * STEP_MS, q }; persist(); A.click(); remount(); tuner(); garage(true); };
+$('cuStop').onclick = () => { delete save.fit[CARS[idx].id]; persist(); remount(); tuner(); garage(true); };
+$('cuCol').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ c: b.dataset.c }); }; $('cuRim').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ r: +b.dataset.i }); }; $('cuSize').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ s: +b.dataset.i }); };
+$('cuTune').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: shown(CARS[idx].id).t ^ +b.dataset.b }); };
+$('cuGear').onclick = () => restyle({ g: !shown(CARS[idx].id).g }); $('cuClose').onclick = () => custom(false); $('cuOrig').onclick = () => restyle({ c: '', g: !!STOCK[CARS[idx].id][1], r: 0, s: 0, t: 0 });
 function inspect(on) {
   inspecting = on; document.body.classList.toggle('insp', on); if (!on) { if (clean) before(false); orbit.ty = null; orbit.idle = 0; return; }
   panel(true); look2(1.02, .5, .82);
@@ -582,14 +603,14 @@ let panT = 0, panDown = false; $('iList').addEventListener('pointerdown', () => 
 function panel(open) {
   const id = car.spec.id, left = fixLeft(id); if (left) { job = worked(id); $('iPct').textContent = `${Math.floor(job.p * 100)}% repaired`; $('iNow').textContent = `${job.now}, ${mmss(left)} left`; } else { job = null; $('iNow').textContent = ''; }
   if (!open && left && (panDown || performance.now() - panT < 2000)) return; panT = performance.now(); // a list that changes under the finger would lose the tap
-  const D = left ? job : dmgOf(id), hp = Math.round(save.hp[id]), L = []; for (const n in PARTS) { const v = D.z[n] || 0, off = D.off.includes(n); if (v > .04 || off) L.push([PARTS[n], off ? 1 : Math.min(1, v), off ? n.startsWith('win') || n.startsWith('lamp') || n.startsWith('tail') ? 'Broken' : 'Lost' : v > .9 ? 'Severe' : v > .5 ? 'Heavy' : v > .25 ? 'Dented' : 'Scratched', n]); }
+  const D = left ? job : dmgOf(id), hp = Math.round(save.hp[id]), L = []; for (const n in PARTS) { const v = D.z[n] || 0, off = D.off.includes(n); if (v > .04 || off) L.push([n === 'doorBR' && model.cab ? 'Cabin door' : PARTS[n], off ? 1 : Math.min(1, v), off ? n.startsWith('win') || n.startsWith('lamp') || n.startsWith('tail') ? 'Broken' : 'Lost' : v > .9 ? 'Severe' : v > .5 ? 'Heavy' : v > .25 ? 'Dented' : 'Scratched', n]); }
   L.sort((a, b) => b[1] - a[1]); const m = mechList(D.mech), M = Object.keys(MECH).map(k => [MECH[k], m[k], m[k] < .04 ? 'Good' : m[k] < .3 ? 'Worn' : m[k] < .65 ? 'Damaged' : 'Failing', k]);
   const li = ([n, v, t, k]) => `<button data-k="${k}"><span>${n}</span><b>${t}</b><u><i style="transform:scaleX(${Math.max(.02, v)});background:${v > .65 ? '#ff5a3c' : v > .3 ? '#ffb648' : '#8fd17a'}"></i></u></button>`;
   if (!left) $('iPct').textContent = `${100 - hp}% damaged`; const top = $('iList').scrollTop; $('iList').innerHTML = `<h3>Bodywork</h3>${L.length ? L.map(li).join('') : '<p>No marks on it.</p>'}<h3>Mechanical</h3>${M.map(li).join('')}`; $('iBA').hidden = !D.hits.length && !clean; $('iList').scrollTop = open ? 0 : top;
 }
 const look2 = (world0, p, z) => { orbit.ty = world0 - 1.02; orbit.tp = p; orbit.tz = z; };
 function before(v) { clean = v; const D = seen(); model.rebuild(v ? [] : D.hits); dress(model, D, v); $('iBA').textContent = v ? 'Show damage' : 'Show it undamaged'; $('iBA').setAttribute('aria-pressed', v); }
-const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], roof: [.8, 1.1], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
+const VIEWS = { bumperF: [0, .25], hood: [.25, .75], winF: [.2, .5], lampL: [-.45, .25], lampR: [.45, .25], fendFL: [-.8, .3], fendFR: [.8, .3], bumperR: [Math.PI, .25], boot: [Math.PI, .6], winB: [Math.PI, .5], tailL: [-2.7, .25], tailR: [2.7, .25], fendRL: [-2.3, .3], fendRR: [2.3, .3], doorL: [-1.57, .25], mirrorL: [-1.2, .3], winL: [-1.57, .35], doorR: [1.57, .25], mirrorR: [1.2, .3], winR: [1.57, .35], doorBL: [-1.8, .25], doorBR: [1.8, .25], roof: [.8, 1.1], engine: [.2, .8], rad: [0, .3], steer: [.5, .2], align: [.3, .15], susp: [1.2, .12], tyre: [1.2, .12], brake: [1.2, .12], trans: [2.4, .2] };
 $('insp').onclick = () => inspect(true); $('iClose').onclick = () => inspect(false); $('iBA').onclick = () => before(!clean); $('iList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = VIEWS[b.dataset.k]; if (v) look2(v[0], v[1], .58); };
 /* ---------- drive with friends ---------- */
 const flat = g => { const m = new THREE.Mesh(blob.geometry, blob.material); m.renderOrder = blob.renderOrder; return m; };
@@ -620,7 +641,7 @@ $('fOff').onclick = () => { pals.leave(); ride(); };
 $('fCopy').onclick = async () => { const t = `Drive with me in DriverBro! Room code: ${pals.room.code}`; let ok = false; const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;height:1px;opacity:0'; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {} $('fCopy').textContent = ok ? 'Copied' : 'Hold the code to copy'; setTimeout(() => { $('fCopy').textContent = 'Copy invite'; }, 1800); };
 addEventListener('pagehide', () => pals.leave()); addEventListener('online', () => { const r = pals.room; if (r.state === 'again') { r.tries = 0; clearTimeout(r.retry); r.dial(); } });
 /* ---------- a tap on the car: the part under the finger ---------- */
-const ACT = n => /^(doorL|winDL|mirrorL)$/.test(n) ? 'doorL' : /^(doorR|winDR|mirrorR)$/.test(n) ? 'doorR' : n === 'hood' || n === 'bay' ? 'hood' : n === 'boot' || n === 'well' || n === 'winB' && model.hatch ? 'boot' : /^(lamp|tail)/.test(n) ? 'lights' : /^blink/.test(n) ? 'hazard' : '';
+const ACT = n => /^(doorL|winDL|mirrorL)$/.test(n) ? 'doorL' : /^(doorR|winDR|mirrorR)$/.test(n) ? 'doorR' : /^(door|win)B[LR]$/.test(n) ? 'door' + n.slice(-2) : n === 'room' ? 'doorBR' : n === 'hood' || n === 'bay' ? 'hood' : n === 'boot' || n === 'well' || n === 'winB' && model.hatch ? 'boot' : /^(lamp|tail)/.test(n) ? 'lights' : /^blink/.test(n) ? 'hazard' : '';
 function partAt(x, y) { // the touched part, or the nearest one that does something
   v2.set(x / W * 2 - 1, -(y / H) * 2 + 1); model.root.updateMatrixWorld(true); ray.setFromCamera(v2, cam); const P = model.parts, D = seen(), own = new Map(), L = []; for (const n in P) if (P[n].mesh.visible) { own.set(P[n].mesh, n); L.push(P[n].mesh); } for (const w of model.wheels) L.push(w.spin);
   const near = 14, dist = n => { X.copy(P[n].c); const g = P[n].group; if (g) X.sub(Y.fromArray(P[n].pv)).applyMatrix4(g.matrixWorld); else model.body.localToWorld(X); X.project(cam); return Math.hypot((X.x + 1) / 2 * W - x, (1 - X.y) / 2 * H - y); };
@@ -633,7 +654,7 @@ const extra = (x, y) => work(partAt(x, y));
 function work(k) {
   const o = model.open; if (!k) return ''; A.initAudio(); orbit.idle = 0; if (k === 'lights') { const on = show.lights ?? U.uNight.value > .15; if (on && !show.high) show.high = true; else { show.high = false; show.lights = !on; } toast(show.high ? 'High beams' : show.lights ? 'Lights on' : 'Lights off', 900); A.click(); return k; } // off, on, high beams
   if (k === 'hazard') { show.hazard = !show.hazard; toast(show.hazard ? 'Hazard lights on' : 'Hazard lights off', 900); return k; }
-  o[k] = o[k] > .5 ? 0 : 1; if (o[k]) A.click(); toast({ hood: 'Hood', boot: 'Trunk', doorL: 'Left door', doorR: 'Right door' }[k] + (o[k] ? ' open' : ' closed'), 900); return k;
+  o[k] = o[k] > .5 ? 0 : 1; if (o[k]) A.click(); toast({ hood: 'Hood', boot: 'Trunk', doorL: 'Left door', doorR: 'Right door', doorBL: 'Rear left door', doorBR: model.cab ? 'Cabin door' : 'Rear right door' }[k] + (o[k] ? ' open' : ' closed'), 900); return k;
 }
 $('home').onclick = () => { setMode('menu'); };
 $('gear').onclick = $('gear2').onclick = () => { A.initAudio(); settings(); $('settings').classList.add('on'); };
@@ -731,7 +752,7 @@ $('diag').onclick = async () => {
   if (ok) { getSelection().removeAllRanges(); tx.blur(); } $('diagMsg').textContent = ok ? 'Copied. Now paste it in your message.' : 'Could not copy by itself. Hold the text below, select all and copy.';
 };
 /* ---------- backup ---------- */
-let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'hands', 'time', 'view', 'weather', 'fov', 'max', 'dist', 'fuel', 'top', 'best', 'real', 'look', 'fx', 'mb', 'dof'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
+let incoming = null, undo = null; const GAME = ['km', 'hp', 'fix', 'fit', 'wet', 'dmg', 'car', 'sound', 'fps', 'aids', 'inside', 'hands', 'time', 'view', 'weather', 'fov', 'max', 'dist', 'fuel', 'top', 'best', 'real', 'look', 'fx', 'mb', 'dof'], bSay = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
 const kmOf = s => f0(sum(s)) + ' km', dayOf = t => t ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : 'unknown date';
 $('bSave').onclick = () => {
   persist(); const day = new Date().toISOString().slice(0, 10), name = `DriverBro_backup_${day}_${Math.floor(total())}km.json`, text = JSON.stringify({ driverbro: VERSION, save }); incoming = null; bSay('');
@@ -741,13 +762,13 @@ $('bSave').onclick = () => {
 $('bOpen').onclick = () => { incoming = null; bSay(''); if (app && app.openBackup) app.openBackup(); else if (app) bSay('Import needs the newest app. Tap Check for update.'); else $('bFile').click(); };
 $('bFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) __bak('data', f.size < 1 << 20 ? await f.text() : ''); };
 window.__bak = (st, x) => { // answers from the phone's file picker
-  if (st === 'saved') bSay('Backup saved.'); else if (st === 'error') bSay('That did not work: ' + x + '.'); else if (st === 'data') { incoming = readBackup(x, CARS.map(c => c.id), [...Object.keys(PARTS), 'winDL', 'winDR'], fresh, REPAIR_MS); if (!incoming) bSay('This is not a DriverBro backup. Nothing was changed.'); else bSay(`This backup has ${kmOf(incoming)}, from ${dayOf(incoming.at)}. It replaces your ${kmOf(save)}.`, 'Replace my progress'); }
+  if (st === 'saved') bSay('Backup saved.'); else if (st === 'error') bSay('That did not work: ' + x + '.'); else if (st === 'data') { incoming = readBackup(x, CARS.map(c => c.id), [...Object.keys(PARTS), ...WINS], fresh, REPAIR_MS); if (!incoming) bSay('This is not a DriverBro backup. Nothing was changed.'); else bSay(`This backup has ${kmOf(incoming)}, from ${dayOf(incoming.at)}. It replaces your ${kmOf(save)}.`, 'Replace my progress'); }
 };
 function adopt(s) { // take over the progress in s
   for (const k of GAME) if (s[k] !== undefined) save[k] = JSON.parse(JSON.stringify(s[k])); if (!unlocked(save.car)) save.car = 'nomad'; job = null; for (const id in models) models[id].shown = null; car.spec = CARS[0]; idx = CARS.findIndex(c => c.id === save.car); setCar(save.car); A.setSound(save.sound); document.body.dataset.hands = save.hands; setMode('menu'); persist(); settings();
 }
 $('bYes').onclick = () => { if (incoming) { undo = JSON.parse(JSON.stringify(save)); adopt(incoming); incoming = null; bSay(`Imported. You now have ${kmOf(save)}.`, 'Undo import'); } else if (undo) { adopt(undo); undo = null; bSay(`Undone. You have ${kmOf(save)} again.`); } };
-$('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase all km'; return; } for (const k in save.km) { save.km[k] = 0; save.hp[k] = 100; mend(k); } save.fix = {}; save.top = {}; save.best = {}; save.car = 'nomad'; persist(); closeSheets(); setMode('menu'); };
+$('reset').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase all km'; return; } for (const k in save.km) { save.km[k] = 0; save.hp[k] = 100; mend(k); } save.fix = {}; save.fit = {}; save.top = {}; save.best = {}; save.car = 'nomad'; persist(); closeSheets(); setMode('menu'); };
 
 /* ---------- pull down closes a panel ---------- */
 function pullDown(sh, list, close) { // list: the part that scrolls, which must be at its top before a pull counts
@@ -764,7 +785,7 @@ pullDown($('settings'), $('settings'), closeSheets); pullDown($('ride'), $('ride
 
 /* ---------- one finger ---------- */
 // In the garage one finger spins, two fingers zoom a tap works the part it touches, and a double tap opens the customising panel. While driving a tap on the car does the same, and a double tap anywhere changes the view.
-const touch = new Touch(canvas, () => testing ? 'off' : mode === 'drive' ? 'steer' : 'look', {
+manyFingers(); const touch = new Touch(canvas, () => testing ? 'off' : mode === 'drive' ? 'steer' : 'look', {
   block: () => rep.on && (endReplay(), true),
   press() { A.initAudio(); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } },
   zoom(r) { clearTimeout(tapWait); if (mode !== 'drive' || low() || rep.on || testing) return; save.zoom = Math.max(.42 / DIST[save.dist + 1], Math.min(1.5 / DIST[save.dist + 1], save.zoom * r)); },
@@ -783,5 +804,5 @@ window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); ret
 A.setSound(save.sound);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); if (!window.DB_MANUAL) { toMap(true, true); vista.rush = true; } step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { custom, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
+window.DB = { custom, fitLeft, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; save.rung = 0; resize(); /* a new version gets a fresh chance to show everything */ persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Room, Track, newCode, cleanCode, goodCode, CODE } from './engine/index.js';
 import { CARS, buildCar, lookOf, lookKey } from './cars.js';
-import { dress, swing, fresh, PARTS } from './damage.js';
+import { dress, swing, fresh, PARTS, WINS } from './damage.js';
 import { height, inland } from './terrain.js';
 
 // Driving with friends: a private room for up to four phones. Every phone drives its own car and tells the others where it is, how it looks and
 // what it broke. Crashes work on both sides: each phone feels the other car as a moving body, so nobody can push a car from afar.
-const F = { brake: 1, lights: 2, wreck: 4, garage: 8, away: 16, hazard: 32, back: 1024, left: 2048, right: 4096, high: 8192, horn: 16384, open: [['hood', 64], ['boot', 128], ['doorL', 256], ['doorR', 512]] }, WINS = ['winDL', 'winDR'];
+const F = { brake: 1, lights: 2, wreck: 4, garage: 8, away: 16, hazard: 32, back: 1024, left: 2048, right: 4096, high: 8192, horn: 16384, open: [['hood', 64], ['boot', 128], ['doorL', 256], ['doorR', 512], ['doorBL', 32768], ['doorBR', 65536]] };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r3 = v => Math.round(v * 1000) / 1000, r2 = v => Math.round(v * 100) / 100;
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
 const known = id => CARS.some(c => c.id === id);
@@ -55,7 +55,7 @@ export class Friends {
   data(p, k, d, way) {
     const f = p.car; if (!f) return; f.way = way;
     if (k === 'fast') { if (!Array.isArray(d) || d.length !== 14) return; const a = d.map(v => num(v, -1e13, 1e13)); if (a.includes(null) || Math.abs(a[1]) > 1e7 || Math.abs(a[3]) > 1e7 || Math.abs(a[2]) > 500) return; const q = a.slice(7, 11), l = Math.hypot(...q); if (l < .5) return; const v = a.slice(4, 7).map(x => Math.min(90, Math.max(-90, x)));
-      const s = { p: a.slice(1, 4), v, q: q.map(x => x / l), steer: Math.min(1, Math.max(-1, a[11])), flags: a[12] & 32767, rpm: Math.min(1, Math.max(0, a[13])) }; if (f.track.add(a[0], performance.now(), s)) { f.s = s; if (this.boss === p && !this.placed && this.g.idle()) { this.placed = true; this.g.spot(s.p[0], s.p[2], f); } } }
+      const s = { p: a.slice(1, 4), v, q: q.map(x => x / l), steer: Math.min(1, Math.max(-1, a[11])), flags: a[12] & 131071, rpm: Math.min(1, Math.max(0, a[13])) }; if (f.track.add(a[0], performance.now(), s)) { f.s = s; if (this.boss === p && !this.placed && this.g.idle()) { this.placed = true; this.g.spot(s.p[0], s.p[2], f); } } }
     else if (k === 'car') { if (d && known(d.car)) this.wear(f, d.car, damage(d), d.look); }
     else if (k === 'brk') { if (Array.isArray(d)) { const l = d.slice(0, 100).filter(i => typeof i === 'string' && /^[\w:,.|/-]{1,48}$/.test(i)); if (this.gone.size > 4000) this.gone.clear(); for (const i of l) this.gone.add(i); this.g.world.gone(l); } }
     else if (k === 'sky' && this.boss === p && Array.isArray(d) && d.length === 8) { const a = d.map(v => num(v, 0, 1)); if (!a.includes(null)) this.g.follow({ clock: a[0] % 1, w: a.slice(1) }); }

@@ -38,3 +38,12 @@ export class Touch {
     if (m === 'look' && real && this.moved < 9 && !(this.on.lookTap && this.on.lookTap(e.clientX, e.clientY, e.timeStamp))) this.twice(e, 340, 50, this.on.lookDouble);
   }
 }
+// Browsers only send a click for a finger that is alone on the screen. With a thumb on a pedal every other button would be dead, so a tap that
+// overlaps another finger is turned into a click here. Call it once.
+export function manyFingers() {
+  const down = new Map(); let last = null, lastT = 0;
+  addEventListener('pointerdown', e => { last = null; if (e.pointerType !== 'touch') return; for (const d of down.values()) d.shared = true; down.set(e.pointerId, { b: e.target.closest && e.target.closest('button'), x: e.clientX, y: e.clientY, shared: down.size > 0 }); }, true);
+  addEventListener('pointerup', e => { const d = down.get(e.pointerId); down.delete(e.pointerId); if (!d || !d.b || !d.shared || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 16 || !d.b.isConnected) return; d.b.click(); last = d.b; lastT = e.timeStamp; }, true);
+  addEventListener('pointercancel', e => down.delete(e.pointerId), true);
+  addEventListener('click', e => { if (e.isTrusted && last && last.contains(e.target) && e.timeStamp - lastT < 500) { e.stopPropagation(); e.preventDefault(); } }, true); // should a browser send its own click as well
+}

@@ -15,7 +15,7 @@ function build(T, c, off = 0) { const P = [], N = []; for (const t of T) for (le
 /* o: top    [[x, y]] outline from the rear edge over the roof to the foot of the windscreen
       foot   [[x, y]] height of the shoulder it stands on     wide [[x, z]] half width at the shoulder     lid [[x, z]] half width at the roof
       H      roof height the lean is measured to              r    radius of the roof edge                 bow  how far the windscreen bulges
-      side   [[outline, door?]] side windows in x, y          dark [outline] black panels between them     front, back: outlines in z (positive side), y
+      side   [[outline, door]] (1 front door, 2 rear door) side windows in x, y          dark [outline] black panels between them     front, back: outlines in z (positive side), y
       seal   width of the black rubber */
 export function house(o, C) {
   const N = 64, L = [0], pts = [], x0 = o.top[0][0], x1 = o.top[o.top.length - 1][0]; for (let i = 0; i <= 600; i++) { const x = x0 + (x1 - x0) * i / 600; pts.push([x, curve(o.top, x)]); if (i) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
@@ -29,7 +29,7 @@ export function house(o, C) {
   const S = o.seal || .016, cut = (pred, pl, big, part) => { const on = [], off = []; for (const t of T) (pred(face(t)) ? on : off).push(t); const [inn, rest] = split(on, big), [gl, rim] = split(inn, pl); T = off.concat(rest); const q = build(gl, GLASS, -.004), k = build(rim, '#101114', .001); out.push(q); if (part) k.userData.part = part; out.push(k); };
   for (const s of [-1, 1]) {
     for (const d of o.dark || []) { const pred = n => n[2] * s > .5, on = [], off = []; for (const t of T) (pred(face(t)) ? on : off).push(t); const [inn, rest] = split(on, planes(d, 0, 1)); T = off.concat(rest); out.push(build(inn, '#101114', .001)); }
-    for (const [poly, door] of o.side) cut(n => n[2] * s > .5, planes(poly, 0, 1, S), planes(poly, 0, 1), door ? (s < 0 ? 'doorL' : 'doorR') : null);
+    for (const [poly, door] of o.side) cut(n => n[2] * s > .5, planes(poly, 0, 1, S), planes(poly, 0, 1), door ? (door === 2 ? 'doorB' : 'door') + (s < 0 ? 'L' : 'R') : null);
   }
   const both = q => [...q, ...q.slice().reverse().map(([z, y]) => [-z, y])]; // from the right edge to the left one
   if (o.front) cut(n => n[0] > .22, planes(both(o.front), 2, 1, S), planes(both(o.front), 2, 1)); if (o.back) cut(n => n[0] < -.22, planes(both(o.back), 2, 1, S), planes(both(o.back), 2, 1));

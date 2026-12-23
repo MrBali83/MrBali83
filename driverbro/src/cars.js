@@ -2,28 +2,28 @@ import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, GLASS } from './engine/geo.js';
 import { house, pod, tag, planes } from './house.js';
 import { assemble } from './body.js';
-import { SETUP, ENG, HORN } from './setup.js';
+import { SETUP, ENG, HORN, TUNE, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: '55 hp Yugo 55A. Small, stubborn, unbeatable', vmax: 29.2, acc: 13.76, first: 0.0815, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.57, .28, .55] },
   { id: 'astra', name: 'Opel Astra', tag: '100 hp 1.6 from 2002, quick and neat', vmax: 37.3, acc: 10.72, first: 0.079, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.72, .46, .63] },
   { id: 'zafira', name: 'Opel Zafira', tag: '125 hp 1.8. Seven seats, one desert', vmax: 36.9, acc: 10.4, first: 0.083, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.71, .46, .67] },
   { id: 'bmw', name: 'BMW 320', tag: '170 hp straight six that likes to slide', vmax: 44.8, acc: 11.6, first: 0.088, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.87, .66, .48] },
-  { id: 'mazda', name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 17.66, first: 0.06, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .73, .55] },
-  { id: 'scorpion', name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 17.68, first: 0.106, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .82, .5] },
+  { id: 'mazda', hp: 200, name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 17.66, first: 0.06, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .73, .55] },
+  { id: 'scorpion', hp: 95, name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 17.68, first: 0.106, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .82, .5] },
   { id: 'atlas', name: 'ML 550', tag: '388 hp V8 overlander with a roof tent', vmax: 49.6, acc: 13.6, first: 0.092, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.97, .92, .95] },
-  { id: 'hauler', name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
-].map(c => ({ ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
+  { id: 'hauler', hp: 330, name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
+].map(c => ({ hp: parseInt(c.tag), ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
 // tyre with grooves in the tread, rounded shoulders and a raised ring on the sidewall
-const tyre = (r, w, off) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
+const tyre = (r, w, off, f = 1) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(([a, z]) => [a < r ? r - (r - a) * (1 - .63 * f) / .37 : a, z]).map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
 // one cast wheel face: a disc with `n` rounded windows cut out of it, so the brake disc shows behind the spokes
 function face(R, n, wide, split, c) {
   const S = new THREE.Shape(); S.absarc(0, 0, R, 0, Math.PI * 2, false); const hole = (a, w0, w1, r0, r1) => { const h = new THREE.Path(), P = (q, o) => [Math.cos(a) * q - Math.sin(a) * o, Math.sin(a) * q + Math.cos(a) * o]; h.moveTo(...P(r0, -w0)); h.lineTo(...P(r1 * .93, -w1)); h.quadraticCurveTo(...P(r1 * 1.03, 0), ...P(r1 * .93, w1)); h.lineTo(...P(r0, w0)); h.closePath(); S.holes.push(h); };
   for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2, s = Math.PI / n * wide; hole(a, R * .30 * s, R * .84 * s, R * .32, R * .88); if (split) hole(i / n * Math.PI * 2, R * .012, R * .05, R * .42, R * .86); }
   const g = new THREE.ExtrudeGeometry(S, { depth: .022, bevelEnabled: true, bevelThickness: .008, bevelSize: .007, bevelOffset: -.007, bevelSegments: 1, curveSegments: 7 }); return paint(g, c);
 }
-function wheel(r, w, rim, style, spokes) {
-  const off = style !== 'steel' && style !== 'road', l = [tyre(r, w, off)], P2 = Math.PI / 2, [n, wide, split] = spokes || (off ? [6, .74] : [5, .72, 1]);
+function wheel(R, w, rim, style, spokes, big = 0) { // big: larger rims in a flatter tyre, the whole wheel stays as tall
+  const off = style !== 'steel' && style !== 'road', f = [1, 1.13, 1.25][big] || 1, r = R * f, l = [tyre(R, w, off, f)], P2 = Math.PI / 2, [n, wide, split] = spokes || (off ? [6, .74] : [5, .72, 1]);
   l.push(paint(new THREE.CylinderGeometry(r * .62, r * .62, w * .86, 24, 1, true).rotateX(P2), '#1c1d20'), cyl(r * .60, r * .60, .02, '#111215', 0, 0, 0, P2, 0, 0, 20));
   for (const s of [-1, 1]) {
     const z = s * w * .5; l.push(cyl(r * .46, r * .46, .018, '#7d8186', 0, 0, z - s * .075, P2, 0, 0, 22), cyl(r * .22, r * .22, .03, '#3a3c40', 0, 0, z - s * .065, P2, 0, 0, 14), paint(at(new THREE.TorusGeometry(r * .625, r * .032, 6, 28), 0, 0, z - s * .004), rim));
@@ -31,7 +31,7 @@ function wheel(r, w, rim, style, spokes) {
     else { const f = face(r * .61, n, wide, split, rim); if (s < 0) f.rotateY(Math.PI); f.translate(0, 0, z - s * .042); l.push(f, cyl(r * .13, r * .15, .03, rim, 0, 0, z, s * P2, 0, 0, 14), cyl(r * .10, r * .10, .034, '#25272b', 0, 0, z, P2, 0, 0, 12)); }
     if (!off) for (let i = 0; i < 5; i++) { const a = i * 1.2566; l.push(cyl(r * .028, r * .028, .02, '#5b5e63', Math.cos(a) * r * .21, Math.sin(a) * r * .21, z - s * .008, P2, 0, 0, 6)); }
   }
-  if (off) for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; for (const s of [-1, 1]) l.push(box(.045, r * .16, w * .40, '#2c2b2f', Math.cos(a + s * .07) * r, Math.sin(a + s * .07) * r, s * w * .28, 0, 0, a + s * .07), box(r * .10, .05, .03, '#2c2b2f', Math.cos(a) * r * .90, Math.sin(a) * r * .90, s * w * .505, 0, 0, a)); }
+  if (off) for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; for (const s of [-1, 1]) l.push(box(.045, R * .16, w * .40, '#2c2b2f', Math.cos(a + s * .07) * R, Math.sin(a + s * .07) * R, s * w * .28, 0, 0, a + s * .07), box(R * .10, .05, .03, '#2c2b2f', Math.cos(a) * R * .90, Math.sin(a) * R * .90, s * w * .505, 0, 0, a)); }
   return merge(l);
 }
 const shade = (c, k) => '#' + new THREE.Color(c).convertLinearToSRGB().multiplyScalar(k).convertSRGBToLinear().getHexString();
@@ -143,19 +143,19 @@ function saloon(o) {
 const astra = L => saloon({ C: L.c, g: L.g, grille: 'opel', spokes: [5, .74, 1], scale: 1.1, nose: 2.05, tail: -2.03, hw: .84, wx: [1.31, -1.28], wr: .315, lampY: .60, flap: 1, fog: 1,
   deck: [[-2.03, .60], [-2.015, .82], [-1.96, .915], [-1.88, .945], [-1.6, .955], [.95, .95], [1.1, .925], [1.5, .865], [1.8, .79], [1.97, .705], [2.05, .60]],
   house: { top: [[-1.94, .935], [-1.86, 1.01], [-1.40, 1.30], [-1.14, 1.385], [-.55, 1.43], [-.05, 1.425], [.22, 1.385], [1.12, .925]], wide: [[-1.94, .64], [-1.6, .735], [-1, .785], [.6, .785], [1.12, .71]], lid: [[-1.94, .55], [-1.2, .58], [.2, .60], [1.12, .58]], H: 1.42, r: .07, bow: .05, front: [[.655, .955], [.50, 1.365]], back: [[.60, 1.015], [.475, 1.345]], gate: [-1.22, .62, .945],
-    side: [[[[.85, .985], [.19, 1.345], [-.09, 1.365], [-.065, .985]], 1], [[[-.165, .985], [-.185, 1.365], [-.72, 1.36], [-.85, .985]]], [[[-.875, .985], [-.745, 1.36], [-.86, 1.345], [-1.14, 1.05], [-1.14, .985]]]], dark: [[[-.06, .97], [-.085, 1.37], [-.19, 1.37], [-.17, .97]]] },
+    side: [[[[.85, .985], [.19, 1.345], [-.09, 1.365], [-.065, .985]], 1], [[[-.165, .985], [-.185, 1.365], [-.72, 1.36], [-.85, .985]], 2], [[[-.875, .985], [-.745, 1.36], [-.86, 1.345], [-1.14, 1.05], [-1.14, .985]], 2]], dark: [[[-.06, .97], [-.085, 1.37], [-.19, 1.37], [-.17, .97]]] },
   head: [[.42, .625], [.455, .745], [1, .855], [1, .70], [.62, .612]], headX: 1.66, cornerX: 1.735, headTop: .77, tailSide: [[-2.4, .64], [-2.4, .915], [-1.88, .915], [-1.83, .87], [-1.875, .64]], tailIn: .535, revY: [.735, .785], ambY: [.80, .85],
   doors: [[[.92, .90], [.86, .75], [.86, .30], [-.92, .30]], [[-.12, .94], [-.12, .30]], [[-1.14, .95], [-1.12, .80], [-.93, .50], [-.90, .30]]], handles: [.02, -.98], mirror: .80, gap: [.655, .60, .97], plateY: .735, badgeY: .885, wiper: [[-1.87, 1.03, 0], [-1.83, 1.06, -.32]], aerial: -.85, rack: [-1.22, .20, .56] });
 const zafira = L => saloon({ C: L.c, g: L.g, grille: 'opel', spokes: [7, .70], scale: 1.1, nose: 2.15, tail: -2.17, hw: .865, wx: [1.40, -1.30], wr: .32, lampY: .655, flap: 1, black: 1, rubY: .575, bumperY: .60, rails: 1,
   deck: [[-2.17, .62], [-2.165, .88], [-2.14, .985], [-2.05, 1.015], [-1.7, 1.02], [1.08, 1.0], [1.28, .965], [1.7, .875], [1.96, .785], [2.09, .70], [2.15, .60]],
   house: { top: [[-2.145, .99], [-2.10, 1.15], [-1.97, 1.51], [-1.85, 1.605], [-1.4, 1.65], [-.6, 1.675], [0, 1.66], [.30, 1.60], [1.32, .965]], wide: [[-2.145, .71], [-1.95, .785], [-1.5, .815], [.6, .815], [1.32, .73]], lid: [[-2.145, .625], [-1.8, .655], [0, .665], [1.32, .64]], H: 1.665, r: .075, bow: .05, front: [[.68, 1.0], [.545, 1.575]], back: [[.61, 1.09], [.535, 1.535]], gate: [-1.96, .665, .99],
-    side: [[[[1.10, 1.035], [.805, 1.235], [.805, 1.035]]], [[[.765, 1.035], [.765, 1.265], [.34, 1.545], [-.02, 1.595], [-.02, 1.035]], 1], [[[-.11, 1.035], [-.11, 1.60], [-.72, 1.605], [-.76, 1.035]]], [[[-.785, 1.035], [-.745, 1.605], [-.95, 1.60], [-1.02, 1.035]]], [[[-1.11, 1.05], [-1.065, 1.585], [-1.64, 1.57], [-1.80, 1.47], [-1.84, 1.12], [-1.78, 1.05]]]], dark: [[[-.02, 1.02], [-.02, 1.61], [-.11, 1.61], [-.11, 1.02]]] },
+    side: [[[[1.10, 1.035], [.805, 1.235], [.805, 1.035]]], [[[.765, 1.035], [.765, 1.265], [.34, 1.545], [-.02, 1.595], [-.02, 1.035]], 1], [[[-.11, 1.035], [-.11, 1.60], [-.72, 1.605], [-.76, 1.035]], 2], [[[-.785, 1.035], [-.745, 1.605], [-.95, 1.60], [-1.02, 1.035]], 2], [[[-1.11, 1.05], [-1.065, 1.585], [-1.64, 1.57], [-1.80, 1.47], [-1.84, 1.12], [-1.78, 1.05]]]], dark: [[[-.02, 1.02], [-.02, 1.61], [-.11, 1.61], [-.11, 1.02]]] },
   head: [[.42, .665], [.46, .80], [1, .925], [1, .745], [.62, .655]], headX: 1.74, cornerX: 1.82, headTop: .83, tailSide: [[-2.5, .70], [-2.5, .995], [-2.02, .985], [-1.955, .93], [-2.0, .70]], tailIn: .625, revY: [.80, .87], ambY: [.88, .92],
   doors: [[[1.02, .96], [.94, .80], [.94, .30], [-.94, .30]], [[-.08, 1.0], [-.08, .30]], [[-1.06, 1.02], [-1.06, .72], [-.95, .52], [-.94, .30]]], handles: [.06, -.90], mirror: .84, gap: [.70, .62, 1.0], plateY: .80, badgeY: .955, wiper: [[-2.17, 1.09, 0], [-2.14, 1.13, -.36]], aerial: -1.2, rack: [-1.70, .18, .56] });
 const bmw = L => saloon({ C: L.c, g: L.g, grille: 'bmw', spokes: [10, .62], scale: 1.08, nose: 2.24, tail: -2.22, hw: .855, wx: [1.45, -1.27], wr: .325, lampY: .60, fog: 1, trim: CHR,
   deck: [[-2.22, .66], [-2.21, .88], [-2.17, .97], [-2.08, 1.0], [-1.6, 1.0], [-1.3, .985], [.85, .96], [1.02, .94], [1.6, .875], [1.98, .80], [2.16, .725], [2.24, .62]],
   house: { top: [[-1.76, .98], [-1.64, 1.025], [-1.14, 1.28], [-.90, 1.36], [-.42, 1.412], [0, 1.408], [.20, 1.37], [1.04, .935]], wide: [[-1.76, .62], [-1.3, .74], [-.8, .775], [.5, .775], [1.04, .69]], lid: [[-1.76, .52], [-.9, .56], [0, .575], [1.04, .55]], H: 1.41, r: .065, bow: .05, front: [[.635, .97], [.475, 1.35]], back: [[.585, 1.045], [.455, 1.33]],
-    side: [[[[.79, 1.0], [.17, 1.332], [-.195, 1.348], [-.17, 1.0]], 1], [[[-.275, 1.0], [-.295, 1.348], [-.78, 1.325], [-.97, 1.20], [-1.02, 1.12], [-.93, 1.0]]]], dark: [[[-.165, .985], [-.19, 1.355], [-.30, 1.355], [-.28, .985]]] },
+    side: [[[[.79, 1.0], [.17, 1.332], [-.195, 1.348], [-.17, 1.0]], 1], [[[-.275, 1.0], [-.295, 1.348], [-.78, 1.325], [-.97, 1.20], [-1.02, 1.12], [-.93, 1.0]], 2]], dark: [[[-.165, .985], [-.19, 1.355], [-.30, 1.355], [-.28, .985]]] },
   head: [[.345, .632], [.345, .735], [1, .825], [1, .665], [.66, .618]], headX: 1.80, cornerX: 1.90, headTop: .765, tailSide: [[-2.6, .70], [-2.6, .925], [-1.97, .925], [-1.915, .87], [-1.98, .70]], tailIn: .50, revY: [.795, .84], ambY: [.852, .905],
   doors: [[[.84, .93], [.80, .75], [.80, .30], [-.90, .30]], [[-.22, .98], [-.22, .30]], [[-1.04, .99], [-1.02, .78], [-.90, .50], [-.90, .30]]], handles: [-.08, -.88], mirror: .74, gap: [.66, .64, 1.0], plateY: .765, badgeY: .9, aerial: -.95, rack: [-.92, .14, .54] });
 const mazda = L => saloon({ C: L.c, g: L.g, grille: 'mazda', gt: 1, skirt: 1, spokes: [6, .76, 1], scale: 1.09, nose: 2.24, tail: -2.2, hw: .86, wx: [1.36, -1.22], wr: .335, lampY: .61, flap: 2,
@@ -168,7 +168,7 @@ function ml550(L) {
   const body = shell({ deck: [[-2.36, 1.10], [-2.34, 1.24], [-2.26, 1.305], [-1.6, 1.31], [.9, 1.285], [1.06, 1.265], [1.6, 1.225], [2.02, 1.155], [2.22, 1.085], [2.33, .98], [2.37, .86]], width: [[-2.36, .76], [-2.30, .855], [-2.16, .92], [-1.7, .955], [-1.0, .945], [1.1, .945], [1.7, .945], [2.0, .905], [2.2, .81], [2.31, .67], [2.37, .50]], sill: [[-2.36, .60], [-2.2, .53], [-1.9, .50], [1.95, .50], [2.2, .52], [2.37, .58]], arches: [[1.47, .47, .535], [-1.44, .47, .535]], bulge: .028, belt: .52, flare: .045, crown: .05 }, C); b.push(body);
   b.push(...house({ top: [[-2.325, 1.28], [-2.27, 1.40], [-2.05, 1.775], [-1.96, 1.835], [-1.5, 1.865], [-.7, 1.885], [-.1, 1.875], [.18, 1.835], [.36, 1.755], [1.06, 1.275]], foot: [[-2.33, 1.30], [-1.6, 1.32], [.9, 1.29], [1.06, 1.27]], wide: [[-2.33, .76], [-2.2, .84], [-1.8, .885], [.6, .885], [1.06, .82]], lid: [[-2.33, .66], [-1.9, .70], [0, .715], [1.06, .70]], H: 1.86, r: .085, bow: .045, seal: .018,
     front: [[.74, 1.30], [.60, 1.815]], back: [[.70, 1.375], [.605, 1.775]], gate: [-2.0, .80, 1.30],
-    side: [[[[.80, 1.345], [.10, 1.795], [-.055, 1.80], [-.025, 1.345]], 1], [[[-.11, 1.345], [-.135, 1.80], [-.70, 1.80], [-.745, 1.345]]], [[[-.775, 1.345], [-.73, 1.80], [-.90, 1.80], [-1.09, 1.345]]], [[[-1.60, 1.375], [-1.27, 1.80], [-1.88, 1.79], [-2.06, 1.60], [-2.17, 1.375]]]],
+    side: [[[[.80, 1.345], [.10, 1.795], [-.055, 1.80], [-.025, 1.345]], 1], [[[-.11, 1.345], [-.135, 1.80], [-.70, 1.80], [-.745, 1.345]], 2], [[[-.775, 1.345], [-.73, 1.80], [-.90, 1.80], [-1.09, 1.345]], 2], [[[-1.60, 1.375], [-1.27, 1.80], [-1.88, 1.79], [-2.06, 1.60], [-2.17, 1.375]]]],
     dark: [[[-.02, 1.33], [-.05, 1.81], [-.14, 1.81], [-.115, 1.33]], [[-2.10, 1.36], [-1.86, 1.80], [-2.02, 1.80], [-2.24, 1.40], [-2.24, 1.36]]] }, C));
   b.push(...tag('boot', pod(-2.09, 1.845, 0, .13, .018, .645, C, .4, 0, 0, .10), box(.02, .022, .34, '#7a100c', -2.215, 1.825, 0))); // roof spoiler with the third brake light
   for (const s of [-1, 1]) {
@@ -249,7 +249,7 @@ function explorer(L) {
   if (L.g) { for (let i = 0; i < 6; i++) b.push(box(.06, .03, 1.9, D, 1.85 + i * .28, 3.0, 0)); for (const s of [-1, 1]) b.push(rod([1.75, 3.08, s * .96], [3.4, 3.08, s * .96], .03, D)); b.push(cyl(.5, .5, .3, RUB, 2.3, 3.18, -.3, 0, 0, 0, 20), cyl(.27, .27, .32, '#a9adb0', 2.3, 3.18, -.3, 0, 0, 0, 14)); for (const z of [.42, .68]) b.push(box(.4, .36, .2, z < .5 ? '#a3201a' : '#5b6440', 2.3, 3.2, z)); }
   // living box with bevelled roof edge
   b.push(prism([[-3.95, 1.24], [1.36, 1.24], [1.36, 3.18], [1.16, 3.42], [-3.8, 3.42], [-3.95, 3.26]], 2.5, W, .05), box(.1, 1.7, 1.2, D, 1.44, 2.2, 0));
-  b.push(box(.92, 1.72, .03, '#d4c8a6', -1.45, 2.2, 1.262), box(.5, .42, .035, GLASS, -1.45, 2.68, 1.272), box(.05, .16, .05, CHR, -1.1, 2.12, 1.285), box(.8, .05, .5, D, -1.45, 1.2, 1.45), box(.8, .05, .4, D, -1.45, .82, 1.62), rod([-1.8, 1.2, 1.3], [-1.8, .8, 1.75], .02, D), rod([-1.1, 1.2, 1.3], [-1.1, .8, 1.75], .02, D));
+  b.push(...tag('doorBR', box(.92, 1.72, .03, '#d4c8a6', -1.45, 2.2, 1.262), box(.90, 1.70, .012, '#e8dfc8', -1.45, 2.2, 1.242), box(.5, .42, .035, '#1d3a52', -1.45, 2.68, 1.272), box(.05, .16, .05, CHR, -1.1, 2.12, 1.285)), box(.8, .05, .5, D, -1.45, 1.2, 1.45), box(.8, .05, .4, D, -1.45, .82, 1.62), rod([-1.8, 1.2, 1.3], [-1.8, .8, 1.75], .02, D), rod([-1.1, 1.2, 1.3], [-1.1, .8, 1.75], .02, D));
   // roof: solar panels, hatches, boards, awning
   for (const [x, z] of [[-3.05, -.58], [-3.05, .58], [-1.75, -.58], [-1.75, .58]]) { b.push(box(1.22, .05, 1.06, '#b9bec2', x, 3.48, z), box(1.16, .055, 1.0, '#12264a', x, 3.485, z)); for (const q of [-.29, 0, .29]) b.push(box(.012, .058, 1.0, '#5a6f96', x + q, 3.486, z)); b.push(box(1.16, .058, .012, '#5a6f96', x, 3.486, z)); }
   b.push(box(.75, .14, .75, '#dfe3e4', -.55, 3.5, -.5), box(.6, .15, .6, '#8fa3ad', -.55, 3.51, -.5), box(.8, .22, .6, '#f1efe6', .5, 3.54, .45), box(.5, .02, .4, D, .5, 3.66, .45)); if (L.g) for (const z of [.35, .68]) b.push(box(1.1, .06, .26, '#e2661c', -.5, 3.47, z));
@@ -264,16 +264,22 @@ function decal() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const g = c.getContext('2d'); g.fillStyle = '#3c4038'; g.font = '700 200px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('#MrBali83', 512, 178);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// how a car can be changed: c paint, g overland gear on the roof, r rims (0 = its own)
+// how a car can be changed: c paint, g overland gear on the roof, r rims (0 = its own), s their size 0..2, t tuning parts (the sum of the bits in TUNE)
 export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1] };
 export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e8b90c'], ['Green', '#1f5a35'], ['Blue', '#1748a8'], ['Turquoise', '#0f8a92'], ['Purple', '#5a2a86'], ['Sand', '#c2a878'], ['White', '#eef0ee'], ['Silver', '#9aa3a9'], ['Black', '#17181b']];
 export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
-export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0 }); // anything unknown becomes the original
-export const lookKey = (id, l) => { const q = lookOf(id, l); return id + q.c + (q.g ? '+' : '-') + q.r; };
+export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 16 ? l.t : 0 }); // anything unknown becomes the original
+export const lookKey = (id, l) => { const q = lookOf(id, l); return id + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : ''); };
+// open exhaust: fat polished tips, and two chimneys behind the cab of the truck
+const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], scorpion: [-1.98, .62, [-.20, .20]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
+function pipes(id, m) {
+  if (id === 'hauler') { for (const s of [-1, 1]) m.b.push(cyl(.085, .085, 2.1, CHR, 1.47, 2.55, s * 1.20, 0, 0, 0, 16), cyl(.105, .105, .9, '#8b8f94', 1.47, 2.2, s * 1.20, 0, 0, 0, 16), rod([1.47, 3.58, s * 1.20], [1.36, 3.76, s * 1.20], .085, CHR, 14)); return; }
+  const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(cyl(.055, .055, .17, '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
+}
 export function buildCar(id, env, look) {
   const l = lookOf(id, look), m = BUILD[id]({ c: l.c || STOCK[id][0], g: l.g }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
-  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; }
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes), dm); M.top = SETUP[id].h; M.look = lookKey(id, l); return M;
+  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m);
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s), dm); M.top = SETUP[id].h; M.look = lookKey(id, l); return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
-export { HORN };
+export { HORN, TUNE, tuned };

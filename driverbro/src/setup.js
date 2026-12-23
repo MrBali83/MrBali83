@@ -29,3 +29,10 @@ export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
   scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
 };
+// Tuning parts: name, bit, what they add to the power, and what you notice. They come on top of the real figures.
+export const TUNE = [['Air intake', 1, .05, 'Breathes and hisses'], ['Muffler delete', 2, .06, 'Loud, open exhaust'], ['ECU tuning', 4, .12, 'Sharper engine'], ['Turbo', 8, .25, 'Whistles and pushes']];
+const plus = t => TUNE.reduce((a, [, b, p]) => a * (t & b ? 1 + p : 1), 1);
+export function tuned(spec, t) { // the same car with its parts: more pull, a higher top speed and another sound
+  if (!t) return spec; const k = plus(t), v = Math.cbrt(k), e = { ...spec.motor }; if (t & 1) { e.grit = Math.min(.8, e.grit * 1.35); e.open = (e.open || 420) + 180; } if (t & 2) { e.vol *= 1.3; e.sat = (e.sat || 1) * 1.6; e.ring = (e.ring || 1) * 1.15; e.open = (e.open || 420) + 450; e.pop = Math.max(e.pop || 0, e.clat ? 0 : .8); } if (t & 4) { e.pop = e.clat ? 0 : Math.min(1.2, (e.pop || 0) + .35); } if (t & 8) e.turbo = (e.turbo || 0) + 1;
+  return { ...spec, vmax: spec.vmax * v, acc: spec.acc * k, hp: Math.round(spec.hp * k), motor: e, sound: spec.id + t, stats: [Math.min(1, spec.stats[0] * v), Math.min(1, spec.stats[1] * k), spec.stats[2]] };
+}
