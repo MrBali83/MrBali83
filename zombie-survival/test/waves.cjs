@@ -1,10 +1,10 @@
 // Plays runs without drawing. STYLE=still never moves (must lose), roam drives around, save fetches people and brings them to the shelter.
 // Checks: nothing gets stuck, no NaN, losing works, and the first level is easy enough to survive.
-const T = require('./page.cjs'), assert = require('assert'), style = process.env.STYLE || 'save', RUNS = +(process.env.RUNS || 2), CAR = process.env.CAR || 'nomad';
+const T = require('./page.cjs'), assert = require('assert'), style = process.env.STYLE || 'save', RUNS = +(process.env.RUNS || 2), CAR = process.env.CAR || 'nomad', MAP = +(process.env.MAP || 0);
 T(async ({ p, errors }) => {
   for (let k = 0; k < RUNS; k++) {
-    const r = await p.evaluate(([style, id]) => {
-      const g = GAME, { me, run, dead, folk, input, car, ways } = g, V = g.cam.position.constructor, o = {}; g.choose(id); g.begin(); let t = 0, bad = '', worst = 0, busy = 0, goal = null, most = 0, stuck = 0, jam = 0, wp = 0, far = 0; let back = 0; const where = {}, log = [], ring = [[0, -44], [48, -44], [48, 0], [48, 44], [0, 44], [-48, 44], [-48, 0], [-48, -44], [0, 0]];
+    const r = await p.evaluate(([style, id, map]) => {
+      const g = GAME, { me, run, dead, folk, input, car, ways } = g, V = g.cam.position.constructor, o = {}; g.save.desert = true; g.save.map = map; g.choose(id); g.begin(); let t = 0, bad = '', worst = 0, busy = 0, goal = null, most = 0, stuck = 0, jam = 0, wp = 0, far = 0; let back = 0; const where = {}, log = [], ring = [[0, -44], [48, -44], [48, 0], [48, 44], [0, 44], [-48, 44], [-48, 0], [-48, -44], [0, 0]].map(q => map ? [q[0] * .8, q[1] * .4] : q);
       for (let i = 0; i < 60 * 60 * 26 && g.mode !== 'over'; i++) {
         if (g.mode === 'pick') { log.push(`L${run.level} saved ${run.saved} lost ${run.lost} kills ${run.kills} run over ${run.crushed} hp ${me.life | 0}`); g.perkUp(['power', 'rate', 'hands', 'glass', 'shake', 'fix'][Math.random() * 6 | 0]); }
         const sp = Math.hypot(car.vx, car.vz); if (i % 8 === 0) {
@@ -16,6 +16,6 @@ T(async ({ p, errors }) => {
           jam = input.on && sp < .6 ? jam + 8 / 60 : 0; if (jam > 1.6) { stuck++; const key = `${Math.round(me.x / 3) * 3},${Math.round(me.z / 3) * 3}`; where[key] = (where[key] || 0) + 1; } if (jam > 25) { bad = `car stuck at ${me.x.toFixed(1)},${me.z.toFixed(1)}`; break; }
         } far += sp / 60; if (g.mode !== 'play' && g.mode !== 'pick') { bad = `mode ${g.mode} at ${t | 0} s, hidden ${document.hidden}`; break; } const a = performance.now(); g.step(1 / 60); t += 1 / 60; worst = Math.max(worst, performance.now() - a); if (!isFinite(me.x + me.z + me.life)) { bad = 'NaN'; break; }
       } return { min: +(t / 60).toFixed(1), level: run.level, over: g.mode === 'over', saved: run.saved, lost: run.lost, kills: run.kills, crushed: run.crushed, shaken: run.shaken || 0, hp: Math.round(me.life), kmh: Math.round(far / t * 5), held: Math.round(busy / 60), most, stuck, worst: +worst.toFixed(1), bad, log, where: Object.entries(where).sort((a, b) => b[1] - a[1]).slice(0, 5).join(' ') };
-    }, [style, CAR]); console.log(style, CAR, JSON.stringify(r)); assert(!r.bad, r.bad); if (style === 'still') assert(r.over, 'standing still must lose'); else assert(r.min > 3, 'level 1 is too hard');
+    }, [style, CAR, MAP]); console.log(style, CAR, JSON.stringify(r)); assert(!r.bad, r.bad); if (style === 'still') assert(r.over, 'standing still must lose'); else assert(r.min > 3, 'level 1 is too hard');
   } assert(!errors.length, errors[0]);
 }).catch(e => { console.error(e.message); process.exit(1); });
