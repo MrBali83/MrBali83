@@ -1,4 +1,4 @@
-// Zombie Survival. You drive, somebody shoots, and nobody may let them in.
+// Zombie Survivor Drive. You drive, somebody shoots, and nobody may let them in.
 // Ground, sky, weather, light effects, particles, car physics, crash damage, touch, sound and saves are DriverBro's engine; the cars, people and camels are DriverBro's too.
 import * as THREE from 'three';
 import { U, makeGround, groundGeometry, tileGround, makeSky, Weather, Post, Vehicle, Dust, MIST, Tracks, Drips, Debris, Touch, manyFingers, Haptics, Save, adopt, Governor, Steps, sound, crash, dress, fresh as undamaged, swing } from 'engine';
