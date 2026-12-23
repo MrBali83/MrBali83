@@ -4,14 +4,15 @@ import { Vector3 as V3, Quaternion } from 'three';
 //
 // new Vehicle(world), then setup(spec, geo) and every step pilot(dt, tx, tz, go) (drive to a point) or manual(dt, { gas, brake, steer }), and step(dt).
 // world: { ground(x, z, yRef, out) -> out {y, nx, ny, nz, s}, height(x, z), wall(x, z, y) or null, cols() -> [{x, z, r, h, ...}], smash(col, vehicle, speed), open(x, z) (optional: may a stuck car be put here) }
-// spec:  { vmax, acc, turn, phys }. geo: { wheels: [[x, y, z, r]] one per axle, x0, x1, hw }
+// spec:  { vmax top speed on asphalt, acc pull in first gear, first (optional: speed at the red line in first gear as a share of vmax), turn, phys }. geo: { wheels: [[x, y, z, r]] one per axle, x0, x1, hw }
 // spec.phys: br brake strength, rg grip of the rear tyres against the front (above 1 the nose pushes wide first, below 1 the tail comes round),
 // m mass, ff share of weight on the front axle, hc centre of mass height, h roof height, sag static spring travel, z damping, mu tyre grip,
-// lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aids: abs, tc, esc
+// soft how much loose ground slows it down at speed (1 a road car, less with big tyres), lat how much cornering leans the body, drive 'f' 'r' or '4', gears, lock differential lock, pk rpm of peak torque, turbo, steer speed of the steering, aids: abs, tc, esc
 export const G = 18;
 // grip, rolling drag, slip at which the tyre peaks
 export const SURF = { sand: [1, .030, .20], wet: [.90, .022, .16], damp: [.64, .024, .17], snow: [.44, .045, .26], water: [.62, .10, .22], deck: [1.18, .010, .11], road: [1.20, .011, .13], wroad: [.80, .012, .15] };
 export const ROUGH = { sand: .011, damp: .009, wet: .004, road: .0015, wroad: .0015, snow: .006 };
+export const SOFT = { sand: .0013, snow: .0018, damp: .0006, wet: .0004 }; // extra rolling drag per m/s: loose ground eats speed
 export const LOOSE = { sand: .13, snow: .10, damp: .05, wet: .04 }; // how much loose ground pushes back against a sliding tyre
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, then falls slowly as the tyre slides
@@ -31,8 +32,8 @@ export class Vehicle {
     this.wheels = []; ax.forEach(([x, y, z, r], i) => { const load = n === 2 ? (i === 0 ? s.ff : 1 - s.ff) / 2 : 1 / (2 * n); for (const q of [-1, 1]) { const N0 = s.m * G * load, k = N0 / s.sag; this.wheels.push({ x: x - cx, y: y - s.hc, z: q * z, r, side: q, axle: i, front: i === 0, N0, k, d: 2 * s.z * Math.sqrt(k * s.m * load), comp: s.sag, N: N0, u: 0, lag: 0, dig: 0, spin: 0, on: true, sx: 0, sy: 0, drive: s.drive === '4' || (s.drive === 'f') === (i === 0), surf: 'sand', px: 0, pz: 0, py: 0 }); } });
     this.nd = this.wheels.filter(w => w.drive).length; this.lf = ax[0][0] - cx; this.lr = cx - ax[n - 1][0];
     // speed at the red line in each gear
-    const top = spec.vmax * 1.12, first = spec.vmax * .30; this.S = [first, ...Array.from({ length: s.gears }, (_, i) => first * (top / first) ** (i / (s.gears - 1)))]; this.Fmax = s.m * spec.acc * 1.18;
-    this.kd = (this.Fmax * this.S[1] / this.S[s.gears] * this.curve(1 / 1.12) - s.m * G * .03) / spec.vmax ** 2;
+    const top = spec.vmax * 1.12, first = spec.vmax * (spec.first || .30); this.S = [first, ...Array.from({ length: s.gears }, (_, i) => first * (top / first) ** (i / (s.gears - 1)))]; this.Fmax = s.m * spec.acc * 1.18;
+    this.kd = (this.Fmax * this.S[1] / this.S[s.gears] * this.curve(1 / 1.12) - s.m * G * SURF.road[1]) / spec.vmax ** 2;
     const x0 = geo.x0 - cx, x1 = geo.x1 - cx, w = geo.hw, lo = Math.min(.36, s.hc * .7) - s.hc, up = s.h - s.hc, mid = s.h * .55 - s.hc; this.hull = []; for (const z of [-w, w]) this.hull.push([x0, lo, z], [x1, lo, z], [x0, mid, z], [x1, mid, z], [x0 * .55, up, z * .72], [x1 * (n > 2 ? .9 : .22), up, z * .72]); this.x0 = x0; this.x1 = x1;
     this.gear = 1; this.setRef(ref.x, ref.y, ref.z);
   }
@@ -130,7 +131,7 @@ export class Vehicle {
       if (this.hb && !w.front) Fb = m * G; if (s.esc && aids && !this.hb && w.front && Math.abs(beta) > .16 && beta * w.side > 0) Fb += m * G * .35 * Math.min(1, (Math.abs(beta) - .16) * 4); // stability control brakes the outer front wheel
       Fb += (flat * .12 + sd * .05) * N; const db = Fb * dt / mw; u = Math.abs(u) < db && Fb > D * .2 && Math.abs(vx) > .4 ? 0 : u - Math.sign(u) * Math.min(Math.abs(u), db * (1 / (1 + dt * cl / mw)));
       let sx = (u - vx) / den / pk, sy = w.lag += (vy / den / (pk * 1.05) - w.lag) * Math.min(1, dt * (Math.abs(vx) + 6) / (w.r * .9)), sl = Math.hypot(sx, sy); let f = sl > 1e-5 ? D * tyre(sl) / sl : D * 2.7; if (sl < 1 && f > cap) f = cap; let Fx = f * sx, Fy = -f * sy; if (Math.abs(sx) > 1) { u = w.u + dt / mw * (Fd - Fx); const b2 = Fb * dt / mw; u -= Math.sign(u) * Math.min(Math.abs(u), b2); }
-      w.u = clamp(u, -45, 75); w.sx = sx; w.sy = sy; w.spin += w.u / w.r * dt; slip = Math.max(slip, Math.min(1.5, sl * .5) * Math.min(1, sp / 5)); const loose = LOOSE[g.s] || 0; w.dig += ((loose && sx * Math.sign(w.u) > 2 && Math.abs(vx) < 6 ? 1 : 0) - w.dig) * Math.min(1, dt * (w.dig > .02 && Math.abs(vx) > 1.5 ? 3 : .9)); if (loose) Fy -= Math.sign(vy) * Math.min(1, Math.abs(vy) * .25) * loose * N; Fx -= Math.sign(vx) * Math.min(1, Math.abs(vx)) * (roll + w.dig * loose * .9) * N * (g.s === 'water' ? Math.min(3, sp * .2) : 1);
+      w.u = clamp(u, -45, 75); w.sx = sx; w.sy = sy; w.spin += w.u / w.r * dt; slip = Math.max(slip, Math.min(1.5, sl * .5) * Math.min(1, sp / 5)); const loose = LOOSE[g.s] || 0; w.dig += ((loose && sx * Math.sign(w.u) > 2 && Math.abs(vx) < 6 ? 1 : 0) - w.dig) * Math.min(1, dt * (w.dig > .02 && Math.abs(vx) > 1.5 ? 3 : .9)); if (loose) Fy -= Math.sign(vy) * Math.min(1, Math.abs(vy) * .25) * loose * N; Fx -= Math.sign(vx) * Math.min(1, Math.abs(vx)) * (roll + (SOFT[g.s] || 0) * (s.soft ?? 1) * Math.min(Math.abs(vx), 45) + w.dig * loose * .9) * N * (g.s === 'water' ? Math.min(3, sp * .2) : 1);
       // forces: spring along the normal, tyre in the plane but with a raised lever arm so the car leans without tripping over
       const fn = T[4].copy(n).multiplyScalar(N); fo.add(fn); tq.add(T[5].crossVectors(rr, fn)); const ft = T[4].copy(fd).multiplyScalar(Fx); fo.add(ft); const r2 = T[6].copy(rr).addScaledVector(U, -rr.dot(U) * .22); tq.add(T[5].crossVectors(r2, ft)); ft.copy(sd2).multiplyScalar(Fy); fo.add(ft); r2.copy(rr).addScaledVector(U, -rr.dot(U) * (1 - s.lat * 1.35)); tq.add(T[5].crossVectors(r2, ft)); w.px = P.x; w.py = P.y; w.pz = P.z;
     }

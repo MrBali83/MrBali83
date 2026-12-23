@@ -4,14 +4,14 @@ import { assemble } from './body.js';
 import { SETUP, ENG } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
-  { id: 'nomad', name: 'Red Yugo', tag: 'Small, stubborn, unbeatable', vmax: 30, acc: 15, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.66, .6, .55] },
-  { id: 'astra', name: 'Opel Astra', tag: 'Blue 2002 hatchback, quick and neat', vmax: 32, acc: 16, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.74, .62, .63] },
-  { id: 'zafira', name: 'Opel Zafira', tag: 'Seven seats, one desert', vmax: 30, acc: 14, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.66, .54, .67] },
-  { id: 'bmw', name: 'BMW 320', tag: 'White 3 Series that likes to slide', vmax: 34, acc: 18, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.84, .7, .48] },
-  { id: 'mazda', name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 35, acc: 21, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.9, .84, .55] },
-  { id: 'scorpion', name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 36, acc: 24, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.95, .95, .5] },
-  { id: 'atlas', name: 'ML 550', tag: 'Overlander with a V8 and a roof tent', vmax: 33, acc: 19, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.8, .75, .95] },
-  { id: 'hauler', name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 28, acc: 12, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.55, .45, .72] },
+  { id: 'nomad', name: 'Red Yugo', tag: 'Small, stubborn, unbeatable', vmax: 29.2, acc: 17.2, first: .17, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.57, .42, .55] },
+  { id: 'astra', name: 'Opel Astra', tag: 'Blue 2002 hatchback, quick and neat', vmax: 37.3, acc: 13.4, first: .16, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.72, .52, .63] },
+  { id: 'zafira', name: 'Opel Zafira', tag: 'Seven seats, one desert', vmax: 36.9, acc: 13, first: .16, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.71, .5, .67] },
+  { id: 'bmw', name: 'BMW 320', tag: 'White 3 Series that likes to slide', vmax: 44.8, acc: 14.5, first: .15, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.87, .64, .48] },
+  { id: 'mazda', name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 18.4, first: .13, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .74, .55] },
+  { id: 'scorpion', name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 22.1, first: .18, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .93, .5] },
+  { id: 'atlas', name: 'ML 550', tag: 'Overlander with a V8 and a roof tent', vmax: 49.6, acc: 17, first: .17, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.97, .92, .95] },
+  { id: 'hauler', name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 23.8, acc: 19.6, first: .18, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .26, .72] },
 ].map(c => ({ ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
 // tyre with grooves in the tread, rounded shoulders and a raised ring on the sidewall
 const tyre = (r, w, off) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, merge, rod } from './engine/geo.js';
+import { wheelParts } from './wheels.js';
 // The dashboard, live gauges and turning steering wheel for the view from inside, plus the sky and haze the low cameras need.
 const OPEN = { scorpion: { eye: [-.08, 1.36, -.25], dash: [.52, .90], half: .42 } }; // cars without doors
 export function cockpit(model, spec) {
@@ -10,8 +11,7 @@ export function cockpit(model, spec) {
   for (const s of [-.8, -.12, .12, .8]) solid.push(box(.01, .05, .13, '#0a0b0d', dx - .172, dy + .0, s * half));
   const dash = new THREE.Mesh(merge(solid), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78 })); dash.receiveShadow = true; g.add(dash);
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const face = new THREE.Mesh(new THREE.PlaneGeometry(.29, .116), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false })); face.position.set(dx - .145, dy + .068, z); face.rotation.set(0, -Math.PI / 2, 0); face.rotateX(-.16); g.add(face);
-  const R = big ? .23 : .185, T = [new THREE.TorusGeometry(R, .017, 8, 28), new THREE.CylinderGeometry(.05, .05, .03, 14).rotateX(Math.PI / 2)].map(q => { const c = new THREE.Color(C), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); return q; }), sp = [[-R, 0], [R, 0], [0, -R]].map(([a, b]) => rod([0, 0, 0], [a, b, 0], .013, '#2c2f35')); sp.forEach(q => q.deleteAttribute('uv'));
-  const wheel = new THREE.Mesh(merge([...T, ...sp]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })), tilt = new THREE.Group(); const wx = dx - .31, top = eye[1] + (dy + .14 - eye[1]) * (wx - eye[0]) / (dx - .15 - eye[0]); tilt.position.set(wx, top - R * .93, z); // the driver sees the gauges through the wheel
+  const R = big ? .23 : .185, wheel = new THREE.Mesh(merge(wheelParts(spec.id, R)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 })), tilt = new THREE.Group(); const wx = dx - .31, top = eye[1] + (dy + .14 - eye[1]) * (wx - eye[0]) / (dx - .15 - eye[0]); tilt.position.set(wx, top - R * .93, z); // the driver sees the gauges through the wheel
   tilt.rotation.set(0, -Math.PI / 2, 0); tilt.rotateX(big ? -.75 : -.42); tilt.add(wheel);
   g.scale.setScalar(k); const holder = new THREE.Group(); holder.scale.setScalar(k); holder.add(tilt); model.body.add(holder, g); g.visible = false;
   let last = '';
