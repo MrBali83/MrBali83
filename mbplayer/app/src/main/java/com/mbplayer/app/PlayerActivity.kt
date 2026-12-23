@@ -958,8 +958,13 @@ class PlayerActivity : AppCompatActivity() {
                     loadSponsorSegments()
                     setUpSeekPreview(it)
                 }.onFailure { e ->
+                    handler.removeCallbacks(stuckCheck) // it failed: not a "slow start"
                     ErrorLog.add(this, "Opening video", e, videoUrl)
-                    ErrorLog.count(this, if (YtLimit.isBotBlock(e)) "bot" else "open_failed")
+                    ErrorLog.count(this, when {
+                        YtLimit.isBotBlock(e) -> "bot"
+                        e is org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException -> "country_blocked"
+                        else -> "open_failed"
+                    })
                     if (resuming) { resuming = false; return@onFailure } // still playing fine
                     if (wasLive) {
                         // A live that just ended often can't be loaded again: go to the next video.
@@ -971,7 +976,10 @@ class PlayerActivity : AppCompatActivity() {
                     if (bot) YtLimit.noteBlock()
                     val refused = e.message?.contains("UNPLAYABLE") == true
                     val refusedId = YoutubeLink.parse(videoUrl)?.id
-                    if (refused && refusedId != null) {
+                    if (e is org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException) {
+                        // The owner blocked it in your country: trying again can't help.
+                        blockedInCountry(refusedId)
+                    } else if (refused && refusedId != null) {
                         // YouTube refuses this video to non-YouTube apps (typically "made for kids"
                         // videos): play it straight away in YouTube's own player, laid out like ours.
                         startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, refusedId))
@@ -1461,6 +1469,22 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /** Native playback failed: say why, and let you choose (never switch to the web player silently). */
+    /** Country block (the uploader's choice): say so plainly, offer YouTube's own player just in case. */
+    private fun blockedInCountry(id: String?) {
+        findViewById<View>(R.id.loading).visibility = View.GONE
+        if (isFinishing || isDestroyed) return
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Not available in your country")
+            .setMessage("The owner of this video has blocked it in your country, so YouTube won't play it here. " +
+                "Trying again won't help. YouTube's own player usually shows the same block.")
+            .setPositiveButton("OK", null)
+        if (id != null) dialog.setNeutralButton("Try web player") { _, _ ->
+            startActivity(Intent(this, WebPlayerActivity::class.java).putExtra(WebPlayerActivity.EXTRA_ID, id))
+            finish()
+        }
+        dialog.show()
+    }
+
     private fun offerWebPlayer(reason: String) {
         findViewById<View>(R.id.loading).visibility = View.GONE
         if (isFinishing || isDestroyed) return

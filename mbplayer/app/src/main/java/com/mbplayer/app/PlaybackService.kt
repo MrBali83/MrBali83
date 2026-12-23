@@ -114,6 +114,7 @@ object PlayerHolder {
         }
     }
     private var lastDesc = ""
+    private var lastHadVoice = false
     private var watching = false
     private fun watchOtherApps(ctx: Context) {
         if (watching || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
@@ -129,8 +130,11 @@ object PlayerHolder {
                 }.ifEmpty { "nothing" }
                 // Diagnostics for the problem report, only when another app's sound is involved.
                 if (p.mediaItemCount > 0) {
-                    val othersInvolved = configs.any { it.audioAttributes.usage != android.media.AudioAttributes.USAGE_MEDIA } ||
-                        lastDesc.contains("usage 0") || lastDesc.contains("usage 2")
+                    // Only voice messages/calls matter (they pause the video); notification (5) and
+                    // navigation (12) sounds just filled the report.
+                    val voiceNow = voiceSounds(configs) > 0
+                    val othersInvolved = voiceNow != lastHadVoice
+                    lastHadVoice = voiceNow
                     if (desc != lastDesc && othersInvolved) {
                         ErrorLog.add(ctx, "Sound check", "Playing on phone: $desc", "MBplayer playing=${p.isPlaying}")
                     }

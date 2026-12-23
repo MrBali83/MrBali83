@@ -21,6 +21,7 @@ object ErrorLog {
         if (YtLimit.isBotBlock(e)) return "YouTube is limiting this connection (bot check)"
         val m = generateSequence(e) { it.cause }.mapNotNull { it.message }.joinToString(" | ")
         return when {
+            m.contains("country", true) -> "Blocked in your country by the video's owner"
             m.contains("UNPLAYABLE") -> "YouTube refuses this video to other apps"
             m.contains("age", true) && m.contains("restrict", true) -> "Age-restricted video"
             m.contains("private", true) -> "Private video"
@@ -105,6 +106,7 @@ object ErrorLog {
               of which YouTube info: ${"%.1f".format(infoAvg / 1000.0)} s, loading video: ${"%.1f".format(maxOf(0L, avg - infoAvg) / 1000.0)} s
             Waits for loading (incl. after jumps): ${stat(ctx, "stalls")}
             Open failures: ${stat(ctx, "open_failed")}
+            Blocked in your country: ${stat(ctx, "country_blocked")}
             Slow starts (over 8 s): ${stat(ctx, "stuck")}
             Playback errors: ${stat(ctx, "play_errors")}
             Auto-recovered: ${stat(ctx, "recovered")}

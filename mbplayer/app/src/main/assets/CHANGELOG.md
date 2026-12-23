@@ -1,6 +1,11 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.5
+- Videos blocked in your country now say so plainly ("Not available in your country") with OK and an optional web player, instead of retrying and offering Try again. The report counts them separately from real failures.
+- A video that fails to open is no longer also logged as a "Slow start".
+- The report no longer fills with "Sound check" lines for notification and navigation sounds; only voice messages and calls are noted.
+
 ## 16.4
 - ⏮ now goes back to the video you watched before (step by step through the last 50). At the first video it jumps to the start. Works in the player, the notification and the lock screen.
 - Updates: "Check for updates" now downloads straight away showing only a percentage, installs without the "Update downloaded / Install" question, and opens MBplayer again by itself. Android may still ask once to confirm the very first time; after that it updates silently.
