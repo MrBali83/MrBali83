@@ -25,6 +25,7 @@ const walls = []; export function sight(ax, az, bx, bz, low = false) { // a stra
 const S = 1.5, N = 148, O = -N * S / 2, shut = new Uint8Array(N * N), dist = new Uint16Array(N * N), queue = new Int32Array(N * N), FAR = 65535;
 const cell = (x, z) => clamp((z - O) / S | 0, 0, N - 1) * N + clamp((x - O) / S | 0, 0, N - 1);
 export function mapWays() { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) shut[j * N + i] = i && j && i < N - 1 && j < N - 1 && free(O + (i + .5) * S, O + (j + .5) * S, .42) ? 0 : 1; }
+export function opened(c) { index(); const q = Math.ceil((c.r + 2) / S), i0 = (c.x - O) / S | 0, j0 = (c.z - O) / S | 0; for (let j = Math.max(1, j0 - q); j <= Math.min(N - 2, j0 + q); j++) for (let i = Math.max(1, i0 - q); i <= Math.min(N - 2, i0 + q); i++) shut[j * N + i] = free(O + (i + .5) * S, O + (j + .5) * S, .42) ? 0 : 1; } // something was knocked down: there is a way through now
 export function leadTo(x, z) { dist.fill(FAR); let a = 0, b = 0; const s = cell(x, z); dist[s] = 0; queue[b++] = s; while (a < b) { const c = queue[a++], d = dist[c] + 1; for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < N * N && !shut[n] && dist[n] === FAR) { dist[n] = d; queue[b++] = n; } } }
 export const steps = (x, z) => dist[cell(x, z)];
 export function wayFrom(x, z, o) { // the direction downhill, looking two cells far so that paths come out round
