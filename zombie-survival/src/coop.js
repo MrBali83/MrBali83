@@ -10,7 +10,7 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf } from './seats.js';
 import { benches } from './benches.js';
 
-const KINDS = ['walker', 'runner', 'brute'], FOLK = ['man', 'robe', 'camel'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
+const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
 const known = (id, own) => { if (!SLOTS.includes(id)) return CARS.some(c => c.id === id) ? id : null; const d = valid(own), g = d && guest(d); return g ? g.id : null; }; // an imported car comes with its figures
@@ -27,7 +27,7 @@ export class Coop {
   // g: what the game offers: { scene, car, me, run, dead, folk, shots, env, height, ... } and the calls used below
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {};
-    this.room = new Room({ max: 4, version: 2, ...net, info: () => ({ name: g.name() }), on: {
+    this.room = new Room({ max: 4, version: 3, ...net, info: () => ({ name: g.name() }), on: {
       state: (s, why) => { this.why = why; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
       join: p => { this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { if (!p.pal) return; const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
       leave: p => { if (!p.pal) return; if (this.room.on) g.say('', `${p.pal.name} left`, 2); this.remove(p); }, data: (p, k, d) => { if (p.pal) this.data(p.pal, k, d); },

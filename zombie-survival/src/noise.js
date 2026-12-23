@@ -14,6 +14,7 @@ export const dry = () => ready() && hiss('bandpass', 2600, 2000, .10, .03, 5);
 export const thump = v => { if (ready()) { hiss('lowpass', 900, 160, .30 * v, .10); tone('sine', 150, 60, .25 * v, .09); } };
 export const hurt = () => { if (ready()) { hiss('lowpass', 700, 120, .5, .16); tone('sawtooth', 190, 95, .10, .2); } };
 export const take = () => { if (ready()) [660, 880, 1320].forEach((f, i) => tone('triangle', f, f, .12, .16, i * .06)); };
+export const stomp = v => { if (ready()) { hiss('lowpass', 420, 90, .55 * v, .22); tone('sine', 84, 34, .60 * v, .26); } }; // the giant puts a foot down
 export const alarm = () => { if (ready()) for (let i = 0; i < 2; i++) { tone('sawtooth', 110, 104, .16, 1.1, i * .55); tone('sine', 55, 52, .4, 1.2, i * .55); } };
 export const morning = () => { if (ready()) [392, 494, 587, 784].forEach((f, i) => tone('triangle', f, f * .998, .13, .9, i * .16)); };
 export function groan(near, side, big) { // near 0..1. A rough throat behind two vowels

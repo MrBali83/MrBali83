@@ -23,6 +23,15 @@ export function deadGeometry(kind) { // 0 thin, 1 broad
   for (const z of [-.04, .04]) l.push(tag(ball(.032, '#ffb02e', .128, 1.712, z, .8, 1, 1, 6), HEAD, EYE));
   return geo.merge(l);
 }
+export function giantGeometry() { // the fattest of them: a ball on two pillars, a bare belly under a torn vest, a small head sunk between the shoulders
+  const l = [], D = '#4a0d0a'; for (const p of [LEGL, LEGR]) { const z = SIDE[p] * .25; l.push(tag(limb([0, .98, z], [.02, .5, z * 1.05], .245, .185, W), p, PANTS), tag(ball(.185, W, .02, .5, z * 1.05), p, PANTS), tag(limb([.02, .5, z * 1.05], [0, .13, z * 1.05], .18, .135, W), p, SKIN), tag(ball(.15, W, .06, .07, z * 1.05, 1.5, .55, 1), p, SKIN)); }
+  l.push(tag(trunk([[.60, .16, .22, .02], [.70, .42, .44, .05], [.86, .60, .58, .11], [1.02, .66, .61, .13], [1.16, .60, .59, .09], [1.27, .50, .53, .03]], W, 18), BODY, SKIN), tag(trunk([[1.10, .635, .62, .085], [1.24, .555, .57, .035], [1.38, .43, .50, -.02], [1.50, .30, .40, -.05], [1.60, .13, .19, -.02]], W, 18), BODY, SHIRT), tag(trunk([[.68, .44, .46, .045], [.80, .57, .57, .085], [.84, .575, .575, .09]], W, 18), BODY, PANTS));
+  for (const [x, y, z, r] of [[.72, 1.0, .20, .075], [.755, .93, -.12, .055], [.55, 1.02, .44, .065], [-.50, 1.0, .20, .08], [-.44, 1.08, -.30, .07]]) l.push(tag(ball(r, D, x, y, z, .6, 1, 1), BODY, FIX), tag(ball(r * .6, '#ff8a2a', x + Math.sign(x) * r * .32, y, z, .7, 1, 1, 6), BODY, EYE)); // boils that glow, so that it can be told from far away
+  l.push(tag(ball(.09, D, .775, 1.045, .01, .3, .5, 2.3), BODY, FIX)); // a gash across the belly
+  for (const p of [ARML, ARMR]) { const z = SIDE[p] * .50, o = z * 1.22; l.push(tag(ball(.19, W, -.02, 1.43, z), p, SKIN), tag(limb([0, 1.43, z], [0, 1.15, o], .175, .135, W), p, SKIN), tag(ball(.135, W, 0, 1.15, o), p, SKIN), tag(limb([0, 1.15, o], [0, .84, o], .135, .10, W), p, SKIN), tag(ball(.115, W, .01, .76, o, .9, 1.25, .8), p, SKIN)); for (const q of [-.05, 0, .05]) l.push(tag(limb([.03, .70, o + q], [.09, .56, o + q * 1.3], .026, .016, W), p, SKIN)); }
+  l.push(tag(ball(.20, W, .02, 1.58, 0, 1.0, .62, 1.15, 12), HEAD, SKIN), tag(ball(.145, W, .08, 1.70, 0, 1, 1, .95, 12), HEAD, SKIN), tag(ball(.125, W, .13, 1.62, 0, 1, .7, 1.15, 10), HEAD, SKIN), tag(ball(.06, '#1d0706', .235, 1.645, 0, .5, .8, 1.35), HEAD, FIX), tag(ball(.135, W, .035, 1.745, 0, .95, .9, .95, 10), HEAD, HAIR));
+  for (const z of [-.055, .055]) l.push(tag(ball(.036, '#ff4a1e', .205, 1.735, z, .8, 1, 1, 6), HEAD, EYE)); return geo.merge(l);
+}
 export function survivorGeometry(J = '#2f74a6') { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
   const l = [], D = '#2b2a28', K = '#c99772';
   l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, FIX), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
