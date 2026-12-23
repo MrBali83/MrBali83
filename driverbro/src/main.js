@@ -18,7 +18,7 @@ import { Friends, cleanCode, goodCode, CODE, FLAG } from './friends.js';
 import { Replay } from './replay.js';
 import { World, CH, RAMP } from './world.js';
 import { Gulls } from './fx.js';
-import { AT, NEED_EACH, total as sumKm, unlocked as isOpen } from './garage.js';
+import { AT, DREAM, NEED_EACH, total as sumKm, unlocked as isOpen } from './garage.js';
 import { STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
 import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS, wheelName } from './engine/damage.js';
 
@@ -326,13 +326,13 @@ function speedUp() { // one time chest finishes everything the workshop is doing
 }
 const unlockQ = [];
 function showUnlock() {
-  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'own2' ? 'You drove 500 km in the truck. Import any car you dream of, in the garage.' : l[0].id === 'hauler' ? 'Scorpion and ML 550 both passed 500 km. The truck is yours.' : `You drove ${f0(AT[l[0].id])} km. ${l.length > 1 ? 'Two new cars are' : 'It is'} in the garage.`;
+  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'own2' ? `You drove ${DREAM} km in the truck. Import any car you dream of, in the garage.` : l[0].id === 'hauler' ? 'Scorpion and ML 550 both passed 500 km. The truck is yours.' : `You drove ${f0(AT[l[0].id])} km. ${l.length > 1 ? 'Two new cars are' : 'It is'} in the garage.`;
   $('unlock').classList.add('on'); A.chime(); persist(); clearTimeout(showUnlock.t); showUnlock.t = setTimeout(() => $('unlock').classList.remove('on'), 6500);
 }
 function next() { // [label, done, need]
   for (const id in AT) if (!unlocked(id)) return [CARS.find(c => c.id === id).name, total(), AT[id]];
   if (!unlocked('hauler')) { const id = car.spec.id === 'atlas' && save.km.atlas < NEED_EACH ? 'atlas' : car.spec.id === 'scorpion' && save.km.scorpion < NEED_EACH ? 'scorpion' : save.km.scorpion < NEED_EACH ? 'scorpion' : 'atlas'; return [`Truck: ${CARS.find(c => c.id === id).name}`, save.km[id], NEED_EACH]; }
-  if (!unlocked('own2')) return ['Dream car: truck', save.km.hauler, NEED_EACH];
+  if (!unlocked('own2')) return ['Dream car: truck', save.km.hauler, DREAM];
   return null;
 }
 const f0 = n => Math.floor(n).toLocaleString('en-US');
@@ -649,7 +649,7 @@ function garage(tick) { // tick: the timer refresh, which leaves an open inspect
   const left = ok ? fixLeft(c.id) : 0, fit = ok ? fitLeft(c.id) : 0, hp = Math.round(save.hp[c.id]); $('go').disabled = !free || left > 0 || fit > 0; $('go').textContent = empty ? 'Import' : !ok ? 'Locked' : left ? 'Repairing ' + mmss(left) : fit ? 'Fitting ' + mmss(fit) : 'Drive'; if (tuning && (save.fit[c.id] || $('cuJob').dataset.on)) tuner();
   for (const b of ['chU', 'cuCh']) { $(b).hidden = !(save.chests && (left || fit)); $(b).textContent = `Finish now: use 1 of ${save.chests} time chest${save.chests > 1 ? 's' : ''}`; }
   $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || fit > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(repaired(c.id)))); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok; const own = SLOTS.includes(c.id); $('swap').hidden = own ? !ok || left > 0 || fit > 0 || hp < 100 || dmgOf(c.id).hits.length > 0 : !!save.own.own1; $('swap').textContent = own ? 'Import another car here' : 'Import your own car'; if (empty) $('cKm').textContent = '';
-  if (empty) L.innerHTML = '<p>Type the name of a real car. The game finds its size, weight, power and speed, then builds it for you.</p>'; else if (!ok) L.innerHTML = c.id === 'own2' ? row('Mercedes truck', save.km.hauler, NEED_EACH) + '<p>Drive 500 km in the truck, then import your dream car.</p>' : c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
+  if (empty) L.innerHTML = '<p>Type the name of a real car. The game finds its size, weight, power and speed, then builds it for you.</p>'; else if (!ok) L.innerHTML = c.id === 'own2' ? row('Mercedes truck', save.km.hauler, DREAM) + `<p>Drive ${DREAM} km in the truck, then import your dream car.</p>` : c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
 function pickCar(d) { if (orbit.zoom > 3) toMap(false); idx = (idx + d + CARS.length) % CARS.length; if (mine(CARS[idx].id)) { save.car = CARS[idx].id; persist(); } garage(); }
