@@ -1,6 +1,10 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 16.4
+- ⏮ now goes back to the video you watched before (step by step through the last 50). At the first video it jumps to the start. Works in the player, the notification and the lock screen.
+- Updates: "Check for updates" now downloads straight away showing only a percentage, installs without the "Update downloaded / Install" question, and opens MBplayer again by itself. Android may still ask once to confirm the very first time; after that it updates silently.
+
 ## 16.3
 - Other apps' sounds: only voice messages (WhatsApp) and calls pause the video now. Music, fitness apps (coach voice, beeps) and other media no longer stop MBplayer.
 - Pressing play yourself (notification, lock screen, headphones) during a voice message works again and is no longer ignored; the video then keeps playing.

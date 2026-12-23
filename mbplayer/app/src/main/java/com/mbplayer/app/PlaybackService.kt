@@ -24,6 +24,7 @@ object PlayerHolder {
 
     /** What ⏭ (notification, lock screen, headphones) does: set by the open player screen. */
     var onNext: (() -> Unit)? = null
+    var onPrevious: (() -> Unit)? = null
 
     /**
      * Buffers up to 5 minutes ahead (default is 50 s) so a slow or shared connection,
@@ -247,7 +248,9 @@ class PlaybackService : MediaSessionService() {
         val withNext = object : androidx.media3.common.ForwardingPlayer(PlayerHolder.get(this)) {
             private val nextCommands = listOf(
                 androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT,
-                androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS,
+                androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
 
             override fun getAvailableCommands(): androidx.media3.common.Player.Commands =
                 super.getAvailableCommands().buildUpon().addAll(*nextCommands.toIntArray()).build()
@@ -256,6 +259,9 @@ class PlaybackService : MediaSessionService() {
             override fun hasNextMediaItem() = true
             override fun seekToNext() { PlayerHolder.onNext?.invoke() }
             override fun seekToNextMediaItem() { PlayerHolder.onNext?.invoke() }
+            override fun hasPreviousMediaItem() = true
+            override fun seekToPrevious() { PlayerHolder.onPrevious?.invoke() ?: super.seekTo(0) }
+            override fun seekToPreviousMediaItem() { PlayerHolder.onPrevious?.invoke() ?: super.seekTo(0) }
 
         }
         session = MediaSession.Builder(this, withNext)

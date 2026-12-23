@@ -61,6 +61,8 @@ object Updater {
                 val current = currentVersion(activity)
                 val release = result.getOrNull()
                 when {
+                    // You asked (Check for updates): update right away, no extra question.
+                    release != null && isNewer(release.version, current) && !silent -> download(activity, release)
                     release != null && isNewer(release.version, current) ->
                         Sheet.message(activity, "Update available",
                             "MBplayer ${release.version} is ready (you have $current).",
@@ -79,7 +81,13 @@ object Updater {
      * afterwards; this avoids Samsung tablets bouncing out of the settings page we used to open.
      */
     private fun download(activity: Activity, release: Release) {
-        toast(activity, "Downloading update…")
+        // Only a percentage while it downloads, then it installs and restarts by itself.
+        val progress = AlertDialog.Builder(activity)
+            .setTitle("Updating MBplayer ${release.version}")
+            .setMessage("Downloading… 0%")
+            .setCancelable(false)
+            .show()
+        fun show(text: String) = activity.runOnUiThread { if (!activity.isFinishing) progress.setMessage(text) }
         thread {
             val result = runCatching {
                 val dir = File(activity.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
@@ -89,7 +97,23 @@ object Updater {
                     .build()
                 OkDownloader.client.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-                    apk.outputStream().use { out -> resp.body!!.byteStream().copyTo(out) }
+                    val body = resp.body!!
+                    val total = body.contentLength()
+                    apk.outputStream().use { out ->
+                        body.byteStream().use { input ->
+                            val buf = ByteArray(64 * 1024)
+                            var done = 0L
+                            var shown = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                done += n
+                                val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                                if (pct != shown && pct >= 0) { shown = pct; show("Downloading… $pct%") }
+                            }
+                        }
+                    }
                 }
                 apk
             }
@@ -99,8 +123,10 @@ object Updater {
             }
             activity.runOnUiThread {
                 if (activity.isFinishing) return@runOnUiThread
-                result.onSuccess { apk -> showInstall(activity, apk, saved) }
-                    .onFailure { toast(activity, "Update failed: ${it.message}") }
+                result.onSuccess { apk ->
+                    progress.setMessage("Installing… MBplayer restarts by itself")
+                    install(activity, apk) { progress.dismiss(); showInstall(activity, apk, saved) }
+                }.onFailure { progress.dismiss(); toast(activity, "Update failed: ${it.message}") }
             }
         }
     }
@@ -114,7 +140,7 @@ object Updater {
             .setTitle("Update downloaded")
             .setMessage("Tap Install to update MBplayer.$allow$where")
             .setCancelable(false)
-            .setPositiveButton("Install") { _, _ -> install(activity, apk) }
+            .setPositiveButton("Install") { _, _ -> install(activity, apk) { fallbackInstall(activity, apk, null) } }
             .setNeutralButton("Open Downloads") { _, _ ->
                 runCatching {
                     activity.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
@@ -129,18 +155,21 @@ object Updater {
      * Installs through Android's PackageInstaller session (reports errors instead of hanging).
      * Playback is stopped first so the installer can replace the running app cleanly.
      */
-    private fun install(activity: Activity, apk: File) {
+    private fun install(activity: Activity, apk: File, onFail: () -> Unit) {
         runCatching {
             PlayerHolder.stop()
             activity.stopService(Intent(activity, PlaybackService::class.java))
         }
-        toast(activity, "Installing update…")
         thread {
             val result = runCatching {
                 val installer = activity.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(activity.packageName)
                 params.setSize(apk.length())
+                // Android 12+: MBplayer updating itself may skip the "Update this app?" question.
+                // (Android still asks once if MBplayer wasn't the app that installed itself last time.)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 val id = installer.createSession(params)
                 installer.openSession(id).use { session ->
                     session.openWrite("base.apk", 0, apk.length()).use { out ->
@@ -152,11 +181,13 @@ object Updater {
                     val callback = PendingIntent.getBroadcast(
                         activity, id, Intent(activity, InstallReceiver::class.java), flags
                     )
+                    activity.getSharedPreferences("update", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("restart", true).commit()
                     session.commit(callback.intentSender)
                 }
             }
-            result.onFailure { e ->
-                activity.runOnUiThread { fallbackInstall(activity, apk, e.message) }
+            result.onFailure {
+                activity.runOnUiThread { onFail() }
             }
         }
     }

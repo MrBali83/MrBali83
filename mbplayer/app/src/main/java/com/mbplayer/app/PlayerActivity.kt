@@ -353,19 +353,20 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Lets the on-screen Next button trigger [playRandomNext]. */
     private fun withRandomNext(base: Player): Player = object : ForwardingPlayer(base) {
-        private val extra = Player.Commands.Builder()
-            .addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).build()
+        private val added = listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
 
         override fun getAvailableCommands(): Player.Commands =
-            super.getAvailableCommands().buildUpon().addAll(extra).build()
+            super.getAvailableCommands().buildUpon().addAll(*added.toIntArray()).build()
 
-        override fun isCommandAvailable(command: Int) =
-            command in listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) ||
-                super.isCommandAvailable(command)
+        override fun isCommandAvailable(command: Int) = command in added || super.isCommandAvailable(command)
 
         override fun hasNextMediaItem() = true
         override fun seekToNext() = playRandomNext()
         override fun seekToNextMediaItem() = playRandomNext()
+        override fun hasPreviousMediaItem() = true
+        override fun seekToPrevious() = playPrevious()
+        override fun seekToPreviousMediaItem() = playPrevious()
     }
 
     /**
@@ -436,6 +437,7 @@ class PlayerActivity : AppCompatActivity() {
 
         player = PlayerHolder.get(this)
         PlayerHolder.onNext = { if (owner === this) playRandomNext() }
+        PlayerHolder.onPrevious = { if (owner === this) playPrevious() }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver,
             android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         player.addListener(errorListener)
@@ -881,7 +883,34 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    /** Videos watched before this one (⏮ goes back through them). */
+    private val backStack = ArrayDeque<String>()
+    private var loadedUrl = ""
+    private var goingBack = false
+
+    /** ⏮: back to the video you watched before; at the first one, back to its start. */
+    private fun playPrevious() {
+        val prev = backStack.removeLastOrNull()
+        if (prev == null) { player.seekTo(0); return }
+        flash("Previous video")
+        goingBack = true
+        videoUrl = prev
+        playlistName = null
+        info = null
+        retries = 0
+        loadVideo(0L)
+    }
+
     private fun loadVideo(position: Long) {
+        if (loadedUrl.isNotEmpty() && loadedUrl != videoUrl) {
+            if (!goingBack) {
+                backStack.remove(loadedUrl)
+                backStack.addLast(loadedUrl)
+                while (backStack.size > 50) backStack.removeFirst()
+            }
+        }
+        goingBack = false
+        loadedUrl = videoUrl
         freshLinks.clear() // links are per video
         if (!resuming) resetZoom()
         val loading = findViewById<ProgressBar>(R.id.loading)
@@ -1993,6 +2022,7 @@ class PlayerActivity : AppCompatActivity() {
         runCatching { unregisterReceiver(pipReceiver) }
         if (owner !== this) return
         PlayerHolder.onNext = null
+        PlayerHolder.onPrevious = null
         owner = null
         // Back button or the floating window's ✕ closes the video; Home or ⬆ keeps it playing.
         if (isFinishing && !keepPlaying) {
