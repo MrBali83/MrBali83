@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, cyl, rod, paint, at } from './engine/geo.js';
 // What you find behind the doors, under the hood and in the boot. Units are the modeller's, like CUT in body.js.
-const LOOK = { // seat, seat insert, plastics, engine cover
+export const INNER = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],
   bmw: ['#a5744a', '#b98a5e', '#33353a', '#23262b'], mazda: ['#24262b', '#b3261e', '#2b2d32', '#b3261e'], atlas: ['#9c8460', '#b59c74', '#3f3b36', '#2c2f33'], hauler: ['#5c5a52', '#8b8675', '#4a4a46', '#30333a'],
 };
@@ -11,7 +11,7 @@ function seat(x, y, z, w, C, I, k = 1) {
   for (const s of [-1, 1]) l.push(box(.40 * k, .07, w * .14, C, x + .10, y + .125, z + s * w * .43), box(.09, .44 * k, w * .13, C, x - .115, y + .35 * k, z + s * w * .42, 0, 0, .18), rod([x - .235, y + .60 * k, z + s * w * .13], [x - .262, y + .72 * k, z + s * w * .13], .009, S, 5)); return l;
 }
 export function cabin(id, cut, HW) { // returns { rest, dash }: the dash is hidden while the player sits inside, which has its own with live gauges
-  const [C, I, P] = LOOK[id], [a, b, c, d] = cut.door, w = HW * 1.62, big = id === 'hauler', rest = [], dash = [], y0 = c + .06, x = big ? (a + b) / 2 - .1 : a + .22, back = big ? a - .1 : a - 1.04, sw = HW * .50;
+  const [C, I, P] = INNER[id], [a, b, c, d] = cut.door, w = HW * 1.62, big = id === 'hauler', rest = [], dash = [], y0 = c + .06, x = big ? (a + b) / 2 - .1 : a + .22, back = big ? a - .1 : a - 1.04, sw = HW * .50;
   rest.push(box(b - back, .04, w, '#1d1c1c', (b + back) / 2, c + .04, 0), box(.05, d - c + (big ? .5 : .02), w, P, back, (c + d) / 2, 0), box(.05, d - c - .06, w, K, b + .06, (c + d) / 2 - .03, 0));
   for (const s of [-1, 1]) rest.push(...seat(x, y0 + .06, s * HW * .42, sw, C, I, d - c > .62 ? 1.08 : 1));
   if (!big) { const r = x - .74, y = y0 + .10; rest.push(box(.40, .13, w * .92, C, r + .06, y, 0), box(.13, .50, w * .92, C, r - .20, y + .27, 0, 0, 0, .2), box(.02, .34, w * .80, I, r - .128, y + .28, 0, 0, 0, .2)); for (const s of [-1, 1]) rest.push(box(.32, .03, w * .34, I, r + .06, y + .075, s * w * .22), box(.07, .12, w * .22, C, r - .28, y + .58, s * w * .22, 0, 0, .2)); }
@@ -22,7 +22,7 @@ export function cabin(id, cut, HW) { // returns { rest, dash }: the dash is hidd
   return { rest, dash };
 }
 export function doorTrim(id, cut, HW, s) { // inner side of a door
-  const [C, I, P] = LOOK[id], [a, b, c, d] = cut.door, z = s * HW * .925, m = (a + b) / 2, h = d - c, w = b - a; return [box(w * .90, h * .84, .025, P, m, c + h * .50, z), box(w * .62, h * .30, .02, I, m + .02, c + h * .60, z - s * .02), box(w * .44, .05, .07, C, m + .02, c + h * .42, z - s * .045), box(.11, .025, .03, S, m + w * .24, c + h * .72, z - s * .035), cyl(.075, .075, .02, K, m + w * .28, c + h * .20, z - s * .02, Math.PI / 2, 0, 0, 14), box(w * .5, .03, .05, K, m - .06, c + h * .13, z - s * .03)];
+  const [C, I, P] = INNER[id], [a, b, c, d] = cut.door, z = s * HW * .925, m = (a + b) / 2, h = d - c, w = b - a; return [box(w * .90, h * .84, .025, P, m, c + h * .50, z), box(w * .62, h * .30, .02, I, m + .02, c + h * .60, z - s * .02), box(w * .44, .05, .07, C, m + .02, c + h * .42, z - s * .045), box(.11, .025, .03, S, m + w * .24, c + h * .72, z - s * .035), cyl(.075, .075, .02, K, m + w * .28, c + h * .20, z - s * .02, Math.PI / 2, 0, 0, 14), box(w * .5, .03, .05, K, m - .06, c + h * .13, z - s * .03)];
 }
 export function room() { // the living cabin of the truck, seen through its side door
   const W = '#c9a877', L = '#ece4d2', l = [box(2.5, .04, 2.0, '#7a5a3a', -1.5, 1.34, .22), box(2.5, 1.76, .04, L, -1.5, 2.2, -.80), box(.04, 1.76, 2.0, L, -2.75, 2.2, .22), box(.04, 1.76, 2.0, L, -.25, 2.2, .22), box(2.5, .04, 2.0, '#f3eee0', -1.5, 3.08, .22)];
@@ -30,7 +30,7 @@ export function room() { // the living cabin of the truck, seen through its side
   l.push(box(.62, .42, 1.1, W, -.60, 1.57, .05), box(.60, .12, 1.06, '#a3402a', -.60, 1.84, .05), box(.10, .50, 1.06, '#a3402a', -.33, 2.1, .05), box(.5, .04, .5, W, -.98, 2.04, -.28), box(.62, .5, 1.6, W, -2.42, 1.62, .0), box(.62, .16, 1.6, '#3f5f7a', -2.42, 1.94, 0), box(.5, .12, .5, '#f4efe2', -2.42, 2.08, -.52)); l.push(paint(at(new THREE.SphereGeometry(.07, 10, 8), -1.5, 2.98, .2), '#fff3c8')); return l;
 }
 export function bay(id, cut, HW, tune = 0) { // engine compartment. tune: what has been added, see TUNE in setup.js
-  const [a, b, c] = cut.hood, E = LOOK[id][3], w = HW * 1.56, l = [], m = (a + b) / 2, L = b - a, T = c - .05, F = c - .36, X = u => a + L * u, Z = v => v * HW;
+  const [a, b, c] = cut.hood, E = INNER[id][3], w = HW * 1.56, l = [], m = (a + b) / 2, L = b - a, T = c - .05, F = c - .36, X = u => a + L * u, Z = v => v * HW;
   l.push(box(L, .03, w, '#1c1c1e', m, F, 0), box(.03, .36, w, '#222326', a + .02, c - .19, 0), box(.05, .035, w * .9, '#33353a', a + .06, c - .035, 0));
   for (const s of [-1, 1]) l.push(box(L * .94, .24, .05, '#2a2b2f', m, c - .22, s * w * .475), cyl(.105, .12, .20, '#3a3c41', X(.30), c - .16, Z(s * .74), 0, 0, 0, 14), cyl(.05, .05, .025, S, X(.30), c - .05, Z(s * .74), 0, 0, 0, 12));
   // radiator with fan and hoses
@@ -53,6 +53,6 @@ export function bay(id, cut, HW, tune = 0) { // engine compartment. tune: what h
   return l;
 }
 export function trunk(id, cut, HW) { // boot well with what a desert driver carries
-  const [, b, c] = cut.boot, d = { bmw: .97, mazda: .94 }[id] || cut.boot[3], w = HW * 1.44, D = '#25262a', deep = .46, x = b + deep / 2 - .06, l = [box(deep + .1, .03, w, D, x, c + .02, 0), box(.04, d - c, w, D, b + deep, (c + d) / 2, 0)]; for (const s of [-1, 1]) l.push(box(deep, d - c - .04, .04, D, x, (c + d) / 2 - .02, s * w * .5));
+  const [, b, c] = cut.boot, d = cut.lid || { bmw: .97, mazda: .94 }[id] || cut.boot[3], w = HW * 1.44, D = '#25262a', deep = .46, x = b + deep / 2 - .06, l = [box(deep + .1, .03, w, D, x, c + .02, 0), box(.04, d - c, w, D, b + deep, (c + d) / 2, 0)]; for (const s of [-1, 1]) l.push(box(deep, d - c - .04, .04, D, x, (c + d) / 2 - .02, s * w * .5));
   l.push(box(.18, .13, .34, '#b3261e', x + .02, c + .10, -w * .22), box(.05, .025, .14, K, x + .02, c + .18, -w * .22), box(.16, .20, .12, '#4e5a3a', x + .04, c + .135, w * .16), box(.05, .03, .06, K, x + .04, c + .245, w * .16), box(.16, .09, .20, '#e9e7df', x - .02, c + .08, w * .36), box(.02, .05, .015, '#c8261c', x - .102, c + .08, w * .36), box(.02, .015, .05, '#c8261c', x - .103, c + .08, w * .36)); return l;
 }

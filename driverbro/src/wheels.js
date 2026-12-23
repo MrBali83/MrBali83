@@ -29,6 +29,7 @@ const ART = {
 };
 export const WHEELS = Object.keys(ART);
 export const wheelArt = id => `<g data-car="${id}">${ART[id]()}</g>`;
+export const sameWheel = (id, of) => { ART[id] = ART[of]; SOLID[id] = SOLID[of]; }; // an imported car borrows one
 
 // colours: rim, second rim colour (null = one colour), spokes, hub; t rim thickness, r size, sp spokes as [angle, width], flat bottom
 const SOLID = {

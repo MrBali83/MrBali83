@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Room, Track, newCode, cleanCode, goodCode, CODE } from './engine/index.js';
 import { CARS, buildCar, lookOf, lookKey } from './cars.js';
+import { SLOTS, valid, guest, guestOf } from './own.js';
 import { dress, swing, fresh, PARTS, WINS } from './damage.js';
 import { height, inland } from './terrain.js';
 
@@ -9,7 +10,7 @@ import { height, inland } from './terrain.js';
 const F = { brake: 1, lights: 2, wreck: 4, garage: 8, away: 16, hazard: 32, back: 1024, left: 2048, right: 4096, high: 8192, horn: 16384, open: [['hood', 64], ['boot', 128], ['doorL', 256], ['doorR', 512], ['doorBL', 32768], ['doorBR', 65536]] };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r3 = v => Math.round(v * 1000) / 1000, r2 = v => Math.round(v * 100) / 100;
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
-const known = id => CARS.some(c => c.id === id);
+const known = (id, own) => { if (!SLOTS.includes(id)) return CARS.some(c => c.id === id) ? id : null; const d = valid(own), g = d && guest(d); return g ? g.id : null; }; // the id to draw a friend's car with; an imported one comes with its figures
 function damage(d) { // someone else's damage list, checked piece by piece
   const D = fresh(); if (!d || typeof d !== 'object') return D; const v3 = (a, m) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -m, m)) : [null];
   for (const h of Array.isArray(d.hits) ? d.hits.slice(0, 40) : []) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (!p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); }
@@ -42,9 +43,9 @@ export class Friends {
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.spare = {}; this.cols = []; this.bodies = []; this.broken = []; this.told = ''; this.placed = false; this.T = 0;
     this.blob = null; this.box = document.getElementById('tags'); this.v = new THREE.Vector3(); this.q = new THREE.Quaternion();
-    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car }; }, on: {
+    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own }; }, on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.placed = false; if (s === 'again' && this.was === 'on') g.toast('Connection lost. Trying again', 1800); this.was = s; this.lead(); g.changed(); },
-      join: p => { this.add(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } if (known(p.info.car) && p.info.car !== f.id) this.wear(f, p.info.car, null); },
+      join: p => { this.add(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); },
       leave: p => { if (!p.car) return; if (this.room.on) g.toast(p.car.name + ' left', 1800); this.remove(p); }, data: (p, k, d, way) => this.data(p, k, d, way), event: (k, x) => { if (k === 'dry') g.toast('Backup connection used up for this month', 3000); if (k === 'version') this.why = x ? 'Your friend has a newer DriverBro. Update yours first.' : 'Your friend has an older DriverBro and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 66);
   }
@@ -61,23 +62,23 @@ export class Friends {
     const tag = document.createElement('div'), n = document.createElement('b'), d = document.createElement('i'); tag.append(n, d); this.box.append(tag);
     const f = p.car = { peer: p, name: nice(p.info.name), tag, id: '', model: null, D: fresh(), track: new Track(), out: { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1] }, s: null, dv: [0, 0], acc: 0, body: { x: 0, z: 0, vx: 0, vz: 0, sp: 0, fx: 1, fz: 0, hx: 2, mx: 0, hw: .9, r: .9 } }; n.textContent = f.name;
     f.col = { car: f, x: 0, z: 0, hx: 2, hz: .9, pr: .7, ca: 1, sa: 0, r: 2.3, h: 1.4, y: 0, m: 1, vx: 0, vz: 0, kind: 'car', push: (jx, jz) => { const m = f.col.m; f.dv[0] += jx / m; f.dv[1] += jz / m; f.col.vx += jx / m; f.col.vz += jz / m; } }; // felt here at once, the news from the other phone follows
-    this.all.set(p.id, f); this.wear(f, known(p.info.car) ? p.info.car : 'nomad', null); this.room.send('car', this.look(), p); const gone = [...this.gone].slice(-400); for (let i = 0; i < gone.length; i += 100) this.room.send('brk', gone.slice(i, i + 100), p); this.skyT = 0; this.lead(); this.g.changed();
+    this.all.set(p.id, f); this.wear(f, known(p.info.car, p.info.own) || 'nomad', null); this.room.send('car', this.look(), p); const gone = [...this.gone].slice(-400); for (let i = 0; i < gone.length; i += 100) this.room.send('brk', gone.slice(i, i + 100), p); this.skyT = 0; this.lead(); this.g.changed();
   }
   remove(p) { const f = p.car; p.car = null; if (f.beams) for (const o of f.beams.all) this.g.scene.remove(o); this.g.honk(false, f, 0); this.all.delete(p.id); f.tag.remove(); this.park(f); this.cols = this.cols.filter(c => c !== f.col); this.lead(); this.g.changed(); }
   park(f) { if (!f.model) return; this.g.scene.remove(f.model.root); if (f.shade) this.g.scene.remove(f.shade); if (f.beams) f.beams.off(); (this.spare[f.model.look] || (this.spare[f.model.look] = [])).push(f.model); f.model = null; }
   wear(f, id, D, look) {
     if (f.id !== id) f.look = null; if (look) f.look = lookOf(id, look); const L = lookKey(id, f.look);
-    if (f.id !== id || !f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id); f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); f.model.root.visible = false; this.g.scene.add(f.model.root); if (f.shade) this.g.scene.add(f.shade); f.spin = 0; f.burnt = null;
+    if (f.id !== id || !f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id) || guestOf(id); f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); f.model.root.visible = false; this.g.scene.add(f.model.root); if (f.shade) this.g.scene.add(f.shade); f.spin = 0; f.burnt = null;
       const g = f.model.geo, c = f.col, b = f.body; c.hx = b.hx = (g.x1 - g.x0) / 2; b.mx = (g.x1 + g.x0) / 2; c.hz = b.hw = b.r = g.hw; c.r = Math.hypot(c.hx, c.hz); c.h = f.spec.phys.h; c.m = f.spec.phys.m; f.D = fresh(); f.model.rebuild([]); dress(f.model, f.D); this.g.changed(); }
     if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); }
   }
-  look() { const m = this.g.me(), D = m.D; return { car: m.car, look: m.look, hits: D.hits, off: D.off, z: D.z }; }
+  look() { const m = this.g.me(), D = m.D; return { car: m.car, own: m.own, look: m.look, hits: D.hits, off: D.off, z: D.z }; }
   /* ---------- what arrives ---------- */
   data(p, k, d, way) {
     const f = p.car; if (!f) return; f.way = way;
     if (k === 'fast') { if (!Array.isArray(d) || d.length !== 14) return; const a = d.map(v => num(v, -1e13, 1e13)); if (a.includes(null) || Math.abs(a[1]) > 1e7 || Math.abs(a[3]) > 1e7 || Math.abs(a[2]) > 500) return; const q = a.slice(7, 11), l = Math.hypot(...q); if (l < .5) return; const v = a.slice(4, 7).map(x => Math.min(90, Math.max(-90, x)));
       const s = { p: a.slice(1, 4), v, q: q.map(x => x / l), steer: Math.min(1, Math.max(-1, a[11])), flags: a[12] & 131071, rpm: Math.min(1, Math.max(0, a[13])) }; if (f.track.add(a[0], performance.now(), s)) { f.s = s; if (this.boss === p && !this.placed && this.g.idle()) { this.placed = true; this.g.spot(s.p[0], s.p[2], f); } } }
-    else if (k === 'car') { if (d && known(d.car)) this.wear(f, d.car, damage(d), d.look); }
+    else if (k === 'car') { const id = d && known(d.car, d.own); if (id) this.wear(f, id, damage(d), d.look); }
     else if (k === 'brk') { if (Array.isArray(d)) { const l = d.slice(0, 100).filter(i => typeof i === 'string' && /^[\w:,.|/-]{1,48}$/.test(i)); if (this.gone.size > 4000) this.gone.clear(); for (const i of l) this.gone.add(i); this.g.world.gone(l); } }
     else if (k === 'sky' && this.boss === p && Array.isArray(d) && d.length === 8) { const a = d.map(v => num(v, 0, 1)); if (!a.includes(null)) this.g.follow({ clock: a[0] % 1, w: a.slice(1) }); }
   }

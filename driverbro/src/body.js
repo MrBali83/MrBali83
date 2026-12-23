@@ -6,7 +6,7 @@ import { U } from './terrain.js';
 // Turns a modelled car into separate panels that can open, dent, crack and fall off.
 // Boxes are in the modeller's units: door/hood/boot [x0, x1, y0, y1], bumpers [x limit, y limit].
 // back: the rear side door [x0, x1, y0, y1, x, y, y2]. Behind x its lower edge climbs over the wheel from y to y2.
-const CUT = {
+export const CUT = {
   nomad: { door: [-.30, .70, .30, .88], hood: [.86, 1.70, .74, .95], boot: [-9, -1.60, .52, .93], bf: [1.70, .52], br: [-1.70, .52] },
   astra: { door: [-.12, .86, .30, .94], back: [-1.13, -.12, .30, .94, -.92, .49, .82], hood: [1.14, 1.98, .66, 1], boot: [-9, -1.84, .56, 1.0], bf: [1.68, .50], br: [-1.70, .52] },
   zafira: { door: [-.08, .94, .30, .99], back: [-1.06, -.08, .30, 1.0, -.90, .53, .74], hood: [1.30, 2.08, .70, 1.05], boot: [-9, -1.98, .56, 1.06], bf: [1.78, .52], br: [-1.84, .52] },
@@ -17,7 +17,7 @@ const CUT = {
   hauler: { door: [2.14, 3.30, 1.05, 1.99], bf: [3.62, 1.48], br: [-3.9, 1.2] },
 };
 // height of the window sills: the strip of body between the top of a door and its window swings with that door
-const SILL = { nomad: .925, astra: .985, zafira: 1.035, bmw: 1.0, mazda: .98, atlas: 1.345, hauler: 2.08 };
+export const SILL = { nomad: .925, astra: .985, zafira: 1.035, bmw: 1.0, mazda: .98, atlas: 1.345, hauler: 2.08 };
 const AMBER = ['#e79a2c', '#e08a1e'].map(c => new THREE.Color(c));
 
 /* triangle soup helpers: a vertex is [x,y,z, nx,ny,nz, r,g,b] */
@@ -107,7 +107,7 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
     if (g.userData.part) put(g.userData.part, T); else if (g.userData.glass) glass.push(...T); else if (AMBER.some(a => Math.abs(a.r - col.r) + Math.abs(a.g - col.g) + Math.abs(a.b - col.b) < .02)) amber.push(...soup(lensUV(g)));
     else if (id !== 'scorpion' && Math.min(Math.abs(b.min.z), Math.abs(b.max.z)) > HW * .93 && sx < .3 && sy > .055 && sy < .6 && (b.min.x + b.max.x) / 2 > 0 && b.min.y > sh.max.y - .15) put(cz < 0 ? 'mirrorL' : 'mirrorR', T); else rest.push(...T);
   }
-  const HATCH = ['nomad', 'astra', 'zafira', 'atlas'].includes(id); let B = rest, r; const IN = {}, inn = [];
+  const HATCH = ['nomad', 'astra', 'zafira', 'atlas'].includes(id) || !!cut.hatch; let B = rest, r; const IN = {}, inn = [];
   if (cut.door) { const [a, b, c, d] = cut.door; for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, a], [0, -1, b], [1, 1, c], [1, -1, d], [2, s, s * HW * .72]]); put(s < 0 ? 'doorL' : 'doorR', r); } }
   if (cut.back) { const [a, b, c, d, x, y, y2] = cut.back, n = [y2 - y, x - a], side = s => [2, s, s * HW * .72]; for (const s of [-1, 1]) for (const P of [[[0, 1, x], [0, -1, b], [1, 1, c], [1, -1, d], side(s)], [[0, 1, a], [0, -1, x], [1, -1, d], ['cut', n, x * n[0] + y * n[1]], side(s)]]) { [r, B] = region(B, P); put(s < 0 ? 'doorBL' : 'doorBR', r); } }
   for (const [q, n] of [[cut.door, 'door'], [cut.back, 'doorB']]) if (q) for (const s of [-1, 1]) { [r, B] = region(B, [[0, 1, q[0]], [0, -1, q[1]], [1, 1, q[3]], [1, -1, SILL[id]], [2, s, s * HW * .82]]); put(n + (s < 0 ? 'L' : 'R'), r); }
