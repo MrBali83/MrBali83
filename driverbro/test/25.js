@@ -1,0 +1,12 @@
+// electric cars: battery gauges, charging at the stations takes longer than fuel, the tow truck brings charge, no exhaust pipe; a petrol car right after it is back to fuel
+const T = require('./shots.js'), assert = require('assert');
+T(async ({ p, run }) => {
+  const r = await p.evaluate(() => {
+    const o = {}, seen = [], say = document.getElementById('toast'), c = DB.car, fill = id => { DB.pick(id); DB.setMode('drive'); DB.life.update = () => {}; const s = DB.nearest(DB.townX(0), DB.shore(DB.townX(0)) + 74); c.stop(); c.x = s.x; c.z = s.z; c.y = DB.h(s.x, s.z) + .1; c.a = Math.atan2(s.sa, s.ca); DB.input.on = false; for (let i = 0; i < 40; i++) DB.step(1 / 60); DB.save.fuel[id] = .2; let t = 0; for (; t < 60 * 30 && DB.save.fuel[id] < 1; t++) { DB.step(1 / 60); if (seen[seen.length - 1] !== say.textContent) seen.push(say.textContent); } return t / 60; };
+    const face = () => { DB.hud(); DB.gauges(); const vis = k => [...document.querySelectorAll('#' + k + ' svg')].map(s => getComputedStyle(s).display !== 'none'); return [document.getElementById('fu').getAttribute('aria-label'), document.getElementById('te').getAttribute('aria-label'), vis('fu'), vis('te')]; };
+    const d = DB.complete({ n: 'Tesla Model S', b: 'saloon', y: 2016, f: 'electric', hp: 612, l: 4970, w: 1965, h: 1445, wb: 2960, c: '#3a3d42' }); DB.save.own.own1 = d; DB.setOwn('own1', d);
+    o.ev = fill('own1'); o.evFace = face(); o.said = seen.slice(); DB.save.fuel.own1 = 0; c.x += 400; c.y = DB.h(c.x, c.z) + .2; c.stop(); for (let i = 0; i < 90; i++) DB.step(1 / 60); o.empty = say.textContent; DB.callTow(); for (let i = 0; i < 60 * 10; i++) DB.step(1 / 60); o.after = DB.save.fuel.own1;
+    seen.length = 0; o.gas = fill('nomad'); o.gasFace = face(); o.said2 = seen.slice(); return o; });
+  console.log(JSON.stringify(r)); assert(r.ev > r.gas * 1.8 && r.ev < 15, 'a bit longer than fuel'); assert.deepEqual(r.evFace, ['Battery charge', 'Battery temperature', [true, false], [true]]); assert.deepEqual(r.gasFace, ['Fuel', 'Engine temperature', [false, true], [true]]);
+  assert(r.said.includes('Charging') && r.said.includes('Fully charged') && r.said2.includes('Filling up') && r.said2.includes('Full tank')); assert(/charges your battery/.test(r.empty)); assert(r.after > .29); console.log('electric ok');
+}, { fuel: true, store: { q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, time: 'day', weather: 'clear' } }).catch(e => { console.error(e); process.exit(1); });

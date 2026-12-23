@@ -1,0 +1,44 @@
+// How each car drives and sounds. The fields are explained in engine/vehicle.js and engine/motor.js.
+export const SETUP = {
+  nomad: { m: .85, soft: 1.1, br: .8, rg: 1.08, ff: .60, hc: .52, h: 1.4, sag: .13, z: .34, mu: 1.42, lat: .50, drive: 'f', gears: 4, lock: 0, pk: .62, abs: 0, tc: 0, esc: 0, steer: 5 },
+  astra: { m: 1.2, br: 1.05, rg: 1.12, ff: .61, hc: .54, h: 1.46, sag: .12, z: .42, mu: 1.58, lat: .42, drive: 'f', gears: 5, lock: .1, pk: .66, abs: 1, tc: 1, esc: 1, steer: 6 },
+  zafira: { m: 1.45, br: .98, rg: 1.14, ff: .58, hc: .64, h: 1.68, sag: .14, z: .40, mu: 1.60, lat: .52, drive: 'f', gears: 5, lock: .1, pk: .6, abs: 1, tc: 1, esc: 1, steer: 5.4 },
+  bmw: { m: 1.4, br: 1.12, rg: .99, ff: .50, hc: .50, h: 1.42, sag: .12, z: .44, mu: 1.52, lat: .36, drive: 'r', gears: 5, lock: .35, pk: .68, abs: 1, tc: 0, esc: 0, steer: 7 },
+  mazda: { m: 1.18, soft: 1.05, br: 1.2, rg: 1.07, ff: .60, hc: .47, h: 1.36, sag: .09, z: .55, mu: 1.66, lat: .30, drive: 'f', gears: 5, lock: .5, pk: .72, turbo: 1, abs: 1, tc: 0, esc: 0, steer: 7 },
+  scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7 },
+  atlas: { m: 2.45, soft: .55, br: 1.02, rg: 1.05, ff: .52, hc: .78, h: 1.95, sag: .19, z: .40, mu: 1.72, lat: .40, drive: '4', gears: 7, lock: .6, pk: .55, abs: 1, tc: 1, esc: 1, steer: 5 },
+  hauler: { m: 11.5, soft: .4, br: .74, rg: 1.1, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .30, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4 },
+};
+export const ENG = {
+  // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
+  nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .95, body: [1700, 7], open: 900, air: 1.6 },
+  astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .8 },
+  zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 250, 680], g: [1, .92, .97, .9], grit: .28, vol: .8, body: [170, 3] },
+  // straight six: even, silky, singing towards the red line
+  bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .12, vol: .85, ring: 1.2, body: [680, 4] },
+  // tuned four with a sports exhaust and a turbo: hard, bright, crackles when the gas is let go
+  mazda: { cyl: 4, squeal: 1.08, idle: 950, red: 7400, res: [96, 290, 860], g: [1, .8, .97, .76], grit: .8, vol: 1.1, turbo: 1, ring: 1.15, sat: 1.9, open: 1000, body: [1150, 6], air: 1.6, odd: .6, pop: 1 },
+  scorpion: { cyl: 4, squeal: .92, idle: 920, red: 5600, res: [104, 275, 760], g: [1, .55, .9, .62], off: [0, .12, 0, .16], grit: .7, vol: 1, open: 650, pop: .5 },
+  // big petrol V8 with the uneven beat of its two banks, like an American muscle car
+  atlas: { cyl: 8, squeal: .86, idle: 620, red: 6400, res: [74, 158, 345], g: [1.1, .5, .8, 1.15, .45, 1, .5, .85], off: [0, .3, 0, -.12, .32, 0, .26, -.1], grit: .22, vol: 1.25, ring: 1.5, sat: 2.2, open: 650, body: [260, 6], pop: .6 },
+  // big slow V8 diesel like a Mercedes Actros: every stroke knocks, a broad roar from 500 Hz to 2 kHz and a whistling turbo
+  hauler: { cyl: 8, squeal: .72, idle: 560, red: 2300, res: [78, 190, 520], g: [1, .84, .95, 1.05, .8, .92, 1.02, .87], grit: 1.6, clat: 2.4, vol: 1.35, turbo: 1, heavy: 1, ring: 1.6, sat: 1.8, open: 2400, body: [800, 7], air: 2, odd: .6 },
+};
+// The horn of each car, see honk() in engine/sound.js
+export const HORN = {
+  nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
+  scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
+};
+// Tuning parts: name, bit, what they add to the power, and what you notice. They come on top of the real figures.
+export const TUNE = [['Air intake', 1, .05, 'Breathes and hisses'], ['Muffler delete', 2, .06, 'Loud, open exhaust'], ['ECU tuning', 4, .12, 'Sharper engine'], ['Turbo', 8, .25, 'Whistles and pushes']];
+// The parts make up three stages: 1 = intake and muffler, 2 = with the ECU, 3 = with the turbo. A full stage also changes how the car drives.
+export const STAGES = [['Stock', 0, 'As it left the factory'], ['Stage 1', 3, 'Breathes freely: more power, quicker steering'], ['Stage 2', 7, 'Lower and stiffer, stronger brakes, sports tyres'], ['Stage 3', 15, 'Race brakes and tyres, limited slip, no traction control: the wheels spin and the tail comes round']];
+export const stageOf = t => STAGES.reduce((a, [, b], i) => (t & b) === b ? i : a, 0);
+// wild: how easily full gas breaks the driven wheels loose
+const KIT = [null, { steer: 1.10 }, { steer: 1.18, br: 1.16, sag: .90, z: 1.10, lat: .85, mu: 1.04, soft: .95, wild: .35 }, { steer: 1.28, br: 1.32, sag: .82, z: 1.18, lat: .72, mu: 1.08, soft: .92, rg: .95, wild: 1 }];
+function kit(phys, t) { const s = stageOf(t), k = KIT[s], p = { ...phys }; if (k) for (const n in k) p[n] = (p[n] ?? 1) * k[n]; if (s === 3) { p.lock = Math.max(p.lock, .6); p.tc = p.esc = 0; } return p; }
+const plus = t => TUNE.reduce((a, [, b, p]) => a * (t & b ? 1 + p : 1), 1);
+export function tuned(spec, t) { // the same car with its parts: more pull, a higher top speed and another sound
+  if (!t) return spec; const k = plus(t), v = Math.cbrt(k), e = { ...spec.motor }; if (t & 1) { e.grit = Math.min(.8, e.grit * 1.35); e.open = (e.open || 420) + 180; } if (t & 2) { e.vol *= 1.3; e.sat = (e.sat || 1) * 1.6; e.ring = (e.ring || 1) * 1.15; e.open = (e.open || 420) + 450; e.pop = Math.max(e.pop || 0, e.clat ? 0 : .8); } if (t & 4) { e.pop = e.clat ? 0 : Math.min(1.2, (e.pop || 0) + .35); } if (t & 8) e.turbo = (e.turbo || 0) + 1;
+  return { ...spec, phys: kit(spec.phys, t), stage: stageOf(t), vmax: spec.vmax * v, acc: spec.acc * k, hp: Math.round(spec.hp * k), motor: e, sound: spec.id + t, stats: [Math.min(1, spec.stats[0] * v), Math.min(1, spec.stats[1] * k), Math.min(1, spec.stats[2] * (1 + .05 * Math.max(0, stageOf(t) - 1)))] };
+}
