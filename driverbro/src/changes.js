@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.11.0', '24 Dec 2026', [
+    'One garage for both games: kilometres from Zombie Survivor Drive count here, and every car has the same fuel level in both',
+  ]],
   ['4.10.0', '24 Dec 2026', [
     'The way into the workshop is one scene now: your car rolls up to the house, the doors open and it drives in. A tap skips it',
   ]],

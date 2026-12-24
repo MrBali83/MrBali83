@@ -43,6 +43,10 @@ public class MainActivity extends Activity {
             if (i == null) return false;
             try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
         }
+        /** The zombie game's progress as text, or nothing. */
+        @JavascriptInterface public String zombieSave() {
+            return Other.save(MainActivity.this, "eu.mrbali83.zombiedrive");
+        }
         @JavascriptInterface public void started() { updater.started(); }
     }
 

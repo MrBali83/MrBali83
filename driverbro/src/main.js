@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
 import { Ignition, IgnitionButtons, Lobby, Cruise, lightShadow, U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, MIST, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
 import { complete, valid, setOwn, SLOTS } from './own.js';
+import { newKey, goodKey, readSync, stamp, drove, merge } from './sync.js';
 import { importer } from './importer.js';
 import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, CRUISE, startOf, TUNE, STAGES, tuned } from './cars.js';
 import { CHANGES } from './changes.js';
@@ -34,7 +35,7 @@ const $ = id => document.getElementById(id);
 /* ---------- save ---------- */
 const SAVE = 'driverbro1';
 const each = v => Object.fromEntries(CARS.map(c => [c.id, v]));
-const save = { zoom: 1, km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, loud: 6, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, fit: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, hap: true, key: false, nick: '', fov: 0, max: 120, dist: 0, fuel: each(1), top: {}, best: {}, look: {}, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null, chests: 0, chest: null, own: {} };
+const save = { zoom: 1, km: each(0), car: 'nomad', q: 'auto', autoQ: null, test: null, sound: true, loud: 6, fps: false, time: 'cycle', seen: {}, hp: each(100), fix: {}, fit: {}, wet: {}, dmg: {}, aids: true, view: 0, inside: false, hands: 1, side: false, swap: false, wheel: true, hap: true, key: false, nick: '', fov: 0, max: 120, dist: 0, fuel: each(1), top: {}, best: {}, look: {}, fx: true, mb: false, dof: true, rung: 0, weather: 'auto', src: 'me', real: null, chests: 0, chest: null, own: {}, sync: readSync() };
 const phone = window.PhoneStore; // app only: a file written at once, because localStorage reaches the disk late and lost km
 const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.km).reduce((a, b) => a + (+b || 0), 0) : -1;
 { const s = store.load();
@@ -42,11 +43,11 @@ const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.k
     if (s.max === undefined && s.hz === false) s.max = 60; delete s.hz; takeOver(save, s); save.km = { ...each(0), ...numbers(s.km, 0, 1e7) }; save.hp = { ...each(100), ...numbers(s.hp, 0, 100) }; save.fuel = { ...each(1), ...numbers(s.fuel, 0, 1) }; save.fix = numbers(s.fix, 0, 1e14); save.fit = readFit(s.fit, Object.keys(save.km), Date.now()); save.top = numbers(s.top, 0, 400); save.best = s.bestV || s.real === 1 || s.fit ? numbers(s.best, .5, 600) : {}; save.bestV = 1; // times from before the real figures of 3.2 no longer count (3.2 to 3.4 marked them with real: 1)
     if (!(save.real && save.real.c && typeof save.real.c.weather_code === 'number' && Number.isFinite(save.real.at))) save.real = null; // the last real weather
     save.chests = chestCount(s.chests); save.chest = readChest(s.chest);
-    save.own = {}; for (const id of SLOTS) { const d = valid(s.own && s.own[id]); if (d) { save.own[id] = d; setOwn(id, d); } }
+    save.own = {}; for (const id of SLOTS) { const d = valid(s.own && s.own[id]); if (d) { d.key = goodKey(s.own[id].key) ? s.own[id].key : newKey(); save.own[id] = d; setOwn(id, d); } } save.sync = readSync(s.sync, Date.now());
     save.dmg = {};
     for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), ...WINS], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.loud >= 1 && save.loud <= 10)) save.loud = 6; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
-const persist = () => store.write(save);
+const persist = () => { stamp(save, Date.now()); return store.write(save); };
 const total = () => sumKm(save);
 const unlocked = id => isOpen(save, id);
 const mine = id => unlocked(id) && (!SLOTS.includes(id) || !!save.own[id]); // an import slot is ready once a car is in it
@@ -310,7 +311,7 @@ function puff(n, k) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.
 /* ---------- progress ---------- */
 let since = 0;
 function odo(m) {
-  const before = CARS.map(c => unlocked(c.id)); save.km[car.spec.id] += m * 1.4 / 1000 * KM_SCALE;
+  const before = CARS.map(c => unlocked(c.id)); { const k = m * 1.4 / 1000 * KM_SCALE; save.km[car.spec.id] += k; drove(save, car.spec.id, k); }
   CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); });
   if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); if ((since += m) > 40) { since = 0; persist(); }
 }
@@ -679,7 +680,7 @@ function putOwn(id, d) { setOwn(id, d); delete hoods[id]; if (pits[id]) { pits[i
 imp = importer({ click: () => { A.initAudio(); A.click(); },
   show(id, d) { putOwn(id, d); want = { id, l: lookOf(id, null) }; setCar(id, true); look2(1.02 - .25, .5, .9); },
   undo(id) { want = null; putOwn(id, save.own[id] || null); garage(); },
-  take(id, d) { want = null; for (const k of ['look', 'fit', 'fix', 'top', 'best']) delete save[k][id]; save.own[id] = d; save.hp[id] = 100; save.fuel[id] = 1; putOwn(id, d); mend(id); save.car = id; persist(); garage(); A.chime(); toast(d.n + ' is in your garage', 2400); },
+  take(id, d) { want = null; for (const k of ['look', 'fit', 'fix', 'top', 'best']) delete save[k][id]; d.key = newKey(); save.own[id] = d; save.hp[id] = 100; save.fuel[id] = 1; putOwn(id, d); mend(id); save.car = id; persist(); garage(); A.chime(); toast(d.n + ' is in your garage', 2400); },
 });
 $('swap').onclick = () => { A.initAudio(); A.click(); const id = SLOTS.includes(CARS[idx].id) ? CARS[idx].id : 'own1'; if (CARS[idx].id !== id) { idx = CARS.findIndex(c => c.id === id); garage(); } imp.open(id); };
 /* ---------- customise: paint, overland gear, rims ---------- */
@@ -922,12 +923,16 @@ if (window.__errs) __errs(__VERSION__); manyFingers(); const touch = new Touch(c
   drag(dx, dy, far) { orbit.idle = 0; if (far > 8) { orbit.ty = null; orbit.yaw += dx * .0095; orbit.pitch = Math.min(1.25, Math.max(.06, orbit.pitch + dy * .006)); } },
   pinch(k) { orbit.idle = 0; orbit.ty = null; vista.go = 0; if (!inspecting && !tuning && orbit.zoom < 3) vista.sx = townAt(townK(car.x)) < car.x ? -1 : 1; orbit.zoom = Math.min(inspecting || tuning ? 1.35 : 26, Math.max(.38, orbit.zoom * Math.pow(k, orbit.zoom > 1.35 ? 1.7 : 1))); },
 }, input);
-document.addEventListener('visibilitychange', () => { persist(); if (document.hidden) { running = false; touch.clear(); pads.clear(); A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
+// what was driven and burnt in our zombie game since the last look
+function fetchOther() { if (!app || !app.zombieSave || testing) return; let o = null; try { o = parse(app.zombieSave()); } catch (e) { __log('zombie save: ' + e.message); } if (o) takeIn(o); }
+function takeIn(o) { const before = CARS.map(c => unlocked(c.id)), r = merge(save, o, Date.now()); if (!r.km && !r.fuel.length) return r; persist(); CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); }); if (r.fuel.includes(car.spec.id)) { tank.fill = 0; tank.low = 0; } if (r.km >= 1) toast(`${f0(r.km)} km from Zombie Survivor Drive added`, 2600); if (mode === 'menu') garage(true); if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); return r; }
+fetchOther(); // and twice when we come back, because the other game may still be writing
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchOther(); setTimeout(fetchOther, 1500); } persist(); if (document.hidden) { running = false; touch.clear(); pads.clear(); A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
 window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); return true; } if (imp.back()) return true; if (document.querySelector('.sheet.on')) { closeSheets(); return true; } if (doorT) return true; if (shop.ride.on) { shop.ride.skip(); return true; } if (tuning) { goShop(false); return true; } if (inspecting) { inspect(false); return true; } if (mode === 'drive') { setMode('menu'); return true; } persist(); return false; };
 
 /* ---------- start ---------- */
 A.setSound(save.sound); A.setVolume(save.loud / 10);
 applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); setCar(save.car); setMode('menu'); view = 1; origin(true); if (!window.DB_MANUAL) { toMap(true, true); vista.rush = true; } step(.016);
 persist(); if (save.back) { toast(`Found your lost ${f0(save.back)} km`, 5000); delete save.back; persist(); }
-window.DB = { shop, busy: () => !!doorT, lobby, goShop, ign, turnKey, ignKey, cruise, cruiseKey, ears: sound, planes, get rubV() { return rubV; }, complete, setOwn, imp, mine, putOwn, CARS, warmUp, touch, chests, speedUp, custom, fitLeft, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
+window.DB = { takeIn, shop, busy: () => !!doorT, lobby, goShop, ign, turnKey, ignKey, cruise, cruiseKey, ears: sound, planes, get rubV() { return rubV; }, complete, setOwn, imp, mine, putOwn, CARS, warmUp, touch, chests, speedUp, custom, fitLeft, hud, tank, pumps, nearest, steps, show, store, gauges, turnL, turnV, hap, grips, U, report, pals, get heaven() { return heaven; }, get clock() { return clock; }, pads, hands, get mode() { return mode; }, toMap, vista, tune, get rs() { return gov.scale; }, set fps(v) { fps = v; }, rep, startReplay, endReplay, hoodAt, A, life, weather, KINDS, gulls, shore, inland, roadD, paved, townX, onRoad, tow, callTow, towTo, tapCar, worked, setView, doubleTap, onCar, h: height, dry: (x, z) => inland(x, z) > 12, pick: id => { idx = CARS.findIndex(c => c.id === id); if (unlocked(id)) save.car = id; garage(); }, car, save, input, step, R, scene, cam, world, dust, setMode, applyLevel, sky: v => { save.time = 'x'; FIX.x = v; clock = v; }, draw, post, garage, info: R.info, stop: () => { running = false; }, phoneTest, setCar, orbit, extra, partAt, inspect, impact, dmgOf, debris, hits, get model() { return model; }, get level() { return level; } };
 document.fonts.ready.then(() => { document.body.classList.add('ready'); if (save.ver && save.ver !== VERSION) toast('Updated to ' + VERSION, 2600); if (save.ver !== VERSION) { save.ver = VERSION; save.rung = 0; resize(); /* a new version gets a fresh chance to show everything */ persist(); } rate(); if (app) setTimeout(() => app.started(), 1500); if (window.DB_MANUAL) return; requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); }); if (!save.test) wait(700).then(phoneTest); });
