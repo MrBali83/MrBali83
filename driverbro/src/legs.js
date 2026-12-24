@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { merge, box, cyl } from './engine/geo.js';
 import { height } from './terrain.js';
 // The support legs of the crane truck: three on each side (behind the bumper, beside the crane, at the back). They slide out sideways, then go down until the plate stands on the ground.
+export const LIFT = .36; // so far the body is raised: the wheels hang free
 const OUT = .46, FOOT = .60, LONGEST = 1.35, AT = [[4.24, 1.02, .74, 1.34], [-.52, 1.12, .825, 1.775], [-4.64, 1.11, .80, 1.42]]; // x, z, and the outer tube from y to y
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 export function legs(M, paint) { // one mesh for all six: vertices know their leg and how far they follow the plate
@@ -17,19 +18,20 @@ export function legs(M, paint) { // one mesh for all six: vertices know their le
 const V = new THREE.Vector3();
 // t: 0 stowed, 1 standing. Each plate finds its own ground
 export function stand(M, t, ox, oz) {
-  const L = M.legs; if (!L || t === 0 && L.t === 0) return; L.t = t; const out = OUT * ease(t / .38), down = ease((t - .32) / .68);
+  const L = M.legs; if (!L || t === 0 && L.t === 0) return; L.t = t; const out = OUT * ease(t / .38), down = ease((t - .30) / .40);
   if (down > 0) { M.body.updateWorldMatrix(true, false); for (let i = 0; i < 6; i++) { const [x, z] = AT[i >> 1]; V.set(x, FOOT, (i & 1 ? 1 : -1) * (z + OUT)).applyMatrix4(M.body.matrixWorld); L.d[i] = Math.max(0, Math.min(LONGEST, (V.y - height(V.x + ox, V.z + oz)) / (M.k || 1))); } }
   const P = L.m.geometry.attributes.position, a = P.array, b = L.base; for (let k = 0, j = 0; k < L.leg.length; k++, j += 3) { const i = L.leg[k]; a[j + 1] = b[j + 1] - (L.low[k] ? L.d[i] * down : 0); a[j + 2] = b[j + 2] + (i & 1 ? out : -out); } P.needsUpdate = true;
 }
 export class Legs {
   constructor(say) { this.say = say; this.t = 0; this.want = 0; this.beat = 0; }
+  get lift() { return LIFT * ease((this.t - .68) / .32); } // the plates stand first, then they push the truck up
   get up() { return this.t === 0; } // only then the truck may drive
   reset(M) { this.t = this.want = 0; if (M && M.legs) stand(M, 0, 0, 0); }
   set(down) { if (this.want === (down ? 1 : 0)) return; this.want = down ? 1 : 0; this.say.click(); }
   press(truck) { if (!this.want && Math.hypot(truck.vx, truck.vz) > .6) { this.say.toast('Stop the truck first'); return; } this.set(!this.want); }
-  // drive: the driver wants to go. The legs then come up by themselves, quicker
+  // drive: the driver gives gas. The wheels then spin in the air, the truck stays until its legs are lowered
   tick(dt, M, ox, oz, drive) {
-    if (drive && this.want) { this.set(0); this.say.toast('Support legs come up first'); } if (this.t !== this.want) { const was = this.t; this.t = this.want ? Math.min(1, this.t + dt / 2.6) : Math.max(0, this.t - dt / (drive ? 1.2 : 2)); if ((this.beat += dt) > .42) { this.beat = 0; this.say.work(); } if (this.t === 1) this.say.thud(); else if (this.t === 0 && was) this.say.done(); }
+    if (drive && this.want) { this.nag = (this.nag || 0) - dt; if (this.t === 1 && this.nag <= 0) { this.nag = 9; this.say.toast('The truck stands on its legs. Tap the yellow button to lower it'); } } else this.nag = Math.min(this.nag || 0, 1.2); if (this.t !== this.want) { const was = this.t; this.t = this.want ? Math.min(1, this.t + dt / 2.6) : Math.max(0, this.t - dt / 2); if ((this.beat += dt) > .42) { this.beat = 0; this.say.work(); } if (this.t === 1) this.say.thud(); else if (this.t === 0 && was) this.say.done(); }
     if (this.t || M.legs.t) stand(M, this.t, ox, oz);
   }
 }

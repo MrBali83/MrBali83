@@ -3,6 +3,7 @@ import { isTruck } from './setup.js';
 import { box, cyl, rod, paint, at } from './engine/geo.js';
 import { pod } from './house.js';
 import { dashParts, lookFor } from './dash.js';
+import { wheelParts } from './wheels.js';
 // What you find behind the doors, under the hood and in the boot. Units are the modeller's, like CUT in body.js.
 export const INNER = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],
@@ -21,9 +22,11 @@ export function cabin(id, cut, HW) { // returns { rest, dash }: the dash is hidd
   for (const s of [-1, 1]) rest.push(...seat(x, y0 + .06, s * HW * .42, sw, C, I, Q.k));
   if (!big && Q.rk) { const r = x - .74, h = Q.rk, y = y0 + .10; rest.push(pod(r + .06, y, 0, .21, .07, w * .46, C, .35), pod(r - .19, y + .27 * h, 0, .07, .265 * h, w * .46, C, .35, 0, 0, .2)); for (const s of [-1, 1]) rest.push(pod(r + .07, y + .052, s * w * .22, .17, .028, w * .17, I, .45), pod(r - .145, y + .28 * h, s * w * .22, .038, .19 * h, w * .17, I, .45, 0, 0, .2), pod(r - .27, y + .59 * h, s * w * .22, .042, .062, w * .11, C, .5, 0, 0, .2)); }
   rest.push(box(.62, .15, HW * .20, P, x + .12, y0 + .10, 0), box(.20, .02, HW * .16, K, x + .28, y0 + .18, 0), rod([x + .30, y0 + .18, 0], [x + .27, y0 + .33, 0], .012, S), cyl(.028, .024, .05, K, x + .268, y0 + .345, 0), rod([x - .06, y0 + .17, .03], [x + .10, y0 + .25, .03], .014, K));
+  if (!big && cut.boot) { const H = Q.k, wz = HW * .80, z0 = d + .02; for (const s of [-1, 1]) { rest.push(rod([a - .05, z0 + .22, s * wz], [x - .02, y0 + .14, s * (HW * .42 + sw * .52)], .012, '#101113', 4), box(.03, .10, .035, '#1b1c1f', a - .05, z0 + .20, s * wz)); // seat belts
+      if (!cut.back) { const m = (a + back) / 2, W = a - back; rest.push(box(W * .96, d - c, .03, P, m, (c + d) / 2 + .02, s * HW * .81), box(W * .66, (d - c) * .36, .02, I, m, c + (d - c) * .66, s * HW * .785), box(W * .50, .05, .07, C, m, c + (d - c) * .44, s * HW * .765)); } } } // the sides beside the rear bench of a two-door car
   const X = b - .02, Y = d - .07, L = -HW * .42, dk = lookFor(id); dash.push(...dashParts(id, { dx: X, dy: Y, half: HW * .80, z: L, R: big ? .21 : .165, big, flat: big })); // the same dash as from inside, with simple dials
   for (const z of [-.085, .085]) dash.push(cyl(.052, .052, .004, dk.face, X - .146, Y + .066, L + z, 0, 0, Math.PI / 2, 20), rod([X - .150, Y + .066, L + z], [X - .150, Y + .038, L + z - .030], .003, dk.needle, 4)); for (const z of [-.09, 0, .09]) dash.push(box(.03, .07, .05, S, X - .06, y0 + .08, L + z, 0, 0, -.5));
-  const R = big ? .21 : .165, q = [X - .27, Y + .045, L]; const wheel = [new THREE.TorusGeometry(R, .015, 7, 26), new THREE.CylinderGeometry(.045, .045, .03, 14).rotateX(Math.PI / 2)].map(g => paint(g, K)); for (const [u, v] of [[-R, 0], [R, 0], [0, -R]]) wheel.push(rod([0, 0, 0], [u, v, 0], .012, P)); for (const g of wheel) { g.rotateX(big ? -.75 : -.40); g.rotateY(-Math.PI / 2); g.translate(...q); dash.push(g); } dash.push(rod(q, [X - .04, Y - .03, L], .022, K));
+  const R = big ? .21 : .165, q = [X - .27, Y + .045, L]; const wheel = wheelParts(id, R).map(g => g.clone()); for (const g of wheel) { g.rotateX(big ? -.75 : -.40); g.rotateY(-Math.PI / 2); g.translate(...q); dash.push(g); } dash.push(rod(q, [X - .04, Y - .03, L], .022, K));
   return { rest, dash };
 }
 export function doorTrim(id, cut, HW, s) { // inner side of a door

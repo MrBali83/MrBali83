@@ -1,0 +1,9 @@
+// 5.9: a loosened bumper hangs, a crushed fender rubs in tight bends, and the repair undoes it all
+const T = require('./shots.js'), assert = require('assert');
+T(async ({ p }) => { for (const id of ['bmw', 'nomad', 'atlas', 'hauler']) { const r = await p.evaluate(id => {
+  DB.life.update = () => {}; DB.save.look[id] = { c: '', g: false, r: 0, s: 0, t: 0 }; DB.pick(id); DB.setMode('drive'); const c = DB.car, M = DB.model, g = M.geo, V = c.p.constructor, D = () => DB.dmgOf(id), o = {}, has = !!M.parts.bumperF, rot = () => has ? M.parts.bumperF.mesh.rotation.x : 0, set = q => { const d = D(); d.z = q.z || {}; d.off = q.off || []; DB.impact({ p: new V(g.x1, .6, 0), d: new V(-1, 0, 0), e: 13, j: 5, v: 5, soft: 1, kind: 'rock' }); d.mech.align = 0; d.mech.steer = 0; };
+  const go = (aim, secs) => { c.mech = D().mech; c.stop(); c.x = 4000; c.z = 340; c.a = 0; c.y = DB.h(4000, 340) + .1; for (let i = 0; i < 120 * secs; i++) { if (aim) c.pilot(1 / 120, 40, 40, true); else c.pilot(1 / 120, 60, 340 - c.z, true); c.step(1 / 120, false); } return Math.hypot(c.vx, c.vz) * 5.04; };
+  o.rot0 = rot(); set({ z: { bumperF: .26, fendFR: .8 } }); for (let i = 0; i < 9; i++) DB.step(1 / 60); o.hang = rot(); o.rub = D().mech.rub[1]; c.rasp = 0; go(1, 3); o.rasp = c.rasp;
+  delete DB.save.dmg[id]; DB.save.hp[id] = 100; DB.setMode('menu'); DB.pick(id); for (let i = 0; i < 9; i++) DB.step(1 / 60); o.back = rot(); o.has = has; return o; }, id);
+  console.log(id, JSON.stringify(r)); assert.equal(r.rot0, 0); if (r.has) assert(r.hang > .05 && r.hang < .4, id + ' bumper hangs on the side that was hit'); assert(r.rub > .3 && r.rasp > 0, id + ' fender rubs'); assert.equal(r.back, 0, 'repaired'); }
+}, { store: { q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, km: { nomad: 5000, scorpion: 600, atlas: 600, hauler: 10 }, weather: 'clear', time: 'day' } }).then(() => console.log('51 ok')).catch(e => { console.error(e); process.exit(1); });

@@ -1,5 +1,19 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.9.0', '24 Dec 2026', [
+    'Two-hand driving: speed and revs sit in a small gauge cluster behind the steering wheel, and the wheel covers it when you turn',
+    'With a door, the hood or the trunk open you now see the whole cabin while driving too: no more sheet across it, clear windows, seat belts, side trims and the right steering wheel',
+    'The dials inside are no longer cut off at the top, and a crash no longer pushes the hood into the cabin',
+    'ML 550: the exhaust tips stay black with the tuned exhaust too',
+    'From the driver\'s seat the hood has the colour of your paint instead of mirroring the pale sky',
+    'Runs a little lighter: the inside of a closed car is no longer drawn while you drive',
+    'Crane truck: the crane and support leg buttons stand next to the light buttons',
+    'On its support legs the truck is lifted off its wheels. With gas they spin in the air until you lower it with the same button',
+    'The crane sets a car down the way it lies, without turning it round, and the load swings a little on its cable',
+    'A loosened bumper hangs down on the side that was hit and drags along the road with sparks, before it falls off for good',
+    'A crushed front fender rubs on its tyre in tight bends: smoke, and the car slows down',
+    'Smashed lamps show dull splinters. The repair puts everything back',
+  ]],
   ['5.8.0', '24 Dec 2026', [
     'A dashboard of its own for every car, after photos of the real ones: Yugo in beige with its switches and open shelf, Opel with white dials, BMW turned towards the driver, ML 550 with round vents and wood',
     'Real dials with figures and needles in the view from inside, lit at night in the colour of each car',

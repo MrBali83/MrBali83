@@ -398,12 +398,12 @@ export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Mul
 export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id][1]; return d ? { ...spec, phys: { ...spec.phys, m: spec.phys.m * (1 + .05 * d), hc: spec.phys.hc * (1 + .06 * d) }, acc: spec.acc * (1 - .045 * d) } : spec; };
 export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(isTruck(id) ? { a: !!l && l.a === true } : {}), ...(id.startsWith('hx') ? { b: l && PAINTS.some(p => p[1] === l.b) ? l.b : '' } : {}) }); // anything unknown becomes the original
 export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : '') + (q.b && q.g ? 'b' + q.b : ''); };
-// open exhaust: fat polished tips, and two chimneys behind the cab of the truck
+// open exhaust: fat polished tips (black on the ML 550), and two chimneys behind the cab of the truck
 export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], scorpion: [-1.98, .62, [-.20, .20]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
 function pipes(id, m) {
   if (HX[id]) { for (const s of [-1, 1]) m.b.push(cyl(.075, .075, 1.9, CHR, 2.06, 2.50, s * .80, 0, 0, 0, 16), rod([2.06, 3.43, s * .80], [1.96, 3.60, s * .80], .075, CHR, 14)); return; }
   if (id === 'hauler') { for (const s of [-1, 1]) m.b.push(cyl(.085, .085, 2.1, CHR, 1.47, 2.55, s * 1.20, 0, 0, 0, 16), cyl(.105, .105, .9, '#8b8f94', 1.47, 2.2, s * 1.20, 0, 0, 0, 16), rod([1.47, 3.58, s * 1.20], [1.36, 3.76, s * 1.20], .085, CHR, 14)); return; }
-  if (!TIPS[id]) return; const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(cyl(.055, .055, .17, '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
+  if (!TIPS[id]) return; const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(cyl(.055, .055, .17, id === 'atlas' ? '#121315' : '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
 }
 // four LED lamps, one on each side: [x, y, z, which way: 0 front, 1 right, -1 left, 2 back]. A bar with a bracket, the lit part goes into m.aux
 function leds(m, L) {

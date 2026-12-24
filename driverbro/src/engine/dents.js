@@ -43,8 +43,9 @@ export function panelMat(o, glass) {
       roughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75+trim*.75,0.,1.));`)
       .replace('#include <opaque_fragment>', `{ // clear lacquer over the paint, and glass: a sharp mirror of the sky, the horizon and the sun as they are now
         vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=${glass ? '.075+.925' : '.045+.80'}*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
-        vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))*(1.-.86*trim)'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
-        float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;
+        vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))*(1.-.86*trim)*(1.-.80*step(.9,uIn))'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
+        float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;${glass ? '' : ' outgoingLight=mix(outgoingLight,min(outgoingLight,diffuseColor.rgb*(uSkyH+uSunC*.6)*1.1+.010),step(.9,uIn)*.94);'} // seen flat over the hood: the colour of the paint, not a sheet of sky
+        
         ${glass ? '' : 'vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine; }
       #include <opaque_fragment>`);
   }; return m;
@@ -57,6 +58,7 @@ function push(q, h, geo) {
   for (let i = 0; i < P.length; i += 3) {
     const x = B[i] + ox - hx, y = (B[i + 1] + oy - hy) * .8, z = B[i + 2] + oz - hz, d2 = x * x + y * y + z * z; if (d2 > R2) continue; hit = true; const f = (1 - d2 / R2) ** 2; if (graze) { A[i / 3] = Math.max(A[i / 3], Math.min(.5, A[i / 3] + f * .22)); continue; } const n = wobble(B[i] + ox, B[i + 1] + oy, B[i + 2] + oz), s = h.s * f * (1 + .55 * n), c = h.s * f * .38;
     let ex = P[i] - B[i] + dx * s + c * wobble(z * 2 + 3, x, y), ey = P[i + 1] - B[i + 1] + dy * s + c * .7 * n * (Math.abs(dy) > .6 ? .4 : 1), ez = P[i + 2] - B[i + 2] + dz * s + c * wobble(y * 2, z + 5, x); if (h.s > .1) { const u = x * dx + y * dy + z * dz, a = Math.sin(u * 21 + n * 2.2) * h.s * f * .16; ey += a * (1 - Math.abs(dy)); if (Math.abs(dx) > Math.abs(dz)) ez += a * .7 * Math.sign(B[i + 2] + oz); else ex += a * .7; } const l = Math.hypot(ex, ey, ez); if (l > cap) { ex *= cap / l; ey *= cap / l; ez *= cap / l; }
+    if (geo.room) { const G = geo.room, X = B[i] + ox, Y = B[i + 1] + oy, Z = B[i + 2] + oz; if (X >= G.x1 && X + ex < G.x1) ex = G.x1 - X; else if (X <= G.x0 && X + ex > G.x0) ex = G.x0 - X; if (Y >= G.y && Y + ey < G.y) ey = G.y - Y; if (Math.abs(Z) >= G.z && Math.abs(Z + ez) < G.z && X > G.x0 && X < G.x1) ez = Math.sign(Z) * G.z - Z; if (X > G.x0 && X < G.x1 && Y < G.y && Math.abs(Z) < G.z) { const q = Math.hypot(ex, ey, ez); if (q > .12) { ex *= .12 / q; ey *= .12 / q; ez *= .12 / q; } } }
     P[i] = B[i] + ex; P[i + 1] = B[i + 1] + ey; P[i + 2] = B[i + 2] + ez; A[i / 3] = Math.min(1, A[i / 3] + f * (.18 + h.s * 3.2));
   }
   if (hit) { g.attributes.aD.needsUpdate = true; if (!graze) g.attributes.position.needsUpdate = true; } return hit; // a graze only scratches the paint
