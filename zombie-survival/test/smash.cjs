@@ -2,7 +2,7 @@
 const T = require('./page.cjs'); let bad = 0; const ok = (n, v, i = '') => { console.log(v ? 'ok  ' : 'FAIL', n, i); if (!v) bad++; };
 T(async ({ p, shot }) => {
   const E = (f, a) => p.evaluate(f, a); await E(() => { const G = GAME; G.bring(G.readGarage('{"km":{"nomad":3000,"scorpion":600,"atlas":600}}')); G.save.maps = 5; });
-  for (let m = 0; m < 6; m++) {
+  for (let m = 0; m < 7; m++) {
     const r = await E(m => { const G = GAME; G.title(); G.save.map = m; G.choose('atlas'); G.save.ride = 'atlas'; G.start(); G.run.toCome = 0; G.dead.length = 0; const kinds = {}; for (const f of G.folk) kinds[f.k] = (kinds[f.k] || 0) + 1; const things = {}; let sum = 0; for (const o of G.brks()) { things[o.t] = (things[o.t] || 0) + 1; sum += G.WORTH[o.t] || 0; }
       for (const t in things) if (!G.WORTH[t]) return { none: t };
       const s0 = G.save.scrap, o = G.brks().find(o => o.t !== 'house'); G.knock(o); const one = G.save.scrap - s0; G.knock(o); const twice = G.save.scrap - s0; const w = G.vans(); return { kinds, things, sum: sum + w.reduce((a, c) => a + (c.van ? 6 : 4), 0), wrecks: w.length, one, twice, worth: G.WORTH[o.t], t: o.t, run: G.run.scrap, want: G.LIVES[m] }; }, m);

@@ -1,0 +1,16 @@
+// Level 45, the time attack. node test/rush.cjs
+const T = require('./page.cjs'); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
+T(async ({ p, shot, errors }) => {
+  const E = (f, a) => p.evaluate(f, a); await E(() => { const G = GAME; G.bring(G.readGarage('{"km":{"nomad":3000,"scorpion":600,"atlas":600}}')); G.title(); });
+  const b = () => E(() => { const b = document.getElementById('rush'); return [b.hidden, b.disabled, b.textContent].join(); });
+  ok('locked before level 44 is done', await b() === 'false,true,Time attackAfter level 44', await b()); await shot('r_locked'); await E(() => { GAME.save.won = 1; GAME.save.maps = 5; GAME.save.best = 44; GAME.save.run = { level: 7, map: 0, perk: {}, kills: 3, saved: 2, time: 60 }; GAME.title(); }); ok('open afterwards', await b() === 'false,false,Time attackLevel 45, no end', await b());
+  for (let m = 0; m < 7; m++) {
+    const r = await E(m => { const G = GAME; G.save.map = m; G.title(); G.choose('atlas'); G.save.ride = 'atlas'; document.getElementById('rush').click(); const men = () => G.folk.filter(f => !G.ANIMALS[f.k]).length, a = [G.mode, G.map(), men()]; const len = []; let last = 1, at = 0, most = 0; for (let i = 0; i < 60 * 150; i++) { G.me.life = 100; G.run.over = 0; G.me.fuel = 1; for (const z of G.dead) if (z.slot) { z.life = 0; z.slot = null; } G.step(1 / 60); if (G.mode === 'pick') G.perkUp('power'); most = Math.max(most, G.dead.filter(z => z.life > 0).length); if (G.run.rush !== last) { len.push(Math.round(G.run.time - at)); at = G.run.time; last = G.run.rush; } } return { a: a.join(), men: men(), len, most, level: G.run.level, run: G.save.run.level }; }, m);
+    ok(`map ${m}: only zombies, faster and faster`, r.a === `play,${m},0` && r.men === 0 && r.len.length >= 3 && r.len.every((v, i) => !i || v < r.len[i - 1]) && r.most > 8, JSON.stringify(r)); ok('  the saved run is left alone', r.run === 7);
+  }
+  await shot('r_play'); const o = await E(() => { const G = GAME, t = G.run.time; G.end(); return [G.mode, Math.abs(G.save.rush[6] - t) < .2, document.getElementById('score').textContent, document.getElementById('overh').textContent]; }); ok('the time is kept', o[0] === 'over' && o[1] && /New best/.test(o[3]), o.join(' | ')); await shot('r_over');
+  ok('try again starts it again, a shorter one is no record', await E(() => { const G = GAME, was = G.save.rush[6]; document.getElementById('retry').click(); const on = G.run.rush === 1 && G.mode === 'play' && G.map() === 6; for (let i = 0; i < 300; i++) G.step(1 / 60); G.end(); return on && G.save.rush[6] === was && document.getElementById('overh').textContent !== 'New best time'; }));
+  ok('every map has its own time', await E(() => Object.keys(GAME.save.rush).length === 7)); await E(() => { GAME.title(); }); await shot('r_title'); await E(() => { document.getElementById('tally1').click(); }); await shot('r_tally');
+  ok('the normal game goes on as before', await E(() => { const G = GAME; document.getElementById('tallyX').click(); document.getElementById('cont').click(); return G.run.rush === 0 && G.run.level === 7 && G.folk.filter(f => !G.ANIMALS[f.k]).length > 5; }));
+  ok('no errors', !errors.length, errors[0] || ''); if (bad) process.exitCode = 1;
+}, { w: 832, h: 384 }).catch(e => { console.error(e); process.exit(1); });

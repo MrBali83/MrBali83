@@ -5,6 +5,7 @@ import { mg, gatBase, gatHead, gatBarrels } from './gear.js';
 import { seeThrough } from './town.js';
 import { DIAMOND } from './arms.js';
 import * as noise from './noise.js';
+import { Crew } from './crew.js';
 const { box, cyl, merge } = geo, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R01 = Math.random;
 export const PRICE = { mg: [150, 250, 400, 600], gat: [500, 900, 1400, 2000] }, REBUILD = 300, PUMP = 100; // scrap for the first to the fourth, for new pumps, and what a pump takes
 export const GRIP = { walker: .5, runner: .6, brute: 5 }; // and to the nearest gun on the roof: only the big ones shake it apart quickly
@@ -18,18 +19,20 @@ function at(g, x, y, z) { return g.rotateZ(1.35).rotateY(.5).translate(x, y, z);
 
 export class Depot { // G: the game's side, see main.js
   constructor(scene, home, G) {
-    this.home = home; this.G = G; this.no = 0; this.life = [PUMP, PUMP]; this.have = { mg: 0, gat: 0 }; this.worn = Array(8).fill(0); this.quiet = 0; this.wait = 0; this.targets = []; const g = this.g = new THREE.Group(), mat = this.mat = seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })); scene.add(g); const A = whole(), B = torn();
+    this.home = home; this.G = G; this.no = 0; this.life = [PUMP, PUMP]; this.have = { mg: 0, gat: 0 }; this.worn = Array(8).fill(0); this.quiet = 0; this.wait = 0; this.targets = []; this.crew = new Crew(this, G.crew); const g = this.g = new THREE.Group(), mat = this.mat = seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })); scene.add(g); const A = whole(), B = torn();
     this.pumps = PUMPS.map(([x, z]) => { const m = [A, B].map(q => { const o = new THREE.Mesh(q, mat); o.position.set(x, 0, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }); m[1].visible = false; return m; });
     const foot = merge([cyl(.09, .13, .22, '#33383a', 0, .11, 0, 0, 0, 0, 10), cyl(.24, .24, .03, '#7d8386', 0, .015, 0, 0, 0, 0, 12)]), M = mg(2), base = gatBase(), head = gatHead(2), spin = gatBarrels(), mesh = q => { const m = new THREE.Mesh(q, mat); m.castShadow = true; return m; };
+    { const l = [-.28, .28].map(x => box(.06, 6.7, .06, '#57544d', x, 3.35, -3.62)); for (let i = 0; i < 14; i++) l.push(box(.56, .045, .045, '#8d8a80', 0, .4 + i * .43, -3.62)); const o = this.ladder = new THREE.Mesh(merge(l), mat); o.castShadow = true; g.add(o); } // up to the guns
     this.guns = []; for (const k of ['mg', 'gat']) AT[k].forEach(([x, z, a], i) => { const T = GUN[k], o = new THREE.Group(); o.position.set(x, ROOF, z); o.scale.setScalar(T.s); o.visible = false; let m, sp = null; if (k === 'mg') { o.add(mesh(foot)); m = mesh(M); m.position.y = .2; o.add(m); } else { o.add(mesh(base)); m = mesh(head); m.position.y = .46; sp = mesh(spin); sp.position.set(.18, 0, 0); m.add(sp); o.add(m); } g.add(o); this.guns.push({ k, i, n: this.guns.length, T, o, m, spin: sp, x, z, a, rest: a, tilt: 0, aim: null, look: 0, cool: 0, speed: 0, kick: 0 }); });
   }
-  place(height) { this.y = height(this.home.x, this.home.z); this.g.position.set(this.home.x, this.y, this.home.z); }
+  place(height) { this.crew.clear(); this.y = height(this.home.x, this.home.z); this.g.position.set(this.home.x, this.y, this.home.z); }
   spot(i) { return [this.home.x + PUMPS[i][0], this.home.z + PUMPS[i][1]]; }
   get flow() { return ((this.life[0] > 0) + (this.life[1] > 0)) / 2; } // how fast it still fills a tank
   get gone() { return this.flow === 0; }
   get left() { return Math.round((this.life[0] + this.life[1]) / 2 / PUMP * 100); }
   get armed() { return this.have.mg + this.have.gat; }
-  reset() { this.no = 0; this.life = [PUMP, PUMP]; this.worn.fill(0); this.show(); } // a new level: everything stands again
+  reset() { this.no = 0; this.life = [PUMP, PUMP]; this.worn.fill(0); this.crew.stop(); this.show(); } // a new level: everything stands again
+  fix(i) { this.no++; this.life[i] = PUMP; this.show(); } // the survivors have repaired this one
   rebuild() { this.no++; this.life = [PUMP, PUMP]; this.show(); }
   state() { return [this.no, ...this.life.map(v => Math.ceil(v))]; }
   heard([no, a, b]) { if (no < this.no) return; if (no > this.no) { this.no = no; this.life = [a, b]; this.show(); return; } [a, b].forEach((v, i) => { if (v < this.life[i]) this.hurt(i, this.life[i] - v); }); } // what a friend's phone knows. Pumps only get worse until somebody builds new ones
@@ -47,7 +50,7 @@ export class Depot { // G: the game's side, see main.js
   heardWear(l) { l.forEach((v, n) => { if (v > this.worn[n]) this.wearOut(this.guns[n], v); }); }
   hurt(i, n) { const was = this.life[i]; if (was <= 0) return; this.life[i] = Math.max(0, was - n); if (this.life[i] <= 0) { this.show(); this.G.down(i, this.spot(i)); } }
   show() { this.pumps.forEach(([a, b], i) => { a.visible = this.life[i] > 0; b.visible = !a.visible; a.rotation.set(0, 0, 0); }); }
-  arm(have) { this.have = { ...have }; for (const w of this.guns) w.o.visible = w.i < have[w.k]; }
+  arm(have) { this.have = { ...have }; this.ladder.visible = have.mg + have.gat > 0; for (const w of this.guns) w.o.visible = w.i < have[w.k]; }
   sees(w, z) { const hx = this.home.x, hz = this.home.z, dx = z.x - hx, dz = z.z - hz, d = Math.hypot(dx, dz); return d < EDGE + 1 || this.G.sight(hx + dx / d * EDGE, hz + dz / d * EDGE, z.x, z.z); } // the roof itself hides nobody
   pick(w) {
     const wx = this.home.x + w.x, wz = this.home.z + w.z; let best = 1e9, got = null; for (const z of this.targets) { if (z.life <= 0) continue; const d = Math.hypot(z.x - wx, z.z - wz); if (d > w.T.reach) continue; const v = d + (z === w.aim ? -3 : 0) + (z.raid !== undefined && z.raid !== null ? -8 : 0) + (this.taken.has(z) ? 5 : 0); if (v < best && !this.G.blocked(wx, wz, (z.x - wx) / d, (z.z - wz) / d, d, .5)) { best = v; got = z; } }

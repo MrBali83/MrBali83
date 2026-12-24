@@ -1,6 +1,7 @@
 // The list of open games. Every phone with the list open asks once in a while, and one phone of each open room answers with the map and how many play.
 // Nothing is stored anywhere: a game whose phone no longer answers drops off the list. What arrives comes from strangers, so it is checked before use.
 import { goodCode } from 'engine';
+import { LAND } from './land.js';
 const ASK = 12000, OLD = 30000, REST = 2500, MOST = 40, WAITS = [2000, 4000, 8000, 15000, 30000], whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 export class Lobby {
@@ -28,7 +29,7 @@ export class Lobby {
   got(event, d) {
     if (event === 'ask') { this.owed = true; return; } if (!this.looking || !d || typeof d !== 'object' || typeof d.code !== 'string' || !goodCode(d.code)) return;
     if (event === 'gone') { if (this.games.delete(d.code)) this.o.changed(); return; }
-    if (event !== 'game' || !whole(d.n, 1, 4) || !whole(d.m, 0, 5) || !whole(d.l, 0, 999) || !this.games.has(d.code) && this.games.size >= MOST) return; this.games.set(d.code, { code: d.code, n: d.n, m: d.m, l: d.l, name: String(d.name ?? '').slice(0, 40), at: Date.now() }); this.o.changed();
+    if (event !== 'game' || !whole(d.n, 1, 4) || !whole(d.m, 0, LAND) || !whole(d.l, 0, 999) || !this.games.has(d.code) && this.games.size >= MOST) return; this.games.set(d.code, { code: d.code, n: d.n, m: d.m, l: d.l, name: String(d.name ?? '').slice(0, 40), at: Date.now() }); this.o.changed();
   }
   close() { if (this.ad) this.cast('gone', { code: this.ad.code }); this.ad = null; this.hang(); }
 }
