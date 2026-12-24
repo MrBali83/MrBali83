@@ -27,5 +27,5 @@ export function findSite(car, half, seen, eye) {
 }
 export const setPad = S => { PAD.on = !!S; if (S) Object.assign(PAD, { x: S.x, z: S.z, y: S.y, c: Math.cos(S.a), s: Math.sin(S.a), x0: -HX - 6, x1: HX + 1.5, hz: HZ + 1.5 }); };
 // the wall a car bumps into, for everything that asks the world
-export const wallOf = S => ({ x: S.x, z: S.z, hx: HX + .35, hz: HZ + .45, ca: Math.cos(S.a), sa: Math.sin(S.a), r: Math.hypot(HX, HZ) + .5, h: 7 });
+export const wallOf = S => ({ x: S.x, z: S.z, hx: HX + .35, hz: HZ + .45, pr: .3, ca: Math.cos(S.a), sa: Math.sin(S.a), r: Math.hypot(HX, HZ) + .5, h: 7 });
 export { height, padAt };

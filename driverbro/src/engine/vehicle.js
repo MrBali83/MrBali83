@@ -49,6 +49,8 @@ export class Vehicle {
   get vx() { return this.v.x; } set vx(v) { this.v.x = v; } get vy() { return this.v.y; } set vy(v) { this.v.y = v; } get vz() { return this.v.z; } set vz(v) { this.v.z = v; }
   get a() { return Math.atan2(this.F.z, this.F.x); } set a(v) { const r = this.ref(new V3()); this.q.setFromAxisAngle(T[1].set(0, 1, 0), -v); this.om.set(0, 0, 0); this.axes(); this.setRef(r.x, r.y, r.z); for (const w of this.wheels) w.comp = this.s.sag; }
   get w() { return -this.om.y; } set w(v) { this.om.set(0, -v, 0); }
+  // after a broken number: everything that carries over from step to step starts afresh, so that one bad step can never spoil the next
+  sane() { const ok = (k, v) => { if (!Number.isFinite(this[k])) this[k] = v; }; this.boost = this.rpm = this.shift = this.twist = this.slip = this.burn = this.air = 0; ok('temp', .5); ok('t', 0); ok('m', this.s.m); ok('park', 0); ok('power', 1); ok('flap', 0); ok('vyIn', 0); this.rest = null; this.axes(); for (const k of ['x', 'z']) if (!Number.isFinite(this.gale[k])) this.gale[k] = 0; for (const w of this.wheels) { w.comp = 0; w.N = 0; w.on = false; if (!Number.isFinite(w.spin)) w.spin = 0; } }
   stop() { this.v.set(0, 0, 0); this.om.set(0, 0, 0); this.gear = 1; this.steer = this.thr = this.brake = this.hb = 0; this.stuck = this.back = this.over = this.ahead = 0; this.rev = this.kept = false; this.hot = 0; for (const w of this.wheels) { w.u = w.lag = w.dig = w.heat = 0; w.sx = w.sy = 0; } }
   // world-space inverse inertia applied to a torque
   inv(t, o) { Q1.copy(this.q).conjugate(); o.copy(t).applyQuaternion(Q1); o.x /= this.I.x; o.y /= this.I.y; o.z /= this.I.z; return o.applyQuaternion(this.q); }
@@ -102,7 +104,7 @@ export class Vehicle {
     const cr = this.cruise; if (cr && !this.rev && thr >= 0) { if (brk < .1) brk = thr > cr.thr ? 0 : cr.brk; thr = brk > 0 ? 0 : Math.max(thr, cr.thr); } // see cruise.js
     const { mech } = this, sp = Math.hypot(this.v.x, this.v.z), k = this.pin; if (!go || Math.hypot(this.p.x - k.x, this.p.z - k.z) > 3) { k.x = this.p.x; k.z = this.p.z; k.t = 0; } else if (pushing) k.t += dt;
     st += mech.align * .22 * Math.min(1, sp / 8) + mech.steer * .10 * Math.sin(this.t * 7) * Math.min(1, sp / 10);
-    const rate = this.s.steer * (1 - .75 * mech.steer) * dt; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb;
+    const rate = this.s.steer * (1 - .75 * mech.steer) * dt; if (!Number.isFinite(st)) st = 0; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb;
   }
 
   step(dt, dead) {
@@ -164,7 +166,7 @@ export class Vehicle {
     p.addScaledVector(v, dt); Q1.set(om.x * dt / 2, om.y * dt / 2, om.z * dt / 2, 0).multiply(this.q); this.q.set(this.q.x + Q1.x, this.q.y + Q1.y, this.q.z + Q1.z, this.q.w + Q1.w).normalize(); this.axes();
     this.bodyHits(dt); this.obstacles(dt);
     this.over = U.y < .45 && sp < 3 && on < 3 ? this.over + dt : 0;
-    if (!Number.isFinite(p.x + p.y + p.z + v.x + om.x + this.q.w)) { this.p.copy(this.safe || new V3(0, 6, 20)); this.p.y += 1; this.q.identity(); this.stop(); this.onFault && this.onFault(); } else if (grounded && U.y > .8) (this.safe || (this.safe = new V3())).copy(p);
+    if (!Number.isFinite(p.x + p.y + p.z + v.x + om.x + this.q.w)) { this.p.copy(this.safe || new V3(0, 6, 20)); this.p.y += 1; this.q.identity(); this.stop(); this.sane(); this.onFault && this.onFault(); } else if (grounded && U.y > .8) (this.safe || (this.safe = new V3())).copy(p);
   }
   upright(at) { const a = this.a, x = at ? at[0] : this.p.x, z = at ? at[1] : this.p.z; this.pin.t = 0; this.a = a; this.p.set(x, this.world.height(x, z) + this.s.hc + 1, z); this.stop(); this.axes(); }
   // wedged against things: the nearest open spot, or null when nothing holds the car (it touches nothing and is not beached on a ramp)
@@ -192,18 +194,18 @@ export class Vehicle {
   obstacles() {
     const fl = Math.hypot(this.F.x, this.F.z) || 1, fx = this.F.x / fl, fz = this.F.z / fl, hx = (this.x1 - this.x0) / 2, mx = (this.x1 + this.x0) / 2, hw = this.geo.hw; const cs = this.world.cols();
     for (let i = cs.length - 1; i >= 0; i--) {
-      const c = cs[i]; if (!c) continue; const dx = c.x - this.p.x, dz = c.z - this.p.z, R = c.r + hx + hw + 1; if (dx * dx + dz * dz > R * R) continue; const base = c.y ?? (c.y = this.world.height(c.x, c.z)); if (this.p.y - this.s.hc * .55 > base + c.h) continue;
+      const c = cs[i]; if (!c) continue; const dx = c.x - this.p.x, dz = c.z - this.p.z, pr = c.pr || .2, R = c.r + hx + hw + 1; if (dx * dx + dz * dz > R * R) continue; const base = c.y ?? (c.y = this.world.height(c.x, c.z)); if (this.p.y - this.s.hc * .55 > base + c.h) continue;
       if (!c.hx) { this.round(c, c.x, c.z, c.r, base, fx, fz, hx, mx, hw); continue; }
       for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { // walls and other cars: a disc rolls along inside the box, next to the middle and each corner of the car
-        const px = this.p.x + (mx + a * hx) * fx - b * hw * fz - c.x, pz = this.p.z + (mx + a * hx) * fz + b * hw * fx - c.z, u = clamp(px * c.ca + pz * c.sa, c.pr - c.hx, c.hx - c.pr), v = clamp(-px * c.sa + pz * c.ca, c.pr - c.hz, c.hz - c.pr); this.round(c, c.x + u * c.ca - v * c.sa, c.z + u * c.sa + v * c.ca, c.pr, base, fx, fz, hx, mx, hw); }
+        const px = this.p.x + (mx + a * hx) * fx - b * hw * fz - c.x, pz = this.p.z + (mx + a * hx) * fz + b * hw * fx - c.z, u = clamp(px * c.ca + pz * c.sa, pr - c.hx, c.hx - pr), v = clamp(-px * c.sa + pz * c.ca, pr - c.hz, c.hz - pr); this.round(c, c.x + u * c.ca - v * c.sa, c.z + u * c.sa + v * c.ca, pr, base, fx, fz, hx, mx, hw); }
     }
   }
   round(c, X, Z, cr, base, fx, fz, hx, mx, hw) {
       const dx = X - this.p.x, dz = Z - this.p.z;
-      const lx = dx * fx + dz * fz - mx, lz = -dx * fz + dz * fx, qx = clamp(lx, -hx, hx), qz = clamp(lz, -hw, hw); let ex = qx - lx, ez = qz - lz, d = Math.hypot(ex, ez), pen; if (d > cr) return;
+      const lx = dx * fx + dz * fz - mx, lz = -dx * fz + dz * fx, qx = clamp(lx, -hx, hx), qz = clamp(lz, -hw, hw); let ex = qx - lx, ez = qz - lz, d = Math.hypot(ex, ez), pen; if (!(d <= cr)) return;
       let bx = qx, bz = qz; if (d < 1e-4) { const a = hx - Math.abs(lx), b = hw - Math.abs(lz); if (a < b) { ex = -Math.sign(lx) || -1; ez = 0; pen = a + cr; bx = Math.sign(lx) * hx; } else { ex = 0; ez = -Math.sign(lz) || -1; pen = b + cr; bz = Math.sign(lz) * hw; } } else { ex /= d; ez /= d; pen = cr - d; }
       const n = T[9].set(ex * fx - ez * fz, 0, ex * fz + ez * fx), r = T[0].set((bx + mx) * fx - bz * fz, clamp(base + Math.min(c.h * .6, .75) - this.p.y, -this.s.hc * .55, .25) * .5, (bx + mx) * fz + bz * fx), vn = -this.velAt(r, T[1]).dot(n) + (c.push ? c.vx * n.x + c.vz * n.z : 0);
-      if (vn <= 0) { if (!c.brk) this.p.addScaledVector(n, pen * .6); return; }
+      if (!(vn > 0)) { if (!c.brk) this.p.addScaledVector(n, pen * .6); return; }
       const j = vn * (c.brk ? 1.05 : 1.16) / (this.em(r, n) + (c.push ? 1 / c.m : 0)); if (c.push) c.push(-n.x * j, -n.z * j, this.p.x + r.x, this.p.z + r.z, vn);
       if (c.brk) { c.load = (c.load || 0) * Math.exp((c.at - this.t) / .25 || 0) + j; c.at = this.t; } // what leans on it adds up: a heavy car that keeps pushing breaks it slowly, a light one is held
       if (c.brk && (j > c.J || c.J < .5 || c.load > c.J * 1.15)) { c.load = 0; this.hitAt(r, n, Math.min(j, c.J), vn, 2 * (c.soft ?? 1), c.kind || 'wood', .2); this.world.smash(c, this, vn); }

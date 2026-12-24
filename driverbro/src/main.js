@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { height, inland, shore, paved, straight, HW, gravel, muddy, roadD, townX, setOrigin, SHAPE, townX as townAt, townK } from './terrain.js';
 import { AirBrake, FULL, GO, rest, Ignition, IgnitionButtons, Lobby, Cruise, lightShadow, U, makeGround, groundGeometry, tileGround, vistaGeometry, makeSky, Weather, KINDS, fromReal, fetchReal, wmo, Post, Vehicle, Steps, adopt as takeOver, numbers, Dust, MIST, Tracks, Drips, Debris, ROUGH, Touch, manyFingers, Pads, Haptics, Save, parse, Governor, Timer, sound as A } from './engine/index.js';
 import { complete, valid, setOwn, SLOTS } from './own.js';
-import { newKey, goodKey, readSync, stamp, drove, merge } from './sync.js';
+import { nameOf, newKey, goodKey, readSync, stamp, drove, merge } from './sync.js';
 import { importer } from './importer.js';
 import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, CRUISE, startOf, TUNE, STAGES, tuned } from './cars.js';
 import { isTruck } from './setup.js';
@@ -47,10 +47,12 @@ const store = new Save(SAVE, phone, 3), sum = s => s && s.km ? Object.values(s.k
     if (!(save.real && save.real.c && typeof save.real.c.weather_code === 'number' && Number.isFinite(save.real.at))) save.real = null; // the last real weather
     save.chests = chestCount(s.chests); save.chest = readChest(s.chest);
     save.own = {}; for (const id of SLOTS) { const d = valid(s.own && s.own[id]); if (d) { d.key = goodKey(s.own[id].key) ? s.own[id].key : newKey(); save.own[id] = d; setOwn(id, d); } } save.sync = readSync(s.sync, Date.now());
+    { // a counter that was saved broken (5.1.0): the best value that is still known. No other car is touched
+      const g = store.spare, G = numbers(g && g.km, 0, 1e7), Y = readSync(g && g.sync, Date.now()); for (const id in save.km) if (s.km && id in s.km && !Number.isFinite(s.km[id])) { const n = nameOf(save, id); if (n && !(n in save.sync.km) && n in Y.km) save.sync.km[n] = Y.km[n]; save.km[id] = Math.max(G[id] || 0, n && save.sync.km[n] || 0, n && save.sync.seen[n] || 0); } }
     save.dmg = {};
     for (const id in save.km) { const d = s.dmg && s.dmg[id]; if (d) { const c = readDamage(d, [...Object.keys(PARTS), ...WINS], fresh); if (c) save.dmg[id] = c; } } if (!CARS.some(c => c.id === save.car)) save.car = 'nomad'; if (![0, 1, 2, 3].includes(save.view)) save.view = 0; if (![-1, 0, 1].includes(save.fov)) save.fov = 0; if (![-1, 0, 1].includes(save.dist)) save.dist = 0; if (!(save.loud >= 1 && save.loud <= 10)) save.loud = 6; if (!(save.zoom >= .3 && save.zoom <= 2)) save.zoom = 1; if (![30, 60, 90, 120].includes(save.max)) save.max = 120; }
   if (phone) { const l = parse(phone.oldRecords()) || []; let best = sum(save), hit = null; for (const t of l) { const km = parse(t), n = sum({ km }); if (km && n > best + .5) { best = n; hit = km; } } if (hit) { for (const k in save.km) save.km[k] = Math.max(save.km[k], +hit[k] || 0); save.back = Math.round(best); } } }
-const persist = () => { stamp(save, Date.now()); return store.write(save); };
+const lastKm = { ...save.km }, persist = () => { for (const [o, v] of [[save.km, lastKm], [save.hp, 100], [save.fuel, 1]]) for (const k in o) if (!Number.isFinite(o[k])) o[k] = v === lastKm ? lastKm[k] || 0 : v; Object.assign(lastKm, save.km); stamp(save, Date.now()); return store.write(save); };
 const total = () => sumKm(save);
 const unlocked = id => isOpen(save, id);
 const mine = id => unlocked(id) && (!SLOTS.includes(id) || !!save.own[id]); // an import slot is ready once a car is in it
@@ -319,7 +321,7 @@ function physics(dt, go) {
   if (d > 1) physics.sea = 0; else if (d < 0 && !physics.sea && mode === 'drive' && !testing && !wreck && car.temp > .8) { physics.sea = 1; toast('The sea cools the engine', 1800); }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
   if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
-  if (mode === 'drive' && !testing && !wreck) { const m = Math.min(1, Math.hypot(car.p.x - lx, car.p.z - lz)); odo(m); use(m, dt); clocks(dt); }
+  if (mode === 'drive' && !testing && !wreck) { const m = Math.min(1, Math.hypot(car.p.x - lx, car.p.z - lz)) || 0; /* never a broken number */ odo(m); use(m, dt); clocks(dt); }
 }
 function crates() { const m = car.s.m; world.smash(car, 1.25 + (car.spec.len - 2) * .35, (c, v) => { rep.note({ k: 'crate', ids: [c.id], S: 0 }); pals.broke([c.id]); A.wood(.2); shake = Math.max(shake, Math.min(.3, v * .012)); const k = m / (m + .06); car.vx *= k; car.vz *= k; debris.burst('wood', 4, c.x, c.y + .5, c.z, car.vx * .6, car.vz * .6, 6, .8, [.5, .34, .18]); for (let i = 0; i < 4; i++) dust.emit(c.x, c.y + .5, c.z, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .6, 2.4, .9, .3); }); }
 const kmh = () => Math.hypot(car.vx, car.vz) * 3.6 * 1.4;
@@ -333,7 +335,7 @@ function puff(n, k) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.
 /* ---------- progress ---------- */
 let since = 0;
 function odo(m) {
-  const before = CARS.map(c => unlocked(c.id)); { const k = m * 1.4 / 1000 * KM_SCALE; save.km[car.spec.id] += k; drove(save, car.spec.id, k); }
+  const before = CARS.map(c => unlocked(c.id)); { const k = m * 1.4 / 1000 * KM_SCALE; save.km[car.spec.id] = (save.km[car.spec.id] || 0) + k; drove(save, car.spec.id, k); }
   CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); });
   if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); if ((since += m) > 40) { since = 0; persist(); }
 }
@@ -347,7 +349,7 @@ function clocks(dt) {
 // fuel: tank.use can be set to 0 by the tests. Electric cars use the same store as their battery and take longer to fill
 const isEV = id => !!save.own[id] && save.own[id].f === 'electric', ev = () => isEV(car.spec.id);
 const tank = { use: 1, at: null, look: 0, fill: 0, low: 0, out: 0 }, dry = () => mode === 'drive' && !testing && !demo && save.fuel[car.spec.id] <= 0;
-function use(m, dt) { const id = car.spec.id; if (!tank.use || tow.busy || car.off) return; const was = save.fuel[id]; if (was <= 0) return; save.fuel[id] = Math.max(0, was - burn(id, m * 1.4 / 1000 * KM_SCALE, Math.abs(car.thr), dt, car.mech.engine) * (car.spec.thirst || 1)); if (!save.fuel[id]) { toast(isEV(id) ? 'Battery empty' : 'Out of fuel', 2200); persist(); } }
+function use(m, dt) { const id = car.spec.id; if (!tank.use || tow.busy || car.off) return; const was = save.fuel[id]; if (was <= 0) return; save.fuel[id] = Math.max(0, was - (burn(id, m * 1.4 / 1000 * KM_SCALE, Math.abs(car.thr), dt, car.mech.engine) * (car.spec.thirst || 1) || 0)); if (!save.fuel[id]) { toast(isEV(id) ? 'Battery empty' : 'Out of fuel', 2200); persist(); } }
 function pumps(dt) { // finds the nearest station and fills the car that stands there
   if (mode !== 'drive' || testing || wreck) { tank.at = null; tank.fill = 0; return; } const id = car.spec.id; if ((tank.look -= dt) < 0) { tank.look = .25; tank.at = nearest(car.x, car.z); } const f = save.fuel[id], still = Math.hypot(car.vx, car.vz) < 1.2, here = tank.at && Math.hypot(tank.at.x - car.x, tank.at.z - car.z) < NEAR;
   if (here && still && f < 1 && !tow.busy) { if (!tank.fill && f < .97) { toast(isEV(id) ? 'Charging' : 'Filling up', 1400); A.click(); } if (f < .97 || tank.fill) { tank.fill = 1; save.fuel[id] = Math.min(1, f + dt * (isEV(id) ? .085 : .22)); if (save.fuel[id] >= 1) { tank.fill = 0; tank.low = 0; toast(isEV(id) ? 'Fully charged' : 'Full tank', 1400); A.chime(); persist(); } } } else if (tank.fill) { tank.fill = 0; persist(); }

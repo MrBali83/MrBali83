@@ -14,10 +14,10 @@ export function readSync(s, now) { // from a file, so nothing in it is trusted
 }
 // before every save: a level that differs from the last one gets the time of now
 export function stamp(save, now) {
-  const y = save.sync, live = new Set(); for (const id in save.fuel) { const n = nameOf(save, id); if (!n) continue; live.add(n); const f = save.fuel[id], w = y.fuel[n]; if (w ? Math.abs(w[0] - f) > 1e-6 : f < 1) y.fuel[n] = [Math.round(f * 1e6) / 1e6, now]; }
+  const y = save.sync, live = new Set(); for (const id in save.fuel) { const n = nameOf(save, id); if (!n) continue; live.add(n); const f = save.fuel[id], w = y.fuel[n]; if (!Number.isFinite(f)) continue; if (w ? Math.abs(w[0] - f) > 1e-6 : f < 1) y.fuel[n] = [Math.round(f * 1e6) / 1e6, now]; }
   for (const k in y) for (const n in y[k]) if (n.includes(':') && !live.has(n)) delete y[k][n]; // cars that were swapped for another import
 }
-export const drove = (save, id, km) => { const n = nameOf(save, id); if (n) save.sync.km[n] = (save.sync.km[n] || 0) + km; };
+export const drove = (save, id, km) => { const n = nameOf(save, id); if (n && Number.isFinite(km)) save.sync.km[n] = (save.sync.km[n] || 0) + km; };
 // takes over what is new in the other game. Returns { km: how many kilometres came, fuel: the cars whose level changed }
 export function merge(save, other, now) {
   const out = { km: 0, fuel: [] }; if (!other || !other.sync) return out; const y = save.sync, t = readSync(other.sync, now); stamp(save, now);

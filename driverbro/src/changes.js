@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.1.1', '24 Dec 2026', [
+    'Fixed: driving close to the workshop could stop the car with "Out of fuel" and "NaN km"',
+    'Your km can no longer be saved broken. A counter that was hit comes back from its spare copy if there is one',
+  ]],
   ['5.1.0', '24 Dec 2026', [
     'The workshop now stands in the desert near your car. The car rolls over the sand to the gate and in, and back out the same way. Ground, sky and light stay as they are',
     'HX2 crane truck: the new crane button lifts a car, van or pickup onto the flat bed. Press it again to set the car down. A car that drives by stops for you',

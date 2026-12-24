@@ -6,8 +6,9 @@ export const parse = t => { try { return JSON.parse(t) || null; } catch (e) { re
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, t) => { try { localStorage.setItem(k, t); return true; } catch (e) { return false; } };
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export class Save {
-  constructor(key, file, version = 1, valid = plain) { this.key = key; this.file = file || null; this.v = version; this.valid = valid; this.from = ''; }
+  constructor(key, file, version = 1, valid = plain) { this.key = key; this.file = file || null; this.v = version; this.valid = valid; this.from = ''; this.spare = null; }
   load() {
+    this.spare = parse(get(this.key + '.good')); /* the spare copy as it was before this start */
     const read = t => { const s = parse(t); return s && this.valid(s) ? s : null; }, a = read(get(this.key)); let b = null; if (this.file) try { b = read(this.file.load()); } catch (e) {}
     let s = a && b ? ((a.at || 0) > (b.at || 0) ? a : b) : a || b; this.from = s ? '' : 'new'; if (!s && (s = read(get(this.key + '.good')))) this.from = 'spare copy';
     if (s) { const t = JSON.stringify(s), old = this.key + '.before' + this.v; if ((s.v || 1) < this.v && !get(old)) put(old, t); put(this.key + '.good', t); } return s;
