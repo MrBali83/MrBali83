@@ -159,7 +159,7 @@ export function makeGround(shape) {
       if(uWet>.01){ // wet ground mirrors the sky, more at shallow angles; raindrops draw rings in the puddles
         vec3 V=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 rn=normalize(mix(normal,up,gPud*.92)); float fr=clamp(1.-max(dot(V,rn),0.),0.,1.); fr=.04+.96*fr*fr*fr*fr;
         vec2 rc=fract((vL+uOff)*.9), rq=floor((vL+uOff)*.9); float rh=fract(sin(dot(rq,vec2(12.98,78.23)))*43758.5), rt=fract(uTime*1.1+rh), rd=length(rc-.5); float ring=(1.-smoothstep(0.,.05,abs(rd-rt*.45)))*(1.-rt)*uRain*gPud;
-        float mir=(1.-gSea)*(gPud*(.25+.75*fr)+uWet*fr*(.45+.25*uMirP.x)); vec3 mc=uSkyC; if(uMirP.x>.01&&mir>.02){ float hy=1.-smoothstep(.10,.45,abs(max(vH,0.)-uMirP.y)); if(hy>0.) mc=mix(mc,mirrorAt(vec3(vL.x,vH,vL.y),vec3((gr.r-.5)*.10*(1.-gPud),1.,(gr.g-.5)*.10*(1.-gPud))+vec3(ring*.12,0.,0.),mc,length(vViewPosition)),hy); } outgoingLight=mix(outgoingLight,mc,clamp(mir,0.,.85)); outgoingLight+=uSkyC*ring*.35; }
+        float mir=(1.-gSea)*(gPud*(.25+.75*fr)+uWet*fr*(.45+.25*uMirP.x)); vec3 mc=uSkyC; if(uMirP.x>.01&&mir>.02){ float hy=(1.-smoothstep(.10,.45,abs(max(vH,0.)-uMirP.y)))*clamp(max(gRoad,gPud*1.4),0.,1.); /* wet sand on a slope is no mirror */ if(hy>0.) mc=mix(mc,mirrorAt(vec3(vL.x,vH,vL.y),vec3((gr.r-.5)*.10*(1.-gPud),1.,(gr.g-.5)*.10*(1.-gPud))+vec3(ring*.12,0.,0.),mc,length(vViewPosition)),hy); } outgoingLight=mix(outgoingLight,mc,clamp(mir,0.,.85)); outgoingLight+=uSkyC*ring*.35; }
       if(uHead.w>0.){
         vec2 r=vL-uCar.xz; float al=dot(r,uHead.xy); float ac=dot(r,vec2(-uHead.y,uHead.x));
         float fw=max(al,0.); float wdt=.7+fw*(.33+.10*uHead.z);

@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.17.0', '24 Dec 2026', [
+    'Extra graphics can be set with one tap: Off, Low, Medium, High or Ultra. Every switch still works on its own',
+    'New switches: Cinematic sky with glowing sunsets, finer clouds and more stars. Cinematic colours, where the brightness adapts like your eyes. Smoother edges on roofs, wires and cars',
+    'New settings for shadow quality, sharpness of the 3D picture and the dark corners under and between things',
+  ]],
   ['5.16.0', '24 Dec 2026', [
     'Extra graphics, Surface detail: stones and grains in the sand, grit in the asphalt, layers in the rocks, rough plaster, grained rubber, plastic and leather, metallic car paint',
     'For everybody: car windows reflect the sky properly, and sunlit sand throws warm light on cars and walls',
