@@ -270,7 +270,10 @@ function setCar(id, bounce = true) {
   const ok = mine(id) || imp.on; model.mats.forEach(m => m.color.setScalar(ok ? 1 : .07));
 }
 const input = { on: false, x: 0, y: 0 }, hap = new Haptics(); hap.on = save.hap !== false;
-const pads = new Pads($('ped'), $('whl'), () => { A.initAudio(); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } }, 74, on => honk(on)); const grips = () => { const d = document.body.dataset; d.hands = save.hands; d.side = save.side ? 'l' : 'r'; d.swap = save.swap ? 1 : 0; d.wheel = save.wheel ? 1 : 0; pads.flip = !!save.swap; (save.hands === 2 ? $('ped').querySelector('.gs') : $('hud')).append($('kCru')); }; grips();
+// the handbrake: held, not tapped. Above the gas pedal in cars without cruise control, for two hands only (one finger pulls it by itself in tight turns)
+const handB = document.createElement('button'); handB.id = 'kHb'; handB.hidden = true; handB.setAttribute('aria-label', 'Handbrake'); handB.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><path d="M4.500 6a10 10 0 0 0 0 12M19.500 6a10 10 0 0 1 0 12M10.300 15.500v-7h2.200a2 2 0 0 1 0 4.100h-2.200"/></svg>';
+{ const pull = on => { if (!!pads.lever === on) return; pads.lever = on ? 1 : 0; handB.classList.toggle('on', on); if (on) { A.initAudio(); A.click(); hap.buzz(12); } }; handB.addEventListener('pointerdown', e => { e.stopPropagation(); handB.setPointerCapture(e.pointerId); pull(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) handB.addEventListener(t, () => pull(false)); }
+const pads = new Pads($('ped'), $('whl'), () => { A.initAudio(); if ($('hint').classList.contains('on')) { $('hint').classList.remove('on'); save.seen.hint = 1; persist(); } }, 74, on => honk(on)); const grips = () => { const d = document.body.dataset; d.hands = save.hands; d.side = save.side ? 'l' : 'r'; d.swap = save.swap ? 1 : 0; d.wheel = save.wheel ? 1 : 0; pads.flip = !!save.swap; (save.hands === 2 ? $('ped').querySelector('.gs') : $('hud')).append($('kCru')); $('ped').querySelector('.gs').append(handB); }; grips();
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), tgt = new THREE.Vector3();
 function aim() { // finger -> point on the ground plane under the car
   v2.set(input.x / W * 2 - 1, -(input.y / H) * 2 + 1); ray.setFromCamera(v2, cam); const o = ray.ray.origin, d = ray.ray.direction; const t = (car.y + .4 - o.y) / Math.min(-.02, d.y); tgt.set(o.x + d.x * t, car.y + .4, o.z + d.z * t);
@@ -303,7 +306,7 @@ function ignKey() { ignUI.show(ign, mode === 'drive' && !testing && !wreck && !r
 function keyHint(dt, go) { // gas with the engine off: say what is missing
   ignT = Math.max(0, ignT - dt); if (ign.on || ignT || mode !== 'drive' || wreck || dry() || !(two() ? pads.gas > .3 : go && car.v.length() < 3)) return; ignT = 3.5; const key = ign.kind === 'key' || ign.kind === 'both' && !ign.power; toast(`The ${ev() ? 'car is switched' : 'engine is'} off. ${key ? 'Turn the key' : 'Press start'}`, 1800); ignUI.call(ign);
 }
-let cruShown = ''; function cruiseKey() { const show = hasCruise() && mode === 'drive' && !wreck && !rep.on, t = show + (cruise.on ? 'on' + Math.round(cruise.v * 5.04) : ''); if (t === cruShown) return; cruShown = t; const b = $('kCru'); b.hidden = !show; b.dataset.v = cruise.on ? 1 : 0; b.lastElementChild.textContent = cruise.on ? Math.round(cruise.v * 5.04) : ''; }
+let cruShown = ''; function cruiseKey() { const hb = !hasCruise() && two() && mode === 'drive' && !wreck && !rep.on; if (handB.hidden === hb) handB.hidden = !hb; const show = hasCruise() && mode === 'drive' && !wreck && !rep.on, t = show + (cruise.on ? 'on' + Math.round(cruise.v * 5.04) : ''); if (t === cruShown) return; cruShown = t; const b = $('kCru'); b.hidden = !show; b.dataset.v = cruise.on ? 1 : 0; b.lastElementChild.textContent = cruise.on ? Math.round(cruise.v * 5.04) : ''; }
 const two = () => save.hands === 2, pressing = () => two() ? pads.gas > .1 : input.on; // one hand or two hands, chosen in Settings
 function control() { // where the finger (or the demo driver) wants to go
   const go = (input.on && mode === 'drive' && !two() || demo) && !wreck; if (!go) return false;
@@ -316,7 +319,7 @@ function gale() { // the wind that pushes the car: from the same side as the rai
 }
 function physics(dt, go) {
   gale(); ign.run(dt); keyHint(dt, go); airRun(dt, go); if (cruise.on) { if (mode !== 'drive' || wreck || tow.busy || !hasCruise()) cruise.stop(); else cruise.run(dt, two() ? pads.brake > .1 : go && (Math.hypot(tx, tz) < 2.2 || Math.abs(wrap(Math.atan2(tz, tx) - car.a)) > 1.9)); }
-  const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, pads); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } if (crane.busy) { car.thr = 0; car.brake = 1; car.hb = 1; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
+  const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, { gas: pads.gas, brake: pads.brake, steer: pads.steer, hand: pads.lever && !handB.hidden ? 1 : 0 }); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } if (crane.busy) { car.thr = 0; car.brake = 1; car.hb = 1; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
   if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
   if (d > 1) physics.sea = 0; else if (d < 0 && !physics.sea && mode === 'drive' && !testing && !wreck && car.temp > .8) { physics.sea = 1; toast('The sea cools the engine', 1800); }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }

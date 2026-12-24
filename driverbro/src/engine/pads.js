@@ -15,6 +15,6 @@ export class Pads {
   }
   pedal() { let g = 0, b = 0; for (const gas of this.feet.values()) gas ? g = 1 : b = 1; this.gas = g; this.brake = b; /* both at once from a standstill is a burnout, otherwise the brake wins */ this.el.classList.toggle('gas', !!g); this.el.classList.toggle('brake', !!b); }
   quiet(tap) { clearTimeout(this.wait); const on = this.honk; this.hub = null; this.honk = false; this.wheel.classList.remove('honk'); if (on) this.horn(false); else if (tap) { this.horn(true); this.wait = setTimeout(() => this.horn(false), 160); } } // a quick tap is a short beep
-  clear() { if (this.hub !== null) this.quiet(); this.feet.clear(); this.hand = null; this.want = this.steer = 0; this.wheel.classList.remove('held'); this.pedal(); this.shown = ''; this.wheel.style.setProperty('--turn', '0deg'); this.wheel.style.setProperty('--steer', 0); }
+  clear() { this.lever = 0; if (this.hub !== null) this.quiet(); this.feet.clear(); this.hand = null; this.want = this.steer = 0; this.wheel.classList.remove('held'); this.pedal(); this.shown = ''; this.wheel.style.setProperty('--turn', '0deg'); this.wheel.style.setProperty('--steer', 0); }
   update(dt) { this.steer += (this.want - this.steer) * Math.min(1, dt * (this.hand === null ? 9 : 22)); if (Math.abs(this.steer) < .004) this.steer = 0; const t = (this.steer * 90).toFixed(1); if (t !== this.shown) { this.shown = t; this.wheel.style.setProperty('--turn', t + 'deg'); this.wheel.style.setProperty('--steer', this.steer.toFixed(3)); } }
 }

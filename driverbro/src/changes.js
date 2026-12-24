@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.4.0', '24 Dec 2026', [
+    'Overhaul, part 2: how the cars drive. The BMW is a real rear-wheel drive now: with much gas in a bend the tail comes round little by little, the front wheels steer against it, and off the gas it catches itself',
+    'The Scorpion and imported cars with rear-wheel drive slide too, each in its own measure',
+    'Handbrake: a new button above the gas pedal in cars without cruise control. Hold it to swing the tail round',
+    'Each car has its own kind of tyres: sports tyres on the BMW and the Mazda, off-road tyres on the Scorpion and the ML 550, truck tyres, old ones on the Yugo',
+    'Wet asphalt, mud and snow are clearly more slippery than dry ground',
+    'Hard landings no longer throw the car back up. Soft cars lean and dive more',
+  ]],
   ['5.3.0', '24 Dec 2026', [
     'Overhaul, part 1. New steering wheels after real ones: Yugo, Mazda, BMW, Opel, ML 550 and the trucks, on the screen and as solid wheels in the cabin',
     'Every car has its own ignition lock and key, on the screen and on the dashboard. The Yugo has the metal plate with the key ring, the Mazda the black collar',

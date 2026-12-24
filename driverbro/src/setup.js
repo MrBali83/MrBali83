@@ -1,16 +1,18 @@
 // How each car drives and sounds. The fields are explained in engine/vehicle.js and engine/motor.js.
+// Tyres: what each kind is good at, against a normal touring tyre
+const SPORT = { road: 1.03, deck: 1.03, wroad: .97, sand: .94, wet: .95, mud: .86, snow: .80 }, KNOBBY = { road: .96, deck: .97, wroad: .97, sand: 1.05, gravel: 1.06, mud: 1.22, damp: 1.10, snow: 1.24 }, LORRY = { road: .98, wroad: .97, sand: 1.04, gravel: 1.05, mud: 1.20, damp: 1.10, snow: 1.18 }, OLD = { wroad: .92, mud: .96, snow: .94 };
 export const SETUP = {
-  nomad: { m: .85, soft: 1.1, br: .8, rg: 1.08, ff: .60, hc: .52, h: 1.4, sag: .13, z: .34, mu: 1.42, lat: .50, drive: 'f', gears: 4, lock: 0, pk: .62, abs: 0, tc: 0, esc: 0, steer: 5 },
+  nomad: { m: .85, soft: 1.1, br: .8, rg: 1.08, ff: .60, hc: .52, h: 1.4, sag: .13, z: .34, mu: 1.42, lat: .62, drive: 'f', gears: 4, lock: 0, pk: .62, abs: 0, tc: 0, esc: 0, steer: 5, on: OLD },
   astra: { m: 1.2, br: 1.05, rg: 1.12, ff: .61, hc: .54, h: 1.46, sag: .12, z: .42, mu: 1.58, lat: .42, drive: 'f', gears: 5, lock: .1, pk: .66, abs: 1, tc: 1, esc: 1, steer: 6 },
-  zafira: { m: 1.45, br: .98, rg: 1.14, ff: .58, hc: .64, h: 1.68, sag: .14, z: .40, mu: 1.60, lat: .52, drive: 'f', gears: 5, lock: .1, pk: .6, abs: 1, tc: 1, esc: 1, steer: 5.4 },
-  bmw: { m: 1.4, br: 1.12, rg: .99, ff: .50, hc: .50, h: 1.42, sag: .12, z: .44, mu: 1.52, lat: .36, drive: 'r', gears: 5, lock: .35, pk: .68, abs: 1, tc: 0, esc: 0, steer: 7 },
-  mazda: { m: 1.18, soft: 1.05, br: 1.2, rg: 1.07, ff: .60, hc: .47, h: 1.36, sag: .09, z: .55, mu: 1.66, lat: .30, drive: 'f', gears: 5, lock: .5, pk: .72, turbo: 1, abs: 1, tc: 0, esc: 0, steer: 7 },
-  scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7 },
-  atlas: { m: 2.45, soft: .55, br: 1.02, rg: 1.05, ff: .52, hc: .78, h: 1.95, sag: .19, z: .40, mu: 1.72, lat: .40, drive: '4', gears: 7, lock: .6, pk: .55, abs: 1, tc: 1, esc: 1, steer: 5 },
-  hauler: { m: 11.5, soft: .4, br: .74, rg: 1.1, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .30, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4 },
+  zafira: { m: 1.45, br: .98, rg: 1.14, ff: .58, hc: .64, h: 1.68, sag: .14, z: .40, mu: 1.60, lat: .62, drive: 'f', gears: 5, lock: .1, pk: .6, abs: 1, tc: 1, esc: 1, steer: 5.4 },
+  bmw: { m: 1.4, br: 1.12, rg: .99, ff: .50, hc: .50, h: 1.42, sag: .12, z: .44, mu: 1.52, lat: .36, drive: 'r', gears: 5, lock: .35, pk: .68, abs: 1, tc: 0, esc: 0, steer: 7, drift: 1, on: SPORT },
+  mazda: { m: 1.18, soft: 1.05, br: 1.2, rg: 1.07, ff: .60, hc: .47, h: 1.36, sag: .09, z: .55, mu: 1.66, lat: .30, drive: 'f', gears: 5, lock: .5, pk: .72, turbo: 1, abs: 1, tc: 0, esc: 0, steer: 7, on: SPORT },
+  scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7, drift: .5, on: KNOBBY },
+  atlas: { m: 2.45, soft: .55, br: 1.02, rg: 1.05, ff: .52, hc: .78, h: 1.95, sag: .19, z: .40, mu: 1.72, lat: .40, drive: '4', gears: 7, lock: .6, pk: .55, abs: 1, tc: 1, esc: 1, steer: 5, on: KNOBBY },
+  hauler: { m: 11.5, soft: .4, br: .74, rg: 1.1, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .30, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4, on: LORRY },
   // the HX2 on four driven axles, the first two steer: heavier, slower, and nothing holds it up off the road
-  hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2 },
-  hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3 },
+  hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2, on: LORRY },
+  hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3, on: LORRY },
 };
 export const isTruck = id => id === 'hauler' || id === 'hxcrane' || id === 'hxcargo'; // big trucks: air brakes, a high cab, the reversing beep
 export const ENG = {
