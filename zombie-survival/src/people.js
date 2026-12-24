@@ -1,7 +1,7 @@
 // Everybody on two legs: the survivor and the dead. One shape per kind, drawn many times. The shader bends knees, hips, elbows and necks,
 // so a crowd costs one draw call and no work for the processor beyond a few numbers per body.
 import * as THREE from 'three';
-import { geo } from 'engine';
+import { geo, U } from 'engine';
 import { GLSL } from './step.js';
 export const [FIX, SHIRT, PANTS, SKIN, HAIR, EYE] = [0, 1, 2, 3, 4, 5]; // what colours a piece: its own colour, or one that each body brings
 const BODY = 0, LEGL = 1, LEGR = 2, ARML = 3, ARMR = 4, HEAD = 5, SIDE = [0, -1, 1, -1, 1, 0];
@@ -74,12 +74,19 @@ const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute
 const RIM = { value: new THREE.Color() }; export const rim = RIM.value;
 export function bodyMaterial(inside) { // inside: under the lamp of a living box
   const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
-    sh.uniforms.uRim = RIM; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE + ' varying vec2 vGl; varying float vSick;')
+    sh.uniforms.uRim = RIM; sh.uniforms.uBn = U.uNoise; sh.uniforms.uBd = U.uDetail; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE + ' varying vec2 vGl; varying float vSick; varying vec4 vBp; varying float vBs;')
       .replace('#include <color_vertex>', `#include <color_vertex>
-        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; }`)
+        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; vBp=vec4(position,float(m)); vBs=dot(aShirt,vec3(3.1,7.3,5.7))+dot(aPants,vec3(9.1,2.3,4.9)); }`)
       .replace('#include <beginnormal_vertex>', 'vec3 pP=position; vec3 objectNormal=normal; pose(pP,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=pP;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGl; varying float vSick; uniform vec3 uRim;')
-      .replace('#include <opaque_fragment>', '{ float f=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=uRim*f*f*(.35+diffuseColor.rgb); outgoingLight+=max(vSick,0.)*vec3(.16,.34,.07)*(.35+length(uRim)); if(vSick<0.) outgoingLight+=diffuseColor.rgb*vec3(.62,.46,.30)*min(1.,length(uRim)); ' + (inside ? 'outgoingLight+=diffuseColor.rgb*vec3(.62,.48,.32);' : '') + ' outgoingLight=mix(outgoingLight,vec3(1.1,.42,.30),vGl.y*.6); outgoingLight+=vec3(4.2,1.35,.18)*vGl.x; }\n#include <opaque_fragment>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGl; varying float vSick; varying vec4 vBp; varying float vBs; uniform vec3 uRim; uniform sampler2D uBn; uniform float uBd; vec3 gBn;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        gBn=vec3(0.); if(uBd>.5&&vBp.w>.5&&vBp.w<3.5){ vec2 q=vec2(vBp.x*.83+vBp.z*.71,vBp.y)+vBs; vec4 a=texture2D(uBn,q*.55), b=texture2D(uBn,q*2.3+.37); bool dead=vSick>-.5;
+          if(vBp.w>2.5){ if(dead){ diffuseColor.rgb*=.66+.62*a.r+.30*(b.g-.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.13,.17),.62*smoothstep(.50,.66,a.g)); /* bruises */
+            diffuseColor.rgb*=1.-.42*(1.-smoothstep(.0,.030,abs(b.b-.5)))*smoothstep(.42,.58,a.a); /* veins */ gBn=(b.rgb-.5)*.55; } }
+          else { diffuseColor.rgb*=.74+.52*a.r+.24*(b.r-.5); /* folds and wear */ gBn=(a.rgb-.5)*1.1+(b.rgb-.5)*.35; if(dead) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.052,.036),.75*smoothstep(.53,.68,b.a*.4+a.b*.6)); /* mud */ }
+          if(dead) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.012,.010),.85*smoothstep(.572,.612,a.a*.65+b.r*.35)*smoothstep(.55,1.0,vBp.y)); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+gBn);')
+      .replace('#include <opaque_fragment>', '{ float f=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=uRim*f*f*(.35+diffuseColor.rgb); outgoingLight+=max(vSick,0.)*(.35+2.*diffuseColor.g)*vec3(.16,.34,.07)*(.12+length(uRim)); if(vSick<0.) outgoingLight+=diffuseColor.rgb*vec3(.62,.46,.30)*min(1.,length(uRim)); ' + (inside ? 'outgoingLight+=diffuseColor.rgb*vec3(.62,.48,.32);' : '') + ' outgoingLight=mix(outgoingLight,vec3(1.1,.42,.30),vGl.y*.6); outgoingLight+=vec3(4.2,1.35,.18)*vGl.x; }\n#include <opaque_fragment>');
   }; m.customProgramCacheKey = () => inside ? 'bodyIn' : 'body'; return m;
 }
 function depthMaterial() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE).replace('#include <begin_vertex>', 'vec3 transformed=position; { vec3 dn=vec3(0.,1.,0.); pose(transformed,dn); }'); }; m.customProgramCacheKey = () => 'bodyDepth'; return m; }

@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.37.0', '24 Dec 2026', [
+    'Houses are made of something now: boards, shingles, bricks, concrete, logs, bamboo, straw and corrugated iron, on all maps',
+    'Zombies have bruised skin, veins, torn dirty clothes and blood, and look less like green plastic',
+    'New in Settings, all off at first: fog with depth, soft shadows, light nets in the sea and mirror reflections',
+    'Sunlight shines through grass',
+    'Zombies no longer get stuck at the wall of the gas station',
+    'The letters on the shop signs of the first map are right from the start',
+  ]],
   ['0.36.0', '24 Dec 2026', [
     'Free camera while you are parked in the station with the doors shut: turn it with your fingers, it stays where you put it, and zoom from close by to high above',
     'It glides back when the doors open',

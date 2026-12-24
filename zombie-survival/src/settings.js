@@ -1,6 +1,7 @@
 // The settings sheet. Everything DriverBro lets a driver choose that has a meaning here, with the same names and the same effect.
 import { CHANGES } from './changes.js';
 import { sound, fetchReal, fromReal, wmo } from 'engine';
+import { EXTRAS } from './extras.js';
 import { readGarage, garage, total, rides } from './garage.js';
 const $ = id => document.getElementById(id), all = (q, f) => document.querySelectorAll(q).forEach(f), app = window.PhoneApp;
 const COAST = [-22.7, 14.5]; // Swakopmund, Namibia, as in DriverBro
@@ -10,10 +11,12 @@ export function settings(G) { // G: the game's side, see main.js
   const NOW = { h: () => save.hands, q: () => save.q, t: () => save.time, f: () => save.fov, d: () => save.dist, m: () => Math.min(save.max, G.maxHz() < 85 ? 60 : G.maxHz() < 115 ? 90 : 120), w: () => save.weather, r: () => save.weather === 'real' ? save.src : '' };
   for (const k in PICK) all(`[data-pick=${k}] button`, b => { b.onclick = () => { PICK[k](b.dataset.v); write(); }; });
   const SW = { oSide: 'side', oSwap: 'swap', oWheel: 'wheel', oSound: 'sound', oHap: 'hap', oAids: 'aids', oFx: 'fx', oDof: 'dof', oMb: 'mb', oFps: 'fps' }; for (const id in SW) $(id).onclick = () => { save[SW[id]] = !save[SW[id]]; G.apply(SW[id]); write(); };
+  for (const [k, n, t] of EXTRAS) { const b = document.createElement('button'), x = document.createElement('span'), m = document.createElement('small'); b.className = 'sw'; b.id = 'g_' + k; b.setAttribute('role', 'switch'); x.textContent = n; m.textContent = t; x.append(m); b.append(x, document.createElement('i')); b.onclick = () => { save.gfx[k] = !save.gfx[k]; G.apply('gfx'); write(); }; $('gfxL').append(b); }
   $('oLoud').oninput = () => { save.loud = +$('oLoud').value; $('oLoudN').textContent = save.loud * 10 + '%'; G.apply('loud'); }; $('oLoud').onchange = () => { sound.initAudio(); sound.pauseAudio(false); sound.chime(); G.persist(); };
   function fill() {
     for (const k in NOW) all(`[data-pick=${k}] button`, b => { const on = b.dataset.v === String(NOW[k]()); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (k === 'm') b.hidden = +b.dataset.v > 60 && G.maxHz() < b.dataset.v - 5; });
     for (const id in SW) $(id).setAttribute('aria-checked', !!save[SW[id]]); const two = save.hands === 2, a = save.side ? 'Right' : 'Left', b = save.side ? 'Left' : 'Right'; $('hMsg').textContent = two ? `${a} thumb: brake and gas. ${b} thumb: steer. The middle of the wheel is the horn.` : 'Hold a finger where you want to drive.'; $('grips').hidden = !two; $('oVol').hidden = !save.sound; $('oLoud').value = save.loud; $('oLoudN').textContent = save.loud * 10 + '%';
+    for (const [k] of EXTRAS) $('g_' + k).setAttribute('aria-checked', !!save.gfx[k]); $('gfxM').textContent = G.extras.held();
     $('qNow').textContent = (save.q === 'auto' ? `Auto is using ${G.levelName()}.` : 'Set by you.') + (save.test ? ` Last test: ${save.test}.` : ''); $('oDof').hidden = $('oMb').hidden = !save.fx; $('oHap').hidden = !G.canBuzz; $('mMsg').textContent = G.maxHz() < 70 ? 'This screen shows up to 60 pictures a second.' : save.max === 30 ? '30 saves battery.' : ''; $('wMsg').textContent = realText();
     $('gMsg').textContent = garage.at ? `${Math.round(total())} km driven in both games. ${rides().filter(G.mine).length} cars are ready here, with their paint, rims and tuning.` : app && app.garage ? 'No garage found yet. It arrives by itself when DriverBro on this phone can share it. Until then, save a backup in DriverBro (Settings, Backup) and open it here.' : 'Save a backup in DriverBro (Settings, Backup) and open it here. It brings your unlocked cars with their paint, rims and tuning.';
     $('ver').textContent = G.version; $('tot').textContent = save.best ? `Best level ${save.best}, ${save.saved} saved, ${save.kills} killed` : 'No run yet'; $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;

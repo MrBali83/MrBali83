@@ -1,7 +1,7 @@
 // The gas station as a base: wall, garage doors, remote control, stairs, people on the roof, repairs, search lights and sandbags. node test/base.cjs
 const T = require('./page.cjs'); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 T(async ({ p, shot, errors }) => {
-  const E = (f, a) => p.evaluate(f, a), J = JSON.stringify;
+  const E = (f, a) => p.evaluate(f, a), J = JSON.stringify; ok('the wall stands for the dead too, from the very first start', await E(() => !GAME.ways.free(GAME.HOME.x + 8.5, GAME.HOME.z - 3, .4) && !GAME.ways.sight(GAME.HOME.x, GAME.HOME.z, GAME.HOME.x + 14, GAME.HOME.z)));
   await E(() => { const G = GAME; G.bring(G.readGarage('{"km":{"nomad":3000,"scorpion":600,"atlas":600}}')); G.save.maps = 6; G.save.time = 'day'; G.setHands(2);
     window.go = (m, id = 'hauler', base = {}) => { G.save.map = m; G.save.base = { mg: 0, gat: 0, lamp: 0, bags: 0, ...base }; G.title(); G.choose(id); G.save.ride = id; G.save.gear = {}; G.start(); G.night = 0; G.run.folkT = 1e9; G.folk.length = 0; G.dead.length = 0; G.run.goal = 99; G.run.raidT = 1e9; };
     window.tick = (s, f) => { for (let i = 0; i < s * 60; i++) { G.run.toCome = G.run.giants = G.run.brutes = 0; G.run.clock = 200; G.run.crate = 99; G.me.life = 100; G.me.cool = 9; if (f && f(i)) return i / 60; G.step(1 / 60); } return s; };
