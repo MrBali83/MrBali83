@@ -1,0 +1,15 @@
+// Real fingers on the wheel, the horn and the pedals: the car steers, honks and stays on the ground. node test/wheel.cjs
+const T = require('./page.cjs');
+T(async ({ p, errors }) => {
+  let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); }, cdp = await p.context().newCDPSession(p), touch = (type, l) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: l.map(([x, y], id) => ({ x, y, id })) });
+  await p.evaluate(() => { const G = GAME; G.bring(G.readGarage('{"km":{"nomad":3000,"scorpion":600,"atlas":600},"look":{"hxcargo":{"g":true,"a":true}}}')); G.save.maps = 6; });
+  for (const [id, map, full] of [['hauler', 6, 1], ['hauler', 0, 0], ['hxcrane', 6, 1], ['hxcargo', 1, 1], ['atlas', 6, 1], ['bmw', 0, 1], ['mazda', 0, 0], ['nomad', 6, 1], ['zafira', 1, 1]]) {
+    await p.setViewportSize({ width: 384, height: 832 }); await p.evaluate(([id, map, full]) => { const G = GAME; G.title(); G.save.map = map; G.save.gear[id] = full ? { armour: 3, shock: 3, guns: 3, gatling: 3, turrets: 3, front: 2, hull: 3 } : {}; G.setHands(2); G.title(); G.choose(id); G.save.ride = id; G.begin(); G.run.toCome = 0; G.run.folkT = 1e9; G.dead.length = 0; G.place(40, 66, Math.PI); G.car.stop(); G.step(1 / 60); G.draw(); }, [id, map, full]);
+    const mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; }, [wx, wy, ww] = await mid('#whl'), [gx, gy] = await mid('#ped .gs');
+    const go = s => p.evaluate(s => { const G = GAME, c = G.car; let tilt = 1, up = 0, top = 0, slide = 0; for (let i = 0; i < s * 60; i++) { G.me.life = 100; G.me.fuel = 1; G.dead.length = 0; G.step(1 / 60); tilt = Math.min(tilt, c.U.y); up = Math.max(up, c.y - G.height(c.x, c.z)); top = Math.max(top, Math.hypot(c.vx, c.vz) * 5.04); slide = Math.max(slide, c.hb, c.slide); } return { tilt, up, top, slide, horn: G.run.horn || 0, steer: G.pads.steer }; }, s);
+    // hold the horn in the middle of the wheel, with the gas down, then turn the wheel by its rim
+    await touch('touchStart', [[wx, wy], [gx, gy]]); await p.waitForTimeout(150); const a = await go(4); await touch('touchEnd', []); await touch('touchStart', [[wx + ww * .4, wy], [gx, gy]]); await touch('touchMove', [[wx + ww * .3, wy + ww * .28], [gx, gy]]); const b = await go(4); await touch('touchEnd', []); await p.evaluate(() => { for (let i = 0; i < 30; i++) GAME.step(1 / 60); });
+    const n = o => `level ${o.tilt.toFixed(2)}, off the ground ${o.up.toFixed(2)}, ${Math.round(o.top)} km/h, slide ${o.slide.toFixed(2)}`; ok(`${id} on map ${map}${full ? ', fully loaded' : ''}: horn and wheel held by real fingers, it drives and stays down`, a.tilt > .85 && b.tilt > .80 && a.up < 1.3 && b.up < 1.3 && a.top > 8 && a.top < 170 && b.top < 170 && a.slide < .1 && Math.abs(b.steer) > .2 && a.horn > 0, `horn: ${n(a)}; wheel: ${n(b)}`);
+  }
+  ok('no errors', !errors.length, errors[0] || ''); if (bad) process.exitCode = 1;
+}).catch(e => { console.error(e); process.exit(1); });
