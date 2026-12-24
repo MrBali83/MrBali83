@@ -10,7 +10,7 @@ const { box, cyl, merge } = geo, clamp = (v, a, b) => Math.min(b, Math.max(a, v)
 export const PRICE = { mg: [150, 250, 400, 600], gat: [500, 900, 1400, 2000] }, REBUILD = 300, PUMP = 100; // scrap for the first to the fourth, for new pumps, and what a pump takes
 export const GRIP = { walker: .5, runner: .6, brute: 5 }; // and to the nearest gun on the roof: only the big ones shake it apart quickly
 export const CLAW = { walker: .65, runner: .8, brute: 2 }; // damage to a pump in a second
-const ROOF = 5.9, EDGE = 7.9, GUN = { mg: { hurt: 9, rate: 4.5, reach: 24, spread: .05, turn: 5, s: 1.35, up: .17, len: .8, sound: 'rifle' }, gat: { hurt: 12, rate: 11, reach: 29, spread: .06, turn: 2.6, s: 1.25, up: .46, len: 1.35, sound: 'truck' } };
+const ROOF = 5.9, EDGE = 7.9, GUN = { mg: { hurt: 9, rate: 4.5, reach: 24, spread: .05, turn: 5, s: 1.35, up: .17, len: .8, sound: 'mg' }, gat: { hurt: 12, rate: 11, reach: 29, spread: .06, turn: 2.6, s: 1.25, up: .46, len: 1.35, sound: 'gat' } };
 const AT = { mg: [[-6.1, 0, Math.PI], [6.1, 0, 0], [-2.4, -3.75, -Math.PI / 2], [2.4, -3.75, -Math.PI / 2]], gat: [[5.5, 3, .8], [-5.5, -3, -2.4], [-5.5, 3, 2.4], [5.5, -3, -.8]] }; // on the roof, and where each looks while there is nothing to do
 export const PUMPS = [[-4.8, -3.12], [4.8, -3.12]];
 const whole = () => merge([box(.75, 1.6, .5, '#a4372b', 0, 1, 0), box(.6, .45, .54, '#14181a', 0, 1.45, 0), box(.79, .16, .54, '#d8d2c2', 0, 1.86, 0), box(.10, .34, .16, '#23272a', .43, 1.2, 0), cyl(.025, .025, .7, '#14181a', .47, .85, .08, 0, 0, .1, 6)]);
@@ -68,7 +68,7 @@ export class Depot { // G: the game's side, see main.js
   }
   fire(w, z, x, y, zz) { // the zombie's own phone counts the hit. The others only show the shot
     const { shots, flash, hard, hit, me } = this.G, T = w.T, d = Math.hypot(z.x - x, z.z - zz), a = w.a + (R01() + R01() - 1) * T.spread, c = Math.cos(a), s = Math.sin(a), out = Math.min(T.len * T.s * Math.cos(w.tilt), d); w.kick = 1; const by = y + Math.sin(w.tilt) * out, far = Math.max(.4, d - out), miss = Math.abs(wrap(a - Math.atan2(z.z - zz, z.x - x))) * d > .55 * z.size; shots.push({ x: x + c * out, y: by, z: zz + s * out, a, u: 0, far, s: (z.y + 1.1 * z.size - by) / Math.max(1, far), told: 1, d: hard() ? 1 : 0 }); if (shots.length > 48) shots.shift();
-    if (!miss && !z.far) { z.raid = z.raid === undefined ? null : z.raid; hit(z, T.hurt * (hard() ? DIAMOND.more : 1), c, s, .4, 'base'); } const near = Math.hypot(this.home.x - me.x, this.home.z - me.z); if (near < 30) { flash.position.set(x + c * out, by + .2, zz + s * out); flash.userData.v = Math.max(flash.userData.v || 0, .8); } if (this.quiet <= 0 && near < 70) { this.quiet = .08; noise.shot(T.sound, clamp(.75 - near / 90, .06, .7)); }
+    if (!miss && !z.far) { z.raid = z.raid === undefined ? null : z.raid; hit(z, T.hurt * (hard() ? DIAMOND.more : 1), c, s, .4, 'base'); } const near = Math.hypot(this.home.x - me.x, this.home.z - me.z); if (near < 30) { flash.position.set(x + c * out, by + .2, zz + s * out); flash.userData.v = Math.max(flash.userData.v || 0, .8); } if (this.quiet <= 0 && near < 70) { this.quiet = T.sound === 'gat' ? .13 : .08; noise.shot(T.sound, clamp(.75 - near / 90, .06, .7)); }
   }
 }
 const x0 = (d, i) => d.home.x + PUMPS[i][0];

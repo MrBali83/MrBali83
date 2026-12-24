@@ -1,14 +1,26 @@
 // The sounds this game adds to the engine's: guns, the dead, a frightened heart. All drawn by hand, no recordings.
 import { sound } from 'engine';
+import * as guns from './gunsound.js';
 let C, out, vol, nb, on = true, loud = 1, heart = 0, wait = 0;
 function ready() { const g = sound.graph(); if (!g.C) return false; if (!out) { C = g.C; out = C.createGain(); out.gain.value = on ? .75 : 0; const k = C.createDynamicsCompressor(); k.threshold.value = -16; vol = C.createGain(); vol.gain.value = loud; out.connect(k).connect(vol).connect(C.destination); nb = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return C.state === 'running'; }
 export function setLoud(v) { sound.setVolume(v); loud = .5 * (v / .6) ** 1.5; /* the level of DriverBro 4.2.1 */ if (vol) vol.gain.value = loud; } // the same slider as the engine's sounds
 export function setOn(v) { on = v; sound.setSound(v); if (out) out.gain.value = v ? .75 : 0; }
 const hiss = (type, f0, f1, v, len, q = .7, w = 0, pan = 0) => { const n = C.currentTime + w, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(), p = C.createStereoPanner(); s.buffer = nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, n); b.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); p.pan.value = pan; s.connect(b).connect(g).connect(p).connect(out); s.start(n, Math.random() * .6); s.stop(n + len + .02); };
 const tone = (type, f0, f1, v, len, w = 0) => { const n = C.currentTime + w, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); o.connect(g).connect(out); o.start(n); o.stop(n + len + .02); };
-export function shot(kind, far = 1) { // a crack, a body, and the echo from the houses
-  if (!ready()) return; const [v0, len, lo, hi] = { pistol: [.42, .13, 210, 4200], shotgun: [.75, .30, 130, 2600], rifle: [.40, .11, 170, 3600], truck: [.46, .15, 120, 2600] }[kind], v = v0 * far, r = .93 + Math.random() * .14;
-  hiss('highpass', hi * r, 900, v * .55, .035); hiss('lowpass', hi * r, 240, v, len); tone('triangle', lo * r, 42, v * .9, len * .8); hiss('bandpass', 800 * r, 300, v * .10, .5, .8, .09); if (kind === 'shotgun') { hiss('bandpass', 2300, 1500, .10, .06, 3, .34); hiss('bandpass', 1500, 2400, .10, .06, 3, .46); }
+const VOL = { ak: .40, mg: .34, turret: .22, pistol: .38, gat: .36, whine: .10 }, bank = {}, buf = (k, f) => bank[k] || (bank[k] = (x => { const b = C.createBuffer(1, x.length, C.sampleRate); b.getChannelData(0).set(x); return b; })(f(C.sampleRate)));
+const JOBS = [...['ak', 'mg', 'pistol'].flatMap(k => [1, 2, 3].map(i => () => buf(k + i, sr => guns.shot(k, sr, i)))), () => buf('roar', guns.roar), () => buf('whine', guns.whine)]; let job = 0;
+export function prepare() { const g = sound.graph(); if (job < JOBS.length && g.C && ready()) JOBS[job++](); } // one after the other while the garage is open, so that the first shot is not late
+const play = (b, v, rate, from = 0, len = 0) => { const n = C.currentTime, s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; if (len) { g.gain.setValueAtTime(v, n + len * .6); g.gain.exponentialRampToValueAtTime(.0008, n + len); } s.connect(g).connect(out); s.start(n, from); if (len) s.stop(n + len + .01); };
+export function shot(kind, far = 1) { // ak, mg, turret, pistol, or a short burst of a gatling (gat)
+  if (!ready()) return; const v = VOL[kind] * far * (.92 + Math.random() * .16), r = .97 + Math.random() * .06; if (kind === 'gat') { play(buf('roar', guns.roar), v, r, Math.random() * .7, .2); return; }
+  const k = kind === 'turret' ? 'mg' : kind, i = 1 + Math.random() * 3 | 0; play(buf(k + i, sr => guns.shot(k, sr, i)), v, kind === 'turret' ? r * 1.22 : r); // the small roof guns sound lighter
+}
+const spun = {}; // the gatlings on the car: they wind up, roar while they fire, and run down
+export function gatling(id, speed, firing) { // every frame. speed 0..1: how fast the barrels turn
+  let G = spun[id]; if (speed < .03 && !firing) { if (G && G.on) { G.on = false; const n = C.currentTime; for (const g of [G.a, G.b]) { g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, .05); } for (const s of G.s) s.stop(n + .4); delete spun[id]; } return; } if (!ready()) return;
+  if (!G) { const lay = (b) => { const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(out); s.start(0, Math.random()); return [s, g]; }, [r, a] = lay(buf('roar', guns.roar)), [w, b] = lay(buf('whine', guns.whine)); G = spun[id] = { a, b, s: [r, w], on: true }; }
+  const n = C.currentTime, set = (p, v, k) => { p.cancelScheduledValues(n); p.setTargetAtTime(v, n, k); }, hush = g => g.gain.setTargetAtTime(0, n + .25, .06); /* if the game stops, so does the gun */ set(G.a.gain, firing ? VOL.gat : 0, firing ? .012 : .035); hush(G.a); set(G.b.gain, VOL.whine * Math.min(1, speed * 1.4) * (firing ? .8 : 1), .03); hush(G.b); G.s[1].playbackRate.setTargetAtTime(.25 + .75 * speed, n, .03); G.s[0].playbackRate.setTargetAtTime(.88 + .12 * speed, n, .03);
+  if (G.was && !firing) shot('mg', .5); G.was = firing; // the last echo
 }
 export const dry = () => ready() && hiss('bandpass', 2600, 2000, .10, .03, 5);
 export const thump = v => { if (ready()) { hiss('lowpass', 900, 160, .30 * v, .10); tone('sine', 150, 60, .25 * v, .09); } };

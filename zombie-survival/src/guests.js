@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Crowd, survivorGeometry, gunGeometry } from './people.js';
 import * as noise from './noise.js';
 export const GLOCK = { hurt: 8, rate: 1.4, reach: 11, spread: .12, clip: 20, reload: 3.2, arc: 1.15 };
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = Math.random, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = Math.random, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), DRIVER = [.03, .17, .38];
 const TRUCK = [[-3, -1], [-2.9, 1], [-1.7, -1], [-.1, 1], [-.3, -1]]; // the windows of the living cabin, in the order the benches fill
 
 export function windowOf(model, i) { // where number i of the people in the car can lean out: { x, y, z, side, pane }, or null in the middle of a row
@@ -15,7 +15,7 @@ export function windowOf(model, i) { // where number i of the people in the car 
 }
 
 export class Guests {
-  constructor(scene, mat, gunMat, g) { this.g = g; this.l = []; this.crowd = new Crowd(scene, survivorGeometry('#ffffff', true), 6, mat); const o = this.guns = new THREE.InstancedMesh(gunGeometry.pistol(), gunMat, 6); o.count = 0; o.frustumCulled = false; o.castShadow = true; scene.add(o); }
+  constructor(scene, mat, gunMat, g) { this.g = g; const r = this.rifles = new THREE.InstancedMesh(gunGeometry.rifle(), gunMat, 3); r.count = 0; r.frustumCulled = false; r.castShadow = true; scene.add(r); this.l = []; this.crowd = new Crowd(scene, survivorGeometry('#ffffff', true), 24, mat); const o = this.guns = new THREE.InstancedMesh(gunGeometry.pistol(), gunMat, 24); o.count = 0; o.frustumCulled = false; o.castShadow = true; scene.add(o); }
   clear() { this.l.length = 0; }
   out(i) { const s = this.l[i]; return !!s && s.out > .3; } // leaning out: not in the seat
   outAt(pane) { return this.l.some(s => s.out > .3 && s.w && s.w.pane === pane); }
@@ -36,10 +36,15 @@ export class Guests {
     const { car, dead, shots, debris, flash, sight, blocked, hit } = this.g, a = s.dir + (R() + R() - 1) * GLOCK.spread, dx = Math.cos(a), dz = Math.sin(a), bx = s.x + dx * .7, by = s.y + .06, bz = s.z + dz * .7; let best = GLOCK.reach + 3, got = s.aim.slot ? s.aim : null;
     if (got) best = Math.hypot(got.x - bx, got.z - bz); else { if (blocked(s.x, s.z, dx, dz, Math.hypot(s.aim.x - s.x, s.aim.z - s.z), .6)) { s.cool = .2; return; } for (const z of dead) { if (z.life <= 0 || z.slot) continue; const ex = z.x - bx, ez = z.z - bz, u = ex * dx + ez * dz; if (u > -.6 && u < best && Math.abs(-ex * dz + ez * dx) < .42 * z.size) { best = u; got = z; } } if (got && !sight(bx, bz, got.x, got.z)) got = null; const p = blocked(bx, bz, dx, dz, best, .3); if (p) { got = null; best = Math.max(.4, (p.x - bx) * dx + (p.z - bz) * dz - .5); } }
     s.cool = (.8 + R() * .4) / GLOCK.rate; s.kick = 1; noise.shot('pistol', .5); flash.position.set(bx, by + .2, bz); flash.userData.v = Math.max(flash.userData.v || 0, .6); debris.shard('metal', s.x, by, s.z, car.vx - dz * 2, 2.2, car.vz + dx * 2, .24, [.85, .6, .2]);
-    if (got) hit(got, GLOCK.hurt * (got.slot ? .12 : 1), dx, dz, .7); shots.push({ x: bx, y: by, z: bz, a, u: 0, far: Math.max(.4, best) }); if (shots.length > 48) shots.shift(); if (--s.clip <= 0) s.load = GLOCK.reload;
+    if (got) hit(got, GLOCK.hurt * (got.slot ? .12 : 1), dx, dz, .7); shots.push({ x: bx, y: by, z: bz, a, u: 0, far: Math.max(.4, best), w: 0 }); if (shots.length > 48) shots.shift(); if (--s.clip <= 0) s.load = GLOCK.reload;
   }
-  draw(people, calm) { // those who lean out, with their pistols
+  get told() { return this.l.map((s, i) => s && s.w && s.out > .3 ? [i, Math.round(wrap(s.dir) * 100) / 100] : null).filter(Boolean).slice(0, 6); } // for the friends
+  draw(people, calm, others = []) { // those who lean out, with their pistols
     this.crowd.begin(); let n = 0; for (let i = 0; i < this.l.length && n < 6; i++) { const s = this.l[i]; if (!s || !s.w || s.out <= .3 || !people[i]) continue; const c = Math.cos(s.dir), q = Math.sin(s.dir), u = .37 - s.kick * .05; this.crowd.put({ ...calm, x: s.x, y: s.y - 1.27, z: s.z, dir: s.dir, size: 1, lean: .06 - s.kick * .05, shirt: people[i] }); this.guns.setMatrixAt(n++, M.compose(P.set(s.x + c * u - q * .08, s.y - .02, s.z + q * u + c * .08), Q.setFromEuler(E.set(0, -s.dir, s.kick * .1 - (s.load > 0 ? .7 : 0))), ONE)); }
-    this.crowd.end(); this.guns.count = n; this.guns.instanceMatrix.needsUpdate = true;
+    let r = 0; for (const { f, shirts } of others) for (const o of f.leans) { // and those in the cars of friends. 98, 99: the driver with the pistol or the AK-47
+      const D = o.i > 90, m = f.model, s = m.lean, w = D ? { x: s.x, y: s.y, z: s.z, side: o.side } : windowOf(m, o.i); if (!w || !D && !shirts[o.i]) continue; o.now = o.now === undefined ? o.dir : o.now + wrap(o.dir - o.now) * .3; o.kick = (o.kick || 0) * .8; P.set(w.x, w.y, w.side * w.z).applyQuaternion(m.root.quaternion).add(m.root.position); const { x, y, z } = P, c = Math.cos(o.now), q = Math.sin(o.now), u = .37 - o.kick * .05;
+      this.crowd.put({ ...calm, x, y: y - 1.27, z, dir: o.now, size: 1, lean: .06 - o.kick * .05, shirt: D ? DRIVER : shirts[o.i] }); const g = o.i === 99 ? this.rifles : this.guns; M.compose(P.set(x + c * u - q * .08, y - .02, z + q * u + c * .08), Q.setFromEuler(E.set(0, -o.now, o.kick * .1)), ONE); if (o.i === 99) { if (r < 3) g.setMatrixAt(r++, M); } else if (n < 24) g.setMatrixAt(n++, M);
+    }
+    this.rifles.count = r; this.rifles.instanceMatrix.needsUpdate = true; this.crowd.end(); this.guns.count = n; this.guns.instanceMatrix.needsUpdate = true;
   }
 }
