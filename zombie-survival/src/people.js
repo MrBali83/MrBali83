@@ -2,6 +2,7 @@
 // so a crowd costs one draw call and no work for the processor beyond a few numbers per body.
 import * as THREE from 'three';
 import { geo } from 'engine';
+import { GLSL } from './step.js';
 export const [FIX, SHIRT, PANTS, SKIN, HAIR, EYE] = [0, 1, 2, 3, 4, 5]; // what colours a piece: its own colour, or one that each body brings
 const BODY = 0, LEGL = 1, LEGR = 2, ARML = 3, ARMR = 4, HEAD = 5, SIDE = [0, -1, 1, -1, 1, 0];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -53,16 +54,22 @@ export const gunGeometry = {
   shotgun: () => geo.merge([geo.cyl(.021, .021, .66, '#2a2c30', .42, .06, -.02, 0, 0, Math.PI / 2, 8), geo.cyl(.019, .019, .52, '#2a2c30', .36, .02, -.02, 0, 0, Math.PI / 2, 8), geo.box(.18, .055, .055, '#7a4b28', .30, .015, -.02), geo.box(.20, .07, .045, '#1f2023', .02, .04, -.01), geo.box(.26, .085, .04, '#7a4b28', -.2, .0, .0, 0, 0, .14)]),
   rifle: () => geo.merge([geo.cyl(.014, .014, .34, '#222428', .62, .055, -.03, 0, 0, Math.PI / 2, 8), geo.box(.30, .065, .05, '#3c4032', .34, .05, -.03), geo.box(.28, .085, .05, '#1e2023', .06, .045, -.02), geo.box(.06, .20, .035, '#17181a', .12, -.08, -.02, 0, 0, .22), geo.box(.24, .075, .04, '#1e2023', -.20, .03, .0), geo.box(.14, .045, .03, '#111214', .06, .115, -.02)]),
 };
-const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec3 aShirt,aPants,aSkin;
-  void turn(inout vec3 p,inout vec3 n,vec2 o,float a){ float c=cos(a),s=sin(a); vec2 q=p.xy-o; p.xy=o+vec2(c*q.x-s*q.y,s*q.x+c*q.y); n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y); }
-  // aA: step phase, stride, arms raised, fallen 0..1    aB: lean, sway, elbow, which way it falls    aW: head tilt, flash, glow of the eyes, limp
-  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., s=sin(aA.x+(side>0.?3.14159:0.)), c=cos(aA.x+(side>0.?3.14159:0.)), st=aA.y;
-    if(k==1||k==2){ float drag=side>0.?1.-aW.w:1.; if(p.y<.5) turn(p,n,vec2(.01,.5),-(max(0.,c)*1.15*drag+.06)*min(1.,st*1.4)); turn(p,n,vec2(0.,.94),s*st*.62*drag+.05*aW.w); }
-    if(k==3||k==4){ if(p.y<1.15) turn(p,n,vec2(0.,1.15),aB.z+.12*sin(aA.x*.5+side)); turn(p,n,vec2(0.,1.43),aA.z*(1.+side*.12*aW.w)-s*st*.45*(1.-min(1.,aA.z*.6))); }
-    if(k==5){ float a=aW.x, cc=cos(a), ss=sin(a); vec2 q=p.zy-vec2(0.,1.5); p.zy=vec2(0.,1.5)+vec2(cc*q.x-ss*q.y,ss*q.x+cc*q.y); n.zy=vec2(cc*n.z-ss*n.y,ss*n.z+cc*n.y); }
-    if(k==0||k>2) turn(p,n,vec2(0.,.94),-aB.x);
+const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec4 aX; attribute vec3 aShirt,aPants,aSkin;
+  ${GLSL}
+  void turn(inout vec3 p,inout vec3 n,vec2 o,float a){ p.xy=o+rot2(p.xy-o,a); n.xy=rot2(n.xy,a); }
+  // aA: step phase, stride, arms raised, fallen 0..1    aB: lean, sway, elbow, which way it falls    aW: head tilt, flash, glow of the eyes, limp    aX: which arm hangs, running, hunched, a twitch of the head
+  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., st=aA.y, S=st*.42, R=aX.y, lp=max(0.,aW.w), go=min(1.,st*2.5), alive=aW.w<0.?0.:1., y0=p.y;
+    float ph=aA.x+.60*lp*sin(aA.x)*(1.-R), on=cos(ph-1.95), h=.94, dead=1.-aA.w; // the bad leg (+) is slow and drags, the good one hurries; "on": the weight is on the bad leg
+    float drop=alive*(h-sqrt(max(h*h-S*S*.7,.2)))*(1.-R*.5)+alive*dead*(.022+.045*lp*max(0.,on)*go), rock=alive*go*(1.-.65*R)*(.055+.06*lp)*on;
+    if(k==1||k==2){ vec3 f=footAt(ph+(side>0.?0.:3.14159),S,R,mix(.11,.30,R)*go+.0001); float bad=side>0.?lp*go*(1.-R):0.; f.x=mix(f.x,f.x*.62-.17,bad); f.y*=1.-.92*bad; f.z=mix(f.z,-.30,bad);
+      legTo(p.xy,n.xy,y0<.118?2.:y0<.50?1.:0.,vec2(0.,h),vec2(.01,.5),vec2(-.01,.12),vec2(0.,h-drop),vec2(-.01+f.x,.12+f.y),1.,f.z*alive); p.z+=rock*smoothstep(.1,h,y0)+side*.05*lp*(1.-smoothstep(.1,h,y0)); }
+    else { float tw=alive*go*mix(.16,.26,R)*cos(ph), hang=k==3?max(0.,-aX.x):k==4?max(0.,aX.x):0.;
+      if(k==3||k==4){ float c=cos(ph+(side>0.?0.:3.14159)), up=aA.z*(1.-hang)*(1.+side*.12*lp); if(p.y<1.15) turn(p,n,vec2(0.,1.15),mix(aB.z+.12*sin(aA.x*.5+side),.12+.10*sin(ph-1.3),hang)); turn(p,n,vec2(0.,1.43),up-c*S*(.75+R)*(1.-min(1.,up*.6))+hang*(.10+.26*sin(ph-.9)*go)); }
+      if(k==5){ float a=aW.x+alive*(.13*sin(ph-1.1)*go*(1.-R)), cc=cos(a), ss=sin(a); vec2 q=p.zy-vec2(0.,1.5); p.zy=vec2(0.,1.5)+vec2(cc*q.x-ss*q.y,ss*q.x+cc*q.y); n.zy=vec2(cc*n.z-ss*n.y,ss*n.z+cc*n.y); p.xz=rot2(p.xz,aX.w); n.xz=rot2(n.xz,aX.w); turn(p,n,vec2(0.,1.5),alive*(aB.x*.45+aX.z*.75+.05*sin(ph*2.)*go)); }
+      float w=tw*smoothstep(.9,1.4,y0); p.xz=rot2(p.xz,w); n.xz=rot2(n.xz,w); if(aX.z>.001) turn(p,n,vec2(-.02,1.14),-aX.z*smoothstep(1.02,1.30,y0));
+      turn(p,n,vec2(0.,.94),-aB.x); p.y-=drop; p.z+=rock; }
     { float a=aB.y, cc=cos(a), ss=sin(a), y=p.y; float z=p.z; p.z=cc*z-ss*y; p.y=ss*z+cc*y; float nz=n.z; n.z=cc*nz-ss*n.y; n.y=ss*nz+cc*n.y; }
-    p.y+=abs(sin(aA.x))*.045*st; if(aA.w>0.){ turn(p,n,vec2(0.,.06),aB.w*aA.w*1.5); p.y+=.10*aA.w; } }`;
+    p.y+=alive*R*go*.05*cos(ph*2.+2.); if(aA.w>0.){ turn(p,n,vec2(0.,.06),aB.w*aA.w*1.5); p.y+=.10*aA.w; } }`;
 const RIM = { value: new THREE.Color() }; export const rim = RIM.value;
 export function bodyMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
@@ -80,13 +87,13 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector
 export class Crowd { // begin(), put(body) for each, end()
   constructor(scene, geometry, cap, mat) {
     const g = geometry; this.cap = cap; this.n = 0; const attr = (name, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
-    this.a = attr('aA', 4); this.b = attr('aB', 4); this.w = attr('aW', 4); this.c = ['aShirt', 'aPants', 'aSkin'].map(k => attr(k, 3));
+    this.a = attr('aA', 4); this.b = attr('aB', 4); this.w = attr('aW', 4); this.x = attr('aX', 4); this.c = ['aShirt', 'aPants', 'aSkin'].map(k => attr(k, 3));
     const o = this.o = new THREE.InstancedMesh(g, mat, cap); o.customDepthMaterial = depthMaterial(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o);
   }
   begin() { this.n = 0; }
-  put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp | shirt pants skin
+  put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp hang run hunch yaw | shirt pants skin
     if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
-    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
+    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, b.run || 0, b.hunch || 0, b.yaw || 0); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
   }
-  end() { const o = this.o; o.count = this.n; for (const a of [o.instanceMatrix, this.a, this.b, this.w, ...this.c]) a.needsUpdate = true; }
+  end() { const o = this.o; o.count = this.n; for (const a of [o.instanceMatrix, this.a, this.b, this.w, this.x, ...this.c]) a.needsUpdate = true; }
 }

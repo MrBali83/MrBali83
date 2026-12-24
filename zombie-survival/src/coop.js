@@ -10,8 +10,8 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf } from './seats.js';
 import { benches } from './benches.js';
 
-export const VERSION = 10; // of what the phones tell each other: only the same number plays together
-const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
+export const VERSION = 11; // of what the phones tell each other: only the same number plays together
+const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
 const known = (id, own) => { if (!SLOTS.includes(id)) return CARS.some(c => c.id === id) ? id : null; const d = valid(own), g = d && guest(d); return g ? g.id : null; }; // an imported car comes with its figures
