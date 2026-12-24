@@ -42,6 +42,7 @@ export function survivorGeometry(J = '#2f74a6', guest = false) { // from the hip
   l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, H, .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX));
   return geo.merge(l);
 }
+export function guardGeometry() { const l = [survivorGeometry('#ffffff', true)]; legs(l, '#2b2017'); return geo.merge(l); } // the same with legs and boots: for whoever shoots standing up
 export function sitterGeometry() { // somebody in a seat, whole from head to foot, hands on the knees or the wheel
   const l = []; l.push(tag(trunk([[.84, .14, .18], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], W), BODY, SHIRT));
   for (const z of [-.11, .11]) l.push(tag(limb([0, .90, z], [.44, .94, z * 1.1], .10, .075, W), BODY, PANTS), tag(ball(.076, W, .44, .94, z * 1.1), BODY, PANTS), tag(limb([.44, .94, z * 1.1], [.56, .56, z], .072, .052, W), BODY, PANTS), tag(ball(.065, '#1c1916', .61, .54, z, 1.6, .8, .95), BODY, FIX));

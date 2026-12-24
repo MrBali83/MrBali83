@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.39.0', '24 Dec 2026', [
+    'The survivors on the roof of the gas station have legs and stand in a real shooting pose',
+    'Barbed wire on the sandbags, with ammunition boxes and canisters behind them, and a flag that waves in the wind',
+    'The search lights are soft beams that you can see through',
+  ]],
   ['0.38.0', '24 Dec 2026', [
     'Extra graphics, Surface detail: stones and grit on the ground, grained steel, rubber and leather, metallic paint. Off at first',
     'Extra graphics, Cinematic sky, Cinematic colours and Smoother edges. Off at first',
