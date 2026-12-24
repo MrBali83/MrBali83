@@ -9,6 +9,7 @@ const TRUCK = [[-3, -1], [-2.9, 1], [-1.7, -1], [-.1, 1], [-.3, -1]]; // the win
 
 export function windowOf(model, i) { // where number i of the people in the car can lean out: { x, y, z, side, pane }, or null in the middle of a row
   if (model.bench) { const w = TRUCK[i]; return w ? { x: w[0], y: 2.52, z: 1.16, side: w[1], pane: '' } : null; }
+  if (model.tall) return model.perch[i] || null;
   const s = model.lean; if (!i) return { x: s.x, y: s.y, z: s.z, side: 1, pane: model.parts.winDR ? 'winDR' : 'winR' };
   const j = i - 1, side = j % 3 - 1; if (!side) return null; const w = model.slots.find(q => q.name === (side < 0 ? 'rearL' : 'rearR')); return w ? { x: j < 3 ? w.wx : s.x - 1.8, y: s.y, z: s.z, side, pane: j < 3 ? w.pane : '' } : null;
 }

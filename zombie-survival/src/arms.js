@@ -14,7 +14,7 @@ export const HULL = [ // the truck's second layer, on top of armour 3
   { cost: 900, crash: .7, glass: 1.6, name: 'Window cages', text: 'Steel cages stand off the windows. They hold out 60% longer, crashes hurt 30% less.' },
   { cost: 2000, crash: .55, glass: 2.1, name: 'Plough and full shell', text: 'A steel plough and plates all round. Windows hold out twice as long, crashes hurt almost half less.' }];
 export const AMMO = { guns: 2000, gatling: 5000, turrets: 4000, front: 5000 }, SUV_GAT = 3000; // rounds on board, for all barrels of a kind together. Only the gas station has more
-const suv = (m, ride) => !m.cab && (ride.own ? ['suv', 'pickup'].includes(ride.own.b) : ride.id === 'atlas');
+const suv = (m, ride) => !m.cab && (ride.own ? ['suv', 'pickup', 'van', 'bus'].includes(ride.own.b) : ride.id === 'atlas');
 export const WEAPONS = {
   shock: { cost: 200, name: 'Anhilator', text: 'Solar powered. One press kills every zombie within 2 metres.', more: ['', '', 'Reaches 2.4 metres and charges a fifth faster.', 'Reaches 2.8 metres and charges in little more than half the time.'], who: 'the Zafira, the ML 550 and the truck', fits: m => m.cab || m.top >= 1.6 },
   guns: { cost: 180, name: 'Machine guns', text: 'Two on the hood. Hold to fire, tap for automatic.', who: 'the Zafira, BMW, Mazda and ML 550', fits: (m, ride) => !m.cab && !!m.parts.hood && (ride.own ? ride.own.b !== 'hatch' : ['bmw', 'zafira', 'mazda', 'atlas'].includes(ride.id)) },
