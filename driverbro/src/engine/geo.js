@@ -65,3 +65,7 @@ export function plate(a, b, d, e, th, c) {
   const O = V.map(q => q.clone().addScaledVector(n, th)), P = [], ctr = m.clone().addScaledVector(n, th / 2), q = (A, B, C, D) => { const nn = new THREE.Vector3().crossVectors(B.clone().sub(A), C.clone().sub(A)), o = nn.dot(A.clone().add(C).multiplyScalar(.5).sub(ctr)); const f = o < 0 ? [A, C, B, A, D, C] : [A, B, C, A, C, D]; f.forEach(k => P.push(k.x, k.y, k.z)); };
   q(...O); q(...V); for (let i = 0; i < 4; i++) q(V[i], V[(i + 1) % 4], O[(i + 1) % 4], O[i]); return fromTris(P, c, 0);
 }
+// the open end of an exhaust pipe: smoke leaves here. d: which way it blows, at: the point, or the rear end of the piece
+export const mouth = (g, d = [-1, 0, 0], at = null) => { g.userData.vent = { d, at }; return g; };
+// every open pipe end among these pieces: [x, y, z, and which way it blows]
+export const mouths = (list, k = 1) => list.filter(g => g.userData.vent).map(g => { const { d, at } = g.userData.vent; if (!at) g.computeBoundingBox(); const b = g.boundingBox; return [...(at || [b.min.x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2]).map(v => v * k), ...d]; });

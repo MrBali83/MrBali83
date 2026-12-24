@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, GLASS } from './engine/geo.js';
+import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, mouth, mouths, GLASS } from './engine/geo.js';
 import { house, pod, tag, planes } from './house.js';
 import { hx, HX } from './hx.js';
 import { assemble, SILL } from './body.js';
@@ -74,7 +74,7 @@ function yugo(L) {
   for (const [x, y, k] of [[1.80, .425, 1], [-1.80, .445, -1]]) b.push(pod(x, y, 0, .062, .066, .80, D, .22), box(.012, .014, 1.46, '#8d9094', x + k * .062, y + .030, 0));
   b.push(...plateNo(1.876, .400, 0), ...tag('boot', ...plateNo(-1.768, .690, 0, -1))); b.push(...tag('boot', cyl(.016, .016, .012, CHR, -1.768, .815, 0, 0, 0, Math.PI / 2, 12), ...[0, .034, .068, .10].map(q => box(.010, .030, .024, '#d5d9dc', -1.752, .845, -.60 + q)), ...[0, .040].map(q => box(.010, .030, .030, '#d5d9dc', -1.752, .845, .55 + q)), rod([-1.735, .93, .02], [-1.635, 1.055, -.36], .009, D, 5)));
   b.push(box(.16, .010, .30, K, .96, .918, .30, 0, 0, -.10)); for (let i = 0; i < 4; i++) b.push(box(.012, .014, .29, '#3b3d42', .905 + i * .037, .924 - i * .004, .30, 0, 0, -.1)); // one air vent, on the right half of the bonnet
-  b.push(rod([.12, 1.4, -.4], [-.25, 1.95, -.4], .007, D, 4), cyl(.030, .030, .24, '#77777c', -1.74, .28, .42, 0, 0, Math.PI / 2));
+  b.push(rod([.12, 1.4, -.4], [-.25, 1.95, -.4], .007, D, 4), mouth(cyl(.030, .030, .24, '#77777c', -1.74, .28, .42, 0, 0, Math.PI / 2)));
   // holiday roof rack, as every Yugo on the coast had
   if (L.g) {
     for (const x of [-.95, -.15]) b.push(rod([x, 1.47, -.55], [x, 1.47, .55], .016, CHR), rod([x, 1.36, -.55], [x, 1.47, -.55], .014, CHR), rod([x, 1.36, .55], [x, 1.47, .55], .014, CHR));
@@ -108,7 +108,7 @@ function scorpion(L) {
     b.push(rod([1.05, .52, s * .42], [1.42, .42, s * .90], .028, D), rod([1.70, .55, s * .30], [1.42, .42, s * .90], .028, D), rod([-.95, .52, s * .60], [-1.35, .46, s * .92], .034, D)); // wishbones and trailing arm
     b.push(pod(-.60, 1.34, s * .25, .06, .10, .13, BLK, .45), box(.02, .46, .045, '#c0241c', -.29, 1.08, s * .25 - .09, 0, 0, .15), box(.02, .46, .045, '#c0241c', -.29, 1.08, s * .25 + .09, 0, 0, .15)); // head rests and belts
     b.push(rod([1.96, .50, s * .20], [2.16, .62, s * .34], .026, D), rod([2.16, .62, s * .34], [2.10, .82, s * .30], .026, D), rod([-1.75, .85, s * .50], [-2.06, .70, s * .34], .030, D), rod([-1.0, .5, s * .72], [-1.75, .52, s * .40], .030, D), rod([-1.75, .52, s * .40], [-2.06, .70, s * .34], .030, D));
-    for (let i = 0; i < 5; i++) b.push(box(.40, .012, .16, '#6c7076', -1.38, .80 + i * .05, s * .36)); b.push(cyl(.055, .070, .10, '#6c7076', -2.02, 1.155, s * .222, 0, 0, Math.PI / 2 + .45, 12), cyl(.042, .042, .105, '#0b0b0c', -2.025, 1.157, s * .222, 0, 0, Math.PI / 2 + .45, 12));
+    for (let i = 0; i < 5; i++) b.push(box(.40, .012, .16, '#6c7076', -1.38, .80 + i * .05, s * .36)); b.push(mouth(cyl(.055, .070, .10, '#6c7076', -2.02, 1.155, s * .222, 0, 0, Math.PI / 2 + .45, 12), [-.9, .43, 0], [-2.08, 1.18, s * .222]), cyl(.042, .042, .105, '#0b0b0c', -2.025, 1.157, s * .222, 0, 0, Math.PI / 2 + .45, 12));
     b.push(rod([.2, 1.62, s * .46], [.55, 1.22, s * .485], .028, D), rod([-1.18, 1.27, s * .475], [-.78, 1.10, s * .51], .028, D));
   }
   b.push(rod([2.16, .62, -.34], [2.16, .62, .34], .030, D), rod([2.10, .82, -.30], [2.10, .82, .30], .026, D), rod([-2.06, .70, -.34], [-2.06, .70, .34], .034, D), prism([[1.90, .49], [2.13, .60], [2.12, .62], [1.88, .52]], .46, '#a9adb0', .01), rod([-.75, 1.62, -.44], [-1.72, .90, .46], .026, D), rod([-.75, 1.62, .44], [-1.72, .90, -.46], .026, D));
@@ -164,7 +164,7 @@ export function saloon(o) {
     if (!o.face) end([[0, .33], [0, .40], [hw * .75, .40], [hw * .75, .33]], '#1a1b1e', .005, B(R + .3)); // dark lower rear bumper
     b.push(rod([foot[0] - .02, foot[1] + .045, s * .36 - .20], [foot[0] - .22, foot[1] + .165, s * .36 + .18], .008, D, 5));
     if (o.rails) { const q = [[-1.72, 1.59], [-1.58, 1.665], [-.7, 1.715], [.02, 1.690], [.20, 1.60]]; for (let i = 0; i < 4; i++) b.push(rod([q[i][0], q[i][1], s * .60], [q[i + 1][0], q[i + 1][1], s * .60], .020, '#2a2c30', 8)); b.push(pod(-.72, 1.67, s * .60, .05, .05, .018, '#2a2c30')); }
-    if (o.gt) { for (const x of wx) b.push(paint(at(new THREE.TorusGeometry(wr + .052, .028, 7, 24, Math.PI), x, wr + .01, s * (hw + .012)), C)); b.push(cyl(.055, .055, .22, CHR, R - .02, .27, s * .36, 0, 0, Math.PI / 2, 18), cyl(.042, .042, .225, '#0b0b0c', R - .023, .27, s * .36, 0, 0, Math.PI / 2, 18), prism([[-1.86, .97], [-1.78, .97], [-1.83, 1.20], [-1.93, 1.20]], .022, D, 0).translate(0, 0, s * .58)); b.push(pod(-1.88, 1.205, s * .765, .14, .045, .010, C, .4)); }
+    if (o.gt) { for (const x of wx) b.push(paint(at(new THREE.TorusGeometry(wr + .052, .028, 7, 24, Math.PI), x, wr + .01, s * (hw + .012)), C)); b.push(mouth(cyl(.055, .055, .22, CHR, R - .02, .27, s * .36, 0, 0, Math.PI / 2, 18)), cyl(.042, .042, .225, '#0b0b0c', R - .023, .27, s * .36, 0, 0, Math.PI / 2, 18), prism([[-1.86, .97], [-1.78, .97], [-1.83, 1.20], [-1.93, 1.20]], .022, D, 0).translate(0, 0, s * .58)); b.push(pod(-1.88, 1.205, s * .765, .14, .045, .010, C, .4)); }
   }
   if (o.face) o.face({ b, lamp, tail, back, body, C, N, R, hw, deck: o.deck }); const e = o.lampY, F = x => [1, 0, 0, x], B = x => [-1, 0, 0, -x], cen = (z0, y0, z1, y1, c, q, x) => b.push(onEnd(body, c, q, [[-z0, y0], [-z1, y1], [z1, y1], [z0, y0]], 1, x));
   if (o.grille === 'opel') { cen(.29, e + .035, .325, e + .135, CHR, .006, F(N - .5)); cen(.275, e + .045, .310, e + .125, '#0d0e10', .009, F(N - .5)); const gx = N - .035; b.push(pod(gx - .015, e + .085, 0, .016, .011, .30, CHR, .45), paint(at(new THREE.TorusGeometry(.046, .009, 7, 24), gx + .012, e + .085, 0, 0, Math.PI / 2, 0), '#e6eaed'), box(.012, .012, .075, '#e6eaed', gx + .014, e + .085, 0, .35, 0, 0)); }
@@ -182,7 +182,7 @@ export function saloon(o) {
   if (o.lip) b.push(...tag('boot', pod(o.lip[0], o.lip[1], 0, .050, .018, o.lip[2], C, .35, 0, 0, .12)));
   if (o.wiper) b.push(...tag('boot', rod(o.wiper[0], o.wiper[1], .009, D, 5))); if (o.aerial != null) b.push(rod([o.aerial, K.H - .01, 0], [o.aerial - .15, K.H + .13, 0], .007, D, 5));
   if (o.fin != null) b.push(prism([[-.075, 0], [.085, 0], [-.045, .052], [-.075, .046]], .022, '#1a1b1e', 0).translate(o.fin[0], o.fin[1] + .002, 0));
-  if (!o.ev && !o.gt && !o.open && !(o.face && up < 0)) b.push(cyl(.030, .030, .16, '#8b8d92', R + .05, .30 + up, .42, 0, 0, Math.PI / 2, 14), cyl(.024, .024, .162, '#0c0c0e', R + .049, .30 + up, .42, 0, 0, Math.PI / 2, 14)); b.push(box(.18, .06, hw * 1.2, D, R + .16, .30 + up, 0));
+  if (!o.ev && !o.gt && !o.open && !(o.face && up < 0)) b.push(mouth(cyl(.030, .030, .16, '#8b8d92', R + .05, .30 + up, .42, 0, 0, Math.PI / 2, 14)), cyl(.024, .024, .162, '#0c0c0e', R + .049, .30 + up, .42, 0, 0, Math.PI / 2, 14)); b.push(box(.18, .06, hw * 1.2, D, R + .16, .30 + up, 0));
   if (G && !o.open) gear(b, lamp, o.rack[0], o.rack[1], K.H + .030, o.rack[2]);
   return { open: o.open, lens: o.lens, b, lamp, tail, back, wide: o.wide, scale: o.scale, wheels: wx.map(x => [x, wr + .005, hw - .09, wr, .21]), rim: o.gt ? '#e8e9ea' : '#c3c7cb', style: 'road', spokes: o.spokes };
 }
@@ -289,7 +289,7 @@ function ml550(L) { // W164: measured against photos from all sides. The bumpers
     TL(b, '#26080a', .003, .445, -.008); TL(tail, '#fff', .009, .455, 0); TL(back, '#fff', .013, .470, .004, [0, 1, 0, 1.022], [0, -1, 0, -1.056]); TL(b, '#e79a2c', .013, .470, .004, [0, 1, 0, 1.062], [0, -1, 0, -1.086]);
     end([[.585, .835], [.597, .835], [.70, 1.30], [.688, 1.30]], SEAM, .004, R(2.2)); end([[0, .838], [0, .829], [.60, .829], [.60, .838]], SEAM, .004, R(2.2)); // tailgate gap
     end(round([[.50, .672], [.50, .712], [.98, .735], [.98, .690]], .2), '#8a120e', .008, R(2.10)); // reflector in the bumper
-    b.push(pod(-2.335, .560, s * .50, .07, .042, .095, '#1a1b1d', .45), pod(-2.385, .560, s * .50, .03, .030, .078, '#0b0b0c', .45));
+    b.push(pod(-2.335, .560, s * .50, .07, .042, .095, '#1a1b1d', .45), mouth(pod(-2.385, .560, s * .50, .03, .030, .078, '#0b0b0c', .45)));
     // roof rails: one slim arc with a foot at each end
     b.push(pod(-.80, 1.905, s * .655, .035, .030, .016, SIL, .6)); { const n = 14, at2 = i => { const t = i / n, x = -1.88 + 2.12 * t; return [x, 1.862 - .012 * Math.abs(t - .4) + .078 * Math.pow(Math.sin(Math.PI * t), .5), s * .655]; }; for (let i = 0; i < n; i++) b.push(rod(at2(i), at2(i + 1), .017, SIL, 7)); }
     b.push(rod([1.05, 1.31, s * .36 - .24], [.86, 1.435, s * .36 + .22], .009, D, 5)); // wipers
@@ -334,7 +334,8 @@ function ml550(L) { // W164: measured against photos from all sides. The bumpers
 }
 function explorer(L) {
   const C = L.c, D = '#1b1c1f', G = '#4b4f45', W = '#e6dcc0', b = [], lamp = [], tail = [];
-  b.push(box(7.5, .24, .95, D, -.15, 1.02, 0)); for (const x of [2.55, -1.35, -2.8]) b.push(cyl(.1, .1, 1.9, '#33353a', x, .66, 0, Math.PI / 2, 0, 0), cyl(.24, .24, .4, '#33353a', x, .66, 0, Math.PI / 2, 0, 0, 12));
+  b.push(box(7.5, .24, .95, D, -.15, 1.02, 0), rod([1.42, .95, -.40], [1.42, .86, -.90], .06, '#55585c', 12), mouth(rod([1.42, .86, -.88], [1.38, .76, -1.16], .06, '#55585c', 12), [-.2, -.2, -1], [1.38, .75, -1.18]), rod([1.383, .768, -1.14], [1.379, .757, -1.168], .046, '#0b0b0c', 12)); // the exhaust ends behind the left front wheel
+  for (const x of [2.55, -1.35, -2.8]) b.push(cyl(.1, .1, 1.9, '#33353a', x, .66, 0, Math.PI / 2, 0, 0), cyl(.24, .24, .4, '#33353a', x, .66, 0, Math.PI / 2, 0, 0, 12));
   // cab-over cab
   b.push(shell({ deck: [[1.55, 2.02], [3.48, 2.02], [3.62, 1.96], [3.70, 1.5]], width: [[1.55, 1.14], [3.4, 1.14], [3.62, 1.08], [3.70, 1.02]], sill: [[1.55, 1.0], [3.7, .82]], arches: [[2.55, .66, .80]], bulge: .02, crown: .01 }, C));
   b.push(...house({ top: [[1.50, 2.0], [1.55, 2.78], [1.66, 2.90], [2.3, 2.95], [2.95, 2.93], [3.22, 2.83], [3.36, 2.66], [3.63, 1.985]], foot: [[1.50, 2.0], [3.4, 2.02], [3.63, 1.97]], wide: [[1.50, 1.12], [3.3, 1.12], [3.63, 1.06]], lid: [[1.50, 1.03], [3.63, 1.0]], H: 2.94, r: .10, bow: .05, seal: .028, front: [[.98, 2.05], [.91, 2.70]],
@@ -400,11 +401,13 @@ export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id
 export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(l && l.n === true ? { n: true } : {}), ...(isTruck(id) ? { a: !!l && l.a === true } : {}), ...(id.startsWith('hx') ? { b: l && PAINTS.some(p => p[1] === l.b) ? l.b : '' } : {}) }); // anything unknown becomes the original
 export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : '') + (q.n ? 'n' : '') + (q.b && q.g ? 'b' + q.b : ''); };
 // open exhaust: fat polished tips (black on the ML 550), and two chimneys behind the cab of the truck
-export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], scorpion: [-1.98, .62, [-.20, .20]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
+export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
 function pipes(id, m) {
-  if (HX[id]) { for (const s of [-1, 1]) m.b.push(cyl(.075, .075, 1.9, CHR, 2.06, 2.50, s * .80, 0, 0, 0, 16), rod([2.06, 3.43, s * .80], [1.96, 3.60, s * .80], .075, CHR, 14)); return; }
-  if (id === 'hauler') { for (const s of [-1, 1]) m.b.push(cyl(.085, .085, 2.1, CHR, 1.47, 2.55, s * 1.20, 0, 0, 0, 16), cyl(.105, .105, .9, '#8b8f94', 1.47, 2.2, s * 1.20, 0, 0, 0, 16), rod([1.47, 3.58, s * 1.20], [1.36, 3.76, s * 1.20], .085, CHR, 14)); return; }
-  if (!TIPS[id]) return; const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(cyl(.055, .055, .17, id === 'atlas' ? '#121315' : '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
+  for (const g of m.b) delete g.userData.vent; // the smoke now leaves the new pipes
+  if (HX[id]) { for (const z of [-1.02, -.80]) m.b.push(cyl(.092, .092, 1.9, CHR, 2.02, 2.50, z, 0, 0, 0, 16), mouth(rod([2.02, 3.43, z], [1.92, 3.60, z], .092, CHR, 14), [-.5, .87, 0], [1.91, 3.62, z])); return; } // a pair on the left, where the stack stands
+  if (id === 'hauler') { for (const s of [-1, 1]) m.b.push(cyl(.085, .085, 2.1, CHR, 1.47, 2.55, s * 1.20, 0, 0, 0, 16), cyl(.105, .105, .9, '#8b8f94', 1.47, 2.2, s * 1.20, 0, 0, 0, 16), mouth(rod([1.47, 3.58, s * 1.20], [1.36, 3.76, s * 1.20], .085, CHR, 14), [-.5, .87, 0], [1.35, 3.78, s * 1.20])); return; }
+  if (id === 'scorpion') { for (const s of [-1, 1]) m.b.push(mouth(cyl(.075, .085, .22, '#dfe3e6', -2.06, 1.175, s * .222, 0, 0, Math.PI / 2 + .45, 18), [-.9, .43, 0], [-2.17, 1.23, s * .222]), cyl(.062, .062, .224, '#0b0b0c', -2.063, 1.176, s * .222, 0, 0, Math.PI / 2 + .45, 18)); return; } // fat ends on its two raised pipes
+  if (!TIPS[id]) return; const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(mouth(cyl(.055, .055, .17, id === 'atlas' ? '#121315' : '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18)), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
 }
 // four LED lamps, one on each side: [x, y, z, which way: 0 front, 1 right, -1 left, 2 back]. A bar with a bracket, the lit part goes into m.aux
 function leds(m, L) {
@@ -417,7 +420,7 @@ const electric = id => { const c = CARS.find(q => q.id === id); return !!(c && c
 export function buildCar(id, env, look) {
   const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g, b: l.b && l.b.replace('#17181b', '#1a1817') }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
   if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.n && !(SNORK[id] && l.g) && !electric(id)) snorkel(m, { at: PIPE[id], sill: SILL[id] || SETUP[id].h * .58, roof: SETUP[id].h / (m.scale || 1), r: isTruck(id) ? .062 : .036 }, { rod, pod }, BLK); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.16, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) { M.crane = rig(M, m.crane); M.legs = legs(M, m.crane.paint); } return M;
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.vents = mouths(m.b, M.k); M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) { M.crane = rig(M, m.crane); M.legs = legs(M, m.crane.paint); } return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
 export { HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned, hasSnorkel, SNORK, reach };

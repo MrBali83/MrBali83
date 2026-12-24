@@ -1,7 +1,7 @@
 // Cars the player imports. A short record of real figures becomes a shape, a way of driving and a sound:
 // { n name, y year, b body, f fuel, hp, kg, top km/h, acc 0 to 100 in s, cyl, d driven wheels, g gears, l w h wb in mm, c colour, e list of what is only estimated }
 import * as THREE from 'three';
-import { box, cyl, rod, shell, prism } from './engine/geo.js';
+import { box, cyl, rod, shell, prism, mouth } from './engine/geo.js';
 import { pod, tag } from './house.js';
 import { CARS, BUILD, STOCK, KEYS, TIPS, saloon, onEnd, onSide, plateNo } from './cars.js';
 import { CUT, SILL } from './body.js';
@@ -55,7 +55,7 @@ function tall(L, d) { // van and bus: one tall body
     const tz = hw * .80; tail.push(end(quad(tz, 1.06, hw * 1.05, 1.40), '#fff', .010, B(R + .2))); b.push(end(quad(tz, .93, hw * 1.05, 1.05), AMB, .010, B(R + .2))); back.push(end(quad(tz, .82, hw * 1.05, .92), '#fff', .011, B(R + .2)));
   }
   const mid = (z, a, c, q, x, y2) => b.push(onEnd(body, c, q, [[-z, a], [-z, y2], [z, y2], [z, a]], 1, x)); mid(hw * .90, bus ? 1.22 : 1.24, RUBBER, .005, F(N - 1.9), bus ? H - .42 : H - .14); mid(hw * .86, bus ? 1.27 : 1.28, DARK, .009, F(N - 1.9), bus ? H - .50 : H - .20); if (bus) mid(hw * .62, H - .33, '#ffb23e', .010, F(N - .6), H - .19); mid(hw * .80, bus ? 1.75 : 1.5, DARK, .009, B(R + .3), bus ? H - .55 : Math.min(H - .35, 2.0)); if (!bus) mid(.006, .5, SEAM, .010, B(R + .3), H - .12);
-  mid(hw * .42, bus ? .62 : .68, '#101114', .006, F(N - .7), bus ? .82 : .92); for (const y of [.68, .74, .80]) mid(hw * .40, y + (bus ? 0 : .04), '#8f959b', .011, F(N - .7), y + .012 + (bus ? 0 : .04)); for (const q of [F(N - .5), B(R + .4)]) mid(hw * 1.1, .36, '#26282b', .014, q, .56); b.push(...plateNo(N + .03, .46, 0), ...plateNo(R - .03, .66, 0, -1), cyl(.04, .04, .18, '#8b8d92', R + .02, .32, .5, 0, 0, Math.PI / 2, 12));
+  mid(hw * .42, bus ? .62 : .68, '#101114', .006, F(N - .7), bus ? .82 : .92); for (const y of [.68, .74, .80]) mid(hw * .40, y + (bus ? 0 : .04), '#8f959b', .011, F(N - .7), y + .012 + (bus ? 0 : .04)); for (const q of [F(N - .5), B(R + .4)]) mid(hw * 1.1, .36, '#26282b', .014, q, .56); b.push(...plateNo(N + .03, .46, 0), ...plateNo(R - .03, .66, 0, -1), mouth(cyl(.04, .04, .18, '#8b8d92', R + .02, .32, .5, 0, 0, Math.PI / 2, 12)));
   return { b, lamp, tail, back, wide: 1, scale: bus ? 1 : 1.05, wheels: wx.map(x => [x, wr + .005, hw - (bus ? .16 : .13), wr, bus ? .30 : .24]), rim: '#b9bec3', style: bus ? 'steel' : 'road', spokes: [8, .55] };
 }
 function digger(L, d) { // an excavator on wheels

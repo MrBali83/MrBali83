@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.12.0', '24 Dec 2026', [
+    'HX2 with the crane: the view stays where you turn it, also with gas and on the support legs. A double tap sets it straight again',
+    'Exhaust smoke comes out of the real pipe on every car. On the HX2 that is the stack behind the cab',
+    'Mercedes truck: an exhaust pipe behind the left front wheel',
+    'Open exhaust: two stacks side by side on the HX2, fat pipe ends on the Scorpion',
+  ]],
   ['5.11.0', '24 Dec 2026', [
     'HX2 8x8: four real seats in the cab of both trucks, two in front and two behind',
     'New camels and goats with a rounder shape, a better walk and different coats',

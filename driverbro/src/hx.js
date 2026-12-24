@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, prism, rod, paint, at, taper, loft, skin, GLASS } from './engine/geo.js';
+import { box, cyl, prism, rod, paint, at, taper, loft, skin, mouth, GLASS } from './engine/geo.js';
 import { pod, podLow, tag } from './house.js';
 import { seat } from './inside.js';
 // The two HX2 8x8 trucks: an armoured cab made of flat plates on four axles, with a crane or a tarp on the back.
@@ -63,7 +63,7 @@ export function hx(id, L) {
     b.push(cyl(.075, .075, .10, D, 4.85, 1.20, s * .56, Math.PI / 2, 0, 0, 12), box(.12, .16, .05, D, 4.86, 1.20, s * .50), box(.12, .16, .05, D, 4.86, 1.20, s * .62)); }
   b.push(box(.04, .13, .62, D, 4.86, 1.16, 0), box(.05, .20, .42, D, 4.75, .92, 0, 0, 0, -.72), box(.012, .11, .50, '#e9ebe8', 4.885, 1.17, 0), rod([4.40, .76, .62], [4.40, .48, .62], .014, D), rod([4.40, .76, .88], [4.40, .48, .88], .014, D), box(.14, .03, .30, D, 4.40, .47, .75));
   // ---- behind the cab: stack, air filter, spare wheel, beacons ----
-  b.push(cyl(.085, .085, 1.75, D, 2.02, 2.36, -1.02, 0, 0, 0, 14), cyl(.12, .12, .80, K, 2.02, 2.02, -1.02, 0, 0, 0, 14), rod([2.02, 3.22, -1.02], [1.92, 3.36, -1.02], .085, D, 12), cyl(.21, .21, .72, K, 1.86, 2.30, .92, 0, 0, 0, 18), cyl(.23, .23, .06, D, 1.86, 2.68, .92, 0, 0, 0, 18), rod([1.86, 2.68, .92], [2.05, 2.98, .92], .09, K, 10));
+  b.push(cyl(.085, .085, 1.75, D, 2.02, 2.36, -1.02, 0, 0, 0, 14), cyl(.12, .12, .80, K, 2.02, 2.02, -1.02, 0, 0, 0, 14), mouth(rod([2.02, 3.22, -1.02], [1.92, 3.36, -1.02], .085, D, 12), [-.5, .87, 0], [1.91, 3.38, -1.02]), cyl(.21, .21, .72, K, 1.86, 2.30, .92, 0, 0, 0, 18), cyl(.23, .23, .06, D, 1.86, 2.68, .92, 0, 0, 0, 18), rod([1.86, 2.68, .92], [2.05, 2.98, .92], .09, K, 10));
   { const T = new THREE.TorusGeometry(.47, .165, 10, 26).rotateY(Math.PI / 2); b.push(paint(at(T, 1.62, 2.02, -.02), RUB), cyl(.36, .36, .24, dk, 1.62, 2.02, -.02, 0, 0, Math.PI / 2, 18), cyl(.12, .12, .28, D, 1.62, 2.02, -.02, 0, 0, Math.PI / 2, 12)); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; b.push(box(.30, .05, .07, '#2c2b2f', 1.62, 2.02 + Math.sin(a) * .635, -.02 + Math.cos(a) * .635, -a, 0, 0)); } }
   b.push(box(.10, 1.5, .10, D, 1.86, 1.95, -.42), box(.10, 1.5, .10, D, 1.86, 1.95, .42)); for (const s of [-1, 1]) b.push(cyl(.05, .06, .13, '#ff8a1c', 2.36, 3.05 + .02, s * 1.02, 0, 0, 0, 12), cyl(.06, .06, .05, D, 2.36, 2.98, s * 1.02, 0, 0, 0, 12), rod([2.30, 2.95, s * .98], [2.28, 4.0, s * .98], .007, D, 4));
   // angular mudguards, lockers and tanks between the axles
