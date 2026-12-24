@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, GLASS } from './engine/geo.js';
 import { house, pod, tag, planes } from './house.js';
+import { hx, HX } from './hx.js';
 import { assemble } from './body.js';
-import { SETUP, ENG, HORN, CRUISE, startOf, TUNE, STAGES, tuned } from './setup.js';
+import { isTruck, SETUP, ENG, HORN, CRUISE, startOf, TUNE, STAGES, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: '55 hp Yugo 55A. Small, stubborn, unbeatable', vmax: 29.2, acc: 13.76, first: 0.0815, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.57, .28, .55] },
@@ -13,6 +14,8 @@ export const CARS = [
   { id: 'scorpion', hp: 95, name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 17.68, first: 0.106, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .82, .5] },
   { id: 'atlas', name: 'ML 550', tag: '388 hp V8 overlander with a roof tent', vmax: 49.6, acc: 13.6, first: 0.092, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.97, .92, .95] },
   { id: 'hauler', hp: 330, name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
+  { id: 'hxcrane', hp: 440, name: 'HX2 Crane 8x8', tag: 'Recovery truck. Eight driven wheels and a crane', vmax: 20.8, acc: 14.6, first: 0.105, grip: 3.6, turn: 1.9, len: 4.8, armor: .40, stats: [.40, .24, .86] },
+  { id: 'hxcargo', hp: 440, name: 'HX2 Cargo 8x8', tag: 'Army truck with a tarp. Goes where roads end', vmax: 21.8, acc: 16.2, first: 0.105, grip: 3.6, turn: 2.0, len: 4.8, armor: .42, stats: [.42, .28, .88] },
 ].map(c => ({ hp: parseInt(c.tag), ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
 // tyre with grooves in the tread, rounded shoulders and a raised ring on the sidewall
 const tyre = (r, w, off, f = 1) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(([a, z]) => [a < r ? r - (r - a) * (1 - .63 * f) / .37 : a, z]).map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
@@ -310,30 +313,36 @@ function explorer(L) {
   b.push(box(.16, .2, 2.3, D, -3.94, .86, 0), box(.03, .12, .46, '#eef0f0', -4.03, .88, 0), cyl(.07, .07, 1.9, D, 1.48, 2.3, -1.12, 0, 0, 0, 10), box(.2, .22, .18, D, 1.5, 3.3, -1.12));
   return { b, lamp, tail, wheels: [[2.55, .66, .98, .66, .42], [-1.35, .66, .98, .66, .42], [-2.8, .66, .98, .66, .42]], rim: '#8d8f86', style: 'offroad', decal: [2.3, .5, -1.9, 1.95, 1.285] };
 }
+const HXC = { hxcrane: L => hx('hxcrane', L), hxcargo: L => hx('hxcargo', L) };
 export const KEYS = {}; // what an imported car is made of, so a new import is a new model
-export const BUILD = { nomad: yugo, astra, zafira, bmw, mazda, scorpion, atlas: ml550, hauler: explorer };
+export const BUILD = { nomad: yugo, astra, zafira, bmw, mazda, scorpion, atlas: ml550, hauler: explorer, ...HXC };
 function decal() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const g = c.getContext('2d'); g.fillStyle = '#3c4038'; g.font = '700 200px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('#MrBali83', 512, 178);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// how a car can be changed: c paint, g overland gear on the roof, r rims (0 = its own), s their size 0..2, t tuning parts (the sum of the bits in TUNE)
-export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1] };
+// how a car can be changed: c paint, g overland gear on the roof, r rims (0 = its own), s their size 0..2, t tuning parts (the sum of the bits in TUNE), a (trucks only) four LED lamps around it. On the HX2 g is the mobile home instead
+export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1], hxcrane: [HX.hxcrane, 0], hxcargo: [HX.hxcargo, 0] };
 // the black paint is saved as #17181b and built a touch warmer: near-black with a hint of blue is drawn as plastic, see damageMat
 export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e8b90c'], ['Green', '#1f5a35'], ['Blue', '#1748a8'], ['Turquoise', '#0f8a92'], ['Purple', '#5a2a86'], ['Sand', '#c2a878'], ['White', '#eef0ee'], ['Silver', '#9aa3a9'], ['Black', '#17181b']];
 export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
 // Travel gear weighs something: without it a car is lighter and sits lower, with it the other way round. The figures in setup.js are for the car as it comes.
 export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id][1]; return d ? { ...spec, phys: { ...spec.phys, m: spec.phys.m * (1 + .05 * d), hc: spec.phys.hc * (1 + .06 * d) }, acc: spec.acc * (1 - .045 * d) } : spec; };
-export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0 }); // anything unknown becomes the original
-export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : ''); };
+export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(isTruck(id) ? { a: !!l && l.a === true } : {}) }); // anything unknown becomes the original
+export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : ''); };
 // open exhaust: fat polished tips, and two chimneys behind the cab of the truck
 export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], scorpion: [-1.98, .62, [-.20, .20]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
 function pipes(id, m) {
+  if (HX[id]) { for (const s of [-1, 1]) m.b.push(cyl(.075, .075, 1.9, CHR, 2.06, 2.50, s * .80, 0, 0, 0, 16), rod([2.06, 3.43, s * .80], [1.96, 3.60, s * .80], .075, CHR, 14)); return; }
   if (id === 'hauler') { for (const s of [-1, 1]) m.b.push(cyl(.085, .085, 2.1, CHR, 1.47, 2.55, s * 1.20, 0, 0, 0, 16), cyl(.105, .105, .9, '#8b8f94', 1.47, 2.2, s * 1.20, 0, 0, 0, 16), rod([1.47, 3.58, s * 1.20], [1.36, 3.76, s * 1.20], .085, CHR, 14)); return; }
   if (!TIPS[id]) return; const [x, y, Z] = TIPS[id]; for (const z of Z) m.b.push(cyl(.055, .055, .17, '#dfe3e6', x + .04, y, z, 0, 0, Math.PI / 2, 18), cyl(.045, .045, .174, '#0b0b0c', x + .039, y, z, 0, 0, Math.PI / 2, 18));
 }
+// four LED lamps, one on each side: [x, y, z, which way: 0 front, 1 right, -1 left, 2 back]. A bar with a bracket, the lit part goes into m.aux
+function leds(m, L) {
+  m.aux = []; for (const [x, y, z, w] of L) { const side = Math.abs(w) === 1, s = w === 2 ? -1 : 1; if (side) { m.b.push(box(.74, .13, .09, BLK, x, y, z + w * .05), box(.05, .05, .10, BLK, x - .28, y - .08, z), box(.05, .05, .10, BLK, x + .28, y - .08, z)); for (let i = 0; i < 6; i++) m.aux.push(box(.095, .075, .02, '#fff', x - .275 + i * .11, y, z + w * .10)); } else { m.b.push(box(.09, .13, .74, BLK, x + s * .05, y, z), box(.10, .05, .05, BLK, x, y - .08, -.28), box(.10, .05, .05, BLK, x, y - .08, .28)); for (let i = 0; i < 6; i++) m.aux.push(box(.02, .075, .095, '#fff', x + s * .10, y, z - .275 + i * .11)); } }
+}
 export function buildCar(id, env, look) {
   const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
-  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m);
+  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.33, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
   const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });

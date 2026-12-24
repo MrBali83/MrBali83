@@ -53,7 +53,7 @@ export function makeGround(shape) {
   U.uNoise.value = makeNoise(); U.uWater.value = makeWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN', 'uHull', 'uHullP']) sh.uniforms[k] = U[k];
+    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uAux', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN', 'uHull', 'uHullP']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -69,7 +69,7 @@ export function makeGround(shape) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; uniform vec4 uHull,uHullP; vec3 gWn; float gFace; float gThin;
-      uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec4 uRear; uniform vec3 uTailC; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
+      uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec4 uRear; uniform vec4 uAux; uniform vec3 uTailC; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
       varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud;`)
       .replace('#include <color_fragment>', `
       vec2 w=vL+uOff; float d=inlandL(vL);
@@ -150,6 +150,8 @@ export function makeGround(shape) {
         outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.62)*c*uHead.w*2.1;
         float tl=exp(-dot(r+uHead.xy*3.4,r+uHead.xy*3.4)*.35); outgoingLight+=diffuseColor.rgb*vec3(1.,.08,.04)*tl*uHead.w*.7;
       }
+      if(uAux.w>0.){ // lamps all round a truck light the ground on every side. uAux: middle, half length, half width, strength
+        vec2 r=vL-uCar.xz, q=vec2(abs(dot(r,uRear.xy)-uAux.x)-uAux.y,abs(dot(r,vec2(-uRear.y,uRear.x)))-uAux.z); float e=length(max(q,vec2(0.))); outgoingLight+=diffuseColor.rgb*vec3(.90,.96,1.)*uAux.w*(exp(-e*e*.022)+.35*exp(-e*.16))*smoothstep(-.6,1.6,max(q.x,q.y)); }
       if(uRear.w>0.){ // brake and reverse lights on the ground behind the car. uRear: where the car points, how far back its lights are, strength
         vec2 r=vL-uCar.xz; float bk=-dot(r,uRear.xy)-uRear.z, sd=dot(r,vec2(-uRear.y,uRear.x)); outgoingLight+=diffuseColor.rgb*uTailC*uRear.w*smoothstep(-.7,.7,bk)*exp(-max(bk,0.)*.36-sd*sd/(1.6+max(bk,0.)*.5)); }
       #include <opaque_fragment>`);

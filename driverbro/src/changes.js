@@ -1,5 +1,15 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.0.0', '24 Dec 2026', [
+    'Two HX2 8x8 trucks, one with a crane and a flat bed, one with a tarp. Both are in your garage from the start',
+    'Workshop: turn an HX2 into a mobile home for 12 people, and back again whenever you like',
+    'Air brakes on all trucks, with a gauge. After the start the air has to fill up before the truck moves. With the engine off, every push on the brake costs air',
+    'Four LED lights around the truck, fitted in the workshop, with their own button next to the lights',
+    'After you create or join a room you are back on the main page. A green dot shows that you are connected',
+    'In the workshop you can look at long trucks from every side',
+    'One finger: reverse stays in for as long as you press',
+    'Trucks no longer get stuck on sand: they climb dunes in first gear, pull harder in reverse and break wooden ramps that are in the way',
+  ]],
   ['4.12.0', '24 Dec 2026', [
     'To the workshop without a black screen: your car rolls off right where it stands in the garage',
     'When you leave the workshop, the car rolls out again and you are back in the garage. A tap skips both ways',

@@ -145,7 +145,7 @@ export class World {
     const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24) && !straight(mx, mz, 30) && !(Math.abs(mx - portNear(mx)) < 100 && mz > HW && mz < HW + 110) && ![-1, 0].some(k => { const p = lonePlan(townK(mx) + k); return p && Math.hypot(p.X - mx, p.z - mz) < 45; });
     if (md > 26 && !near && wild) {
       if (roll < .10) {
-        const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = height(x, z) - .05; ramps.push({ x, z, y, cx: cxr, cz: czr }); add('ramp', x, z, { ry: -a, y });
+        const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = height(x, z) - .05; add('ramp', x, z, { ry: -a, y }); ramps.push({ x, z, y, cx: cxr, cz: czr, brk: last() });
         for (let i = 0; i < 6; i++) { const px = x + cxr * (RAMP.L + 9 + (i % 3) * 1.5) - czr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)), pz = z + czr * (RAMP.L + 9 + (i % 3) * 1.5) + cxr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)); add('crate', px, pz, { s: 1.05 + r() * .25 }); }
         for (let i = 1; i < 5; i++) for (const s of [-1, 1]) add('flag', x - cxr * i * 5 - czr * s * 4.4, z - czr * i * 5 + cxr * s * 4.4, { ry: r() * .5 });
       } else if (roll < .13) { add('mill', mx, mz, { ry: .5 + r() * .8 }); cols.push({ x: mx, z: mz, r: 1.7, h: 9 }); }
@@ -193,12 +193,12 @@ export class World {
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     for (const k in this.types) n[k] = 0;
     for (let j = -3; j <= (this.wide ? 3 : 2); j++) for (let i = -R; i <= R; i++) {
-      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => !k.brk || !this.hit.has(k.brk.id))); this.ramps.push(...c.ramps);
+      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => !k.brk || !this.hit.has(k.brk.id))); this.ramps.push(...c.ramps.filter(k => !this.hit.has(k.brk.id)));
       for (const o of c.I) {
         if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
         const m = this.types[o.t], k = n[o.t]; if (k >= m.instanceMatrix.count) continue;
         P.set(o.x - this.ox, o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); M.compose(P, Q, Sc).toArray(m.full, k * 16); m.rad[k] = m.R0 * o.s * Math.max(1, o.sy);
-        const c3 = o.c || [1, 1, 1]; m.tint.set(c3, k * 3); if (BRK[o.t] || o.t === 'roof' || o.t === 'beam' || o.t === 'pool' || o.t === 'rlight' || o.t[0] === 'f') { this.slot.set(o.id, k); this.kind.set(o.id, o.t); } if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
+        const c3 = o.c || [1, 1, 1]; m.tint.set(c3, k * 3); if (BRK[o.t] || o.t === 'ramp' || o.t === 'roof' || o.t === 'beam' || o.t === 'pool' || o.t === 'rlight' || o.t[0] === 'f') { this.slot.set(o.id, k); this.kind.set(o.id, o.t); } if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
       }
     }
     for (const k in this.types) this.types[k].n = n[k]; this.dirty = true; for (const b of this.bent.values()) this.lean(b); if (this.onRefill) this.onRefill();
@@ -224,7 +224,7 @@ export class World {
   // tips over towards (dx, dz) around its foot, at first with w rad/s
   fall(k, o, y, dx, dz, w, vx, vz, long = 45) { const l = Math.hypot(dx, dz) || 1, b = this.bent.get(o.id); this.toss(k, o.x, y, o.z, o.s, vx, 0, vz, o.ry); Object.assign(this.live[this.live.length - 1], { fall: 1, piv: 0, ax: [dz / l, 0, -dx / l], tip: b ? Math.min(.5, Math.hypot(b.x, b.z)) : .02, tw: w, long, dx: dx / l, dz: dz / l }); }
   gone(ids) { // broken by a friend: it is simply not there any more
-    const S = new Set(ids); for (const id of S) { this.hit.add(id); const k = this.slot.get(id), t = this.kind.get(id); if (k !== undefined) { this.types[t].rad[k] = 0; this.dirty = true; } } this.cols = this.cols.filter(c => !c.brk || !S.has(c.brk.id)); for (const c of this.crates) if (S.has(c.id) && !c.gone) { c.gone = true; this.types.crate.rad[c.k] = 0; this.dirty = true; }
+    const S = new Set(ids); for (const id of S) { this.hit.add(id); const k = this.slot.get(id), t = this.kind.get(id); if (k !== undefined) { this.types[t].rad[k] = 0; this.dirty = true; } } this.cols = this.cols.filter(c => !c.brk || !S.has(c.brk.id)); this.ramps = this.ramps.filter(r => !S.has(r.brk.id)); for (const c of this.crates) if (S.has(c.id) && !c.gone) { c.gone = true; this.types.crate.rad[c.k] = 0; this.dirty = true; }
   }
   hide(o) { const k = this.slot.get(o.id); this.hit.add(o.id); if (this.log) this.log.push(o.id); if (k !== undefined) { this.types[o.t].rad[k] = 0; this.dirty = true; } if (o.pal) for (const e of o.pal) this.hide(e); }
   // something gave way: remove it, throw the pieces. Returns what broke so the caller can add sound and dust.
@@ -236,6 +236,7 @@ export class World {
       for (const q of [1, -1]) this.toss('arm', o.x + Math.cos(o.ry) * q * .8 * s, o.y + 2.1 * s, o.z - Math.sin(o.ry) * q * .8 * s, s, vx * .35 + (Math.random() - .5) * 6, up + 1 + Math.random() * 3, vz * .35 + (Math.random() - .5) * 6, q > 0 ? o.ry : o.ry + Math.PI); debris.burst('wood', 22, o.x, o.y + 1.4 * s, o.z, vx * .55, vz * .55, 8, .55, green); debris.burst('wood', 10, o.x, o.y + 1.2 * s, o.z, vx * .5, vz * .5, 7, .4, [.66, .73, .45]); return t; }
     if (t === 'rock0' || t === 'rock1') { const q = -vx * (o.z - (car.z ?? o.z)) + vz * (o.x - (car.x ?? o.x)) > 0 ? -1 : 1, k = Math.max(3.4, sp * .55) / sp; this.toss(t, o.x, o.y, o.z, o.s, vx * k * .8 + vz / sp * q * 3.6, 1.2 + vn * .16, vz * k * .8 - vx / sp * q * 3.6, o.ry); const l = this.live[this.live.length - 1]; l.long = 45; l.piv = 0; l.w = l.w.map(v => v / o.s); return 'rock'; } // a boulder that is light enough for this car rolls aside
     if (BRK[t]?.tree) { this.fall(t, o, o.y, vx, vz, .5 + vn * .09, vx * .12, vz * .12); if (t !== 'lamp') debris.burst('wood', 2 + vn * .5 | 0, o.x, o.y + .6, o.z, vx * .4, vz * .4, 6, .8, [.42, .29, .17]); return t; }
+    if (t === 'ramp') { this.ramps = this.ramps.filter(r => r.brk !== o); const cx = Math.cos(o.ry), cz = -Math.sin(o.ry); for (let i = 1; i < 6; i++) debris.burst('wood', 7, o.x + cx * i * 1.5, o.y + i * .4, o.z + cz * i * 1.5, vx * .5, vz * .5, 7, 1.7, [.45, .33, .2]); return t; }
     if (t === 'umbrella') { this.toss(t, o.x, o.y, o.z, o.s, vx * .5, 2 + vn * .25, vz * .5, o.ry); return t; }
     if ((t === 'fence' || t === 'gate') && !burst) { const nx = Math.sin(o.ry), nz = Math.cos(o.ry), q = vx * nx + vz * nz < 0 ? -1 : 1; this.fall(t, o, o.y, nx * q, nz * q, .8 + vn * .2, vx * .1, vz * .1); debris.burst('wood', 2, o.x, o.y + .7, o.z, vx * .3, vz * .3, 4, .8, [.42, .29, .17]); return t; } // pushed flat, in one piece
     if (t === 'rlight') { this.toss(t, o.x, o.y + .1, o.z, 1, vx * .6, 2 + vn * .15, vz * .6, o.ry); return t; }

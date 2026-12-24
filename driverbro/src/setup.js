@@ -8,7 +8,11 @@ export const SETUP = {
   scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7 },
   atlas: { m: 2.45, soft: .55, br: 1.02, rg: 1.05, ff: .52, hc: .78, h: 1.95, sag: .19, z: .40, mu: 1.72, lat: .40, drive: '4', gears: 7, lock: .6, pk: .55, abs: 1, tc: 1, esc: 1, steer: 5 },
   hauler: { m: 11.5, soft: .4, br: .74, rg: 1.1, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .30, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4 },
+  // the HX2 on four driven axles, the first two steer: heavier, slower, and nothing holds it up off the road
+  hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2 },
+  hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3 },
 };
+export const isTruck = id => id === 'hauler' || id === 'hxcrane' || id === 'hxcargo'; // big trucks: air brakes, a high cab, the reversing beep
 export const ENG = {
   // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
   nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .8, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
@@ -24,15 +28,18 @@ export const ENG = {
   // big slow V8 diesel like a Mercedes Actros: slow uneven beat of the whole engine about ten times a second, a heavy low knock, and overtones between 140 and 500 Hz that make it deep on a phone speaker too
   hauler: { cyl: 8, squeal: .72, idle: 560, red: 2000, res: [68, 142, 300], g: [1.1, .62, .86, 1.12, .55, 1, .66, .9], off: [0, .16, 0, -.08, .18, 0, .14, -.06], grit: .9, clat: 1.5, knock: 460, vol: .72, turbo: .3, heavy: 1, ring: 1.9, sat: 2.4, open: 1500, body: [190, 7], air: 1, odd: .6, tone: [-6, 2, 4, 5, 6, 3, 0] },
 };
+// The HX2 has a big straight six diesel: the same heavy voice, but an even beat and a harder knock
+for (const [id, vol] of [['hxcrane', .74], ['hxcargo', .72]]) ENG[id] = { ...ENG.hauler, cyl: 6, idle: 580, red: 2100, res: [76, 156, 320], g: [1.08, .74, .92, 1.05, .78, .95], off: [0, .05, 0, -.03, .06, 0], odd: .35, knock: 520, vol };
 // The horn of each car, see honk() in engine/sound.js
-export const CRUISE = ['atlas', 'hauler']; // cars with cruise control
+export const CRUISE = ['atlas', 'hauler', 'hxcrane', 'hxcargo']; // cars with cruise control
 // how a car is started: 'key', 'button' (start/stop button) or 'both' (key first, then the button). Imported cars go by their year
-const START = { atlas: 'button', hauler: 'both' }, BUTTONS = 2010;
+const START = { atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
 export const startOf = c => START[c.id] || (c.own && c.own.b !== 'digger' && (c.own.f === 'electric' || c.own.y >= BUTTONS) ? 'button' : 'key');
 export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
   scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
 };
+HORN.hxcrane = HORN.hxcargo = { f: [123, 156, 185], vol: .34, cut: 1500, air: 1 };
 // Tuning parts: name, bit, what they add to the power, and what you notice. They come on top of the real figures.
 export const TUNE = [['Air intake', 1, .05, 'Breathes and hisses'], ['Muffler delete', 2, .06, 'Loud, open exhaust'], ['ECU tuning', 4, .12, 'Sharper engine'], ['Turbo', 8, .25, 'Whistles and pushes'], ['Bigger injectors', 16, .15, 'A stronger pump, much more fuel'], ['Built engine', 32, .20, 'Forged pistons and rods, for the full power']];
 // The parts make up five stages: 1 = intake and muffler, 2 = with the ECU, 3 = with the turbo, 4 = with the injectors, 5 = with the built engine. A full stage also changes how the car drives.

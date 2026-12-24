@@ -99,6 +99,12 @@ export function honk(h, who = 'me', loud = 1) { // who: every car has its own ho
 }
 export const honking = (who = 'me') => hoot.has(who);
 export function horn(v) { if (!C) return; const n = C.currentTime; for (const f of [392, 494]) { const o = C.createOscillator(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.045 * v, n + .02); g.gain.setValueAtTime(.045 * v, n + .38); g.gain.linearRampToValueAtTime(0, n + .45); o.connect(g).connect(master); o.start(n); o.stop(n + .5); } }
+// The air brakes of a truck. 'park': the springs clamp and the air rushes out, 'release': a short puff and a clunk, 'purge': the dryer spits when the tanks are full
+export function airSound(kind) {
+  if (!C) return; if (kind === 'park') { burst('highpass', 1900, 4600, .17, .85, .5); burst('bandpass', 900, 500, .10, .30, .8); burst('lowpass', 210, 80, .22, .12, .9, .02); }
+  else if (kind === 'release') { burst('highpass', 2500, 3900, .13, .40, .5); burst('lowpass', 240, 90, .24, .10, .9, .05); burst('bandpass', 1500, 900, .08, .05, 2, .05); }
+  else { burst('highpass', 3000, 2300, .14, .16, .6); burst('highpass', 3600, 5200, .07, .34, .5, .15); }
+}
 export function click() { if (!C) return; burst('bandpass', 2600, 1900, .12, .03, 4); }
 export function weather(rain, wind, inside, t) { if (!C) return; const n = C.currentTime; const heavy = rain * (.45 + .55 * rain) * (1 + wind * .16 * Math.sin(t * .8 + Math.sin(t * .31) * 2)); // gusts throw the rain about
   fall.g.gain.setTargetAtTime(heavy * (inside ? .56 : .42), n, .5); fall.f.frequency.setTargetAtTime(inside ? 850 : 3600 + rain * 3600, n, .25); /* light rain is softer, the roof only lets the low part through */ windN.g.gain.setTargetAtTime(Math.max(0, wind - .3) * (.10 + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3)), n, .4); windN.b.frequency.setTargetAtTime(300 + wind * 260 + 90 * Math.sin(t * .6), n, .4); }

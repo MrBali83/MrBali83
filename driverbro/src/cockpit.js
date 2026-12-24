@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { box, cyl, merge, rod } from './engine/geo.js';
+import { isTruck } from './setup.js';
 import { wheelParts } from './wheels.js';
 // The dashboard, live gauges and turning steering wheel for the view from inside, plus the sky and haze the low cameras need.
 export const EYES = { scorpion: { eye: [-.08, 1.36, -.25], dash: [.52, .90], half: .42 } }; // cars without doors
 export function cockpit(model, spec) {
-  const o = EYES[spec.id], k = model.k, HW = model.halfW, d = model.door, big = spec.id === 'hauler';
+  const o = EYES[spec.id], k = model.k, HW = model.halfW, d = model.door, big = isTruck(spec.id);
   const eye = o ? o.eye : [d[0] + (big ? .34 : .24), d[3] + (big ? .42 : Math.min(.29, spec.top - d[3] - .13)), -HW * .42], [dx, dy] = o ? o.dash : [d[1] - .02, d[3] - .07], half = o ? o.half : HW * .80, z = eye[2];
   const g = new THREE.Group(), D = '#3a3c42', P = '#4a4d54', C = '#1b1c20';
   const solid = [box(.30, .09, half * 2, P, dx + .01, dy - .02, 0), box(.20, .34, half * 2, D, dx + .02, dy - .20, 0), box(.02, .05, half * 1.1, '#3a3d44', dx - .125, dy - .12, half * .38), box(.17, .022, .33, P, dx - .08, dy + .135, z), box(.04, .12, .33, P, dx - .10, dy + .07, z), box(.03, .12, .20, C, dx - .13, dy - .07, 0), box(.035, .035, .09, '#4a4d55', dx - .14, dy - .05, 0), box(.07, .13, .12, C, dx - .36, dy - .42, 0), rod([dx - .36, dy - .38, 0], [dx - .40, dy - .22, 0], .012, '#8d9096'), cyl(.028, .028, .05, C, dx - .40, dy - .20, 0)];

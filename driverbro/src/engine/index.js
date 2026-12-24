@@ -25,3 +25,4 @@ export { weathered } from './surface.js';
 export { lightShadow, coarse } from './shade.js';
 export { crash, landing, dress, swing, fresh, mechList, wheelName, PARTS, MECH, WINS } from './damage.js';
 export { panel, sheet, wreckable, panelMat, dent, rebuild } from './dents.js';
+export { AirBrake, FULL, GO, rest } from './airbrake.js';

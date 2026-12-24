@@ -12,7 +12,7 @@ export class Replay {
     f.nc = Math.min(CARS, life.cars.length); for (let i = 0; i < f.nc; i++) { const c = f.cr[i] = life.cars[i], k = i * CF; f.c[k] = c.x; f.c[k + 1] = c.y; f.c[k + 2] = c.z; f.c[k + 3] = c.a; f.c[k + 4] = c.bend; f.c[k + 5] = c.hit; f.c[k + 6] = +!!c.brake; f.c[k + 7] = c.roll; f.c[k + 8] = c.lift + c.hop; f.c[k + 9] = c.nd; }
     let n = 0; for (const h of life.herd) { if (n >= HERD || Math.abs(h.x - p.x) > 80 || Math.abs(h.z - p.z) > 80) continue; f.hr[n] = h; const k = n++ * HF; f.h[k] = h.x; f.h[k + 1] = h.y ?? 0; f.h[k + 2] = h.z; f.h[k + 3] = h.a; f.h[k + 4] = h.ph; f.h[k + 5] = h.amp; f.h[k + 6] = h.leap || 0; f.h[k + 7] = h.v; f.h[k + 8] = h.gait || 0; f.h[k + 9] = h.look || 0; } f.nh = n; return f;
   }
-  frame() { return { a: new Float64Array(34), s: [], c: new Float64Array(CARS * CF), cr: [], nc: 0, h: new Float64Array(HERD * HF), hr: [], nh: 0 }; }
+  frame() { return { a: new Float64Array(20 + 16), s: [], c: new Float64Array(CARS * CF), cr: [], nc: 0, h: new Float64Array(HERD * HF), hr: [], nh: 0 }; }
   record(dt, car, life, hp) {
     this.t += dt; if ((this.acc += dt) < 1 / HZ - .001) return; this.acc = Math.max(0, Math.min(this.acc - 1 / HZ, 1 / HZ)); const f = this.f[this.i] || (this.f[this.i] = this.frame()); this.put(f, car, life, hp); f.t = this.t; this.i = (this.i + 1) % N; this.n = Math.min(N, this.n + 1);
     const t0 = this.at(0).t; while (this.ev.length && this.ev[0].t < t0) { const e = this.ev.shift(); if (e.D) this.base = e.D; }
