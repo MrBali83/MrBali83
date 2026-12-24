@@ -14,11 +14,13 @@ for (const s of ['road', 'wroad', 'sand']) {
   const e = make('bmw', s, 24); run(e, 1.5, { gas: .4, steer: .5 }); assert(-beta(e) < 12, 'little gas: no slide'); const g = make('bmw', s); run(g, 3, { gas: 1 }); assert(Math.abs(beta(g)) < 2 && Math.abs(g.a) < .05, 'straight start stays straight');
 }
 // the handbrake brings the tail round in every car
-for (const id of ['nomad', 'astra', 'zafira', 'bmw', 'mazda', 'scorpion']) { const q = [0, 1].map(hand => { const c = make(id, 'road', 18); let m = 0; run(c, .8, { hand, steer: .8 }, () => { m = Math.max(m, -beta(c)); }); return m; }); console.log('handbrake', id, q.map(x => x.toFixed(0)).join(' to ')); assert(q[1] > q[0] + 4, id); }
+for (const id of ['nomad', 'astra', 'zafira', 'bmw', 'mazda', 'scorpion']) { const q = [0, 1].map(lever => { const c = make(id, 'road', 18); let m = 0; run(c, .8, { lever, steer: .8 }, () => { m = Math.max(m, -beta(c)); }); return m; }); console.log('handbrake', id, q.map(x => x.toFixed(0)).join(' to ')); assert(q[1] > q[0] + 4, id); }
 // stopping from the same speed: dry, wet, mud, snow, each longer than the last
 const stop = (id, s) => { const c = make(id, s, 20), x = c.x; let t = 0; while (speed(c) > .9 && t < 8) { run(c, H, { brake: 1 }); t += H; } return c.x - x; };
 for (const id of ['nomad', 'bmw', 'atlas', 'hauler']) { const d = ['road', 'wroad', 'snow'].map(s => stop(id, s)); console.log('stop', id, d.map(x => x.toFixed(1)).join()); assert(d[1] > d[0] * 1.05 && d[2] > d[1] * 1.05, id); }
 assert(stop('bmw', 'snow') / stop('bmw', 'road') > stop('atlas', 'snow') / stop('atlas', 'road') * 1.1, 'sports tyres are lost on snow, off-road tyres are not');
 // a hard landing: down, up a little, still. It must not throw the car back up
 for (const id of Object.keys(SETUP)) { const c = make(id, 'road'), y0 = c.y; c.y = y0 + 1.5; let low = false, up = 0; run(c, 2.5, {}, () => { if (c.y < y0) low = true; if (low) up = Math.max(up, c.y - y0); }); assert(low && up < .25 && Math.abs(c.y - y0) < .05, id + ' jumps back ' + up.toFixed(2)); }
+// a game may pass its pads as they are: the id of the finger on the wheel (pads.hand) is no handbrake, and no lever goes past its end
+for (const x of [{ hand: 300 }, { lever: 300 }, { lever: -5 }]) for (const id of ['hauler', 'atlas', 'bmw']) { const c = make(id, 'sand', 6); let top = 0, v = 0; run(c, 6, { gas: 1, steer: .4, ...x }, () => { top = Math.max(top, c.y); v = Math.max(v, Math.hypot(c.vx, c.vz)); }); assert(top < .5 && v < 16 && c.slide <= 1, id + ' flies ' + JSON.stringify(x) + ' ' + top + ' ' + v); }
 console.log('49 ok');

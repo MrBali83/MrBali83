@@ -4,6 +4,7 @@ import { house, pod, tag, planes } from './house.js';
 import { hx, HX } from './hx.js';
 import { assemble } from './body.js';
 import { rig } from './crane.js';
+import { legs } from './legs.js';
 import { isTruck, SETUP, ENG, HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
@@ -354,7 +355,7 @@ function leds(m, L) {
 export function buildCar(id, env, look) {
   const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g, b: l.b && l.b.replace('#17181b', '#1a1817') }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
   if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.16, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) M.crane = rig(M, m.crane); return M;
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) { M.crane = rig(M, m.crane); M.legs = legs(M, m.crane.paint); } return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
 export { HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned };

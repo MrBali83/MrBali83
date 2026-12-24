@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.6.0', '24 Dec 2026', [
+    'The steering wheel stays where you turn it while the car stands. It goes straight by itself once the car rolls, like in a real car.',
+    'The speed is now inside the steering wheel. Fuel and engine temperature stand upright right beside it.',
+    'HX2 Crane: six hydraulic support legs with their own small button. They go down to the ground, also by themselves when the crane works, and come up when you drive off.',
+  ]],
   ['5.5.0', '24 Dec 2026', [
     'Overhaul, part 3, first car: the ML 550 has a new body after photos of the real W164',
     'Rounded bumpers that are one piece with the body, the wide silver grille with the big star, clear headlamps and fog lamps',

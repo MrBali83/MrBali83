@@ -67,7 +67,7 @@ export class Vehicle {
   pilot(dt, tx, tz, go) {
     this.hold = false;
     const { F, v } = this, fl = Math.hypot(F.x, F.z) || 1, fx = F.x / fl, fz = F.z / fl, vf = v.x * fx + v.z * fz, vl = -v.x * fz + v.z * fx, sp = Math.hypot(v.x, v.z), w = -this.om.y, muG = this.s.mu * G;
-    let thr = 0, brk = 0, hb = 0, st = 0; if (this.back > 0) this.back -= dt;
+    let thr = 0, brk = 0, hb = 0, st = this.steer * (1 - clamp((sp - .25) * dt * 4, 0, 1)); if (this.back > 0) this.back -= dt;
     if (go) {
       const dist = Math.hypot(tx, tz), e = wrap(Math.atan2(tz, tx) - this.a), ae = Math.abs(e); this.err = e;
       // reverse goes in only from a standstill with the finger behind the car. It stays in as long as that finger is down (kept): only a finger that is
@@ -91,8 +91,8 @@ export class Vehicle {
     this.controls(dt, st, thr, brk, hb, go, Math.hypot(tx, tz) > 4);
   }
   /* ---- two hands: pedals and a wheel. gas and brake 0..1, steer -1..1 ---- */
-  // hand: the handbrake locks the rear wheels. The brake stops the car; held on from a standstill it reverses, until the car stands still again.
-  manual(dt, { gas, brake, steer, hand = 0 }) {
+  // lever: the handbrake, 0..1, locks the rear wheels (not `hand`: that is the finger on the wheel in pads.js, and games pass the pads as they are). The brake stops the car; held on from a standstill it reverses, until the car stands still again.
+  manual(dt, { gas, brake, steer, lever = 0 }) { const hand = lever > 0 ? Math.min(1, lever) : 0;
     const { F, v } = this, fl = Math.hypot(F.x, F.z) || 1, fx = F.x / fl, fz = F.z / fl, vf = v.x * fx + v.z * fz, vl = -v.x * fz + v.z * fx, sp = Math.hypot(v.x, v.z), w = -this.om.y; let thr = 0, brk = 0, st; this.back = this.stuck = 0; this.err = 0; this.hold = gas > .5 && brake > .3 && sp < 4 && !this.rev; // both pedals from a standstill: a burnout
     if (sp < .9) { if (gas > .5 && brake > .3) this.rev = false; else if (!this.rev && brake > .1 && gas < .1) this.rev = true; else if (this.rev && brake < .1) this.rev = false; }
     if (this.rev) { if (gas > .1) brk = gas; else if (-vf < 9) thr = -brake * .8; st = steer * .6; }
@@ -108,7 +108,7 @@ export class Vehicle {
     const cr = this.cruise; if (cr && !this.rev && thr >= 0) { if (brk < .1) brk = thr > cr.thr ? 0 : cr.brk; thr = brk > 0 ? 0 : Math.max(thr, cr.thr); } // see cruise.js
     const { mech } = this, sp = Math.hypot(this.v.x, this.v.z), k = this.pin; if (!go || Math.hypot(this.p.x - k.x, this.p.z - k.z) > 3) { k.x = this.p.x; k.z = this.p.z; k.t = 0; } else if (pushing) k.t += dt;
     st += mech.align * .22 * Math.min(1, sp / 8) + mech.steer * .10 * Math.sin(this.t * 7) * Math.min(1, sp / 10);
-    const rate = this.s.steer * (1 - .75 * mech.steer) * dt; if (!Number.isFinite(st)) st = 0; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb;
+    const rate = this.s.steer * (1 - .75 * mech.steer) * dt; if (!Number.isFinite(st)) st = 0; this.steer += clamp(st - this.steer, -rate, rate); this.thr += (thr - this.thr) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 12); this.hb = hb > 0 ? Math.min(1, hb) : 0;
   }
 
   step(dt, dead) {
