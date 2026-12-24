@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.12.0', '24 Dec 2026', [
+    'To the workshop without a black screen: your car rolls off right where it stands in the garage',
+    'When you leave the workshop, the car rolls out again and you are back in the garage. A tap skips both ways',
+  ]],
   ['4.11.0', '24 Dec 2026', [
     'One garage for both games: kilometres from Zombie Survivor Drive count here, and every car has the same fuel level in both',
   ]],
