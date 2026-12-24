@@ -26,6 +26,9 @@ export const ENG = {
 };
 // The horn of each car, see honk() in engine/sound.js
 export const CRUISE = ['atlas', 'hauler']; // cars with cruise control
+// how a car is started: 'key', 'button' (start/stop button) or 'both' (key first, then the button). Imported cars go by their year
+const START = { atlas: 'button', hauler: 'both' }, BUTTONS = 2010;
+export const startOf = c => START[c.id] || (c.own && c.own.b !== 'digger' && (c.own.f === 'electric' || c.own.y >= BUTTONS) ? 'button' : 'key');
 export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
   scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },

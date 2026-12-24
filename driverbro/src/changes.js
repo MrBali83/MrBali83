@@ -1,5 +1,6 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.6.0', '24 Dec 2026', ['Start and stop the engine in every car, bottom left. While it is off, no fuel is used', 'Older cars have a key, newer and electric ones a start/stop button. In the truck the key switches on a red light, then you press the button', 'New start sounds for each kind of engine', 'New option: start the engine yourself after Drive', 'Gas and brake pedals are 15% smaller']],
   ['4.5.0', '23 Dec 2026', ['New button in the garage: opens Zombie Survivor Drive, with your cars, their tuning and their look', 'Driving in the sea cools the engine. Deep water still floods the car']],
   ['4.4.1', '23 Dec 2026', ['The dream car now unlocks after 220 km in the truck instead of 500 km']],
   ['4.4.0', '23 Dec 2026', ['Cruise control for the ML 550 and the truck: a button above the gas pedal holds your speed, the brake ends it', 'The truck beeps while it reverses', 'Town houses with crumbling plaster, mud bricks and painted walls', 'Bluer sky with real clouds, and dust in the air that glows towards the sun', 'Coast road and town streets with repaired patches', 'Car shadows cost much less to draw']],

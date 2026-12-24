@@ -12,6 +12,7 @@ export { Haptics } from './haptics.js';
 export { Touch, manyFingers } from './touch.js';
 export { Pads } from './pads.js';
 export { Cruise } from './cruise.js';
+export { Ignition, IgnitionButtons } from './ignition.js';
 export { Save, parse } from './save.js';
 export { Room, Track, newCode, cleanCode, goodCode, LEN as CODE } from './net.js';
 export { Governor } from './governor.js';
