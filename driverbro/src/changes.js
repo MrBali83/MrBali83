@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.10.0', '24 Dec 2026', [
+    'The way into the workshop is one scene now: your car rolls up to the house, the doors open and it drives in. A tap skips it',
+  ]],
   ['4.9.0', '24 Dec 2026', [
     'Open and private rooms: a private room needs your code, an open one is in a list and anybody can join with one tap',
     'The copy button copies only the room code',
