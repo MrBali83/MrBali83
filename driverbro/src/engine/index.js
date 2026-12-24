@@ -23,6 +23,7 @@ export { Timer } from './timer.js';
 export * as sound from './sound.js';
 export * as geo from './geo.js';
 export { weathered } from './surface.js';
+export { Mirror } from './mirror.js';
 export { softShadows, thin, cloth } from './light.js';
 export { lightShadow, coarse } from './shade.js';
 export { crash, landing, dress, swing, fresh, mechList, wheelName, PARTS, MECH, WINS } from './damage.js';

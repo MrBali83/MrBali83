@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.15.0', '24 Dec 2026', [
+    'Extra graphics, Water caustics: moving nets of sunlight on the sea floor, sharpest in shallow water, and finer waves close by',
+    'Extra graphics, Mirror reflections: cars, houses, palms, lit windows and clouds are reflected in the sea, in puddles and on wet roads',
+    'Volumetric fog is smoother, without a fine pattern in thick mist',
+  ]],
   ['5.14.0', '24 Dec 2026', [
     'Settings has a new part, Extra graphics. Everything in it is off at first, because it costs speed',
     'Volumetric fog: mist with depth, sun rays between houses and palms, headlight beams in the mist',
