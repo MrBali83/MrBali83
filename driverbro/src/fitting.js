@@ -1,6 +1,6 @@
 // The workshop fits every change of a car one after the other, a minute each. save.fit[id] = { at: when the last one is done, q: what is still
 // to do }. The times are clock times, so work goes on while the game is closed. A step is [key, value]: c paint, g overland gear, w [rims, size],
-// b1 b2 b4 b8 a tuning part (value 1 = put in, 0 = take out).
+// b1 b2 b4 b8 b16 b32 a tuning part (value 1 = put in, 0 = take out).
 import { lookOf, PAINTS, RIMS, TUNE } from './cars.js';
 export const STEP_MS = 60000;
 export function steps(from, to) {
@@ -19,6 +19,6 @@ export function stepName([k, v]) {
 }
 export function readFit(s, ids, now) { // from a save file, which may be damaged or made by hand
   const o = {}; if (!s || typeof s !== 'object') return o; for (const id of ids) { const f = Object.hasOwn(s, id) && s[id]; if (!f || !Number.isFinite(f.at) || !Array.isArray(f.q)) continue;
-    const q = f.q.slice(0, 7).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' ? { c: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'g' ? typeof v === 'boolean' : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b[1248]$/.test(k) && (v === 0 || v === 1); });
+    const q = f.q.slice(0, 9).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' ? { c: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'g' ? typeof v === 'boolean' : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b(1|2|4|8|16|32)$/.test(k) && (v === 0 || v === 1); });
     if (q.length) o[id] = { at: Math.min(f.at, now + q.length * STEP_MS), q }; } return o;
 }

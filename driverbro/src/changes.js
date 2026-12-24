@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.8.0', '24 Dec 2026', [
+    'Your car rolls into the workshop through the gate, which closes behind it',
+    'Soft welding and grinding in the background of the workshop',
+    'The start button and the key sit deep in the bottom left corner, with the steering wheel right next to them. Light buttons are 10% smaller',
+    'The four big buttons in the garage are all the same size',
+    'Tuning up to stage 5. Every stage gives more horsepower and uses more fuel, the tank stays the same',
+    'New start sounds, made from a recording of a real car being started',
+  ]],
   ['4.7.0', '24 Dec 2026', [
     'New Workshop button in the garage: the roller door comes down, and behind it is a tuning garage with a lift, wheels, tools, parts and other cars',
     'All upgrades happen in there. A double tap on your car opens it too',
