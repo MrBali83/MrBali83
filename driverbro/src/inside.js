@@ -5,7 +5,7 @@ import { box, cyl, rod, paint, at } from './engine/geo.js';
 export const INNER = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],
   bmw: ['#a5744a', '#b98a5e', '#33353a', '#23262b'], mazda: ['#24262b', '#b3261e', '#2b2d32', '#b3261e'], atlas: ['#9c8460', '#b59c74', '#3f3b36', '#2c2f33'], hauler: ['#5c5a52', '#8b8675', '#4a4a46', '#30333a'],
-  hxcrane: ['#3f4238', '#54584a', '#35372f', '#30333a'], hxcargo: ['#3f4238', '#54584a', '#35372f', '#30333a'],
+  hxcrane: ['#6e6d56', '#8f8c70', '#45473c', '#30333a'], hxcargo: ['#6e6d56', '#8f8c70', '#45473c', '#30333a'],
 };
 const K = '#17181b', S = '#a4aab0', ring = (R, r, c, x, y, z, rx, ry, rz) => paint(at(new THREE.TorusGeometry(R, r, 6, 20), x, y, z, rx, ry, rz), c);
 function seat(x, y, z, w, C, I, k = 1) {

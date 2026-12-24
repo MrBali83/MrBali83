@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.2.0', '24 Dec 2026', [
+    'The way into the workshop: a bigger gate that every truck fits through, one smooth roll with a soft start and stop, and the camera shows car and gate the whole way',
+    'HX2 mobile home: a back door you can open, with its own steps',
+    'HX2 mobile home: electric steps fold out almost to the ground when you open the side door. The door now sits between the axles, clear of the wheels',
+    'You can look through the windows of the living box: kitchen, table, benches and four bunks, with warm light at night',
+    'HX2 cab: four seats with belts, a screen, a radio and a map on the dash',
+  ]],
   ['5.1.1', '24 Dec 2026', [
     'Fixed: driving close to the workshop could stop the car with "Out of fuel" and "NaN km"',
     'Your km can no longer be saved broken. A counter that was hit comes back from its spare copy if there is one',

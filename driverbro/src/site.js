@@ -8,10 +8,10 @@ export const toWorld = (S, x, z) => { const c = Math.cos(S.a), s = Math.sin(S.a)
 export const inHouse = (S, x, z, m = 0) => { const [u, v] = toHouse(S, x, z); return Math.abs(u) < HX + m && Math.abs(v) < HZ + m; };
 // The way from where the car stands to the gate, in the house's own space (the gate is at x = -HX, the car ends at 0, 0). It ends in a straight line.
 export function way(S, car, half) {
-  const [x0, z0] = toHouse(S, car.x, car.z), a0 = wrap(car.a - S.a), x1 = -(HX + half + GAP + 3), D = Math.hypot(x1 - x0, z0); if (x1 - x0 < 5 || Math.abs(a0) > 2.4) return null;
+  const [x0, z0] = toHouse(S, car.x, car.z), a0 = wrap(car.a - S.a), x1 = -(HX + half + GAP + 4.5), D = Math.hypot(x1 - x0, z0); if (x1 - x0 < 5 || Math.abs(a0) > 2.4) return null;
   const m = D * 1.05, P = []; let len = 0; for (let i = 0; i <= 80; i++) { const t = i / 80, t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = t3 - 2 * t2 + t, h2 = 1 - h0, h3 = t3 - t2, x = h0 * x0 + h1 * m * Math.cos(a0) + h2 * x1 + h3 * m, z = h0 * z0 + h1 * m * Math.sin(a0); if (i) len += Math.hypot(x - P[i - 1].x, z - P[i - 1].z); P.push({ x, z, s: len, a: a0 }); }
   for (let i = 1; i < 80; i++) P[i].a = Math.atan2(P[i + 1].z - P[i - 1].z, P[i + 1].x - P[i - 1].x); P[80].a = 0; if (P.some(p => p.x > -HX - half - 1)) return null; // it must not swing through the wall
-  const run = len + 3, base = HX + half + GAP, o = { x: 0, z: 0, a: 0, k: 0, s: 0 };
+  const run = len + 4.5, base = HX + half + GAP, o = { x: 0, z: 0, a: 0, k: 0, s: 0 };
   return { run, at(x) { const s = o.s = x + run + base; if (s >= len) { o.x = x; o.z = o.a = o.k = 0; return o; } let i = 1; while (i < 80 && P[i].s < s) i++; const p = P[i - 1], q = P[i], t = Math.max(0, (s - p.s) / (q.s - p.s || 1)); o.x = lerp(p.x, q.x, t); o.z = lerp(p.z, q.z, t); o.a = p.a + wrap(q.a - p.a) * t; o.k = wrap(q.a - p.a) / (q.s - p.s || 1); return o; } };
 }
 // seen(x, z): does the camera see this place now? The house then rather goes somewhere else, so that it never pops up in the picture

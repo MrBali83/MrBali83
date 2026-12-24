@@ -194,9 +194,10 @@ export class Vehicle {
   obstacles() {
     const fl = Math.hypot(this.F.x, this.F.z) || 1, fx = this.F.x / fl, fz = this.F.z / fl, hx = (this.x1 - this.x0) / 2, mx = (this.x1 + this.x0) / 2, hw = this.geo.hw; const cs = this.world.cols();
     for (let i = cs.length - 1; i >= 0; i--) {
-      const c = cs[i]; if (!c) continue; const dx = c.x - this.p.x, dz = c.z - this.p.z, pr = c.pr || .2, R = c.r + hx + hw + 1; if (dx * dx + dz * dz > R * R) continue; const base = c.y ?? (c.y = this.world.height(c.x, c.z)); if (this.p.y - this.s.hc * .55 > base + c.h) continue;
+      const c = cs[i]; if (!c) continue; const dx = c.x - this.p.x, dz = c.z - this.p.z, R = c.r + hx + hw + 1; if (dx * dx + dz * dz > R * R) continue; const base = c.y ?? (c.y = this.world.height(c.x, c.z)); if (this.p.y - this.s.hc * .55 > base + c.h) continue;
       if (!c.hx) { this.round(c, c.x, c.z, c.r, base, fx, fz, hx, mx, hw); continue; }
       for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { // walls and other cars: a disc rolls along inside the box, next to the middle and each corner of the car
+        const pr = c.pr || .2; if (pr < 0) break; // a game takes a smashed box out of the way at once with pr = -99
         const px = this.p.x + (mx + a * hx) * fx - b * hw * fz - c.x, pz = this.p.z + (mx + a * hx) * fz + b * hw * fx - c.z, u = clamp(px * c.ca + pz * c.sa, pr - c.hx, c.hx - pr), v = clamp(-px * c.sa + pz * c.ca, pr - c.hz, c.hz - pr); this.round(c, c.x + u * c.ca - v * c.sa, c.z + u * c.sa + v * c.ca, pr, base, fx, fz, hx, mx, hw); }
     }
   }
