@@ -9,7 +9,7 @@ import { height, inland } from './terrain.js';
 // what it broke. Crashes work on both sides: each phone feels the other car as a moving body, so nobody can push a car from afar.
 const F = { brake: 1, lights: 2, wreck: 4, garage: 8, away: 16, hazard: 32, back: 1024, left: 2048, right: 4096, high: 8192, horn: 16384, open: [['hood', 64], ['boot', 128], ['doorL', 256], ['doorR', 512], ['doorBL', 32768], ['doorBR', 65536]] };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r3 = v => Math.round(v * 1000) / 1000, r2 = v => Math.round(v * 100) / 100;
-const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
+export const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
 const known = (id, own) => { if (!SLOTS.includes(id)) return CARS.some(c => c.id === id) ? id : null; const d = valid(own), g = d && guest(d); return g ? g.id : null; }; // the id to draw a friend's car with; an imported one comes with its figures
 function damage(d) { // someone else's damage list, checked piece by piece
   const D = fresh(); if (!d || typeof d !== 'object') return D; const v3 = (a, m) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -m, m)) : [null];
@@ -43,16 +43,21 @@ export class Friends {
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.spare = {}; this.cols = []; this.bodies = []; this.broken = []; this.told = ''; this.placed = false; this.T = 0;
     this.blob = null; this.box = document.getElementById('tags'); this.v = new THREE.Vector3(); this.q = new THREE.Quaternion();
-    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own }; }, on: {
-      state: (s, why) => { this.why = why; if (s === 'off') this.placed = false; if (s === 'again' && this.was === 'on') g.toast('Connection lost. Trying again', 1800); this.was = s; this.lead(); g.changed(); },
-      join: p => { this.add(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); },
+    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own, open: this.public }; }, on: {
+      state: (s, why) => { this.why = why; if (s === 'off') this.placed = this.public = false; if (s === 'again' && this.was === 'on') g.toast('Connection lost. Trying again', 1800); this.was = s; this.lead(); g.changed(); },
+      join: p => { this.add(p); this.heed(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { this.heed(p); const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); },
       leave: p => { if (!p.car) return; if (this.room.on) g.toast(p.car.name + ' left', 1800); this.remove(p); }, data: (p, k, d, way) => this.data(p, k, d, way), event: (k, x) => { if (k === 'dry') g.toast('Backup connection used up for this month', 3000); if (k === 'version') this.why = x ? 'Your friend has a newer DriverBro. Update yours first.' : 'Your friend has an older DriverBro and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 66);
   }
   get on() { return this.room.on; }
   get list() { return [...this.all.values()]; }
-  open() { this.enter(newCode()); }
-  enter(code) { this.why = ''; this.guest = false; this.placed = false; this.told = ''; this.broken = []; this.gone = new Set(); this.room.enter(code); }
+  open(all = false) { this.enter(newCode()); this.made = true; this.public = all; } // all: everybody sees it in the list
+  heed(p) { if (!this.made && p.info && p.info.open === true && !this.public) { this.public = true; this.g.changed(); } } // whoever joins an open room keeps it open when the others leave. My own private room stays private, whatever arrives
+  get ad() { // what the list says about this room. One phone speaks for all
+    if (!this.on || !this.room.live || !this.public || document.hidden) return null; for (const f of this.all.values()) if (f.now && !(f.now.flags & F.away) && f.peer.id < this.room.id) return null;
+    const m = this.g.me(); return { code: this.room.code, n: this.all.size + 1, car: m.car, name: m.name };
+  }
+  enter(code) { this.why = ''; this.guest = false; this.placed = false; this.told = ''; this.broken = []; this.gone = new Set(); this.room.enter(code); this.made = this.public = false; }
   leave() { this.room.leave(); this.lead(); }
   lead() { // the one who came first sets time of day and weather for everybody
     let boss = null; for (const p of this.room.peers.values()) if (p.since < (boss ? boss.since : this.room.since) || p.since === (boss ? boss.since : this.room.since) && p.id < (boss ? boss.id : this.room.id)) boss = p; this.boss = this.on ? boss : null; if (!this.boss) this.g.follow(null);

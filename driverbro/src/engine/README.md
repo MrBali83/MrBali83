@@ -18,6 +18,7 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 | `haptics.js` | short vibrations for gears, bumps, landings and sliding tyres |
 | `save.js`, `governor.js` | progress that survives a killed app; automatic quality for a steady picture |
 | `net.js` | a private room for a few players: join by code, phone-to-phone data with a server fallback, smooth motion of the others. Needs a Supabase project; give each game its own `prefix` |
+| `lobby.js` | the list of open rooms: whoever looks asks, one phone of each open room answers, nothing is stored. Give each game its own `topic` |
 | `geo.js` | small modelling kit for low-poly shapes with colours |
 
 A new game in five steps: copy `sample/`, change `SHAPE` and the matching `height`, describe a car (`phys`, `MOTOR`, `GEO`), add your rules in `step`, call `post.render`.
