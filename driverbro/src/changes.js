@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.11.0', '24 Dec 2026', [
+    'HX2 8x8: four real seats in the cab of both trucks, two in front and two behind',
+    'New camels and goats with a rounder shape, a better walk and different coats',
+    'People have a more natural shape and different clothes',
+    'Mirrors and town windows reflect sky, hills and sand',
+    'Tyres sound different on gravel, mud, snow, wet ground and in water',
+  ]],
   ['5.10.0', '24 Dec 2026', [
     'Snorkel for every car in the workshop: it runs up the front pillar and lets you drive much further into the sea. Low cars get about 40% further, the ML 550 twice as far, and trucks no longer drown at all',
     'The overland gear of the ML 550 already has a snorkel, and now it counts. Electric cars get sealed instead',

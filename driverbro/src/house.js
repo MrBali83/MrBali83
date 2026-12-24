@@ -40,7 +40,8 @@ export function house(o, C) {
   out.push(build(T, C)); return out;
 }
 // a box with soft, rounded sides: mirrors, handles, lamps
-export function pod(x, y, z, a, b, c, col, k = .55, rx = 0, ry = 0, rz = 0) {
-  const g = new THREE.SphereGeometry(1, 14, 10), p = g.attributes.position, f = v => Math.sign(v) * Math.pow(Math.abs(v), k); for (let i = 0; i < p.count; i++) p.setXYZ(i, f(p.getX(i)) * a, f(p.getY(i)) * b, f(p.getZ(i)) * c); g.computeVertexNormals(); return paint(at(g, x, y, z, rx, ry, rz), col);
+export const pod = (...a) => padded(14, 10, a), podLow = (...a) => padded(8, 8, a); // podLow: for what sits further away
+function padded(nu, nv, [x, y, z, a, b, c, col, k = .55, rx = 0, ry = 0, rz = 0]) {
+  const g = new THREE.SphereGeometry(1, nu, nv), p = g.attributes.position, f = v => Math.sign(v) * Math.pow(Math.abs(v), k); for (let i = 0; i < p.count; i++) p.setXYZ(i, f(p.getX(i)) * a, f(p.getY(i)) * b, f(p.getZ(i)) * c); g.computeVertexNormals(); return paint(at(g, x, y, z, rx, ry, rz), col);
 }
 export const tag = (part, ...l) => { for (const g of l) g.userData.part = part; return l; };

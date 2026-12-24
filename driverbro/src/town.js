@@ -7,7 +7,7 @@ const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for
 export const lit = g => glow(g, 3, 2.1, 1.05), white = g => glow(g, 3, 2.85, 2.3), red = g => glow(g, 3, .2, .15);
 export function glowMat(o = {}, wall = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
-  m.onBeforeCompile = sh => { sh.uniforms.uNight = U.uNight;
+  m.onBeforeCompile = sh => { for (const k of ['uNight', 'uSkyT', 'uSkyH']) sh.uniforms[k] = U[k];
     if (wall) for (const k of ['vertexShader', 'fragmentShader']) sh[k] = sh[k].replace('#include <common>', '#include <common>\nvarying float vWall;');
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
       ${wall ? 'vWall=step(.995,min(color.r,min(color.g,color.b)))*step(color.r,1.5);' : ''}
@@ -16,7 +16,9 @@ export function glowMat(o = {}, wall = false) {
       vColor.rgb=tint?instanceColor.rgb:k;
       #endif
       }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform vec3 uSkyT,uSkyH;').replace('#include <opaque_fragment>', `{ float hi=vColor.g/3.; bool pane=vColor.r>1.5?hi>.3&&hi<.85:vColor.b>vColor.r*1.9&&vColor.b<.03&&vColor.b>.008; // window glass: the sky and the land opposite, more of it the flatter one looks
+        if(pane){ vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float f=1.-clamp(dot(normal,V),0.,1.); f=.16+.70*f*f*f; float up=r.y-.05-.03*sin(r.x*7.+r.z*5.); outgoingLight=mix(outgoingLight,mix(uSkyH*vec3(.40,.31,.21),mix(uSkyH*1.05,uSkyT,smoothstep(0.,.7,up)),smoothstep(-.02,.02,up)),f*(1.-.6*uNight)); } }
+      #include <opaque_fragment>`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if(vColor.r>1.5){ vec3 e=vColor.rgb/3.; diffuseColor.rgb=e.g>.85?vec3(.8):e.g<.3?vec3(.35,.03,.03):vec3(.07,.10,.12); totalEmissiveRadiance+=e*smoothstep(.12,.6,uNight)*1.05; }`); };
   return weathered(m, { dust: .4, grain: .62, wall });
 }

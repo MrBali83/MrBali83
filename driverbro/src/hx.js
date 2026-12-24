@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cyl, prism, rod, paint, at, taper, loft, skin, GLASS } from './engine/geo.js';
-import { pod, tag } from './house.js';
+import { pod, podLow, tag } from './house.js';
+import { seat } from './inside.js';
 // The two HX2 8x8 trucks: an armoured cab made of flat plates on four axles, with a crane or a tarp on the back.
 // With gear (look.g) either of them carries a living box instead, a mobile home for twelve.
 export const HX = { hxcrane: '#5d5f4c', hxcargo: '#4a5a3a' }; // paint as they come
@@ -77,7 +78,7 @@ export function hx(id, L) {
   if (!plain) { const [p, q] = crane ? ['#8c6a5b', '#27282a'] : ['#6d4c39', '#23261f'];
     b.push(...camo(b, [[p, 4.50, 1.80, .42, 1], [p, 4.55, 1.25, .34, -1], [p, 3.85, 3.25, .48, -1], [p, 2.75, 3.10, .42, 1], [p, 2.45, 1.75, .30, -1], [p, 3.75, 1.68, .30, -1], [p, .30, 1.05, .40, 1], [p, -.85, 1.75, .55, -1], [p, -2.60, 2.35, .62, 1], [p, -3.90, 1.60, .50, -1], [p, -.30, 2.75, .48, 1], [q, 3.30, 2.30, .42, 1], [q, 4.45, 1.95, .34, -1], [q, 2.55, 2.55, .36, -1], [q, 4.65, 1.10, .22, 1], [q, 3.10, 1.65, .24, 1], [q, -.70, 1.10, .34, -1], [q, .55, 1.95, .50, 1], [q, -1.70, 2.70, .50, -1], [q, -1.75, 1.80, .40, 1], [q, -3.70, 2.80, .48, 1], [q, .50, 2.60, .44, -1], [q, -3.20, 1.95, .42, -1]])); }
   const kr = {}, fix = b.filter(g => { const p = g.userData.part || ''; if (!p.startsWith('kr')) return true; (kr[p] ||= []).push(g); return false; });
-  return { b: fix, crane: kr.krT ? Object.assign(kr, { paint: C }) : null, lamp, tail, wheels: AX.map(x => [x, R, .98, R, .44]), rim: new THREE.Color(C).multiplyScalar(.75).getStyle(), style: 'offroad', spokes: [8, .80], hw: 1.20, truck: 1, matte: 1, live: L.g ? LIVE : null, room: L.g ? salon() : null, aft: L.g ? [X0 - .018, AFT[2], AFT[1]] : null, aftSteps: L.g ? [X0 - .03, 1.346, (AFT[0] + AFT[1]) / 2] : null, more: seats(crane && !L.g),
+  return { b: fix, crane: kr.krT ? Object.assign(kr, { paint: C }) : null, lamp, tail, wheels: AX.map(x => [x, R, .98, R, .44]), rim: new THREE.Color(C).multiplyScalar(.75).getStyle(), style: 'offroad', spokes: [8, .80], hw: 1.20, truck: 1, matte: 1, live: L.g ? LIVE : null, room: L.g ? salon() : null, aft: L.g ? [X0 - .018, AFT[2], AFT[1]] : null, aftSteps: L.g ? [X0 - .03, 1.346, (AFT[0] + AFT[1]) / 2] : null, more: seats(),
     led: L.g ? [[4.25, 3.00, 0, 0], [-1.85, 3.24, 1.28, 1], [-1.85, 3.24, -1.28, -1], [-4.91, 3.24, 0, 2]] : [[4.25, 3.00, 0, 0], ...(crane ? [] : [[2.50, 2.86, 1.10, 1], [2.50, 2.86, -1.10, -1]]), crane ? [-4.95, 1.44, 0, 2, 1] : [-4.87, 1.98, 0, 2]] };
 }
 function cargo(b, C, dk) { // low bed, side boards, tarp on hoops
@@ -133,9 +134,10 @@ function steps(x) {
   for (const s of [-1, 1]) l.push(at(box(.05, .16, 1.00, D, 0, 0, 0), x + s * .46, .80, 1.625, 1.00, 0, 0), box(.05, .10, .14, D, x + s * .46, 1.23, 1.30), cyl(.035, .035, .06, CHR, x + s * .46, 1.24, 1.33, 0, 0, Math.PI / 2, 10)); return l;
 }
 // the crew's cab: two more seats at the back, belts, radio, a screen, sun visors
-function seats(four) {
+export const BENCH = [2.54, 1.86], CREW = 4; // the back row: x and height of its cushions, a little higher than the front, so they look over it. Four people fit the cab: two and two, half a metre left and right of the middle
+function seats() {
   const l = [], O = '#c8581e', F = '#6e6d56', N = '#8f8c70'; for (const s of [-1, 1]) { const z = s * .50;
-    l.push(box(.36, .11, .46, F, 2.52, 1.90, z), box(.30, .02, .28, N, 2.53, 1.962, z), box(.10, .56, .46, F, 2.33, 2.22, z, 0, 0, .06), box(.02, .46, .26, N, 2.388, 2.22, z, 0, 0, .06), box(.08, .16, .26, F, 2.31, 2.60, z), rod([2.42, 2.52, z - .12], [2.50, 1.98, z + .14], .014, O, 4), rod([2.42, 2.52, z + .12], [2.50, 1.98, z - .14], .014, O, 4), box(.05, .05, .05, '#c4231b', 2.50, 1.99, z));
+    l.push(...seat(BENCH[0], BENCH[1], z, .47, F, N, .92, podLow), box(.34, .30, .40, '#33352e', BENCH[0] + .06, BENCH[1] - .16, z), rod([BENCH[0] - .10, BENCH[1] + .74, z + s * .20], [BENCH[0] + .12, BENCH[1] + .13, z - s * .16], .014, O, 4), box(.05, .05, .05, '#c4231b', BENCH[0] + .14, BENCH[1] + .13, z - s * .18));
     l.push(box(.03, .15, .62, '#3a3b38', 3.98, 2.88, s * .56, 0, 0, 1.35), rod([3.10, 2.86, s * .98], [2.94, 2.40, s * .66], .013, O, 4)); }
   l.push(box(.34, .10, .70, '#33352e', 3.72, 2.87, 0), box(.02, .07, .22, '#0c1210', 3.545, 2.86, 0), box(.02, .05, .16, '#59c28a', 3.535, 2.86, 0), cyl(.05, .05, .30, '#c4231b', 2.62, 1.72, 0, 0, 0, 0, 12), cyl(.02, .02, .06, D, 2.62, 1.90, 0, 0, 0, 0, 8));
   l.push(box(.05, .20, .30, '#17181b', 3.90, 2.24, .02, 0, 0, .25), box(.01, .16, .26, '#2f6f86', 3.872, 2.245, .02, 0, 0, .25), box(.012, .02, .18, '#e8e2c8', 3.862, 2.27, .02, 0, 0, .25), box(.22, .02, .30, '#d8cfae', 3.86, 2.13, .55, 0, .3, 0)); return l; // screen with the map, and a paper one
