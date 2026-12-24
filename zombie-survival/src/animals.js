@@ -66,21 +66,21 @@ const MAKE = {
   dog: () => beast({ h: .48, l: .33, r: .155, tuck: .82, neck: [.56, .80], nk: [.74, .95], head: .105, face: 1.7, snout: .42, c: '#ffffff', d: '#c9c4bc', thick: [.090, .036, .028], paw: .9, tail: [[tube([[-.40, .58, .030, .030], [-.56, .70, .026, .026], [-.66, .86, .012, .012]], '#ffffff', 6), -.40, .58]], wag: [.4, 1.8], onHead: ears('#8f867a', .11, .03, .042), onNeck: ([ax, ay], [bx, by]) => [rod([ax + (bx - ax) * .52, ay + (by - ay) * .52, 0], [ax + (bx - ax) * .68, ay + (by - ay) * .68, 0], .108, '#b3231c', 10)] }), // each one brings its own fur colour
 };
 const DOGS = [[.62, .42, .24], [.22, .19, .17], [.80, .66, .46], [.70, .70, .70]], COATS = [[.40, .20, .10], [.15, .11, .09], [.62, .42, .24], [.78, .74, .68], [.30, .15, .08]], WHITE = [1, 1, 1];
-// near: how close a zombie must get, room: its width for walls and cars, long: half a step, walking and running, lie: height of a dead one's middle, eats: puts its head down now and then
+// kg, hl and hw: weight, half its length and half its width, for bullets and bumpers. near: how close a zombie must get, room: its width for walls and cars, long: half a step, walking and running, lie: height of a dead one's middle, eats: puts its head down now and then
 // a shot animal: first the legs give way (buckle), then it tips over on its side, the big ones slower, and settles with a small bounce
 export const topple = (t, c) => { const T = .45 + c.lie * .75, k = Math.max(0, t - .16) / T; return { buckle: Math.min(1, t / .45), fall: k < 1 ? k * k * (1.6 - .6 * k) : 1 - .07 * Math.max(0, Math.sin(Math.min(1, (k - 1) * 2.2) * Math.PI)) }; };
 export const ANIMALS = {
-  camel: { name: 'camel', size: .95, life: 160, near: 1.6, room: .9, walk: 1, flee: 6.4, long: [.52, .92], lie: .30, cap: 8, eats: 1 },
-  deer: { name: 'deer', size: 1, life: 70, near: 1.1, room: .5, walk: 1, flee: 7.4, long: [.33, .62], lie: .2, cap: 8, eats: 1 },
-  boar: { name: 'wild boar', size: 1, life: 130, near: 1.1, room: .5, walk: .9, flee: 5.6, long: [.19, .36], lie: .24, cap: 8, eats: 1 },
-  reindeer: { name: 'reindeer', size: 1.05, life: 110, near: 1.2, room: .55, walk: .9, flee: 6.6, long: [.33, .60], lie: .24, cap: 8, eats: 1 },
-  fox: { name: 'snow fox', size: 1, life: 40, near: .9, room: .3, walk: 1.1, flee: 6.2, long: [.16, .32], lie: .1, cap: 8 },
-  dog: { name: 'dog', size: 1, life: 55, near: .95, room: .35, walk: 1.2, flee: 6.4, long: [.20, .40], lie: .13, cap: 8, fur: DOGS },
-  horse: { name: 'horse', size: 1, life: 170, near: 1.4, room: .7, walk: 1.2, flee: 8.6, long: [.44, .84], lie: .28, cap: 8, eats: 1, fur: COATS },
-  bear: { name: 'bear', size: 1, life: 320, near: 1.4, room: .7, walk: .9, flee: 6.0, long: [.32, .56], lie: .36, cap: 6 },
-  zebra: { name: 'zebra', size: 1, life: 150, near: 1.35, room: .65, walk: 1.1, flee: 8.4, long: [.39, .76], lie: .28, cap: 8, eats: 1 },
-  tiger: { name: 'tiger', size: 1.05, life: 240, near: 1.3, room: .6, walk: 1, flee: 8.2, long: [.29, .60], lie: .22, cap: 6 },
-  elephant: { name: 'elephant', size: 1.08, life: 900, near: 2.3, room: 1.35, walk: 1.05, flee: 4.6, long: [.36, .70], lie: .74, cap: 4 },
+  camel: { name: 'camel', size: .95, life: 100, kg: 500, hl: 1.25, hw: 0.36, near: 1.6, room: .9, walk: 1, flee: 6.4, long: [.52, .92], lie: .30, cap: 8, eats: 1 },
+  deer: { name: 'deer', size: 1, life: 55, kg: 90, hl: 0.85, hw: 0.24, near: 1.1, room: .5, walk: 1, flee: 7.4, long: [.33, .62], lie: .2, cap: 8, eats: 1 },
+  boar: { name: 'wild boar', size: 1, life: 85, kg: 100, hl: 0.75, hw: 0.27, near: 1.1, room: .5, walk: .9, flee: 5.6, long: [.19, .36], lie: .24, cap: 8, eats: 1 },
+  reindeer: { name: 'reindeer', size: 1.05, life: 70, kg: 150, hl: 0.95, hw: 0.3, near: 1.2, room: .55, walk: .9, flee: 6.6, long: [.33, .60], lie: .24, cap: 8, eats: 1 },
+  fox: { name: 'snow fox', size: 1, life: 30, kg: 6, hl: 0.55, hw: 0.18, near: .9, room: .3, walk: 1.1, flee: 6.2, long: [.16, .32], lie: .1, cap: 8 },
+  dog: { name: 'dog', size: 1, life: 40, kg: 30, hl: 0.6, hw: 0.19, near: .95, room: .35, walk: 1.2, flee: 6.4, long: [.20, .40], lie: .13, cap: 8, fur: DOGS },
+  horse: { name: 'horse', size: 1, life: 110, kg: 450, hl: 1.15, hw: 0.33, near: 1.4, room: .7, walk: 1.2, flee: 8.6, long: [.44, .84], lie: .28, cap: 8, eats: 1, fur: COATS },
+  bear: { name: 'bear', size: 1, life: 150, kg: 260, hl: 1.0, hw: 0.44, near: 1.4, room: .7, walk: .9, flee: 6.0, long: [.32, .56], lie: .36, cap: 6 },
+  zebra: { name: 'zebra', size: 1, life: 95, kg: 320, hl: 1.05, hw: 0.33, near: 1.35, room: .65, walk: 1.1, flee: 8.4, long: [.39, .76], lie: .28, cap: 8, eats: 1 },
+  tiger: { name: 'tiger', size: 1.05, life: 120, kg: 190, hl: 0.95, hw: 0.28, near: 1.3, room: .6, walk: 1, flee: 8.2, long: [.29, .60], lie: .22, cap: 6 },
+  elephant: { name: 'elephant', size: 1.08, life: 280, kg: 4500, hl: 1.75, hw: 0.8, near: 2.3, room: 1.35, walk: 1.05, flee: 4.6, long: [.36, .70], lie: .74, cap: 4 },
 };
 export const LIVES = [['horse', 'bear', 'deer'], ['camel'], ['horse', 'bear', 'deer', 'boar'], ['reindeer', 'fox'], ['dog'], ['dog'], ['zebra', 'elephant', 'zebra', 'tiger']], MANY = [5, 5, 8, 4, 3, 4, 9]; // who lives on which island, and how many
 export const furOf = (k, id) => { const F = ANIMALS[k].fur; if (!F) return WHITE; let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return F[h % F.length]; }; // the same on every phone

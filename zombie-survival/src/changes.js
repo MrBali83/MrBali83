@@ -1,5 +1,14 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.32.0', '24 Dec 2026', [
+    'Bullets kill animals now. The guns wait for people in the way, but no longer for animals',
+    'A fast car runs over animals and survivors. A dead survivor counts off the number to save',
+    'Warnings on the screen say what is broken and what it means for the drive',
+    'The gas pumps stand right beside the pillars, for easier parking',
+    'One fuel can and two AK-47 to find in each level',
+    'The snorkel from DriverBro works here too: deeper water, and the sea cools the engine more',
+    'New dials behind the steering wheel, new dashboards and seats in every car',
+  ]],
   ['0.31.0', '24 Dec 2026', [
     'Much bigger gas station on every map, with room for the longest truck and nothing in the middle',
     'A little car from above at the top shows the damage and the taken seats in one picture. A bigger vehicle gets a bigger picture',
