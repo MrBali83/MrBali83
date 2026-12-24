@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.36.0', '24 Dec 2026', [
+    'Free camera while you are parked in the station with the doors shut: turn it with your fingers, it stays where you put it, and zoom from close by to high above',
+    'It glides back when the doors open',
+  ]],
   ['0.35.0', '24 Dec 2026', [
     'The gas station is a base now: a wall, a fast garage door at each end, the bunker and a staircase to the roof inside',
     'A remote control lies in the station. Drive up to it, and the new button beside the weapons shuts and opens the doors. With friends only the one who has it can',
