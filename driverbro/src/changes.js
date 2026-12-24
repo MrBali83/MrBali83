@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.6.1', '24 Dec 2026', [
+    'ML 550: black grille and exhaust tips, the star stays silver',
+    'ML 550: LED light bar in the front, under the star. It shines with the headlamps',
+    'ML 550: its own number plate, SU-BALI83',
+  ]],
   ['5.6.0', '24 Dec 2026', [
     'The steering wheel stays where you turn it while the car stands. It goes straight by itself once the car rolls, like in a real car.',
     'The speed is now inside the steering wheel. Fuel and engine temperature stand upright right beside it.',
