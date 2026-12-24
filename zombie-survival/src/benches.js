@@ -1,15 +1,17 @@
-// The back of a truck with a living box: two benches, five and five or six and six, where DriverBro has its kitchen. Its windows are real openings, so whoever sits there is seen through them.
+// The back of a truck with a living box: two benches, five and five, where DriverBro has its kitchen. Its windows are real openings, so whoever sits there is seen through them.
 import * as THREE from 'three';
 import { geo } from 'engine';
 const { box, merge } = geo, W = '#b9b19c', F = '#4a4238', B = '#6a4f34', L = '#3b3f35';
-// x0 x1: from the back wall to the front one. gap: the door, on the right. up: how much higher it sits than in the Mercedes. left right: the places along both benches. panes: the windows of each side
+// x0 x1: from the back wall to the front one. gap: the door, on the right. left right: the places along both benches. panes: the windows of each side
 const ROOM = {
   hauler: { x0: -3.75, x1: .95, gap: [-1.95, -.92], up: 0, left: [-3.35, -2.45, -1.55, -.65, .25], right: [-3.4, -2.75, -2.1, -.45, .3], panes: [[-1, [[-3.4, -2.6], [-2.1, -1.3], [-.77, .17]]], [1, [[-3.38, -2.42], [-.53, .33]]]], lean: [[-3, -1], [-2.9, 1], [-1.7, -1], [-.1, 1], [-.3, -1]] },
-  hx: { x0: -4.80, x1: 1.12, gap: [-2.78, -1.70], up: .12, left: [-4.3, -3.35, -2.4, -1.45, -.5, .45], right: [-4.45, -3.85, -3.2, -1.3, -.6, .2], panes: [[-1, [[-4.62, -3.98], [-3.62, -2.68], [-2.35, -1.55], [-1.22, -.28], [-.02, .92]]], [1, [[-4.65, -4.11], [-3.90, -3.10], [-1.35, -.55], [-.02, .92]]]], lean: [[-4.3, -1], [-3.5, 1], [-1.95, -1], [-.95, 1], [.45, -1], [.45, 1]] },
 };
 export function fitCab(model, id) { // a truck: benches in the living box if it has one, otherwise the seats of the cab, and under a tarp nobody is seen
-  if (model.parts.room) model.bench = benches(model, ROOM[id] || ROOM.hx); else { model.inCab = id === 'hxcargo' ? 1 : 4; model.tarp = id === 'hxcargo'; }
+  if (model.parts.room) model.bench = id === 'hauler' ? benches(model, ROOM.hauler) : salon(model); else { model.inCab = id === 'hxcargo' ? 1 : 4; model.tarp = id === 'hxcargo'; }
 }
+// The living box of the 8x8 is furnished by DriverBro: its dinette, its long bench, the seat at the front and the lower bunks hold twelve. By the windows first, left and right in turn
+const Q = Math.PI / 2, SALON = [[-1.24, -.90, Math.PI], [-2.68, .90, -Q], [-2.62, -.90, 0], [.84, .88, Math.PI], [-4.15, -.62, Q], [-1.35, .90, -Q], [-1.24, -.42, Math.PI], [-4.15, .62, -Q], [-2.62, -.42, 0], [-2.02, .90, -Q], [-3.50, -.62, Q], [-3.50, .62, -Q]];
+function salon(model) { return { seat: 1.225, up: .12, glow: night => { if (model.roomMat) model.roomMat.emissiveIntensity = .30 + 2.4 * night; }, place: i => SALON[i % 12], lean: [[-1.0, -1], [-2.58, 1], [-2.25, -1], null, [.71, 1], [-4.04, -1], [-1.28, 1], null, [-4.04, 1]] }; }
 // cuts openings into a wall: every triangle that lies between z0 and z1 (either side) loses what is inside one of the windows [side, x0, x1, y0, y1]
 function pierce(g, z0, z1, wins) {
   const names = ['position', 'normal', 'color'], at = names.map(n => g.attributes[n]), size = at.map(a => a.itemSize), W = size.reduce((a, b) => a + b, 0), n = at[0].count, out = names.map(() => []);

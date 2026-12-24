@@ -59,16 +59,16 @@ const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute
   ${GLSL}
   void turn(inout vec3 p,inout vec3 n,vec2 o,float a){ p.xy=o+rot2(p.xy-o,a); n.xy=rot2(n.xy,a); }
   // aA: step phase, stride, arms raised, fallen 0..1    aB: lean, sway, elbow, which way it falls    aW: head tilt, flash, glow of the eyes, limp    aX: which arm hangs, running, hunched, a twitch of the head
-  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., st=aA.y, S=st*.42, R=aX.y, lp=max(0.,aW.w), go=min(1.,st*2.5), alive=aW.w<0.?0.:1., y0=p.y;
+  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., st=aA.y, S=st*.42, R=max(0.,aX.y), C=max(0.,-aX.y), lp=max(0.,aW.w), go=min(1.,st*2.5), alive=aW.w<0.?0.:1., y0=p.y;
     float ph=aA.x+.60*lp*sin(aA.x)*(1.-R), on=cos(ph-1.95), h=.94, dead=1.-aA.w; // the bad leg (+) is slow and drags, the good one hurries; "on": the weight is on the bad leg
-    float drop=alive*(h-sqrt(max(h*h-S*S*.7,.2)))*(1.-R*.5)+alive*dead*(.022+.045*lp*max(0.,on)*go), rock=alive*go*(1.-.65*R)*(.055+.06*lp)*on;
-    if(k==1||k==2){ vec3 f=footAt(ph+(side>0.?0.:3.14159),S,R,mix(.11,.30,R)*go+.0001); float bad=side>0.?lp*go*(1.-R):0.; f.x=mix(f.x,f.x*.62-.17,bad); f.y*=1.-.92*bad; f.z=mix(f.z,-.30,bad);
+    float drop=alive*(h-sqrt(max(h*h-S*S*.7,.2)))*(1.-R*.5)+.09*C*dead+alive*dead*(.022+.045*lp*max(0.,on)*go), rock=alive*go*(1.-.65*R)*(.055+.06*lp)*on;
+    if(k==1||k==2){ vec3 f=footAt(ph+(side>0.?0.:3.14159),S,R,mix(.11,.30,R)*go+.30*C*go+.0001); float bad=side>0.?lp*go*(1.-R)*(1.-C):0.; f.x=mix(f.x,f.x*.62-.17,bad); f.y*=1.-.92*bad; f.z=mix(f.z,-.30,bad);
       legTo(p.xy,n.xy,y0<.118?2.:y0<.50?1.:0.,vec2(0.,h),vec2(.01,.5),vec2(-.01,.12),vec2(0.,h-drop),vec2(-.01+f.x,.12+f.y),1.,f.z*alive); p.z+=rock*smoothstep(.1,h,y0)+side*.05*lp*(1.-smoothstep(.1,h,y0)); }
     else { float tw=alive*go*mix(.16,.26,R)*cos(ph), hang=k==3?max(0.,-aX.x):k==4?max(0.,aX.x):0.;
-      if(k==3||k==4){ float c=cos(ph+(side>0.?0.:3.14159)), up=aA.z*(1.-hang)*(1.+side*.12*lp); if(p.y<1.15) turn(p,n,vec2(0.,1.15),mix(aB.z+.12*sin(aA.x*.5+side),.12+.10*sin(ph-1.3),hang)); turn(p,n,vec2(0.,1.43),up-c*S*(.75+R)*(1.-min(1.,up*.6))+hang*(.10+.26*sin(ph-.9)*go)); }
+      if(k==3||k==4){ float c=cos(ph+(side>0.?0.:3.14159)), up=mix(aA.z*(1.-hang)*(1.+side*.12*lp),.95-.50*c,C); if(p.y<1.15) turn(p,n,vec2(0.,1.15),mix(aB.z+.12*sin(aA.x*.5+side),.12+.10*sin(ph-1.3),hang)); turn(p,n,vec2(0.,1.43),up-c*S*(.75+R)*(1.-min(1.,up*.6))+hang*(.10+.26*sin(ph-.9)*go)); }
       if(k==5){ float a=aW.x+alive*(.13*sin(ph-1.1)*go*(1.-R)), cc=cos(a), ss=sin(a); vec2 q=p.zy-vec2(0.,1.5); p.zy=vec2(0.,1.5)+vec2(cc*q.x-ss*q.y,ss*q.x+cc*q.y); n.zy=vec2(cc*n.z-ss*n.y,ss*n.z+cc*n.y); p.xz=rot2(p.xz,aX.w); n.xz=rot2(n.xz,aX.w); turn(p,n,vec2(0.,1.5),alive*(aB.x*.45+aX.z*.75+.05*sin(ph*2.)*go)); }
       float w=tw*smoothstep(.9,1.4,y0); p.xz=rot2(p.xz,w); n.xz=rot2(n.xz,w); if(aX.z>.001) turn(p,n,vec2(-.02,1.14),-aX.z*smoothstep(1.02,1.30,y0));
-      turn(p,n,vec2(0.,.94),-aB.x); p.y-=drop; p.z+=rock; }
+      turn(p,n,vec2(0.,.94),-aB.x-.38*C); p.y-=drop; p.z+=rock; }
     { float a=aB.y, cc=cos(a), ss=sin(a), y=p.y; float z=p.z; p.z=cc*z-ss*y; p.y=ss*z+cc*y; float nz=n.z; n.z=cc*nz-ss*n.y; n.y=ss*nz+cc*n.y; }
     p.y+=alive*R*go*.05*cos(ph*2.+2.); if(aA.w>0.){ turn(p,n,vec2(0.,.06),aB.w*aA.w*1.5); p.y+=.10*aA.w; } }`;
 const RIM = { value: new THREE.Color() }; export const rim = RIM.value;
@@ -94,7 +94,7 @@ export class Crowd { // begin(), put(body) for each, end()
   begin() { this.n = 0; }
   put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp hang run hunch yaw | shirt pants skin
     if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
-    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, b.run || 0, b.hunch || 0, b.yaw || 0); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
+    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, (b.run || 0) - (b.clim || 0) * (1 + (b.run || 0)) /* below nothing: climbing */, b.hunch || 0, b.yaw || 0); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
   }
   end() { const o = this.o; o.count = this.n; for (const a of [o.instanceMatrix, this.a, this.b, this.w, this.x, ...this.c]) a.needsUpdate = true; }
 }

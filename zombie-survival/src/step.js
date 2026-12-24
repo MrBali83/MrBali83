@@ -42,12 +42,12 @@ export const FOUR = () => material('4', `
     float up=smoothstep(.1*h,h,y0); p.z+=side*up+bend*p.x*abs(p.x)*.5*up*sign(p.x+1e-4); }`);
 export const TWO = () => material('2', `
   attribute vec4 aLeg; attribute vec3 aPart; // DriverBro's people: aLeg hip y, knee y. aPart 0 body, 1 thigh, 2 shin and shoe, 3 upper arm, 4 forearm, 7 head
-  void move(inout vec3 p,inout vec3 n){ float S=aStep.y, R=aStep.z, ph=aStep.x, part=aPart.x, go=min(1.,S*5.), fear=aLife.x, wave=aLife.y, h=.86, sd=p.z<0.?-1.:1., off=sd>0.?0.:3.14159; vec3 q0=p;
-    float bob=-(h-sqrt(max(h*h-S*S*.62,.1)))*(1.-R*.45)+go*mix(.016*cos(ph*2.+2.6),.050*cos(ph*2.+2.0),R)-aLife.w*.16-.012*(1.-go), side=(1.-R*.7)*go*.030*sin(ph-.6)+(1.-go)*.018*sin(aLife.z*.5), lean=-(R*go*.24+(1.-R)*go*.045+aLife.w*.35+fear*(1.-go)*.10), twist=go*mix(.11,.20,R)*cos(ph);
+  void move(inout vec3 p,inout vec3 n){ float S=aStep.y, R=aStep.z, ph=aStep.x, part=aPart.x, go=min(1.,S*5.), fear=aLife.x, wave=max(0.,aLife.y), Up=max(0.,-aLife.y), h=.86, sd=p.z<0.?-1.:1., off=sd>0.?0.:3.14159; vec3 q0=p;
+    float bob=-(h-sqrt(max(h*h-S*S*.62,.1)))*(1.-R*.45)+go*mix(.016*cos(ph*2.+2.6),.050*cos(ph*2.+2.0),R)-aLife.w*.16-.08*Up-.012*(1.-go), side=(1.-R*.7)*go*.030*sin(ph-.6)+(1.-go)*.018*sin(aLife.z*.5), lean=-(R*go*.24+(1.-R)*go*.045+aLife.w*.35+Up*.36+fear*(1.-go)*.10), twist=go*mix(.11,.20,R)*cos(ph);
     vec2 C=vec2(0.,h);
-    if(part>.5&&part<2.5){ vec3 f=footAt(ph+off,S,R,mix(.10,.30,R)*go+.0001); float seg=part<1.5?0.:q0.y<.10?2.:1.; legTo(p.xy,n.xy,seg,vec2(0.,h),vec2(.012,aLeg.y),vec2(0.,.075),vec2(0.,h+bob),vec2(f.x-R*go*.05,.075+f.y),1.,f.z); p.z+=side*smoothstep(.05,h,q0.y); }
+    if(part>.5&&part<2.5){ vec3 f=footAt(ph+off,S,R,mix(.10,.30,R)*go+.28*Up*go+.0001); float seg=part<1.5?0.:q0.y<.10?2.:1.; legTo(p.xy,n.xy,seg,vec2(0.,h),vec2(.012,aLeg.y),vec2(0.,.075),vec2(0.,h+bob),vec2(f.x-R*go*.05,.075+f.y),1.,f.z); p.z+=side*smoothstep(.05,h,q0.y); }
     else { if(part>2.5&&part<4.5){ float s=cos(ph+off), up=max(wave*(sd>0.?1.:.25),fear*(.35+.65*R)); // arms swing against the legs, tucked in when running, thrown up in panic
-        float elbow=mix(.22+.16*go*(1.-s),1.45+.35*s,R*go)+fear*.5*(1.-up)+up*(.45+.35*sin(aLife.z*4.+sd)), shoulder=-s*go*mix(.42,.85,R)-.06+R*go*.12, high=2.35+.28*sin(aLife.z*4.+sd*1.4); shoulder=mix(shoulder,high,up*.85);
+        float elbow=mix(.22+.16*go*(1.-s),1.45+.35*s,R*go)+fear*.5*(1.-up)+up*(.45+.35*sin(aLife.z*4.+sd)), shoulder=-s*go*mix(.42,.85,R)-.06+R*go*.12, high=2.35+.28*sin(aLife.z*4.+sd*1.4); shoulder=mix(mix(shoulder,high,up*.85),1.0-.50*s,Up); elbow=mix(elbow,.40,Up);
         if(part>3.5){ p.xy=vec2(0.,1.1)+rot2(p.xy-vec2(0.,1.1),elbow); n.xy=rot2(n.xy,elbow); } p.xy=vec2(0.,1.4)+rot2(p.xy-vec2(0.,1.4),shoulder); n.xy=rot2(n.xy,shoulder);
         float o=sd*(.09+R*go*.10+up*.28+fear*.10); vec2 z=rot2(vec2(p.y-1.4,p.z-sd*.205),-o); p.y=1.4+z.x; p.z=sd*.205+z.y; }
       if(part>6.5){ float w=aStep.w-twist*.0, a=-lean*.75+.03*sin(ph*2.)*go; p.xy=vec2(0.,1.52)+rot2(p.xy-vec2(0.,1.52),a); n.xy=rot2(n.xy,a); p.xz=rot2(p.xz,w); n.xz=rot2(n.xz,w); }
