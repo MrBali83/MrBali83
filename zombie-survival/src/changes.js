@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.33.1', '24 Dec 2026', [
+    'The Friends button is there in the middle of a run too. Create a game and friends drive into your run, or join one: your own level stays saved',
+  ]],
   ['0.33.0', '24 Dec 2026', [
     'With friends you go on at the highest level one of you has reached: after an update, in a new game and when you come back',
     'A new game, or a friend at a lower level, no longer costs you your level',
