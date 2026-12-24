@@ -9,7 +9,7 @@ if (!C[K].includes('softSun')) {
   const soft = `float softSun( sampler2DShadow m, vec3 c, vec2 g, float k, float texel, float phi ) {
       const float M = 0.004; float wide = min( 7. * M * k, 60. * texel ), s = 0.;
       for ( int i = 0; i < 5; i ++ ) { vec2 o = vogelDiskSample( i, 5, phi ) * wide; s += texture( m, vec3( c.xy + o, c.z + clamp( dot( o, g ), - .012, .012 ) ) ); }
-      s *= .2; if ( s > .995 ) return 1.; float far = .30; vec3 lift = vec3( .5, 2., 5. ) * M, gain = vec3( 1., 2.2, 4. );
+      s *= .2; if ( s > .995 ) return 1.; if ( s < .005 ) return 0.; float far = .30; vec3 lift = vec3( .5, 2., 5. ) * M, gain = vec3( 1., 2.2, 4. );
       for ( int j = 0; j < 3; j ++ ) { float a = 0.; for ( int i = 0; i < 3; i ++ ) { vec2 o = vogelDiskSample( i, 3, phi + float( j ) ) * wide * .8; a += 1. - texture( m, vec3( c.xy + o, c.z + clamp( dot( o, g ), - .012, .012 ) - lift[ j ] ) ); } far += gain[ j ] * min( 1., a / 3. / max( 1. - s, .05 ) ); }
       float r = clamp( far * M * k, 1.1 * texel, wide ); s = 0.;
       for ( int i = 0; i < 11; i ++ ) { vec2 o = vogelDiskSample( i, 11, phi ) * r; s += texture( m, vec3( c.xy + o, c.z + clamp( dot( o, g ), - .012, .012 ) ) ); }

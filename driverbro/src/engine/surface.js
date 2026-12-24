@@ -14,7 +14,7 @@ export function weathered(mat, { rock = false, dust = .5, grain = 1, foot = 1, s
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uWNoise; uniform float uWSnow,uWWet,uWDetail; varying vec3 vWp,vWn; varying float vFoot; vec4 gWa; vec3 gFn; ${FINE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      gFn=vec3(0.); gWa=vec4(.5); if(uWDetail>.5&&max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))<1.5){ vec3 n=normalize(vWn+vec3(0.,1e-5,0.));
+      gFn=vec3(0.); gWa=vec4(.5); float fp=sqrt(length(dFdx(vWp))*length(dFdy(vWp))); /* metres per pixel: from above the camera is far away but sees sharply */ if(uWDetail>.5&&max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))<1.5){ vec3 n=normalize(vWn+vec3(0.,1e-5,0.));
         ${rock ? 'vec2 q=vec2(vWp.x*.86+vWp.y*.41,vWp.z*.86+vWp.y*.77), q2=q; /* slanted: no seams on round shapes */' : 'vec2 q=n.y*n.y>.4?vWp.xz:vec2(abs(n.x)>abs(n.z)?vWp.z:vWp.x,vWp.y), q2=n.y*n.y>.4?q:q*vec2(1.,.4)+7.; /* rain runs down a wall */'} gWa=texture2D(uWNoise,q/4.); vec4 b=texture2D(uWNoise,q2/32.);
         diffuseColor.rgb*=1.+${grain.toFixed(2)}*(.34*(b.r-.5)+.26*(gWa.g-.5)+.20*(gWa.b-.5));
         ${rock ? `float ly=vWp.y*3.1+2.2*b.g+1.1*gWa.r; diffuseColor.rgb*=.90+.16*sin(ly)+.07*sin(ly*2.7+1.3); diffuseColor.rgb*=1.-.42*smoothstep(.045,.0,abs(gWa.a-.52))*smoothstep(.40,.60,b.a); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.86,.68),smoothstep(.45,.70,b.a)*.6);` : ''}
@@ -25,7 +25,7 @@ export function weathered(mat, { rock = false, dust = .5, grain = 1, foot = 1, s
         diffuseColor.rgb=mix(diffuseColor.rgb,sd,${dust.toFixed(2)}*max(up*smoothstep(.36,.62,b.g*.6+gWa.r*.4),low*.55)*(1.-.6*uWWet));
         diffuseColor.rgb*=1.-${(.38 * foot).toFixed(2)}*(1.-smoothstep(-.05,.55,vFoot))*(1.-up); diffuseColor.rgb*=1.-.28*uWWet;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.94),uWSnow*up*.9);
-        float nr=uFine*(1.-smoothstep(14.,46.,length(vViewPosition))); if(nr>.01){ // close by: pores, chips and grain that catch the light
+        float nr=uFine*(1.-smoothstep(.024,.085,fp)); if(nr>.01){ // close by: pores, chips and grain that catch the light
           vec4 f1=texture2D(uWNoise,q*1.15), f2=texture2D(uWNoise,q*.42+.31); gFn=(f1.bgb-.5)*vec3(1.,1.,-1.)*${rock ? '1.1' : '.42'}+(f2.gbr-.5)*${rock ? '1.2' : '.34'}; gFn*=nr;
           ${rock ? 'float le=vWp.y*9.+5.*f2.r+2.*b.g, ed=cos(le); gFn.y+=ed*.38*nr*(1.-n.y*n.y); diffuseColor.rgb*=1.+nr*(.22*sin(le)*(1.-n.y*n.y)+.50*(f1.b-.5)+.45*(f2.g-.5)); float ck=smoothstep(.035,.0,abs(f2.a-.5)); diffuseColor.rgb*=1.-.38*ck*nr;'
         : `float br=smoothstep(1.55,1.9,vColor.r/max(vColor.b,.004))*(1.-smoothstep(.16,.26,vColor.r))*step(.012,vColor.r); /* dark brown is wood: long grain */ vec4 wd=texture2D(uWNoise,vec2(q.x*2.6,q.y*.16)); diffuseColor.rgb*=1.+nr*mix(.34*(f1.b-.5)+.26*(f2.g-.5),1.3*(wd.g-.5)+.7*(wd.b-.5),br); gFn+=vec3(wd.g-.5,0.,wd.g-.5)*1.1*br*nr;`}

@@ -77,14 +77,14 @@ export function makeGround(shape) {
       vec3 mirrorAt(vec3 q,vec3 N,vec3 other,float far){ // what stands above the water, looked up in the mirrored picture; waves bend it
         vec4 m=uMirM*vec4(q.x,uMirP.y,q.z,1.); if(m.w<.05) return other; vec2 u=m.xy/m.w; vec3 b=(viewMatrix*vec4(N.x,N.y-1.,N.z,0.)).xyz; u+=b.xy*vec2(.16,.30)/(1.+far*.018); vec2 e=smoothstep(vec2(-.02),vec2(.05),u)*smoothstep(vec2(-.02),vec2(.05),1.-u); vec4 r=texture2D(uMir,clamp(u,vec2(.002),vec2(.998))); return mix(other,min(r.rgb,vec3(6.)),r.a*e.x*e.y*uMirP.x); }`)
       .replace('#include <color_fragment>', `
-      vec2 w=vL+uOff; float d=inlandL(vL); gFn=vec3(0.);
+      vec2 w=vL+uOff; float fp=sqrt(length(dFdx(vL))*length(dFdy(vL))); /* metres per pixel: from above the camera is far away but sees sharply */ float d=inlandL(vL); gFn=vec3(0.);
       vec4 n1=texture2D(uNoise,w/256.), n2=texture2D(uNoise,w/32.), n3=texture2D(uNoise,vec2(w.x*3.+w.y,w.y*3.-w.x)/64.);
       float swash=1.1*sin(uTime*.55+tideL(vL).x)+2.6*(n2.r-.5)+.8*sin(uTime*.9+tideL(vL).y)-1.;
       float sd=d-swash;
       gSea=1.-smoothstep(-.25,.25,sd);
       // sand
       vec3 sand=vec3(0.); gRoad=0.; gPud=0.; vec4 gr=texture2D(uNoise,w/4.); float shade=texture2D(uNoise,(w+uTime*vec2(3.4,1.3))/512.).r;
-      gCloud=mix(mix(.70,1.,smoothstep(.40,.56,shade)),.85,uCov);
+      gCloud=mix(mix(.70,1.,smoothstep(.40,.56,shade)),.88,smoothstep(.75,1.,uCov));
       if(gSea<.999){ ${shape.land}
       sand*=.93+.14*n2.r; sand*=1.+uDetail*(.20*(gr.b-.5)+.16*(n3.g-.5));
       if(uDetail>.5){ vec3 vv=normalize(vViewPosition); vec2 gc=floor(w*42.); float gh=fract(sin(dot(gc,vec2(12.98,78.23)))*43758.5); sand+=vec3(1.,.93,.78)*step(.988,gh)*smoothstep(.72,1.,sin(gh*9e3+vv.x*31.+vv.y*23.))*(1.-smoothstep(5.,17.,length(vViewPosition)))*.55*(1.-uWet)*(1.-uNight); } // single grains catch the sun close by
@@ -92,7 +92,7 @@ export function makeGround(shape) {
       ${shape.over || ''}
       if(uGust>.01){ // snakes of sand that the wind drives over the ground and the asphalt
         vec2 q=vec2(w.x*.97+w.y*.26,w.y*.97-w.x*.26); float s1=texture2D(uNoise,vec2(q.x-uTime*11.,q.y*5.)/128.).g, s2=texture2D(uNoise,vec2(q.x-uTime*7.,q.y*3.+uTime*.6)/64.).a; float sn=smoothstep(.52,.74,s1*.62+s2*.42)*uGust*(1.-uWet); sand=mix(sand,vec3(.93,.74,.48),sn*(.30+.45*gRoad)); }
-      if(uFine>.01){ float nr=uFine*(1.-smoothstep(9.,34.,length(vViewPosition))); if(nr>.01){ // close by: sand grains, stones of three sizes lying about, and the grit in the asphalt
+      if(uFine>.01){ float nr=uFine*(1.-smoothstep(.022,.075,fp)); if(nr>.01){ // close by: sand grains, stones of three sizes lying about, and the grit in the asphalt
         vec4 f1=texture2D(uNoise,w*1.0), f2=texture2D(uNoise,w.yx*vec2(.53,-.53)+.2); float land=1.-gRoad;
         gFn=vec3(f1.b-.5,0.,f1.g-.5)*mix(.40,.62,gRoad)+vec3(f2.b-.5,0.,f2.g-.5)*.20; sand*=1.+nr*(.30*(f1.b-.5)+.08*(f2.b-.5))*(1.+.5*gRoad);
         float grit=smoothstep(.62,.74,f1.b)*gRoad; sand=mix(sand,vec3(.34,.32,.29)*(.7+.6*f2.g),grit*.26*nr);

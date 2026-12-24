@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.18.0', '24 Dec 2026', [
+    'New sea birds with round bodies, feathered wings and a natural wing beat',
+    'Cloudy days are bright again: broken clouds with blue sky between them, stronger sun and shadows, and you see further',
+    'The desert is richer: green shrubs and agaves, gravel, red earth and dried mud, seaweed on the beach. Ramps, crates and boats are built of real planks, and houses have shutters, flowers and washing lines',
+    'Ultra with Surface detail adds herbs, twigs and stones, and its detail now also shows in the view from above',
+    'When the phone gets too busy, the extra effects rest one at a time, and Settings shows which ones. The picture no longer stops for a moment when that happens',
+  ]],
   ['5.17.0', '24 Dec 2026', [
     'Extra graphics can be set with one tap: Off, Low, Medium, High or Ultra. Every switch still works on its own',
     'New switches: Cinematic sky with glowing sunsets, finer clouds and more stars. Cinematic colours, where the brightness adapts like your eyes. Smoother edges on roofs, wires and cars',
