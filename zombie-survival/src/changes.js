@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.34.1', '24 Dec 2026', [
+    'Fixed: with every upgrade at its best, the upgrade screen came up empty and the game could not go on. Now you get 100 scrap instead and drive on',
+  ]],
   ['0.34.0', '24 Dec 2026', [
     'One arrow for the fuel can, not two, and never a second can in the same level',
     'With a snorkel the engine floods only when the water reaches the top of the pipe. A warning comes first',
