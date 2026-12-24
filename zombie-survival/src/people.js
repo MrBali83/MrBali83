@@ -43,10 +43,11 @@ export function survivorGeometry(J = '#2f74a6', guest = false) { // from the hip
   return geo.merge(l);
 }
 export function sitterGeometry() { // somebody in a seat, whole from head to foot, hands on the knees or the wheel
-  const l = [], K = '#c99772', J = '#3a4250'; l.push(tag(trunk([[.84, .14, .18], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], W), BODY, SHIRT));
-  for (const z of [-.11, .11]) l.push(tag(limb([0, .90, z], [.44, .94, z * 1.1], .10, .075, J), BODY, FIX), tag(ball(.076, J, .44, .94, z * 1.1), BODY, FIX), tag(limb([.44, .94, z * 1.1], [.56, .56, z], .072, .052, J), BODY, FIX), tag(ball(.065, '#1c1916', .61, .54, z, 1.6, .8, .95), BODY, FIX));
-  for (const q of [-1, 1]) { const s = [0, 1.43, q * .215], e = [.13, 1.16, q * .25], h = [.40, 1.17, q * .13]; l.push(tag(ball(.08, W, ...s), BODY, SHIRT), tag(limb(s, e, .068, .055, W), BODY, SHIRT), tag(ball(.054, W, ...e), BODY, SHIRT), tag(limb(e, h, .050, .038, K), BODY, FIX), tag(ball(.046, K, ...h), BODY, FIX)); }
-  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.116, '#4a3325', .0, 1.725, 0, 1.0, .95, .98, 10), HEAD, FIX)); return geo.merge(l);
+  const l = []; l.push(tag(trunk([[.84, .14, .18], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], W), BODY, SHIRT));
+  for (const z of [-.11, .11]) l.push(tag(limb([0, .90, z], [.44, .94, z * 1.1], .10, .075, W), BODY, PANTS), tag(ball(.076, W, .44, .94, z * 1.1), BODY, PANTS), tag(limb([.44, .94, z * 1.1], [.56, .56, z], .072, .052, W), BODY, PANTS), tag(ball(.065, '#1c1916', .61, .54, z, 1.6, .8, .95), BODY, FIX));
+  for (const q of [-1, 1]) { const s = [0, 1.43, q * .215], e = [.13, 1.16, q * .25], h = [.40, 1.17, q * .13]; l.push(tag(ball(.08, W, ...s), BODY, SHIRT), tag(limb(s, e, .068, .055, W), BODY, SHIRT), tag(ball(.054, W, ...e), BODY, SHIRT), tag(limb(e, h, .050, .038, W), BODY, SKIN), tag(ball(.046, W, ...h), BODY, SKIN)); }
+  l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, W), HEAD, SKIN), tag(ball(.108, W, .03, 1.69, 0, 1, 1.16, .9, 12), HEAD, SKIN), tag(ball(.072, W, .070, 1.618, 0, .95, .75, .95, 9), HEAD, SKIN), tag(ball(.020, W, .142, 1.668, 0, 1, 1.25, .8, 6), HEAD, SKIN), tag(ball(.118, W, -.012, 1.732, 0, .98, .93, .97, 12), HEAD, HAIR), tag(ball(.075, W, -.055, 1.645, 0, .75, 1, 1.15, 8), HEAD, HAIR), tag(ball(.03, '#7a3328', .128, 1.618, 0, .4, .28, 1, 6), HEAD, FIX)); // nose, chin, hair, mouth
+  for (const z of [-1, 1]) l.push(tag(ball(.018, '#f2ece2', .121, 1.694, z * .038, .55, .75, 1.1, 6), HEAD, FIX), tag(ball(.009, '#1a1210', .131, 1.694, z * .038, .6, 1, 1, 5), HEAD, FIX), tag(ball(.024, W, .025, 1.68, z * .099, .8, 1.25, .4, 6), HEAD, SKIN)); return geo.merge(l);
 }
 /* ---------- weapons, muzzle towards +x, the right hand at the origin ---------- */
 export const gunGeometry = {
@@ -71,15 +72,15 @@ const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute
     { float a=aB.y, cc=cos(a), ss=sin(a), y=p.y; float z=p.z; p.z=cc*z-ss*y; p.y=ss*z+cc*y; float nz=n.z; n.z=cc*nz-ss*n.y; n.y=ss*nz+cc*n.y; }
     p.y+=alive*R*go*.05*cos(ph*2.+2.); if(aA.w>0.){ turn(p,n,vec2(0.,.06),aB.w*aA.w*1.5); p.y+=.10*aA.w; } }`;
 const RIM = { value: new THREE.Color() }; export const rim = RIM.value;
-export function bodyMaterial() {
+export function bodyMaterial(inside) { // inside: under the lamp of a living box
   const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
     sh.uniforms.uRim = RIM; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE + ' varying vec2 vGl; varying float vSick;')
       .replace('#include <color_vertex>', `#include <color_vertex>
-        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||m==1&&aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; }`)
+        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; }`)
       .replace('#include <beginnormal_vertex>', 'vec3 pP=position; vec3 objectNormal=normal; pose(pP,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=pP;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGl; varying float vSick; uniform vec3 uRim;')
-      .replace('#include <opaque_fragment>', '{ float f=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=uRim*f*f*(.35+diffuseColor.rgb); outgoingLight+=max(vSick,0.)*vec3(.16,.34,.07)*(.35+length(uRim)); if(vSick<0.) outgoingLight+=diffuseColor.rgb*vec3(.62,.46,.30)*min(1.,length(uRim)); outgoingLight=mix(outgoingLight,vec3(1.1,.42,.30),vGl.y*.6); outgoingLight+=vec3(4.2,1.35,.18)*vGl.x; }\n#include <opaque_fragment>');
-  }; m.customProgramCacheKey = () => 'body'; return m;
+      .replace('#include <opaque_fragment>', '{ float f=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=uRim*f*f*(.35+diffuseColor.rgb); outgoingLight+=max(vSick,0.)*vec3(.16,.34,.07)*(.35+length(uRim)); if(vSick<0.) outgoingLight+=diffuseColor.rgb*vec3(.62,.46,.30)*min(1.,length(uRim)); ' + (inside ? 'outgoingLight+=diffuseColor.rgb*vec3(.62,.48,.32);' : '') + ' outgoingLight=mix(outgoingLight,vec3(1.1,.42,.30),vGl.y*.6); outgoingLight+=vec3(4.2,1.35,.18)*vGl.x; }\n#include <opaque_fragment>');
+  }; m.customProgramCacheKey = () => inside ? 'bodyIn' : 'body'; return m;
 }
 function depthMaterial() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE).replace('#include <begin_vertex>', 'vec3 transformed=position; { vec3 dn=vec3(0.,1.,0.); pose(transformed,dn); }'); }; m.customProgramCacheKey = () => 'bodyDepth'; return m; }
 
