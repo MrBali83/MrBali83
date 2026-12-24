@@ -104,3 +104,5 @@ export function thunder(when) {
   if (!C) return; const near = Math.max(0, 1 - when / 1.6), v = .85 - when * .2; for (let i = 0, w = when; i < 3 + near * 9; i++, w += .02 + Math.random() * .07) burst('bandpass', 1300 + Math.random() * 2200, 500, v * near * .55, .06 + Math.random() * .08, .7, w);
   let w = when + near * .05; const N = 7 + Math.random() * 4 | 0; for (let i = 0; i < N; i++) { const k = i / N; burst('lowpass', 780 * (1 - k * .6) * (.7 + Math.random() * .6), 70, 1.9 * v * (1 - k * .7) * (.55 + Math.random() * .6), .9 + k * 1.6 + Math.random() * .6, .8, w); w += .16 + Math.random() * (.35 + k * .5); }
 }
+// A roller door: slats rattle over the drum, then it hits the stop
+export function shutter(len) { if (!C) return; for (let t = 0; t < len; t += .045) burst('bandpass', 900 + Math.random() * 700, 420, .075, .05, 1.6, t); burst('lowpass', 260, 90, .30, .16, .9, len); }

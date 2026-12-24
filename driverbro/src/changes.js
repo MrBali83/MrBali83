@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['4.7.0', '24 Dec 2026', [
+    'New Workshop button in the garage: the roller door comes down, and behind it is a tuning garage with a lift, wheels, tools, parts and other cars',
+    'All upgrades happen in there. A double tap on your car opens it too',
+    'Cleaner garage screen: smaller name, figures and buttons, so you see the whole car',
+    'The ignition key looks like a real one. Key and start/stop button are smaller and right in the corner',
+  ]],
   ['4.6.0', '24 Dec 2026', ['Start and stop the engine in every car, bottom left. While it is off, no fuel is used', 'Older cars have a key, newer and electric ones a start/stop button. In the truck the key switches on a red light, then you press the button', 'New start sounds for each kind of engine', 'New option: start the engine yourself after Drive', 'Gas and brake pedals are 15% smaller']],
   ['4.5.0', '23 Dec 2026', ['New button in the garage: opens Zombie Survivor Drive, with your cars, their tuning and their look', 'Driving in the sea cools the engine. Deep water still floods the car']],
   ['4.4.1', '23 Dec 2026', ['The dream car now unlocks after 220 km in the truck instead of 500 km']],
