@@ -33,8 +33,8 @@ export function room() { // the living cabin of the truck, seen through its side
 }
 export function bay(id, cut, HW, tune = 0) { // engine compartment. tune: what has been added, see TUNE in setup.js
   const [a, b, c] = cut.hood, E = INNER[id][3], w = HW * 1.56, l = [], m = (a + b) / 2, L = b - a, T = c - .05, F = c - .36, X = u => a + L * u, Z = v => v * HW;
-  l.push(box(L, .03, w, '#1c1c1e', m, F, 0), box(.03, .36, w, '#222326', a + .02, c - .19, 0), box(.05, .035, w * .9, '#33353a', a + .06, c - .035, 0));
-  for (const s of [-1, 1]) l.push(box(L * .94, .24, .05, '#2a2b2f', m, c - .22, s * w * .475), cyl(.105, .12, .20, '#3a3c41', X(.30), c - .16, Z(s * .74), 0, 0, 0, 14), cyl(.05, .05, .025, S, X(.30), c - .05, Z(s * .74), 0, 0, 0, 12));
+  l.push(box(L - .24, .03, w, '#1c1c1e', m - .12, F, 0), box(.25, .03, w * .70, '#1c1c1e', b - .125, F, 0), /* narrower in the front, or its corners stick out of a round nose */ box(.03, .36, w, '#222326', a + .02, c - .19, 0), box(.05, .035, w * .9, '#33353a', a + .06, c - .035, 0));
+  for (const s of [-1, 1]) l.push(box(L - .30, .24, .05, '#2a2b2f', m - .13, c - .22, s * w * .475), cyl(.105, .12, .20, '#3a3c41', X(.30), c - .16, Z(s * .74), 0, 0, 0, 14), cyl(.05, .05, .025, S, X(.30), c - .05, Z(s * .74), 0, 0, 0, 12));
   // radiator with fan and hoses
   l.push(box(.05, .26, w * .74, '#24262a', b - .07, c - .22, 0), box(.055, .02, w * .74, S, b - .07, c - .085, 0), ring(.10, .012, K, b - .115, c - .21, -HW * .12, 0, Math.PI / 2, 0)); for (let i = 0; i < 5; i++) { const t = i * 1.2566; l.push(box(.012, .10, .035, K, b - .118, c - .21 + Math.cos(t) * .05, -HW * .12 + Math.sin(t) * .05, t, 0, 0)); }
   // block, cover with ribs, plugs and leads

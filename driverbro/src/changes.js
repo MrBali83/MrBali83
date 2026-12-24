@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.7.0', '24 Dec 2026', [
+    'Opel Astra, Opel Zafira and BMW: new fronts and rears after photos of the real cars, with clear headlamps, proper grilles, badges and tail lamps',
+    'Astra: the back is as steep as on the real one. Astra and Zafira have pillars in the body colour',
+    'Astra, Zafira, BMW and Mazda: smooth, rounded wheel arches. Mazda: tidier front lip',
+    'Yugo: two dark marks on the bonnet are gone',
+  ]],
   ['5.6.1', '24 Dec 2026', [
     'ML 550: black grille and exhaust tips, the star stays silver',
     'ML 550: LED light bar in the front, under the star. It shines with the headlamps',
