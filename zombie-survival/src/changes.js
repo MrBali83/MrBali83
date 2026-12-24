@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.38.0', '24 Dec 2026', [
+    'Extra graphics, Surface detail: stones and grit on the ground, grained steel, rubber and leather, metallic paint. Off at first',
+    'Extra graphics, Cinematic sky, Cinematic colours and Smoother edges. Off at first',
+    'One tap sets all extra graphics from Off to Ultra, and shadows and sharpness have their own setting',
+    'Sunny ground throws its light back onto cars and houses',
+    'Car windows reflect the sky',
+  ]],
   ['0.37.0', '24 Dec 2026', [
     'Houses are made of something now: boards, shingles, bricks, concrete, logs, bamboo, straw and corrugated iron, on all maps',
     'Zombies have bruised skin, veins, torn dirty clothes and blood, and look less like green plastic',

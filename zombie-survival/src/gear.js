@@ -1,6 +1,6 @@
 // Armour, spikes and weapons as they look on a car. Everything is cut from the car's own skin, so it fits every car DriverBro has, and the imported ones.
 import * as THREE from 'three';
-import { geo } from 'engine';
+import { geo, grained } from 'engine';
 const { box, cyl, merge, skin } = geo, STEEL = '#7d8386', DARK = '#33383a', RUST = '#7a4b2c', TIP = '#c9ced0', GUN = '#2b2f31', BRASS = '#a9843a', X = 0, Y = 1, Z = 2;
 const spike = (x, y, z, dx, dy, dz, len, r = .038) => { const g = new THREE.ConeGeometry(r, len, 6); g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize())); g.translate(x, y, z); return geo.paint(g, TIP); };
 
@@ -49,7 +49,7 @@ function shellOn(n, P, g, put, hx, room) {
 let steel = null; const wireMat = new THREE.MeshBasicMaterial({ color: '#17303a' });
 export function dressGear(model, want, env) { // want: { armour, shock, guns, gatling, turrets }. Returns the moving weapons
   const key = JSON.stringify(want); if (model.gear && model.gear.key === key) return model.gear; if (model.gear) for (const m of model.gear.all) { m.removeFromParent(); m.traverse(q => q.geometry && q.geometry.dispose()); }
-  if (!steel) { steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .52, metalness: .45, envMap: env, envMapIntensity: .8, side: THREE.DoubleSide }); steel.userData.env = .8; } if (!model.mats.includes(steel)) model.mats.push(steel);
+  if (!steel) { steel = grained(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .52, metalness: .45, envMap: env, envMapIntensity: .8, side: THREE.DoubleSide })); steel.userData.env = .8; } if (!model.mats.includes(steel)) model.mats.push(steel);
   const gear = { key, want: { ...want }, all: [], guns: [], turrets: [], gat: null, fro: null, hull: [], wires: null, bars: {} }, g = model.geo, P = model.parts, A = want.armour || 0, W0 = g.wheels[0], W1 = g.wheels[g.wheels.length - 1], cab = !!model.cab, hx = cab && g.wheels.length === 4, room = !!P.room; /* hx: the 8x8 trucks */
   const put = (l, p) => { l = l.filter(q => q && full(q)); if (!l.length) return null; const m = merge(l); if (p) { m.translate(-p.pv[0], -p.pv[1], -p.pv[2]); } const o = new THREE.Mesh(m, steel); o.frustumCulled = false; o.receiveShadow = true; (p ? p.mesh : model.body).add(o); gear.all.push(o); return o; }; // on a door it opens with the door, and it is lost with it
   const frame = [], hull = ['shell', 'lid', 'hood', 'boot', 'doorL', 'doorR'].filter(n => P[n]).map(n => faces(P[n], [0, 1, 0], .5)).filter(full), skyline = merge(hull), roofAt = (x, z, r = 0) => { let h = null; for (const [a, b] of r ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]] : [[0, 0]]) { const y = onSkin(skyline, X, Z, x + a, z + b, 1); if (y !== null) h = Math.max(h ?? 0, y); } return h ?? model.top; }, rack = hx && !room && (want.shock || want.gatling || want.turrets) ? 3.42 : 0, over = (x, z, r) => rack || roofAt(x, z, r);
