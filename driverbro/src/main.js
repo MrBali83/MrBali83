@@ -4,7 +4,7 @@ import { AirBrake, FULL, GO, rest, Ignition, IgnitionButtons, Lobby, Cruise, lig
 import { complete, valid, setOwn, SLOTS } from './own.js';
 import { nameOf, newKey, goodKey, readSync, stamp, drove, merge } from './sync.js';
 import { importer } from './importer.js';
-import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned } from './cars.js';
+import { CARS, buildCar, loaded, STOCK, PAINTS, RIMS, lookOf, lookKey, HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned, hasSnorkel, SNORK, reach } from './cars.js';
 import { isTruck } from './setup.js';
 import { CHANGES } from './changes.js';
 import { Tow } from './tow.js';
@@ -32,7 +32,7 @@ const app = window.PhoneApp; // the Android side, absent in a plain browser
 const VERSION = __VERSION__, BUILD = __BUILD__; // both come from android/AndroidManifest.xml
 const KM_SCALE = 8;         // odometer runs 8x so 1000 km is roughly an hour of driving, not eight
 const REPAIR_MS = 10 * 60000; // a totaled car; lighter damage takes its share of this
-const DEEP = -9, WARN = -4.5; // metres out from the waterline: the engine drowns / a warning shows
+const wade = () => reach(car.s.h, hasSnorkel(car.spec.id, worn(car.spec.id))); // metres out from the waterline where the engine drowns: far with a snorkel. A warning shows 4.5 m before
 const STORE = 'https://cncvzoekquuegkclkbtg.supabase.co', KEY = 'sb_publishable_4ikqCCz5pf331tPYWErzHQ_bF-z99t4'; // public read-only key, same as the store page
 const $ = id => document.getElementById(id);
 
@@ -324,10 +324,10 @@ function gale() { // the wind that pushes the car: from the same side as the rai
 function physics(dt, go) {
   gale(); ign.run(dt); keyHint(dt, go); airRun(dt, go); if (cruise.on) { if (mode !== 'drive' || wreck || tow.busy || !hasCruise()) cruise.stop(); else cruise.run(dt, two() ? pads.brake > .1 : go && (Math.hypot(tx, tz) < 2.2 || Math.abs(wrap(Math.atan2(tz, tx) - car.a)) > 1.9)); }
   const d = inland(car.x, car.z); if (two() && mode === 'drive' && !demo && !wreck) car.manual(dt, { gas: pads.gas, brake: pads.brake, steer: pads.steer, lever: pads.lever && !handB.hidden ? 1 : 0 }); else car.pilot(dt, tx, tz, go); if (mode === 'menu') { car.brake = 1; car.thr = 0; } if (crane.busy || !legs.up && legs.t < 1) { car.thr = 0; car.brake = 1; car.hb = 1; } const lx = car.p.x, lz = car.p.z; car.step(dt, wreck > 0 || dry());
-  if (mode === 'drive' && !testing && !wreck) { if (d < DEEP) flood(); else if (d < WARN && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
+  if (mode === 'drive' && !testing && !wreck) { const L = wade(); if (d < L) flood(); else if (d < L + 4.5 && !flood.w) { flood.w = 1; toast('Too deep! Turn back.', 1800); } else if (d > 0) flood.w = 0; }
   if (d > 1) physics.sea = 0; else if (d < 0 && !physics.sea && mode === 'drive' && !testing && !wreck && car.temp > .8) { physics.sea = 1; toast('The sea cools the engine', 1800); }
   if (flood.on) { car.vx *= Math.exp(-dt * 1.5); car.vz *= Math.exp(-dt * 1.5); }
-  if (d < -13) car.vz += (-13 - d) * 5 * dt; // the sea gently hands the car back
+  { const L = Math.max(-27, wade() - 4); if (d < L) car.vz += (L - d) * 5 * dt; car.dip = d < 0 ? Math.min(1.4, -d * .07) : 0; if (d < -9 && !flood.on) { const k = Math.exp(-dt * .5 * (car.dip - .6)); car.vx *= k; car.vz *= k; } } // deep water holds the car back; // the sea gently hands the car back
   if (mode === 'drive' && !testing && !wreck) { const m = Math.min(1, Math.hypot(car.p.x - lx, car.p.z - lz)) || 0; /* never a broken number */ odo(m); use(m, dt); clocks(dt); }
 }
 function crates() { const m = car.s.m; world.smash(car, 1.25 + (car.spec.len - 2) * .35, (c, v) => { rep.note({ k: 'crate', ids: [c.id], S: 0 }); pals.broke([c.id]); A.wood(.2); shake = Math.max(shake, Math.min(.3, v * .012)); const k = m / (m + .06); car.vx *= k; car.vz *= k; debris.burst('wood', 4, c.x, c.y + .5, c.z, car.vx * .6, car.vz * .6, 6, .8, [.5, .34, .18]); for (let i = 0; i < 4; i++) dust.emit(c.x, c.y + .5, c.z, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .6, 2.4, .9, .3); }); }
@@ -403,7 +403,7 @@ function pose(dt) {
   { const L = U.uWake.value, g = model.geo, at = inland(car.x, car.z), on = car.ground && sp > .8 && at < .6, k = on ? Math.min(1, .3 + sp * .06) : 0, b = g.x0 * .55; if (WAKE.length && Math.hypot(WAKE[0].x - car.x, WAKE[0].z - car.z) > 25) WAKE.length = 0; for (const w of WAKE) w.t += dt; while (WAKE.length && WAKE.at(-1).t > 4.2) WAKE.pop(); wakeT += dt * (.5 + sp * .10);
     if (on || WAKE.length && WAKE[0].k) { const w = { x: car.x + fx * b, z: car.z + fz * b, t: 0, k }; if (!WAKE.length || wakeT > .42 || !on) { wakeT = 0; WAKE.unshift(w); if (WAKE.length > 10) WAKE.pop(); } else Object.assign(WAKE[0], w); }
     WAKE.forEach((w, i) => L[i].set(w.x - world.ox, w.z - world.oz, w.t, w.k)); U.uWakeN.value = WAKE.length;
-    const c = (g.x1 + g.x0) / 2; U.uHull.value.set(fx, fz, (g.x1 - g.x0) / 2, g.hw); U.uHullP.value.set(car.x + fx * c - world.ox, car.z + fz * c - world.oz, on ? Math.min(1, sp / 13) : 0, at < 3 && car.ground ? 1 : 0); }
+    const c = (g.x1 + g.x0) / 2; U.uHull.value.set(fx, fz, (g.x1 - g.x0) / 2, g.hw); U.uHullP.value.set(car.x + fx * c - world.ox, car.z + fz * c - world.oz, on ? Math.min(1, sp / 13) : 0, at < 3 && car.ground ? inNow ? 2 : 1 : 0); }
   // dust, spray, tracks
   const rw = model.rear, rx = rw[0], rz = rw[2], d = inland(car.x, car.z), wl = [car.x + fx * rx + fz * rz, car.z + fz * rx - fx * rz], wr = [car.x + fx * rx - fz * rz, car.z + fz * rx + fx * rz];
   const pulling = car.wheels.filter(q => q.drive && q.on), rolling = car.wheels.filter(q => q.on), any = l => l[Math.random() * l.length | 0], work = Math.abs(car.thr) * 24 + car.burn * 90; // sand and smoke fly from the wheels that drive the car, a little also from the others
@@ -757,7 +757,7 @@ function tuner() {
   const id = CARS[idx].id, l = shown(id), stock = STOCK[id][0], f = save.fit[id], todo = fitSteps(worn(id), l), busy = !f && fixLeft(id) > 0; $('cuJob').dataset.on = f ? 1 : ''; $('cuJob').hidden = !f; $('cuOpt').hidden = !!f; $('cuFit').hidden = !!f || !todo.length; $('cuFit').disabled = busy;
   $('cuName').textContent = CARS[idx].name;
   $('cuFit').textContent = busy ? 'First the repair, then this' : `Fit ${todo.length === 1 ? 'it' : todo.length + ' changes'}, ${mmss(todo.length * STEP_MS)}`; if (f) { const s = progress(f, Date.now()); $('cuJob').querySelector('b').textContent = stepName(f.q[0], id); $('cuJob').querySelector('span').textContent = mmss(s.left - (f.q.length - 1) * STEP_MS); $('cuJob').querySelector('i').style.transform = `scaleX(${s.p})`; $('cuNext').textContent = f.q.length > 1 ? 'Then: ' + f.q.slice(1).map(s => stepName(s, id)).join('. ') : ''; return; }
-  $('cuGear').hidden = !!CARS[idx].own && ['van', 'bus', 'digger'].includes(CARS[idx].own.b); $('cuGear').setAttribute('aria-checked', l.g); $('cuGear').firstChild.textContent = HOMES.includes(id) ? 'Mobile home for 12' : 'Overland gear'; $('cuAux').hidden = !isTruck(id); $('cuAux').setAttribute('aria-checked', !!l.a);
+  $('cuGear').hidden = !!CARS[idx].own && ['van', 'bus', 'digger'].includes(CARS[idx].own.b); $('cuGear').setAttribute('aria-checked', l.g); $('cuGear').firstChild.textContent = HOMES.includes(id) ? 'Mobile home for 12' : 'Overland gear'; $('cuAux').hidden = !isTruck(id); $('cuAux').setAttribute('aria-checked', !!l.a); { const own = !!SNORK[id] && l.g, E = isEV(id), q = $('cuSno').firstChild; $('cuSno').setAttribute('aria-checked', own || !!l.n); $('cuSno').disabled = own; q.firstChild.textContent = E ? 'Sealed for deep water' : 'Snorkel'; q.lastChild.textContent = own ? 'Part of the overland gear. Drives through deeper water' : 'Drives through deeper water, which also cools the ' + (E ? 'motor' : 'engine'); }
   const pal = (to, say, stock, now) => { $(to).innerHTML = [['Original', '', stock], ...PAINTS.map(([n, c]) => [n, c, c])].map(([n, c, s]) => `<button data-c="${c}" aria-label="${n}" aria-pressed="${now === c}" style="background:${s}"></button>`).join(''); $(say).textContent = now ? PAINTS.find(p => p[1] === now)[0] : 'Original'; }; pal('cuCol', 'cuNow', stock, l.c); $('cuBox').hidden = !(HOMES.includes(id) && l.g); pal('cuColB', 'cuNowB', '#d8d3bd', l.b || '');
   $('cuRim').innerHTML = RIMS.map(([n], i) => `<button data-i="${i}" class="${l.r === i ? 'on' : ''}">${n}</button>`).join('');
   $('cuSize').innerHTML = ['Standard', 'Bigger', 'Biggest'].map((n, i) => `<button data-i="${i}" class="${l.s === i ? 'on' : ''}">${n}</button>`).join('');
@@ -768,7 +768,7 @@ $('cuFit').onclick = () => { const id = CARS[idx].id, q = fitSteps(worn(id), sho
 $('cuStop').onclick = () => { delete save.fit[CARS[idx].id]; persist(); remount(); tuner(); garage(true); };
 $('cuCol').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ c: b.dataset.c }); }; $('cuColB').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ b: b.dataset.c }); }; $('cuRim').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ r: +b.dataset.i }); }; $('cuSize').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ s: +b.dataset.i }); };
 $('cuStage').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: +b.dataset.t }); }; $('cuTune').onclick = e => { const b = e.target.closest('button'); if (b) restyle({ t: shown(CARS[idx].id).t ^ +b.dataset.b }); };
-$('cuGear').onclick = () => restyle({ g: !shown(CARS[idx].id).g }); $('cuAux').onclick = () => restyle({ a: !shown(CARS[idx].id).a }); $('cuClose').onclick = () => goShop(false); $('cuOrig').onclick = () => restyle({ c: '', g: !!STOCK[CARS[idx].id][1], r: 0, s: 0, t: 0, a: false, ...(HOMES.includes(CARS[idx].id) ? { b: '' } : {}) });
+$('cuGear').onclick = () => restyle({ g: !shown(CARS[idx].id).g }); $('cuAux').onclick = () => restyle({ a: !shown(CARS[idx].id).a }); $('cuSno').onclick = () => restyle({ n: !shown(CARS[idx].id).n }); $('cuClose').onclick = () => goShop(false); $('cuOrig').onclick = () => restyle({ c: '', g: !!STOCK[CARS[idx].id][1], r: 0, s: 0, t: 0, a: false, n: false, ...(HOMES.includes(CARS[idx].id) ? { b: '' } : {}) });
 function inspect(on) {
   inspecting = on; document.body.classList.toggle('insp', on); if (!on) { if (clean) before(false); orbit.ty = null; orbit.idle = 0; return; }
   panel(true); look2(1.02, .5, .82);

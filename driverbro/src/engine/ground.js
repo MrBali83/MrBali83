@@ -154,6 +154,7 @@ export function makeGround(shape) {
         vec2 r=vL-uCar.xz, q=vec2(abs(dot(r,uRear.xy)-uAux.x)-uAux.y,abs(dot(r,vec2(-uRear.y,uRear.x)))-uAux.z); float e=length(max(q,vec2(0.))); outgoingLight+=diffuseColor.rgb*vec3(.90,.96,1.)*uAux.w*(exp(-e*e*.022)+.35*exp(-e*.16))*smoothstep(-.6,1.6,max(q.x,q.y)); }
       if(uRear.w>0.){ // brake and reverse lights on the ground behind the car. uRear: where the car points, how far back its lights are, strength
         vec2 r=vL-uCar.xz; float bk=-dot(r,uRear.xy)-uRear.z, sd=dot(r,vec2(-uRear.y,uRear.x)); outgoingLight+=diffuseColor.rgb*uTailC*uRear.w*smoothstep(-.7,.7,bk)*exp(-max(bk,0.)*.36-sd*sd/(1.6+max(bk,0.)*.5)); }
+      if(uHullP.w>1.5){ vec2 r=vL-uHullP.xy, q=vec2(dot(r,uHull.xy),dot(r,vec2(-uHull.y,uHull.x))); if(q.x<uHull.z*.5&&q.x>-uHull.z&&abs(q.y)<uHull.w*.93) outgoingLight=vec3(.022,.020,.019)*(.4+uSkyH*.9); } /* seen from the driver's seat no water stands in the footwell */
       #include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);

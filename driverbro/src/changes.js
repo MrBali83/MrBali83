@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.10.0', '24 Dec 2026', [
+    'Snorkel for every car in the workshop: it runs up the front pillar and lets you drive much further into the sea. Low cars get about 40% further, the ML 550 twice as far, and trucks no longer drown at all',
+    'The overland gear of the ML 550 already has a snorkel, and now it counts. Electric cars get sealed instead',
+    'The deeper the water, the faster it cools the engine, but it also slows the car down',
+  ]],
   ['5.9.0', '24 Dec 2026', [
     'Two-hand driving: speed and revs sit in a small gauge cluster behind the steering wheel, and the wheel covers it when you turn',
     'With a door, the hood or the trunk open you now see the whole cabin while driving too: no more sheet across it, clear windows, seat belts, side trims and the right steering wheel',

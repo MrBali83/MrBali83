@@ -1,11 +1,11 @@
 // The workshop fits every change of a car one after the other, a minute each. save.fit[id] = { at: when the last one is done, q: what is still
-// to do }. The times are clock times, so work goes on while the game is closed. A step is [key, value]: c paint, g overland gear (the HX2: mobile home), a the LED lamps of a truck, b paint of the living box (HX2), w [rims, size],
+// to do }. The times are clock times, so work goes on while the game is closed. A step is [key, value]: c paint, g overland gear (the HX2: mobile home), a the LED lamps of a truck, n the snorkel, b paint of the living box (HX2), w [rims, size],
 // b1 b2 b4 b8 b16 b32 a tuning part (value 1 = put in, 0 = take out).
 import { lookOf, PAINTS, RIMS, TUNE } from './cars.js';
 export const HOMES = ['hxcrane', 'hxcargo']; // the trucks that can become a mobile home
 export const STEP_MS = 60000;
 export function steps(from, to) {
-  const q = []; if (from.c !== to.c) q.push(['c', to.c]); if (from.g !== to.g) q.push(['g', to.g]); if ((from.b || '') !== (to.b || '')) q.push(['b', to.b || '']); if (!!from.a !== !!to.a) q.push(['a', !!to.a]); if (from.r !== to.r || from.s !== to.s) q.push(['w', [to.r, to.s]]);
+  const q = []; if (from.c !== to.c) q.push(['c', to.c]); if (from.g !== to.g) q.push(['g', to.g]); if ((from.b || '') !== (to.b || '')) q.push(['b', to.b || '']); if (!!from.a !== !!to.a) q.push(['a', !!to.a]); if (!!from.n !== !!to.n) q.push(['n', !!to.n]); if (from.r !== to.r || from.s !== to.s) q.push(['w', [to.r, to.s]]);
   for (const [, b] of TUNE) if ((from.t & b) !== (to.t & b)) q.push(['b' + b, to.t & b ? 1 : 0]); return q;
 }
 export function fitted(l, [k, v]) { // the look after one step
@@ -16,10 +16,11 @@ export function progress(f, now) { // how many steps are done, how far the next 
 }
 export function stepName([k, v], id) {
   if (k === 'c') return 'Paint: ' + (v ? PAINTS.find(p => p[1] === v)[0] : 'Original'); if (k === 'b') return 'Living box: ' + (v ? PAINTS.find(p => p[1] === v)[0] : 'Original'); if (k === 'g') return HOMES.includes(id) ? v ? 'Mobile home for 12' : 'Back to the truck body' : v ? 'Overland gear' : 'Taking the gear off'; if (k === 'a') return v ? 'LED lights all round' : 'LED lights off again';
+  if (k === 'n') return v ? 'Snorkel' : 'Snorkel off again';
   if (k === 'w') return 'Rims: ' + RIMS[v[0]][0] + ['', ', bigger', ', biggest'][v[1]]; const n = TUNE.find(q => q[1] === +k.slice(1))[0]; return v ? n : n + ' out';
 }
 export function readFit(s, ids, now) { // from a save file, which may be damaged or made by hand
   const o = {}; if (!s || typeof s !== 'object') return o; for (const id of ids) { const f = Object.hasOwn(s, id) && s[id]; if (!f || !Number.isFinite(f.at) || !Array.isArray(f.q)) continue;
-    const q = f.q.slice(0, 10).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' || k === 'b' ? { [k]: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'b' ? 'b' in l && l.b === v : k === 'g' ? typeof v === 'boolean' : k === 'a' ? typeof v === 'boolean' && 'a' in l : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b(1|2|4|8|16|32)$/.test(k) && (v === 0 || v === 1); });
+    const q = f.q.slice(0, 10).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' || k === 'b' ? { [k]: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'b' ? 'b' in l && l.b === v : k === 'g' || k === 'n' ? typeof v === 'boolean' : k === 'a' ? typeof v === 'boolean' && 'a' in l : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b(1|2|4|8|16|32)$/.test(k) && (v === 0 || v === 1); });
     if (q.length) o[id] = { at: Math.min(f.at, now + q.length * STEP_MS), q }; } return o;
 }

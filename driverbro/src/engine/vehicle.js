@@ -125,7 +125,7 @@ export class Vehicle {
     this.rpm += (clamp(Math.max(r, .16 + gas * .10 + (gas - thr) * .34) + (this.shift > 0 ? -.08 : 0), 0, 1.08) - this.rpm) * Math.min(1, dt * 14); if (dead) this.rpm = this.off && this.rpm < .05 ? 0 : this.rpm * Math.exp(-dt * (this.off ? 40 : 4));
     /* cooling: a holed radiator overheats, overheating wears the engine */
     let sea = 0; for (const w of this.wheels) if (w.on && w.surf === 'water') sea += 1 / this.wheels.length; // wheels in the sea: the water carries the heat away, also with a holed radiator
-    const heat = this.off ? .32 : .45 + thr * .25 + mech.rad * (.35 + thr * .75) - Math.min(.12, sp * .004); this.temp += (.32 + (heat - .32) * (1 - .8 * sea) - this.temp) * dt * (.06 + .20 * sea); if (this.temp > 1 && !dead) mech.engine = Math.min(1, mech.engine + (this.temp - 1) * dt * .05);
+    const heat = this.off ? .32 : .45 + thr * .25 + mech.rad * (.35 + thr * .75) - Math.min(.12, sp * .004); this.temp += (.32 + (heat - .32) * (1 - .8 * sea) - this.temp) * dt * (.06 + .20 * sea * (1 + (this.dip || 0))); if (this.temp > 1 && !dead) mech.engine = Math.min(1, mech.engine + (this.temp - 1) * dt * .05);
     const engBrk = (1 - thr) * m * 1.1 * S[1] / S[gi];
     this.hot += (on0(this) * this.brake * Math.min(sp, 40) * (m > 5 ? .030 : .020) - this.hot * .085) * dt; const fade = 1 - clamp((this.hot - .9) * .55, 0, .38), float = 1 - .34 * clamp((sp - 19) / 13, 0, 1); // brakes that work hard get hot and weak; fast on a soaked road the tyres float
     const beta = Math.abs(vf) > 4 ? Math.atan2(v.dot(R), vf) : 0; this.beta = beta;
