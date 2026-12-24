@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { geo } from 'engine';
 import { mg, gatBase, gatHead, gatBarrels } from './gear.js';
 import { gunGeometry } from './people.js';
+import { ShopNoise, rollIn, shutter } from 'driverbro/engine/sound.js';
 const { box, cyl, merge } = geo, PI = Math.PI, W = 10.5, BACK = -9.5, FRONT = 14, WALL = 3.2, FOV = 42, ROLL = 2.6;
 const STEEL = '#6f7a7c', DARK = '#23292c', RIB = '#39464a', OLIVE = '#4d5a34', RUST = '#8a4a2c', HOT = '#c9602c', WOOD = '#7b5c3b', SAND = '#a79a78';
 const put = (g, x, y, z, ry = 0, s = 1, rz = 0, rx = 0) => { g.scale(s, s, s); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); return g.translate(x, y, z); };
@@ -61,6 +62,7 @@ function parts() {
 }
 export class Hangar {
   constructor() {
+    this.noise = new ShopNoise(); this.busy = false;
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog('#0b1114', 60, 140); s.background = new THREE.Color('#080c0e'); this.cam = new THREE.PerspectiveCamera(FOV, 1, .5, 120); this.P = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.side = new THREE.Vector3(0, 0, 1); this.built = false; this.view = { yaw: .55, pitch: .2, zoom: 1 }; this.t = 99; this.at = 0;
     // as many lights of each kind as the island has, so the car needs no other shaders in here
     const key = this.key = new THREE.DirectionalLight('#ffe6c4', 2.6); key.position.set(5, 13, 9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 }); key.shadow.bias = -.0008; key.shadow.normalBias = .05;
@@ -76,12 +78,13 @@ export class Hangar {
     const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 1.75, 1.1) }), LAMPS = [[-5.2, -6.2], [5, -6.2], [0, 1.5], [0, 9]]; this.scene.add(new THREE.Mesh(merge(LAMPS.map(([x, z]) => cyl(.34, .34, .06, '#fff', x, z > 0 ? 8.3 : 4.6, z, 0, 0, 0, 16))), glow)); add(LAMPS.flatMap(([x, z]) => { const y = z > 0 ? 8.36 : 4.66; return [cyl(.12, .5, .28, DARK, x, y + .14, z, 0, 0, 0, 16), cyl(.015, .015, z > 0 ? .9 : 3.4, DARK, x, y + (z > 0 ? .6 : 1.9), z)]; }), false);
     this.day = new THREE.Mesh(new THREE.PlaneGeometry(GATE.hw * 2, 6.4).rotateY(PI / 2).translate(-W - 13.9, 3.1, 0), new THREE.MeshBasicMaterial({ color: '#b9cdd2' })); this.scene.add(this.day); // daylight at the end of the drive
   }
-  open() { this.t = 0; this.at = performance.now(); Object.assign(this.view, { yaw: .55, pitch: .2, zoom: 1 }); } // the car starts outside
+  shut() { this.noise.stop(); this.busy = false; }
+  open() { this.t = 0; this.busy = true; rollIn(ROLL); this.at = performance.now(); Object.assign(this.view, { yaw: .55, pitch: .2, zoom: 1 }); } // the car starts outside
   turn(dx, dy) { const v = this.view; v.yaw -= dx * .0095; v.pitch = Math.min(1.2, Math.max(.04, v.pitch + dy * .006)); }
   zoom(k) { const v = this.view; v.zoom = Math.min(1.5, Math.max(.4, v.zoom * k)); }
   // draws the car in here, then hands it back to the island as it was
   draw(render, model, sh, rows) { // sh: which island lights cast shadows. rows: true when the cards are at the bottom, false when they are on the right
-    if (!this.built) this.build(); const now = performance.now(); this.t += Math.max(0, Math.min(.05, (now - this.at) / 1000)); this.at = now; const r = model.root, home = r.parent, { P, Q, cam, view } = this, g = model.geo, w = innerWidth, h = innerHeight; P.copy(r.position); Q.copy(r.quaternion); this.key.castShadow = sh[0]; this.spot.castShadow = sh[1];
+    if (!this.built) this.build(); const now = performance.now(); const dt = Math.max(0, Math.min(.05, (now - this.at) / 1000)), was = this.t; this.t += dt; if (was < ROLL * .62 && this.t >= ROLL * .62) shutter(1.1); if (this.busy) { const arc = this.noise.tick(dt) === 'weld'; this.key.color.set(arc && Math.random() < .5 ? '#cfe2ff' : '#ffe6c4'); /* somebody welds in the next bay */ } this.at = now; const r = model.root, home = r.parent, { P, Q, cam, view } = this, g = model.geo, w = innerWidth, h = innerHeight; P.copy(r.position); Q.copy(r.quaternion); this.key.castShadow = sh[0]; this.spot.castShadow = sh[1];
     const k = Math.min(1, this.t / ROLL), left = (1 - k) ** 2.2, x = -left * (W + 1.5 + g.x1 - g.x0), shut = Math.min(1, Math.max(0, (this.t - ROLL * .62) / 1.1)), dive = k < 1 ? .012 * Math.sin(k * PI) : -.010 * Math.exp(-(this.t - ROLL) * 5) * Math.cos((this.t - ROLL) * 13); this.gate.position.y = (1 - shut * shut * (3 - 2 * shut)) * (GATE.h - .5); this.day.visible = shut < 1;
     let low = 0; model.wheels.forEach((m, i) => { low = Math.min(low, m.steer.position.y - g.wheels[i % g.wheels.length][3]); }); r.position.set(x - (g.x0 + g.x1) / 2, .01 - low, 0); r.quaternion.setFromAxisAngle(this.side, -dive); const env = model.mats.filter(m => m.userData.env); for (const m of env) m.envMapIntensity = m.userData.env * .7;
     const spun = model.wheels.map((m, i) => { const s = m.spin, was = s ? s.rotation.z : 0; if (s) s.rotation.z = was - x / g.wheels[i % g.wheels.length][3]; return was; });

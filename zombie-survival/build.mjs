@@ -11,7 +11,11 @@ const fonts = face('Saira Condensed', 600, 'saira-condensed/files/saira-condense
 // the pedals, the wheel and the buttons beside it are DriverBro's own too
 const db = fs.readFileSync(path.resolve(path.dirname(engine), '../index.html'), 'utf8').split('\n'), one = t => { const l = db.filter(q => q.startsWith(t)); if (l.length !== 1) throw Error(`DriverBro's index.html changed: ${l.length} lines start with ${t}`); return l[0]; };
 const css = db.slice(db.indexOf(one('#ped,#whl{')), db.indexOf(one('@media (orientation:landscape){#ped,#whl{')) + 1).join('\n').replace(/#hud[^{}]*\{[^{}]*\}/g, ''), pads = one('<div id="keys"') + one('<div id="ped"').split('<div id="goal">')[0];
+// and where they stand: the ignition deep in the corner, the wheel right beside it. Without the progress bar and the cruise button, which have their own places here
+const at0 = db.findIndex(q => q.startsWith('/* the ignition sits deep')); if (at0 < 0) throw Error("DriverBro's places for wheel and ignition were not found");
+let at1 = at0 + 1; while (/^(#hud|\[data-|@media)/.test(db[at1]) && !/^#grips/.test(db[at1])) at1++;
+const pos = db.slice(at0 + 1, at1).join('\n').replace(/[^{};]*(#goal|#kCru|#unlock)[^{}]*\{[^{}]*\}/g, '');
 const gg = /<div class="gg">.*?<\/div><\/div>/.exec(one('<div id="hud"')); if (!gg) throw Error("DriverBro's gauges were not found"); // fuel and temperature
 if (!/id="whlA"/.test(pads) || !/#whl\.honk/.test(css)) throw Error("DriverBro's pedals or wheel were not found");
-const html = fs.readFileSync(at('src/index.html'), 'utf8').replace('/*PADSCSS*/', () => css).replace('<!--PADS-->', () => pads).replace('<!--GAUGES-->', () => gg[0]).replace('/*VER*/', version).replace('/*FONTS*/', () => fonts).replace('/*JS*/', () => r.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
+const html = fs.readFileSync(at('src/index.html'), 'utf8').replace('/*PADSCSS*/', () => css).replace('/*PADPOS*/', () => pos).replace('<!--PADS-->', () => pads).replace('<!--GAUGES-->', () => gg[0]).replace('/*VER*/', version).replace('/*FONTS*/', () => fonts).replace('/*JS*/', () => r.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
 fs.mkdirSync(at('dist'), { recursive: true }); fs.writeFileSync(at('dist/index.html'), html); console.log('dist/index.html', (html.length / 1024).toFixed(0) + ' KB, engine from', path.relative(here, engine));

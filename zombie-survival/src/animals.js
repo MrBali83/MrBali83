@@ -74,6 +74,6 @@ export const ANIMALS = {
   tiger: { name: 'tiger', size: 1.05, life: 240, near: 1.3, room: .6, walk: 1, flee: 8.2, long: [.29, .60], lie: .22, cap: 6 },
   elephant: { name: 'elephant', size: 1.08, life: 900, near: 2.3, room: 1.35, walk: 1.05, flee: 4.6, long: [.44, .80], lie: .78, cap: 4 },
 };
-export const LIVES = [['camel'], ['camel'], ['horse', 'bear', 'deer', 'boar'], ['reindeer', 'fox'], ['dog'], ['dog'], ['zebra', 'elephant', 'zebra', 'tiger']], MANY = [3, 5, 8, 4, 3, 4, 9]; // who lives on which island, and how many
+export const LIVES = [['horse', 'bear', 'deer'], ['camel'], ['horse', 'bear', 'deer', 'boar'], ['reindeer', 'fox'], ['dog'], ['dog'], ['zebra', 'elephant', 'zebra', 'tiger']], MANY = [5, 5, 8, 4, 3, 4, 9]; // who lives on which island, and how many
 export const furOf = (k, id) => { const F = ANIMALS[k].fur; if (!F) return WHITE; let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return F[h % F.length]; }; // the same on every phone
 export function animals(scene) { const out = {}, m = FOUR(); for (const k in ANIMALS) out[k] = herdMesh(scene, MAKE[k](), m, ANIMALS[k].cap); return out; }

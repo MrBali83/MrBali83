@@ -12,7 +12,7 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf, holes } from './seats.js';
 import { benches } from './benches.js';
 
-export const VERSION = 14; // of what the phones tell each other: only the same number plays together
+export const VERSION = 15; // of what the phones tell each other: only the same number plays together
 const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear', 'zebra', 'tiger', 'elephant'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096 };
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';

@@ -32,7 +32,9 @@ export const roundsFor = m => ({ ...AMMO, gatling: m.cab ? AMMO.gatling : SUV_GA
 export const kgOf = (m, k, n) => ten(KG[k][n] * (k === 'armour' || k === 'hull' ? (m.geo.x1 - m.geo.x0) * m.top / 5.6 : 1));
 export function weigh(m, gear) { const armour = kgOf(m, 'armour', gear.armour) + kgOf(m, 'hull', gear.hull || 0), R = roundsFor(m); let weapons = 0, ammo = 0; for (const k in WEAPONS) { weapons += kgOf(m, k, gear[k] || 0); if (gear[k] && ROUND[k]) ammo += ten(R[k] * ROUND[k]); } return { armour, weapons, ammo, roof: kgOf(m, 'gatling', gear.gatling) + kgOf(m, 'turrets', gear.turrets) + kgOf(m, 'shock', gear.shock), all: armour + weapons + ammo }; }
 /* what a car can carry: the level of its armour and of its best weapon together. The truck takes everything */
-export const limitOf = (m, ride) => m.cab ? 6 : suv(m, ride) ? 5 : WEAPONS.guns.fits(m, ride) ? 4 : 6;
+export const limitOf = (m, ride) => m.cab ? 6 : Math.min(6, (suv(m, ride) ? 5 : WEAPONS.guns.fits(m, ride) ? 4 : 6) + strong(ride)); // a strong engine carries more: one level from stage 4 on, everything with stage 5 or 500 hp
+const strong = ride => ride.stage >= 5 || ride.hp >= 500 ? 2 : ride.stage >= 4 ? 1 : 0;
+export const nimble = ride => 1 - .13 * Math.min(5, ride.stage || 0); // how much of the weight an engine with more power still feels
 export const bestGun = g => Math.max(0, ...Object.keys(WEAPONS).map(k => g[k]));
 export function split(own, limit, guns) { const W = bestGun(own), A = own.armour; if (A + W <= limit) return [A, W]; return guns ? [Math.min(A, limit - W), W] : [A, Math.min(W, limit - A)]; } // [armour, weapons] when armour or the guns come first
 export function carried(own, limit, guns) { const [A, W] = split(own, limit, guns), o = { ...own, armour: A }; for (const k in WEAPONS) o[k] = Math.min(o[k], W); return o; }
