@@ -18,7 +18,8 @@ export const POOL = { x: 34, z: 38, r: 11 }; // where the animals drink
 const trails = (x, z) => Math.min(Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 86), Math.abs(Math.hypot(x - POOL.x, z - POOL.z) - 21), Math.max(Math.abs(x - 34), 4 - z, z - 18), Math.max(Math.abs(x + 30 - 5 * S(z * .06)), z, -51 - z), Math.max(Math.abs(z + 50 - 4 * S(x * .05)), -31 - x, x - 60), Math.max(Math.abs(x - 58 - 4 * S(z * .06)), z - 5, -50 - z), Math.max(Math.abs(x + 46 - 5 * S(z * .05)), -z, z - 80)); // the road across, a loop round the pool, a loop to the north, one track to the south
 const plains = (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return smooth(6, 20, trails(x, z)) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * smooth(16, 27, r) * (1.1 + S(x * .055 + 1) * S(z * .05 + 2) + .25 * S(x * .15 + z * .09)) - .5 * (1 - smooth(6, 14, r)); };
 const rise = [() => 0, dunes, jungle, drifts, banks, () => 0, plains];
-export const height = (x, z) => { const d = inland(x, z); if (d < 0) return Math.max(d * .07, -1.4); return (map ? Math.min(1, d / 30) * rise[map](x, z) : 0) + 1.6 * (1 - Math.exp(-d / 14)); };
+export const FLOOR = -5; // the bottom of the sea, 23 m out: a truck with a snorkel can go under completely
+export const height = (x, z) => { const d = inland(x, z); if (d < 0) return Math.max(d * .07 + .25 * Math.min(0, d + 9), FLOOR); return (map ? Math.min(1, d / 30) * rise[map](x, z) : 0) + 1.6 * (1 - Math.exp(-d / 14)); };
 // metres from the middle of the nearest street
 export const GAS = { x: -16, z: 22, hw: 8.6, hd: 9.4 }; // the gas station: the middle and half the size of its roof. The concrete reaches a little further
 export const paved = (x, z) => Math.abs(x - GAS.x) < 10.2 && Math.abs(z - GAS.z) < 9.8;
@@ -39,7 +40,7 @@ export const SHAPE = {
     float trailsL(vec2 p){ return min(min(min(max(abs(p.y-roadL(p.x)),abs(p.x)-86.),abs(length(p-vec2(34.,38.))-21.)),min(max(max(abs(p.x-34.),4.-p.y),p.y-18.),max(max(abs(p.x+30.-5.*sin(p.y*.06)),p.y),-51.-p.y))),min(max(max(abs(p.y+50.-4.*sin(p.x*.05)),-31.-p.x),p.x-60.),min(max(max(abs(p.x-58.-4.*sin(p.y*.06)),p.y-5.),-50.-p.y),max(max(abs(p.x+46.-5.*sin(p.y*.05)),-p.y),p.y-80.)))); }
     float plainsL(vec2 p){ float r=length(p-vec2(34.,38.)); return smoothstep(6.,20.,trailsL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*smoothstep(16.,27.,r)*(1.1+sin(p.x*.055+1.)*sin(p.y*.05+2.)+.25*sin(p.x*.15+p.y*.09))-.5*(1.-smoothstep(6.,14.,r)); }
     float riseL(vec2 p){ return uMap>5.5?plainsL(p):uMap<.5?0.:uMap<1.5?dunesL(p):uMap<2.5?jungleL(p):uMap<3.5?driftsL(p):uMap<4.5?banksL(p):0.; }
-    float heightL(vec2 p){ float d=inlandL(p); return d<0.?max(d*.07,-1.4):min(1.,d/30.)*riseL(p)+1.6*(1.-exp(-d/14.)); }
+    float heightL(vec2 p){ float d=inlandL(p); return d<0.?max(d*.07+.25*min(0.,d+9.),-5.):min(1.,d/30.)*riseL(p)+1.6*(1.-exp(-d/14.)); }
     float streetL(vec2 p){ vec2 a=abs(p); if(uMap>5.5) return trailsL(p); if(uMap>4.5) return blocksL(p); if(uMap>3.5) return quaysL(p); if(uMap>2.5) return icyL(p); if(uMap>1.5) return tracksL(p); if(uMap>.5) return max(abs(p.y-roadL(p.x)),a.x-88.); return min(min(max(a.x,a.y-88.),max(a.y,a.x-88.)),min(max(abs(a.x-48.),a.y-44.),max(abs(a.y-44.),a.x-48.))); }`,
   land: `{ float g=smoothstep(.42,.66,n1.r*.55+n2.g*.45); vec3 dirt=mix(vec3(.40,.31,.21),vec3(.27,.21,.145),n2.r), grass=mix(vec3(.30,.29,.12),vec3(.17,.20,.085),n3.g);
       sand=mix(dirt,grass,g*smoothstep(12.,26.,d)); sand=mix(vec3(.74,.62,.43),sand,smoothstep(8.,20.,d+7.*(n2.r-.5)));

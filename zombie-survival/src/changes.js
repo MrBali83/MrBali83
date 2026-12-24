@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.34.0', '24 Dec 2026', [
+    'One arrow for the fuel can, not two, and never a second can in the same level',
+    'With a snorkel the engine floods only when the water reaches the top of the pipe. A warning comes first',
+    'The sea gets deep now, a truck can go under completely',
+    'With a snorkel you may stop in the water as long as you like, except in the time attack',
+  ]],
   ['0.33.1', '24 Dec 2026', [
     'The Friends button is there in the middle of a run too. Create a game and friends drive into your run, or join one: your own level stays saved',
   ]],
