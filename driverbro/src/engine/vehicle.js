@@ -158,7 +158,9 @@ export class Vehicle {
     if (!on && U.y > .1) { // in the air: gently line the car up with its flight path
       const want = T[0].copy(F).multiplyScalar(clamp(-v.y * .028, -.4, .4)); want.y += 1; want.normalize(); const c = T[1].crossVectors(U, want); om.addScaledVector(c, dt * 5); om.multiplyScalar(Math.exp(-dt * 1.3)); }
     v.addScaledVector(fo, dt / m); om.addScaledVector(this.inv(tq, T[0]), dt); om.multiplyScalar(Math.exp(-dt * .25)); const wl = om.length(); if (wl > 9) om.multiplyScalar(9 / wl);
-    if (grounded && (Math.abs(this.thr) < .05 || this.park > .5) && sp < .7) { const k = Math.exp(-dt * 9); v.x *= k; v.z *= k; om.y *= k; }
+    if (grounded && (Math.abs(this.thr) < .05 || this.park > .5) && sp < .7) { const k = Math.exp(-dt * 9); v.x *= k; v.z *= k; om.y *= k;
+      if (sp < .12) { const a = this.rest ||= { x: this.p.x, z: this.p.z }, x = a.x - this.p.x, z = a.z - this.p.z; if (x * x + z * z > .0025) this.rest = null; else { v.x = x * 5; v.z = z * 5; } } else this.rest = null; // standing means standing: tyres do not creep down a slope. A push moves it on
+    } else this.rest = null;
     p.addScaledVector(v, dt); Q1.set(om.x * dt / 2, om.y * dt / 2, om.z * dt / 2, 0).multiply(this.q); this.q.set(this.q.x + Q1.x, this.q.y + Q1.y, this.q.z + Q1.z, this.q.w + Q1.w).normalize(); this.axes();
     this.bodyHits(dt); this.obstacles(dt);
     this.over = U.y < .45 && sp < 3 && on < 3 ? this.over + dt : 0;

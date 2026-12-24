@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { box, cyl, prism, taper, rod, merge, paint, at } from './engine/geo.js';
 import { weathered } from './engine/surface.js';
-import { U, height, inland, shore, RD, roadD, inTown, paved, townK, straight, portK, portNear, HW } from './terrain.js';
+import { U, height, raw, padAt, inland, shore, RD, roadD, inTown, paved, townK, straight, portK, portNear, HW } from './terrain.js';
+import { inHouse, wallOf } from './site.js';
 import { portTypes, portPlan, PORTBRK } from './airport.js';
 import { townTypes, townPlan, lonePlan, onRoad, signs, TOWNBRK } from './town.js';
 export const CH = 32;
@@ -138,14 +139,14 @@ export class World {
   gen(cx, cz, lite) {
     const key = cx + ',' + cz; let c = this.cache.get(key); if (c) return c;
     const r = rng(cx, cz), I = [], cols = [], ramps = []; const X = cx * CH, Z = cz * CH, near = Math.hypot(X + 16, Z + 16 - 10) < 46;
-    const add = (t, x, z, o = {}) => I.push({ t, x, y: o.y ?? height(x, z) + (o.dy || 0), z, ry: o.ry ?? r() * 6.283, s: o.s ?? 1, sy: o.sy ?? 1, rx: o.rx || 0, c: o.c, q: r(), id: key + ':' + I.length });
+    const add = (t, x, z, o = {}) => I.push({ t, x, y: o.y ?? raw(x, z) + (o.dy || 0), z, ry: o.ry ?? r() * 6.283, s: o.s ?? 1, sy: o.sy ?? 1, rx: o.rx || 0, c: o.c, q: r(), id: key + ':' + I.length });
     const free = (x, z, R) => cols.every(k => Math.hypot(k.x - x, k.z - z) > k.r + R) && ramps.every(k => Math.hypot(k.x + k.cx * 7 - x, k.z + k.cz * 7 - z) > 12 + R);
     const brk = (o, xs) => { const b = BRK[o.t], c = Math.cos(o.ry), s = -Math.sin(o.ry); for (const k of xs || [0]) cols.push({ x: o.x + c * k, z: o.z + s * k, r: b.r * (o.t === 'cactus' ? o.s : 1), h: b.h, J: b.J, soft: b.soft, brk: o }); return o; };
-    const last = () => I[I.length - 1], level = (x, z, R) => { const a = [height(x, z), height(x + R, z), height(x - R, z), height(x, z + R), height(x, z - R)]; return Math.max(...a) - Math.min(...a); };
+    const last = () => I[I.length - 1], level = (x, z, R) => { const a = [raw(x, z), raw(x + R, z), raw(x - R, z), raw(x, z + R), raw(x, z - R)]; return Math.max(...a) - Math.min(...a); };
     const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24) && !straight(mx, mz, 30) && !(Math.abs(mx - portNear(mx)) < 100 && mz > HW && mz < HW + 110) && ![-1, 0].some(k => { const p = lonePlan(townK(mx) + k); return p && Math.hypot(p.X - mx, p.z - mz) < 45; });
     if (md > 26 && !near && wild) {
       if (roll < .10) {
-        const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = height(x, z) - .05; add('ramp', x, z, { ry: -a, y }); ramps.push({ x, z, y, cx: cxr, cz: czr, brk: last() });
+        const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = raw(x, z) - .05; add('ramp', x, z, { ry: -a, y }); ramps.push({ x, z, y, cx: cxr, cz: czr, brk: last() });
         for (let i = 0; i < 6; i++) { const px = x + cxr * (RAMP.L + 9 + (i % 3) * 1.5) - czr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)), pz = z + czr * (RAMP.L + 9 + (i % 3) * 1.5) + cxr * (i % 2 * 1.3 - .6 + (i > 3 ? 2 : 0)); add('crate', px, pz, { s: 1.05 + r() * .25 }); }
         for (let i = 1; i < 5; i++) for (const s of [-1, 1]) add('flag', x - cxr * i * 5 - czr * s * 4.4, z - czr * i * 5 + cxr * s * 4.4, { ry: r() * .5 });
       } else if (roll < .13) { add('mill', mx, mz, { ry: .5 + r() * .8 }); cols.push({ x: mx, z: mz, r: 1.7, h: 9 }); }
@@ -154,11 +155,11 @@ export class World {
     }
     let built = false; if (md > 24 && !near && wild && roll >= .42) {
       if (roll < .58 && level(mx, mz, 4) < 1.5) { built = true; // plank shed, 6 x 6 m; one side stands open or has a gate
-        const a = r() * 6.283, ca = Math.cos(a), sa = Math.sin(a), house = { walls: [], roof: null }, tone = .82 + r() * .3, yy = Math.max(height(mx, mz), height(mx + ca * 3, mz - sa * 3), height(mx - ca * 3, mz + sa * 3)), open = (r() * 4) | 0; const P = (u, v) => [mx + ca * u + sa * v, mz - sa * u + ca * v];
+        const a = r() * 6.283, ca = Math.cos(a), sa = Math.sin(a), house = { walls: [], roof: null }, tone = .82 + r() * .3, yy = Math.max(raw(mx, mz), raw(mx + ca * 3, mz - sa * 3), raw(mx - ca * 3, mz + sa * 3)), open = (r() * 4) | 0; const P = (u, v) => [mx + ca * u + sa * v, mz - sa * u + ca * v];
         for (let i = 0; i < 4; i++) for (const q of [-1.5, 1.5]) { const [u, v, ry] = [[q, 3, 0], [3, q, Math.PI / 2], [q, -3, Math.PI], [-3, q, -Math.PI / 2]][i], [x, z] = P(u, v); if (i === open && q > 0) continue; add(r() < .35 ? 'wallw' : 'wall', x, z, { ry: a + ry, y: yy - .15, c: [tone, tone, tone * .97] }); const o = last(); o.house = house; house.walls.push(o); brk(o, [-1.1, 0, 1.1]); }
         add('roof', mx, mz, { ry: a, y: yy + 2.42 }); house.roof = last(); for (let i = 0; i < 3; i++) { const [x, z] = P(4.4 + r() * 2, (r() - .5) * 6); add('crate', x, z, { s: .8 + r() * .4 }); }
       } else if (roll < .70) { built = true; // ranch gate with a run of fence on both sides
-        const a = r() * 3.14, ca = Math.cos(a), sa = Math.sin(a), n = 2 + (r() * 3 | 0), P = u => [mx + ca * u, mz - sa * u]; for (const u of [-1.2, 1.2]) { const [x, z] = P(u); add('gate', x, z, { ry: a }); brk(last(), [-.8, 0, .8]); } const gate = { walls: [], roof: null }; for (const u of [-2.6, 2.6]) { const [x, z] = P(u); add('post', x, z, { ry: a, y: height(mx, mz) - .2 }); const o = last(); o.house = gate; gate.walls.push(o); brk(o); } add('beam', mx, mz, { ry: a, y: height(mx, mz) - .1 }); gate.roof = last();
+        const a = r() * 3.14, ca = Math.cos(a), sa = Math.sin(a), n = 2 + (r() * 3 | 0), P = u => [mx + ca * u, mz - sa * u]; for (const u of [-1.2, 1.2]) { const [x, z] = P(u); add('gate', x, z, { ry: a }); brk(last(), [-.8, 0, .8]); } const gate = { walls: [], roof: null }; for (const u of [-2.6, 2.6]) { const [x, z] = P(u); add('post', x, z, { ry: a, y: raw(mx, mz) - .2 }); const o = last(); o.house = gate; gate.walls.push(o); brk(o); } add('beam', mx, mz, { ry: a, y: raw(mx, mz) - .1 }); gate.roof = last();
         for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const [x, z] = P(s * (4.3 + i * 3.05)); add('fence', x, z, { ry: a, dy: -.05 }); brk(last(), [-1.1, 0, 1.1]); }
       }
     }
@@ -177,7 +178,7 @@ export class World {
     const port = Math.abs(mx - portNear(mx)) < 300 && mz > HW - 40 && mz < HW + 100 ? portPlan(portK(mx)) : null;
     const keep = (x, z, t, q) => { if (straight(x, z, t === 'grass' || t === 'pebble' ? .6 : 3) || port && z > HW && z < HW + 76 && Math.abs(x - port.X) < 70 || alone.some(p => Math.abs(p.X - x) < 13 && Math.abs(p.z - z) < 11)) return false; const a = Math.abs(roadD(x, z)); if (inTown(x, z, 1)) return t === 'grass' && q < .3 && a > 9.5 && !paved(x, z) && !box(x, z); return a > (t === 'grass' ? 4.9 : t === 'pebble' ? 4.6 : 7.5); };
     const J = I.filter(o => keep(o.x, o.z, o.t, o.q)), D = cols.filter(k => keep(k.x, k.z, '', 1)), here = (x, z) => x >= X && x < X + CH && z >= Z && z < Z + CH;
-    const lay = (o, id) => { const e = { y: height(o.x, o.z) + (o.dy || 0), sy: 1, rx: 0, q: 0, ...o, id }; J.push(e); const b = BRK[o.t]; if (b) for (const k of o.t === 'rail' ? [-1.5, 0, 1.5] : o.t === 'post2' ? [-1.5, 1.5] : [0]) D.push({ x: e.x + Math.cos(e.ry) * k, z: e.z - Math.sin(e.ry) * k, r: b.r, h: b.h, J: b.J, soft: b.soft, brk: e }); return e; };
+    const lay = (o, id) => { const e = { y: raw(o.x, o.z) + (o.dy || 0), sy: 1, rx: 0, q: 0, ...o, id }; J.push(e); const b = BRK[o.t]; if (b) for (const k of o.t === 'rail' ? [-1.5, 0, 1.5] : o.t === 'post2' ? [-1.5, 1.5] : [0]) D.push({ x: e.x + Math.cos(e.ry) * k, z: e.z - Math.sin(e.ry) * k, r: b.r, h: b.h, J: b.J, soft: b.soft, brk: e }); return e; };
     const L = []; for (let k = 0; k < 2; k++) { const x = X + k * 16 + 8, q = onRoad(x, 9.2); L.push({ t: 'pole', x: q.x, z: q.z, ry: -q.a, rx: (hash(cx, k, 41) - .5) * .16, s: 1 }); }
     const h1 = hash(cx, 3, 40), h2 = hash(cx, 5, 42), dir = h2 < .5 ? 1 : -1; if (h1 < .26) for (let k = 0; k < 8; k++) { const q = onRoad(X + 2 + k * 4, -5.4); L.push({ t: 'rail', x: q.x, z: q.z, ry: -q.a, s: 1 }); } else if (h1 < .48) signs(L, 'post1', h1 < .38 ? 'fCamel' : 'fCurve', X + 16, dir * 5.9, dir);
     const all = (l, tag, ok) => { const m = new Map(); l.forEach((o, i) => { if (!here(o.x, o.z) && !(o.of && m.has(o.of)) || !ok(o)) return; const e = lay(o, tag + i); m.set(o, e); if (o.of && m.has(o.of)) (m.get(o.of).pal ||= []).push(e); }); };
@@ -189,19 +190,19 @@ export class World {
   // makes the chunks just outside the filled ones, one per picture, so that crossing a border does not have to make a whole row at once
   ahead() { if (!this.cc || this.wide) return; const [cx, cz, R] = this.cc; if (this.made === this.cc) return; for (let j = -4; j <= 3; j++) for (let i = -R - 1; i <= R + 1; i++) if (!this.cache.has((cx + i) + ',' + (cz + j))) { this.gen(cx + i, cz + j); return; } this.made = this.cc; }
   refill(cx, cz, R) {
-    this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear(); this.kind.clear();
+    const S = this.site, bare = (o, m) => S && inHouse(S, o.x, o.z, m); this.ox = cx * CH; this.oz = cz * CH; this.cc = [cx, cz, R]; this.cols = []; this.ramps = []; this.crates = []; this.mills = []; this.slot.clear(); this.kind.clear();
     const n = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     for (const k in this.types) n[k] = 0;
     for (let j = -3; j <= (this.wide ? 3 : 2); j++) for (let i = -R; i <= R; i++) {
-      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => !k.brk || !this.hit.has(k.brk.id))); this.ramps.push(...c.ramps.filter(k => !this.hit.has(k.brk.id)));
+      const c = this.gen(cx + i, cz + j); this.cols.push(...c.cols.filter(k => (!k.brk || !this.hit.has(k.brk.id)) && !bare(k.brk || k, 7))); this.ramps.push(...c.ramps.filter(k => !this.hit.has(k.brk.id) && !bare(k.brk, 12)));
       for (const o of c.I) {
-        if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id)) continue;
+        if (o.t === 'grass' && o.q > this.density) continue; if (this.hit.has(o.id) || S && bare(o, o.t === 'ramp' ? 12 : o.t === 'grass' || o.t === 'pebble' ? 2 : 7)) continue;
         const m = this.types[o.t], k = n[o.t]; if (k >= m.instanceMatrix.count) continue;
-        P.set(o.x - this.ox, o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); M.compose(P, Q, Sc).toArray(m.full, k * 16); m.rad[k] = m.R0 * o.s * Math.max(1, o.sy);
+        P.set(o.x - this.ox, S && padAt(o.x, o.z) ? o.y + height(o.x, o.z) - raw(o.x, o.z) : o.y, o.z - this.oz); Q.setFromEuler(E.set(o.rx, o.ry, 0, 'YXZ')); Sc.set(o.s, o.s * o.sy, o.s); M.compose(P, Q, Sc).toArray(m.full, k * 16); m.rad[k] = m.R0 * o.s * Math.max(1, o.sy);
         const c3 = o.c || [1, 1, 1]; m.tint.set(c3, k * 3); if (BRK[o.t] || o.t === 'ramp' || o.t === 'roof' || o.t === 'beam' || o.t === 'pool' || o.t === 'rlight' || o.t[0] === 'f') { this.slot.set(o.id, k); this.kind.set(o.id, o.t); } if (o.t === 'crate') this.crates.push({ ...o, k }); if (o.t === 'mill') this.mills.push(o); n[o.t]++;
       }
     }
-    for (const k in this.types) this.types[k].n = n[k]; this.dirty = true; for (const b of this.bent.values()) this.lean(b); if (this.onRefill) this.onRefill();
+    if (S) this.cols.push(wallOf(S)); for (const k in this.types) this.types[k].n = n[k]; this.dirty = true; for (const b of this.bent.values()) this.lean(b); if (this.onRefill) this.onRefill();
   }
   // only what the camera can see (and what throws a shadow into view) is sent to the graphics chip
   cull(cam, sun, dt) {

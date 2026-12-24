@@ -1,3 +1,4 @@
+import { Vector4 } from 'three';
 import { U } from './engine/uniforms.js';
 import { noiseAt } from './engine/ground.js';
 // Shared world maths. JS works in doubles; shaders work in coordinates local to a floating origin,
@@ -29,7 +30,11 @@ export const inTown = (x, z, m = 0) => Math.abs(x - townNear(x)) < 78 + m && Mat
 export function paved(x, z) { if (straight(x, z)) return true; const r = Math.abs(roadD(x, z)); if (r < 4.2) return true; if (r > 39) return false; const t = Math.abs(x - townNear(x)); return t < 76 && r < 9 || Math.abs(t - 36) < 3.2; }
 export const gravel = (x, z) => { const r = Math.abs(roadD(x, z)); return r >= 4.2 && r < 6.1 && Math.abs(x - townNear(x)) > 77; }; // the strip of small stones beside the coast road
 export const muddy = (x, z) => noiseAt(x, z, 256, 3) * .55 + noiseAt(x, z, 32, 0) * .45 > .57; // the hollows where the shader draws puddles once it has rained
-export function height(x, z) {
+// A flat place for a building: the ground is level inside the box and meets the desert 9 m further out. The shader does the same (padG).
+export const PAD = { on: false, x: 0, z: 0, y: 0, c: 1, s: 0, x0: 0, x1: 0, hz: 0 };
+export function padAt(x, z) { if (!PAD.on) return 0; const dx = x - PAD.x, dz = z - PAD.z, u = dx * PAD.c + dz * PAD.s, v = -dx * PAD.s + dz * PAD.c, a = Math.max(PAD.x0 - u, u - PAD.x1, 0), b = Math.max(Math.abs(v) - PAD.hz, 0); return a > 9 || b > 9 ? 0 : 1 - ss(0, 9, Math.hypot(a, b)); }
+export function height(x, z) { const h = raw(x, z), k = padAt(x, z); return k ? h + (PAD.y - h) * k : h; }
+export function raw(x, z) { // the desert alone
   const d = inland(x, z), h = wild(x, z, d), q = Math.abs(d - RD), hq = Math.abs(z - HW), cq = linkD(x, z); let f = 0;
   if (z > HW - 70 && z < HW + 130) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 78), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); }
   if (q <= 92) { const w = 6 + 38 * (1 - ss(82, 112, Math.abs(x - townNear(x)))); f = Math.max(f, 1 - ss(w, w + (d > RD ? 46 : 28), q)); }
@@ -45,6 +50,8 @@ function wild(x, z, d) {
   return 1.7 * (1 - Math.exp(-d / 24)) + m * (a + b) + ss(6, 25, d) * c;
 }
 const TERRAIN_GLSL = `
+uniform vec4 uPad,uPadR; uniform float uPadH;
+float padG(vec2 p,float h){ if(uPad.w<.5) return h; vec2 r=p-uPad.xy, q=vec2(dot(r,uPadR.xy),dot(r,vec2(-uPadR.y,uPadR.x))), e=vec2(max(max(uPadR.z-q.x,q.x-uPadR.w),0.),max(abs(q.y)-uPadH,0.)); return mix(h,uPad.z,1.-smoothstep(0.,9.,length(e))); }
 uniform float uP[9]; uniform float uOz; uniform float uTown; uniform float uPort;
 float shoreL(float x){ return 14.*sin(.011*x+uP[0])+6.*sin(.031*x+uP[1])+2.*sin(.083*x+uP[2]); }
 vec2 tideL(vec2 p){ return vec2(.05*p.x+uP[1],.13*p.x+uP[2]); }
@@ -61,10 +68,11 @@ float wildL(vec2 p,float d){
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.), zz=p.y+uOz, f=1.-smoothstep(7.,57.,abs(zz-340.));
   { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-418.))); f=max(f,1.-smoothstep(0.,50.,length(e))); }
   if(q<92.){ float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); f=max(f,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }
-  if(d>74.&&zz<340.) f=max(f,1.-smoothstep(4.,38.,abs(p.x-uTown-36.))); return mix(h,1.62,f); }`;
-Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uOz: { value: 0 } });
+  if(d>74.&&zz<340.) f=max(f,1.-smoothstep(4.,38.,abs(p.x-uTown-36.))); return padG(p,mix(h,1.62,f)); }`;
+Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uOz: { value: 0 }, uPad: { value: new Vector4() }, uPadR: { value: new Vector4(1, 0, 0, 0) }, uPadH: { value: 0 } });
 export { U };
 export function setOrigin(ox, oz) {
+  U.uPad.value.set(PAD.x - ox, PAD.z - oz, PAD.y, PAD.on ? 1 : 0); U.uPadR.value.set(PAD.c, PAD.s, PAD.x0, PAD.x1); U.uPadH.value = PAD.hz;
   const T = Math.PI * 2;
   K.forEach((k, i) => { U.uP.value[i] = (((k[0] * ox + k[1] * oz + k[2]) % T) + T) % T; });
   U.uOz.value = oz; U.uTown.value = townNear(ox) - ox; U.uPort.value = portNear(ox) - ox;
@@ -72,7 +80,7 @@ export function setOrigin(ox, oz) {
 }
 // What the engine needs to know about this desert.
 export const SHAPE = {
-  glsl: TERRAIN_GLSL, uniforms: { uP: U.uP, uTown: U.uTown, uPort: U.uPort, uOz: U.uOz },
+  glsl: TERRAIN_GLSL, uniforms: { uPad: U.uPad, uPadR: U.uPadR, uPadH: U.uPadH, uP: U.uP, uTown: U.uTown, uPort: U.uPort, uOz: U.uOz },
   land: `
       sand=mix(vec3(.72,.48,.25),vec3(.94,.74,.475),smoothstep(.28,.74,n1.r*.6+n1.a*.4));
       sand=mix(sand,vec3(.60,.36,.17),.55*smoothstep(.1,1.6,-vCv)); sand=mix(sand,vec3(.97,.80,.56),.65*smoothstep(.15,1.7,vCv));

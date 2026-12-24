@@ -60,7 +60,7 @@ function lensMat(color, kind, wide) {
 // one material for the whole wheel: dark vertices are rubber, bright ones are metal
 const metalWheel = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat mt=smoothstep(.05,.22,dot(vColor.rgb,vec3(.333))); roughnessFactor=mix(.86,.30,mt);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(0.,.55,mt);'); };
 // write u (inner to outer), v and the aspect of a lamp piece into its colours
-function lensUV(g) {
+export function lensUV(g) {
   g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, c = g.attributes.color, h = Math.max(b.max.y - b.min.y, .01), dz = b.max.z - b.min.z, dx = b.max.x - b.min.x, useX = dz < dx * .3, w = Math.max(useX ? dx : dz, .01), s = b.min.z + b.max.z < 0 ? -1 : 1;
   for (let i = 0; i < p.count; i++) { let u = useX ? (p.getX(i) - b.min.x) / w : (p.getZ(i) - b.min.z) / w; if (!useX && s < 0) u = 1 - u; c.setXYZ(i, u, (p.getY(i) - b.min.y) / h, w / h); } return g;
 }

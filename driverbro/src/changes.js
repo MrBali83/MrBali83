@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.1.0', '24 Dec 2026', [
+    'The workshop now stands in the desert near your car. The car rolls over the sand to the gate and in, and back out the same way. Ground, sky and light stay as they are',
+    'HX2 crane truck: the new crane button lifts a car, van or pickup onto the flat bed. Press it again to set the car down. A car that drives by stops for you',
+    'HX2 mobile home: the living box has its own colour, with the same choice as the truck',
+    'LED lights sit where they belong: on the crane truck a bar above the license plate and two spot lights on each side on top of the crane. On the mobile homes the side light no longer hides behind the awning',
+    'A parked car no longer slides slowly down a slope',
+    'At night the lamps in the workshop shine out through the open gate',
+  ]],
   ['5.0.0', '24 Dec 2026', [
     'Two HX2 8x8 trucks, one with a crane and a flat bed, one with a tarp. Both are in your garage from the start',
     'Workshop: turn an HX2 into a mobile home for 12 people, and back again whenever you like',

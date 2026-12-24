@@ -3,6 +3,7 @@ import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, GLASS } fro
 import { house, pod, tag, planes } from './house.js';
 import { hx, HX } from './hx.js';
 import { assemble } from './body.js';
+import { rig } from './crane.js';
 import { isTruck, SETUP, ENG, HORN, CRUISE, startOf, TUNE, STAGES, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
@@ -327,8 +328,8 @@ export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e
 export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
 // Travel gear weighs something: without it a car is lighter and sits lower, with it the other way round. The figures in setup.js are for the car as it comes.
 export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id][1]; return d ? { ...spec, phys: { ...spec.phys, m: spec.phys.m * (1 + .05 * d), hc: spec.phys.hc * (1 + .06 * d) }, acc: spec.acc * (1 - .045 * d) } : spec; };
-export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(isTruck(id) ? { a: !!l && l.a === true } : {}) }); // anything unknown becomes the original
-export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : ''); };
+export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(isTruck(id) ? { a: !!l && l.a === true } : {}), ...(id.startsWith('hx') ? { b: l && PAINTS.some(p => p[1] === l.b) ? l.b : '' } : {}) }); // anything unknown becomes the original
+export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : '') + (q.b && q.g ? 'b' + q.b : ''); };
 // open exhaust: fat polished tips, and two chimneys behind the cab of the truck
 export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], scorpion: [-1.98, .62, [-.20, .20]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
 function pipes(id, m) {
@@ -338,12 +339,14 @@ function pipes(id, m) {
 }
 // four LED lamps, one on each side: [x, y, z, which way: 0 front, 1 right, -1 left, 2 back]. A bar with a bracket, the lit part goes into m.aux
 function leds(m, L) {
-  m.aux = []; for (const [x, y, z, w] of L) { const side = Math.abs(w) === 1, s = w === 2 ? -1 : 1; if (side) { m.b.push(box(.74, .13, .09, BLK, x, y, z + w * .05), box(.05, .05, .10, BLK, x - .28, y - .08, z), box(.05, .05, .10, BLK, x + .28, y - .08, z)); for (let i = 0; i < 6; i++) m.aux.push(box(.095, .075, .02, '#fff', x - .275 + i * .11, y, z + w * .10)); } else { m.b.push(box(.09, .13, .74, BLK, x + s * .05, y, z), box(.10, .05, .05, BLK, x, y - .08, -.28), box(.10, .05, .05, BLK, x, y - .08, .28)); for (let i = 0; i < 6; i++) m.aux.push(box(.02, .075, .095, '#fff', x + s * .10, y, z - .275 + i * .11)); } }
+  if (m.crane) { const k = m.crane, y = 3.24; k.krX = []; k.krB.push(box(.07, .07, 1.02, BLK, -.55, y, 0), ...[-.15, .15].map(z => box(.10, .16, .05, BLK, -.55, y - .06, z))); // two spot lamps on each side of a bar on top of the boom: they turn and rise with it
+    for (const s of [-1, 1]) { k.krB.push(box(.40, .05, .05, BLK, -.55, y, s * .50)); for (const x of [-.70, -.40]) { k.krB.push(cyl(.095, .075, .11, BLK, x, y + .06, s * .57, s * 1.35, 0, 0, 14)); k.krX.push(cyl(.078, .078, .02, '#fff', x, y + .046, s * .632, s * 1.35, 0, 0, 14)); } } }
+  m.aux = []; for (const [x, y, z, w, flat] of L) { const side = Math.abs(w) === 1, s = w === 2 ? -1 : 1; if (side) { m.b.push(box(.74, .13, .09, BLK, x, y, z + w * .05), box(.05, .05, .10, BLK, x - .28, y - .08, z), box(.05, .05, .10, BLK, x + .28, y - .08, z)); for (let i = 0; i < 6; i++) m.aux.push(box(.095, .075, .02, '#fff', x - .275 + i * .11, y, z + w * .10)); } else { m.b.push(box(.09, .13, .74, BLK, x + s * .05, y, z)); if (!flat) m.b.push(box(.10, .05, .05, BLK, x, y - .08, -.28), box(.10, .05, .05, BLK, x, y - .08, .28)); for (let i = 0; i < 6; i++) m.aux.push(box(.02, .075, .095, '#fff', x + s * .10, y, z - .275 + i * .11)); } }
 }
 export function buildCar(id, env, look) {
-  const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
-  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.33, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); return M;
+  const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g, b: l.b && l.b.replace('#17181b', '#1a1817') }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
+  if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.16, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) M.crane = rig(M, m.crane); return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
 export { HORN, CRUISE, startOf, TUNE, STAGES, tuned };
