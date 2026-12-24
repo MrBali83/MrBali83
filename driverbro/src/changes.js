@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.14.0', '24 Dec 2026', [
+    'Settings has a new part, Extra graphics. Everything in it is off at first, because it costs speed',
+    'Volumetric fog: mist with depth, sun rays between houses and palms, headlight beams in the mist',
+    'Soft shadows: sharp where a thing stands on the ground, softer the further the shadow falls',
+    'For everybody: the sun shines through palm leaves, sunshades and flags, flags wave in the wind, and gas stations fly big ones',
+  ]],
   ['5.13.0', '24 Dec 2026', [
     'Snorkel: the engine floods only when the water reaches the top of the pipe, on every car and truck. Waves and a tilted car count. Sealed electric cars: when the water covers the roof',
     'A warning shows when the water is almost at the top',

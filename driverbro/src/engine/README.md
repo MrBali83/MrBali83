@@ -8,7 +8,8 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 | `vehicle.js` | rigid-body car on 4 or 6 wheels: tyres, suspension, gears, brakes, damage effects. `pilot` drives to a finger, `manual` takes pedals and a wheel |
 | `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome with clouds, stars and, if wanted, far mountains (`uHills`) |
 | `surface.js` | `weathered(material)`: grain, stains, blown sand, dirt at the foot, rock layers, for any plain coloured material |
-| `post.js` | glow, contact shadows, reflections, heat haze, motion blur, depth of field |
+| `post.js` | glow, contact shadows, reflections, heat haze, motion blur, depth of field. `render(..., { fog })` adds fog with depth and sun rays |
+| `light.js` | `softShadows(sun, on)`: shadows that soften with distance (call it again whenever the shadow camera changes size); `thin(material)`: leaves and cloth glow when lit from behind; `cloth(material)`: flags that wave |
 | `damage.js` | what a crash does: dents, cracked glass, parts and wheels that come off, mechanical faults, doors that swing |
 | `dents.js` | `sheet`, `panel`, `wreckable`: turns coloured panels into a car that bends, scratches and can be repaired |
 | `steps.js`, `timer.js` | physics in equal steps at any frame rate; time spent per picture |

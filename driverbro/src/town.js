@@ -81,7 +81,7 @@ const solids = (t, x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); retu
 const lone = new Map();
 export function lonePlan(k) { // the station on its own beside the straight road, between town k and the next one; every second gap has one
   if (k % 2) return null; if (lone.has(k)) return lone.get(k); const X = (townX(k) + townX(k + 1)) / 2, z = HW + 19, L = [{ t: 'fuel', x: X, z, ry: Math.PI, c: SIGN[(k / 2 & 3)], s: 1 }];
-  for (const [u, v] of [[-13, 5], [12, 7], [15, 2]]) L.push({ t: 'palm', x: X + u, z: z + v, ry: u, s: .9 + (u & 3) * .1 }); for (const u of [-11, 11]) { const e = { t: 'lamp', x: X + u, z: HW + 8.6, ry: Math.PI, s: 1 }; L.push(e, { t: 'pool', x: X + u, z: HW + 6.7, ry: 0, dy: .05, s: 1, of: e }); }
+  for (const [u, v] of [[-13, 5], [12, 7], [15, 2]]) L.push({ t: 'palm', x: X + u, z: z + v, ry: u, s: .9 + (u & 3) * .1 }); for (const [u, a] of [[-8.6, -.5], [8.6, -.35]]) L.push({ t: 'banner', x: X + u, z: HW + 9.2, ry: a, s: 1 }); for (const u of [-11, 11]) { const e = { t: 'lamp', x: X + u, z: HW + 8.6, ry: Math.PI, s: 1 }; L.push(e, { t: 'pool', x: X + u, z: HW + 6.7, ry: 0, dy: .05, s: 1, of: e }); }
   const p = { L, B: solids('fuel', X, z, Math.PI), X, z }; lone.set(k, p); if (lone.size > 20) lone.delete(lone.keys().next().value); return p;
 }
 const plans = new Map();
@@ -90,7 +90,7 @@ export function townPlan(k) { // everything in town k: [{ t, x, z, ry, c, s }], 
   const put = (t, u, side, o = {}) => { const p = onRoad(X + u, side), ry = (side > 0 ? Math.PI - p.a : -p.a) + (o.turn || 0), e = { t, x: p.x, z: p.z, ry, c: o.c, s: o.s ?? 1 }; L.push(e); B.push(...solids(t, p.x, p.z, ry)); return e; };
   const fuelAt = r() < .5 ? -1 : 1, plaza = r() < .5 ? -8 : 8, tankAt = r() < .5 ? -24 : 24;
   for (const side of [-1, 1]) for (const row of [15, 31]) for (const u of [-65, -50, -24, -8, 8, 24, 50, 65]) {
-    if (row === 15 && u === 50 * fuelAt && side === fuelAt) { put('fuel', u + 7 * fuelAt, side * 17, { c: SIGN[(r() * 4) | 0] }); continue; } if (row === 15 && u === 65 * fuelAt && side === fuelAt) continue;
+    if (row === 15 && u === 50 * fuelAt && side === fuelAt) { put('fuel', u + 7 * fuelAt, side * 17, { c: SIGN[(r() * 4) | 0] }); for (const v of [-8.4, 8.4]) put('banner', u + 7 * fuelAt + v, side * 9.4, { turn: side > 0 ? 2.7 : -.4 }); continue; } if (row === 15 && u === 65 * fuelAt && side === fuelAt) continue;
     if (side === 1 && u === plaza && row === 15) { for (const [a, b] of [[-3, 12], [3, 13], [0, 18]]) L.push({ ...pt(X + u + a, b), t: 'palm', ry: r() * 6, s: .9 + r() * .3 }); for (const a of [-4.5, 0, 4.5]) put('stall', u + a, 10.6, { c: SIGN[(r() * 4) | 0] }); continue; }
     if (row === 31 && u === tankAt && side === 1) { put('tank', u, 31, { c: [.72, .74, .72] }); continue; } if (row === 31 && r() < .34) { if (r() < .6) L.push({ ...pt(X + u, side * 30), t: 'palm', ry: r() * 6, s: .8 + r() * .4 }); continue; }
     const q = r(), t = row === 15 ? (q < .42 ? 'shop' : q < .72 ? 'tall' : 'house') : q < .55 ? 'house' : q < .85 ? 'tall' : 'dome'; put(t, u, side * (row + (t === 'dome' ? .6 : 0)), { c: t === 'shop' ? SIGN[(r() * 4) | 0] : PAINT[(r() * 6) | 0] });
