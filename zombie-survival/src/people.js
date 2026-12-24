@@ -84,7 +84,7 @@ export function bodyMaterial(inside) { // inside: under the lamp of a living box
 }
 function depthMaterial() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE).replace('#include <begin_vertex>', 'vec3 transformed=position; { vec3 dn=vec3(0.,1.,0.); pose(transformed,dn); }'); }; m.customProgramCacheKey = () => 'bodyDepth'; return m; }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), SC = new THREE.Vector3();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), SC = new THREE.Vector3();
 export class Crowd { // begin(), put(body) for each, end()
   constructor(scene, geometry, cap, mat) {
     const g = geometry; this.cap = cap; this.n = 0; const attr = (name, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
@@ -92,8 +92,8 @@ export class Crowd { // begin(), put(body) for each, end()
     const o = this.o = new THREE.InstancedMesh(g, mat, cap); o.customDepthMaterial = depthMaterial(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o);
   }
   begin() { this.n = 0; }
-  put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp hang run hunch yaw | shirt pants skin
-    if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
+  put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp hang run hunch yaw | shirt pants skin. on: a quaternion, for whoever sits in something that leans; dir then counts from its nose
+    if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), b.on ? Q2.copy(b.on).multiply(Q.setFromAxisAngle(UP, -b.dir)) : Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
     this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, (b.run || 0) - (b.clim || 0) * (1 + (b.run || 0)) /* below nothing: climbing */, b.hunch || 0, b.yaw || 0); this.c[0].setXYZ(i, ...b.shirt); this.c[1].setXYZ(i, ...b.pants); this.c[2].setXYZ(i, ...b.skin);
   }
   end() { const o = this.o; o.count = this.n; for (const a of [o.instanceMatrix, this.a, this.b, this.w, this.x, ...this.c]) a.needsUpdate = true; }

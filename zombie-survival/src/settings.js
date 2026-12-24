@@ -1,4 +1,5 @@
 // The settings sheet. Everything DriverBro lets a driver choose that has a meaning here, with the same names and the same effect.
+import { CHANGES } from './changes.js';
 import { sound, fetchReal, fromReal, wmo } from 'engine';
 import { readGarage, garage, total, rides } from './garage.js';
 const $ = id => document.getElementById(id), all = (q, f) => document.querySelectorAll(q).forEach(f), app = window.PhoneApp;
@@ -32,6 +33,11 @@ export function settings(G) { // G: the game's side, see main.js
   /* ---------- the garage from DriverBro, backup and import ---------- */
   const say = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
   const pick = () => { incoming = undo = null; say(''); if (app && app.openBackup) app.openBackup(); else if (app) say('Opening a file needs the newest app from the store.'); else $('bFile').click(); }; $('gOpen').onclick = $('bOpen').onclick = pick;
+  $('verB').onclick = () => { // build details and the history of changes
+    const d = $('verD'), open = d.hidden; d.hidden = !open; $('verB').setAttribute('aria-expanded', open); $('verT').textContent = open ? 'Hide' : 'Details'; if (!open || d.firstChild) return;
+    const el = (t, x, to) => { const e = document.createElement(t); e.textContent = x; to.append(e); return e; }; el('p', `Build ${G.build}, driving engine of DriverBro ${G.engine}`, d);
+    for (const [v, day, list] of CHANGES) { el('span', day, el('h4', v === G.version ? `New in ${v}` : v, d)); const u = el('ul', '', d); for (const c of list) el('li', c, u); }
+  };
   $('bSave').onclick = () => { G.persist(); const name = `ZombieSurvivorDrive_backup_${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify({ zombiedrive: G.version, save }); if (app && app.saveBackup) { app.saveBackup(name, text); return; } if (app) { say('Backup needs the newest app from the store.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('Backup saved to your downloads.'); };
   $('bFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) window.__bak('data', f.size < 1 << 20 ? await f.text() : ''); };
   window.__bak = (st, x) => {

@@ -3,39 +3,41 @@ const S = Math.sin; export const smooth = (a, b, x) => { const t = Math.min(1, M
 export const LAND = 6, STORY = 5; export let map = 0; export function setMap(n) { map = n; SHAPE.uniforms.uMap.value = n; } // LAND: the last one there is, STORY: the last one on the way to the final level. 0 the town, 1 the desert, 2 the volcano, 3 the ice, 4 the harbour, 5 the big city, 6 Africa
 export const DEEP = -9; // metres from the waterline: as far as the dead wade
 export const inland = (x, z) => 129 - Math.hypot(x, z) + 4 * S(x * .05 + 1) + 3.5 * S(z * .06); // metres to the waterline: an island
-const roadZ = x => 6 * S(x * .04), dunes = (x, z) => smooth(7, 26, Math.abs(z - roadZ(x))) * smooth(8, 20, Math.hypot(x + 16, z - 15)) * (1.3 + .9 * S(x * .09 + 1.7 * S(z * .05)) + .5 * S(z * .13 + x * .04)); // flat along the road and at the shelter
+const roadZ = x => 6 * S(x * .04), dunes = (x, z) => smooth(7, 26, Math.abs(z - roadZ(x))) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * (1.3 + .9 * S(x * .09 + 1.7 * S(z * .05)) + .5 * S(z * .13 + x * .04)); // flat along the road and at the shelter
 export const PEAK = { x: 0, z: -46, r: 6.8 }; // the volcano and how wide its lava is
 const trackX = z => 4 * S(z * .06), tracks = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 84), Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 82), Math.max(Math.abs(x - trackX(z)), -z, z - 84)); // a ring round the island, one track across and one to the south
-const cone = r => 10 * (1 - smooth(6, 32, r)) - 3 * (1 - smooth(3.5, 7.5, r)), jungle = (x, z) => cone(Math.hypot(x - PEAK.x, z - PEAK.z)) + smooth(6, 20, tracks(x, z)) * smooth(9, 20, Math.hypot(x + 16, z - 15)) * (.9 + .8 * S(x * .07 + 2) * S(z * .08 + 1));
+const cone = r => 10 * (1 - smooth(6, 32, r)) - 3 * (1 - smooth(3.5, 7.5, r)), jungle = (x, z) => cone(Math.hypot(x - PEAK.x, z - PEAK.z)) + smooth(6, 20, tracks(x, z)) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * (.9 + .8 * S(x * .07 + 2) * S(z * .08 + 1));
 export const LAKE = { x: 38, z: -36, r: 19 }; // frozen over
 const icy = (x, z) => Math.min(Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 88), Math.max(Math.abs(x - trackX(z)), -z, z - 88), Math.abs(Math.hypot(x - LAKE.x, z - LAKE.z) - 27), Math.max(Math.abs(x - 38), -9 - z, z - 6), Math.max(Math.abs(x + 40 - 5 * S(z * .05)), z, -84 - z)); // the road across, one to the south, a loop round the lake, one to the north
-const drifts = (x, z) => smooth(6, 19, icy(x, z)) * smooth(9, 20, Math.hypot(x + 16, z - 15)) * smooth(18, 26, Math.hypot(x - LAKE.x, z - LAKE.z)) * (1.7 + 1.5 * S(x * .06 + 1) * S(z * .07 + 2) + .35 * S(x * .19 + z * .11));
+const drifts = (x, z) => smooth(6, 19, icy(x, z)) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * smooth(18, 26, Math.hypot(x - LAKE.x, z - LAKE.z)) * (1.7 + 1.5 * S(x * .06 + 1) * S(z * .07 + 2) + .35 * S(x * .19 + z * .11));
 const quays = (x, z) => { const a = Math.abs(x), b = Math.abs(z); return Math.min(Math.max(b, a - 92), Math.max(a, b - 92), Math.max(Math.abs(a - 36), b - 52), Math.max(Math.abs(b - 52), a - 36)); }; // two long roads and a square round the middle
 export const yard = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - 60; // inside it is all concrete
 const banks = (x, z) => smooth(0, 14, yard(x, z)) * smooth(6, 16, quays(x, z)) * (1 + .8 * S(x * .08) * S(z * .07 + 1));
 const line = v => Math.abs(v - 36 * Math.min(2, Math.max(-2, Math.floor(v / 36 + .5)))), blocks = (x, z) => Math.min(Math.max(line(x), Math.abs(z) - 76), Math.max(line(z), Math.abs(x) - 76)); // five streets each way
 export const POOL = { x: 34, z: 38, r: 11 }; // where the animals drink
 const trails = (x, z) => Math.min(Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 86), Math.abs(Math.hypot(x - POOL.x, z - POOL.z) - 21), Math.max(Math.abs(x - 34), 4 - z, z - 18), Math.max(Math.abs(x + 30 - 5 * S(z * .06)), z, -51 - z), Math.max(Math.abs(z + 50 - 4 * S(x * .05)), -31 - x, x - 60), Math.max(Math.abs(x - 58 - 4 * S(z * .06)), z - 5, -50 - z), Math.max(Math.abs(x + 46 - 5 * S(z * .05)), -z, z - 80)); // the road across, a loop round the pool, a loop to the north, one track to the south
-const plains = (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return smooth(6, 20, trails(x, z)) * smooth(9, 20, Math.hypot(x + 16, z - 15)) * smooth(16, 27, r) * (1.1 + S(x * .055 + 1) * S(z * .05 + 2) + .25 * S(x * .15 + z * .09)) - .5 * (1 - smooth(6, 14, r)); };
+const plains = (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return smooth(6, 20, trails(x, z)) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * smooth(16, 27, r) * (1.1 + S(x * .055 + 1) * S(z * .05 + 2) + .25 * S(x * .15 + z * .09)) - .5 * (1 - smooth(6, 14, r)); };
 const rise = [() => 0, dunes, jungle, drifts, banks, () => 0, plains];
 export const height = (x, z) => { const d = inland(x, z); if (d < 0) return Math.max(d * .07, -1.4); return (map ? Math.min(1, d / 30) * rise[map](x, z) : 0) + 1.6 * (1 - Math.exp(-d / 14)); };
 // metres from the middle of the nearest street
+export const GAS = { x: -16, z: 22, hw: 8.6, hd: 9.4 }; // the gas station: the middle and half the size of its roof. The concrete reaches a little further
+export const paved = (x, z) => Math.abs(x - GAS.x) < 10.2 && Math.abs(z - GAS.z) < 9.8;
 export const street = (x, z) => { if (map === 6) return trails(x, z); if (map === 5) return blocks(x, z); if (map === 4) return quays(x, z); if (map === 3) return icy(x, z); if (map === 2) return tracks(x, z); if (map) return Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 88); const a = Math.abs(x), b = Math.abs(z); return Math.min(Math.max(a, b - 88), Math.max(b, a - 88), Math.max(Math.abs(a - 48), b - 44), Math.max(Math.abs(b - 44), a - 48)); };
 export const SHAPE = {
   uniforms: { uMap: { value: 0 } }, ripples: .4,
   glsl: `uniform float uMap; float inlandL(vec2 p){ return 129.-length(p)+4.*sin(p.x*.05+1.)+3.5*sin(p.y*.06); }
     vec2 tideL(vec2 p){ return vec2(.05*(p.x-p.y),.11*p.x+.09*p.y); }
     float roadL(float x){ return 6.*sin(x*.04); }
-    float dunesL(vec2 p){ return smoothstep(7.,26.,abs(p.y-roadL(p.x)))*smoothstep(8.,20.,length(p-vec2(-16.,15.)))*(1.3+.9*sin(p.x*.09+1.7*sin(p.y*.05))+.5*sin(p.y*.13+p.x*.04)); }
+    float dunesL(vec2 p){ return smoothstep(7.,26.,abs(p.y-roadL(p.x)))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*(1.3+.9*sin(p.x*.09+1.7*sin(p.y*.05))+.5*sin(p.y*.13+p.x*.04)); }
     float tracksL(vec2 p){ return min(min(abs(length(p)-84.),max(abs(p.y-roadL(p.x)),abs(p.x)-82.)),max(max(abs(p.x-4.*sin(p.y*.06)),-p.y),p.y-84.)); }
-    float jungleL(vec2 p){ float r=length(p-vec2(0.,-46.)); return 10.*(1.-smoothstep(6.,32.,r))-3.*(1.-smoothstep(3.5,7.5,r))+smoothstep(6.,20.,tracksL(p))*smoothstep(9.,20.,length(p-vec2(-16.,15.)))*(.9+.8*sin(p.x*.07+2.)*sin(p.y*.08+1.)); }
+    float jungleL(vec2 p){ float r=length(p-vec2(0.,-46.)); return 10.*(1.-smoothstep(6.,32.,r))-3.*(1.-smoothstep(3.5,7.5,r))+smoothstep(6.,20.,tracksL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*(.9+.8*sin(p.x*.07+2.)*sin(p.y*.08+1.)); }
     float icyL(vec2 p){ return min(min(min(max(abs(p.y-roadL(p.x)),abs(p.x)-88.),max(max(abs(p.x-4.*sin(p.y*.06)),-p.y),p.y-88.)),abs(length(p-vec2(38.,-36.))-27.)),min(max(max(abs(p.x-38.),-9.-p.y),p.y-6.),max(max(abs(p.x+40.-5.*sin(p.y*.05)),p.y),-84.-p.y))); }
-    float driftsL(vec2 p){ return smoothstep(6.,19.,icyL(p))*smoothstep(9.,20.,length(p-vec2(-16.,15.)))*smoothstep(18.,26.,length(p-vec2(38.,-36.)))*(1.7+1.5*sin(p.x*.06+1.)*sin(p.y*.07+2.)+.35*sin(p.x*.19+p.y*.11)); }
+    float driftsL(vec2 p){ return smoothstep(6.,19.,icyL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*smoothstep(18.,26.,length(p-vec2(38.,-36.)))*(1.7+1.5*sin(p.x*.06+1.)*sin(p.y*.07+2.)+.35*sin(p.x*.19+p.y*.11)); }
     float quaysL(vec2 p){ vec2 a=abs(p); return min(min(max(a.y,a.x-92.),max(a.x,a.y-92.)),min(max(abs(a.x-36.),a.y-52.),max(abs(a.y-52.),a.x-36.))); }
     float banksL(vec2 p){ return smoothstep(0.,14.,max(abs(p.x),abs(p.y))-60.)*smoothstep(6.,16.,quaysL(p))*(1.+.8*sin(p.x*.08)*sin(p.y*.07+1.)); }
     vec2 lineL(vec2 p){ return abs(p-36.*clamp(floor(p/36.+.5),-2.,2.)); } float blocksL(vec2 p){ vec2 l=lineL(p), a=abs(p); return min(max(l.x,a.y-76.),max(l.y,a.x-76.)); }
     float trailsL(vec2 p){ return min(min(min(max(abs(p.y-roadL(p.x)),abs(p.x)-86.),abs(length(p-vec2(34.,38.))-21.)),min(max(max(abs(p.x-34.),4.-p.y),p.y-18.),max(max(abs(p.x+30.-5.*sin(p.y*.06)),p.y),-51.-p.y))),min(max(max(abs(p.y+50.-4.*sin(p.x*.05)),-31.-p.x),p.x-60.),min(max(max(abs(p.x-58.-4.*sin(p.y*.06)),p.y-5.),-50.-p.y),max(max(abs(p.x+46.-5.*sin(p.y*.05)),-p.y),p.y-80.)))); }
-    float plainsL(vec2 p){ float r=length(p-vec2(34.,38.)); return smoothstep(6.,20.,trailsL(p))*smoothstep(9.,20.,length(p-vec2(-16.,15.)))*smoothstep(16.,27.,r)*(1.1+sin(p.x*.055+1.)*sin(p.y*.05+2.)+.25*sin(p.x*.15+p.y*.09))-.5*(1.-smoothstep(6.,14.,r)); }
+    float plainsL(vec2 p){ float r=length(p-vec2(34.,38.)); return smoothstep(6.,20.,trailsL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*smoothstep(16.,27.,r)*(1.1+sin(p.x*.055+1.)*sin(p.y*.05+2.)+.25*sin(p.x*.15+p.y*.09))-.5*(1.-smoothstep(6.,14.,r)); }
     float riseL(vec2 p){ return uMap>5.5?plainsL(p):uMap<.5?0.:uMap<1.5?dunesL(p):uMap<2.5?jungleL(p):uMap<3.5?driftsL(p):uMap<4.5?banksL(p):0.; }
     float heightL(vec2 p){ float d=inlandL(p); return d<0.?max(d*.07,-1.4):min(1.,d/30.)*riseL(p)+1.6*(1.-exp(-d/14.)); }
     float streetL(vec2 p){ vec2 a=abs(p); if(uMap>5.5) return trailsL(p); if(uMap>4.5) return blocksL(p); if(uMap>3.5) return quaysL(p); if(uMap>2.5) return icyL(p); if(uMap>1.5) return tracksL(p); if(uMap>.5) return max(abs(p.y-roadL(p.x)),a.x-88.); return min(min(max(a.x,a.y-88.),max(a.y,a.x-88.)),min(max(abs(a.x-48.),a.y-44.),max(abs(a.y-44.),a.x-48.))); }`,

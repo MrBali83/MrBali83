@@ -30,16 +30,17 @@ export function herdMesh(scene, geometry, [mat, depth], n) {
 export const FOUR = () => material('4', `
   attribute vec4 aJ, aK; // aJ: which part, hip x, hip y, knee x (what is no leg: the height of the hips). aK: knee y, ankle x, when it steps walking and running (of one step); neck: head x, y, how far down to graze, how far the head lifts again
   void move(inout vec3 p,inout vec3 n){ float S=aStep.y, R=aStep.z, ph=aStep.x, part=aJ.x, h=part>.5&&part<6.5?aJ.z:aJ.w, go=min(1.,S/h*4.), fear=aLife.y;
-    float sink=(h-sqrt(max(h*h-S*S*.72,.04*h*h)))*(1.-R*.62), bob=-sink+h*(mix(.012*cos(ph*2.+2.2),.075*cos(ph+1.1),R)*go), pitch=R*go*.085*cos(ph-.4)+.012*sin(ph*2.)*go*(1.-R), side=(1.-R)*go*h*.030*sin(ph+.6), bend=go*mix(.050,.02,R)*sin(ph+.3)+aLife.w*.10;
+    float sink=(h-sqrt(max(h*h-S*S*.72,.04*h*h)))*(1.-R*.62), bob=-sink+h*(mix(.012*cos(ph*2.+2.2),.075*cos(ph+1.1),R)*go), limp=min(1.,max(0.,-aLife.x)), down=max(0.,-aLife.x-1.), eat=max(0.,aLife.x), z0=p.z, pitch=R*go*.085*cos(ph-.4)+.012*sin(ph*2.)*go*(1.-R), side=(1.-R)*go*h*.030*sin(ph+.6), bend=go*mix(.050,.02,R)*sin(ph+.3)+aLife.w*.10; bob-=limp*h*.24; // below nothing: shot, the legs give way, then it lies there
     float y0=p.y; vec2 C=vec2(0.,h);
     if(part>.5&&part<6.5){ bool hind=part>3.5; vec2 H0=aJ.yz, K0=vec2(aJ.w,aK.x), F0=vec2(aK.y,h*.085), H=C+rot2(H0-C,pitch)+vec2(0.,bob); vec3 f=footAt(ph+mix(aK.z,aK.w,R)*6.2831853,S,R,h*mix(.13,.26,R)*go);
-      legTo(p.xy,n.xy,mod(part-1.,3.),H0,K0,F0,H,vec2(F0.x+f.x*(1.-.12*R),F0.y+f.y),hind?-1.:1.,f.z*(hind?1.:1.15)); p.z*=1.-.10*go; }
+      legTo(p.xy,n.xy,mod(part-1.,3.),H0,K0,F0,H,vec2(F0.x+f.x*(1.-.12*R),F0.y+f.y),hind?-1.:1.,f.z*(hind?1.:1.15)*(1.-limp)-limp*.5); p.z*=1.-.10*go; }
     else { if(part<.5){ float b=1.+.014*sin(aLife.z)*(1.-go*.5); p.z*=b; }
-      if(part>7.5&&part<8.5){ float a=aK.w*aLife.x-.05*go*sin(ph*2.+2.)-pitch*.8; p.xy=aK.xy+rot2(p.xy-aK.xy,a); n.xy=rot2(n.xy,a); } // the head keeps level
-      if(part>6.5&&part<8.5){ float a=-aK.z*aLife.x+mix(.045*sin(ph*2.+.9),.10*sin(ph+2.2),R)*go-R*go*.16+fear*(1.-go)*.14+.012*sin(aLife.z)-pitch*.4; p.xy=aJ.yz+rot2(p.xy-aJ.yz,a); n.xy=rot2(n.xy,a); float k=smoothstep(0.,.5,length(p.xy-aJ.yz)/max(.1,distance(aK.xy,aJ.yz))), w=(aStep.w+aLife.w*.6)*k; vec2 z=rot2(vec2(p.x-aJ.y,p.z),w); p.x=aJ.y+z.x; p.z=z.y; n.xz=rot2(n.xz,w); }
+      if(part>7.5&&part<8.5){ float a=aK.w*eat-.05*go*sin(ph*2.+2.)-pitch*.8; p.xy=aK.xy+rot2(p.xy-aK.xy,a); n.xy=rot2(n.xy,a); } // the head keeps level
+      if(part>6.5&&part<8.5){ float a=-aK.z*eat-limp*.30+mix(.045*sin(ph*2.+.9),.10*sin(ph+2.2),R)*go-R*go*.16+fear*(1.-go)*.14+.012*sin(aLife.z)-pitch*.4; p.xy=aJ.yz+rot2(p.xy-aJ.yz,a); n.xy=rot2(n.xy,a); float k=smoothstep(0.,.5,length(p.xy-aJ.yz)/max(.1,distance(aK.xy,aJ.yz))), w=(aStep.w+aLife.w*.6)*k; vec2 z=rot2(vec2(p.x-aJ.y,p.z),w); p.x=aJ.y+z.x; p.z=z.y; n.xz=rot2(n.xz,w); }
       if(part>8.5){ float l=distance(p.xy,aJ.yz), a=-(R*go*.9+fear*.35)*aK.x, w=(.30*sin(aLife.z*2.)*(1.-R*.6)+.20*sin(ph)*go)*min(1.,l*3.)*aK.y; p.xy=aJ.yz+rot2(p.xy-aJ.yz,a); vec2 z=rot2(vec2(p.x-aJ.y,p.z),w); p.x=aJ.y+z.x; p.z=z.y; }
       p.xy=C+rot2(p.xy-C,pitch)+vec2(0.,bob); n.xy=rot2(n.xy,pitch); }
-    float up=smoothstep(.1*h,h,y0); p.z+=side*up+bend*p.x*abs(p.x)*.5*up*sign(p.x+1e-4); }`);
+    float up=smoothstep(.1*h,h,y0); p.z+=side*up+bend*p.x*abs(p.x)*.5*up*sign(p.x+1e-4);
+    if(down>0.){ if(part>.5&&part<6.5) p.z+=down*max(0.,-z0)*1.5*smoothstep(0.,1.,(h-y0)/h); if(part>6.5&&part<8.5) p.z+=down*h*.10*smoothstep(0.,.8,length(p.xy-aJ.yz)/h); } }`);
 export const TWO = () => material('2', `
   attribute vec4 aLeg; attribute vec3 aPart; // DriverBro's people: aLeg hip y, knee y. aPart 0 body, 1 thigh, 2 shin and shoe, 3 upper arm, 4 forearm, 7 head
   void move(inout vec3 p,inout vec3 n){ float S=aStep.y, R=aStep.z, ph=aStep.x, part=aPart.x, go=min(1.,S*5.), fear=aLife.x, wave=max(0.,aLife.y), Up=max(0.,-aLife.y), h=.86, sd=p.z<0.?-1.:1., off=sd>0.?0.:3.14159; vec3 q0=p;

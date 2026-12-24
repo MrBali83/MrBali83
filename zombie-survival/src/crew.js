@@ -1,6 +1,6 @@
 // The people who were saved look after the gas station: after an attack they climb out of the bunker and repair pumps and roof guns, for free. The more of them, the faster.
 export const PACE = 1.1; // what one person mends in a second. A pump and a gun have 100 each
-const SHOW = 6, WALK = 2.7, RUN = 4.4, CLIMB = 1.9, ROOF = 5.92, TOP = [0, .06, -6.4], PIT = [0, -2.15, -9.45], FOOT = [0, 0, -4.55], EDGE = [0, ROOF, -4]; // all seen from the middle of the station
+const SHOW = 6, WALK = 2.7, RUN = 4.4, CLIMB = 1.9, ROOF = 5.92, TOP = [0, .06, -10.6], PIT = [0, -2.15, -13.65], FOOT = [0, 0, -9.85], EDGE = [0, ROOF, -9.2]; // all seen from the middle of the station
 const ROUND = [[0, 1.0], [1.35, -.2], [-1.35, -.2], [.75, -1.05], [-.75, -1.05], [1.2, .9]], wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Crew { // G: { person() makes somebody, liven, knock(x, y, z), fixed(job, last), start(n) }
@@ -12,7 +12,7 @@ export class Crew { // G: { person() makes somebody, liven, knock(x, y, z), fixe
   get left() { return this.jobs().reduce((a, j) => a + j.need, 0) - this.done; }
   get part() { const l = this.left; return Math.min(99, Math.max(0, Math.round((1 - l / Math.max(this.sum, l, 1)) * 100))); }
   get moving() { return this.l.some(p => p.up || p.y < -.01 || p.path.some(q => q === PIT)); } // the hatch stays open for them
-  spot(j, n) { const [a, b] = ROUND[n % ROUND.length], roof = j.k === 'gun', c = (v, m) => Math.max(-m, Math.min(m, v)); return roof ? [c(j.x + a * .8, 6.3), ROOF, c(j.z + b * .8, 3.9)] : [j.x + a, 0, j.z + b]; }
+  spot(j, n) { const [a, b] = ROUND[n % ROUND.length], roof = j.k === 'gun', c = (v, m) => Math.max(-m, Math.min(m, v)); return roof ? [c(j.x + a * .8, 8.2), ROOF, c(j.z + b * .8, 9)] : [j.x + a, 0, j.z + b]; }
   way(p, to) { const high = p.y > 1, up = to[1] > 1; return high === up ? [to] : up ? [FOOT, [0, ROOF, FOOT[2]], EDGE, to] : [EDGE, [0, ROOF, FOOT[2]], FOOT, to]; }
   send(p, n) { p.n = n; const under = p.y < -.05; p.path = this.job ? [...under ? [TOP] : [], ...this.way(p, this.spot(this.job, n))] : under ? [PIT] : [...this.way(p, TOP), PIT]; }
   update(dt, n, safe, lead) { // n: people saved in this level; safe: nobody attacks; lead: this phone decides when something is whole again
