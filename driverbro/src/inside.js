@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { isTruck } from './setup.js';
 import { box, cyl, rod, paint, at } from './engine/geo.js';
+import { pod } from './house.js';
+import { dashParts, lookFor } from './dash.js';
 // What you find behind the doors, under the hood and in the boot. Units are the modeller's, like CUT in body.js.
 export const INNER = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],
@@ -9,17 +11,18 @@ export const INNER = { // seat, seat insert, plastics, engine cover
 };
 const K = '#17181b', S = '#a4aab0', ring = (R, r, c, x, y, z, rx, ry, rz) => paint(at(new THREE.TorusGeometry(R, r, 6, 20), x, y, z, rx, ry, rz), c);
 function seat(x, y, z, w, C, I, k = 1) {
-  const l = [box(.46 * k, .10, w, C, x + .10, y + .05, z), box(.40 * k, .03, w * .56, I, x + .10, y + .112, z), box(.12, .56 * k, w * .96, C, x - .17, y + .36 * k, z, 0, 0, .18), box(.02, .46 * k, w * .54, I, x - .105, y + .37 * k, z, 0, 0, .18), box(.08, .15, w * .52, C, x - .27, y + .76 * k, z, 0, 0, .18)];
-  for (const s of [-1, 1]) l.push(box(.40 * k, .07, w * .14, C, x + .10, y + .125, z + s * w * .43), box(.09, .44 * k, w * .13, C, x - .115, y + .35 * k, z + s * w * .42, 0, 0, .18), rod([x - .235, y + .60 * k, z + s * w * .13], [x - .262, y + .72 * k, z + s * w * .13], .009, S, 5)); return l;
+  // padded: cushion, backrest leaning back, bolsters on both sides, head rest on two rods
+  const L = .20, P = (u, v) => [x - .165 - Math.sin(L) * v * k, y + .08 + Math.cos(L) * v * k], [bx, by] = P(0, .29), [ix, iy] = P(0, .30), [hx, hy] = P(0, .70), l = [pod(x + .09, y + .045, z, .245 * k, .062, w * .49, C, .45), pod(x + .11, y + .088, z, .200 * k, .030, w * .30, I, .5), pod(bx, by, z, .068, .300 * k, w * .47, C, .45, 0, 0, L), pod(ix + .042, iy, z, .040, .245 * k, w * .28, I, .5, 0, 0, L), pod(hx, hy, z, .046, .085, w * .28, C, .55, 0, 0, L)];
+  for (const s of [-1, 1]) { const [sx, sy] = P(0, .26); l.push(pod(x + .10, y + .100, z + s * w * .42, .210 * k, .050, w * .085, C, .6), pod(sx + .055, sy, z + s * w * .40, .060, .225 * k, w * .075, C, .6, 0, 0, L), rod([bx - .055, by + .26 * k, z + s * w * .11], [hx, hy - .04, z + s * w * .11], .008, S, 5)); } return l;
 }
 export function cabin(id, cut, HW) { // returns { rest, dash }: the dash is hidden while the player sits inside, which has its own with live gauges
   const [C, I, P] = INNER[id], [a, b, c, d] = cut.door, w = HW * 1.62, big = isTruck(id), rest = [], dash = [], y0 = c + .06, Q = cut.seat || { k: d - c > .62 ? 1.08 : 1, rk: 1 }, x = big ? (a + b) / 2 - .1 : a + .22 + (Q.fx || 0), back = big ? a - .1 : a - 1.04, sw = HW * .50;
   rest.push(box(b - back, .04, w, cut.seat ? '#34332f' : '#1d1c1c', (b + back) / 2, c + .04, 0), box(.05, d - c + (big ? .5 : .02), w, P, back, (c + d) / 2, 0), box(.05, d - c - .06, cut.seat ? HW * 1.86 : w, K, b + .06 - (cut.seat ? .05 : 0), (c + d) / 2 - .03, 0));
   for (const s of [-1, 1]) rest.push(...seat(x, y0 + .06, s * HW * .42, sw, C, I, Q.k));
-  if (!big && Q.rk) { const r = x - .74, h = Q.rk, y = y0 + .10; rest.push(box(.40, .13, w * .92, C, r + .06, y, 0), box(.13, .50 * h, w * .92, C, r - .20, y + .27 * h, 0, 0, 0, .2), box(.02, .34 * h, w * .80, I, r - .128, y + .28 * h, 0, 0, 0, .2)); for (const s of [-1, 1]) rest.push(box(.32, .03, w * .34, I, r + .06, y + .075, s * w * .22), box(.07, .12, w * .22, C, r - .28, y + .58 * h, s * w * .22, 0, 0, .2)); }
+  if (!big && Q.rk) { const r = x - .74, h = Q.rk, y = y0 + .10; rest.push(pod(r + .06, y, 0, .21, .07, w * .46, C, .35), pod(r - .19, y + .27 * h, 0, .07, .265 * h, w * .46, C, .35, 0, 0, .2)); for (const s of [-1, 1]) rest.push(pod(r + .07, y + .052, s * w * .22, .17, .028, w * .17, I, .45), pod(r - .145, y + .28 * h, s * w * .22, .038, .19 * h, w * .17, I, .45, 0, 0, .2), pod(r - .27, y + .59 * h, s * w * .22, .042, .062, w * .11, C, .5, 0, 0, .2)); }
   rest.push(box(.62, .15, HW * .20, P, x + .12, y0 + .10, 0), box(.20, .02, HW * .16, K, x + .28, y0 + .18, 0), rod([x + .30, y0 + .18, 0], [x + .27, y0 + .33, 0], .012, S), cyl(.028, .024, .05, K, x + .268, y0 + .345, 0), rod([x - .06, y0 + .17, .03], [x + .10, y0 + .25, .03], .014, K));
-  const X = b - .02, Y = d - .07, L = -HW * .42; dash.push(box(.24, .10, w * .98, P, X, Y, 0), box(.17, .20, w * .98, K, X + .02, Y - .13, 0), box(.15, .09, .34, P, X - .05, Y + .07, L), box(.01, .06, .27, '#0a0b0d', X - .127, Y + .065, L), box(.08, .34, HW * .26, P, X - .08, Y - .16, 0), box(.012, .075, HW * .21, '#1d4a5c', X - .125, Y - .045, 0), box(.012, .035, HW * .20, S, X - .125, Y - .125, 0), box(.012, .14, HW * .54, P, X - .07, Y - .13, HW * .46), box(.014, .014, .10, S, X - .078, Y - .085, HW * .46));
-  for (const z of [-.86, -.10, .10, .86]) dash.push(box(.012, .045, .10, K, X - .125, Y + .005, z * HW * .88)); for (const z of [-.05, 0, .05]) dash.push(cyl(.016, .016, .02, S, X - .13, Y - .19, z, 0, 0, Math.PI / 2, 10)); for (const z of [-.09, 0, .09]) dash.push(box(.03, .07, .05, S, X - .06, y0 + .08, L + z, 0, 0, -.5)); for (const z of [-.07, .07]) dash.push(ring(.032, .004, '#e8e2d2', X - .134, Y + .065, L + z, 0, Math.PI / 2, 0));
+  const X = b - .02, Y = d - .07, L = -HW * .42, dk = lookFor(id); dash.push(...dashParts(id, { dx: X, dy: Y, half: HW * .80, z: L, R: big ? .21 : .165, big, flat: big })); // the same dash as from inside, with simple dials
+  for (const z of [-.085, .085]) dash.push(cyl(.052, .052, .004, dk.face, X - .146, Y + .066, L + z, 0, 0, Math.PI / 2, 20), rod([X - .150, Y + .066, L + z], [X - .150, Y + .038, L + z - .030], .003, dk.needle, 4)); for (const z of [-.09, 0, .09]) dash.push(box(.03, .07, .05, S, X - .06, y0 + .08, L + z, 0, 0, -.5));
   const R = big ? .21 : .165, q = [X - .27, Y + .045, L]; const wheel = [new THREE.TorusGeometry(R, .015, 7, 26), new THREE.CylinderGeometry(.045, .045, .03, 14).rotateX(Math.PI / 2)].map(g => paint(g, K)); for (const [u, v] of [[-R, 0], [R, 0], [0, -R]]) wheel.push(rod([0, 0, 0], [u, v, 0], .012, P)); for (const g of wheel) { g.rotateX(big ? -.75 : -.40); g.rotateY(-Math.PI / 2); g.translate(...q); dash.push(g); } dash.push(rod(q, [X - .04, Y - .03, L], .022, K));
   return { rest, dash };
 }

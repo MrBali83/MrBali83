@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.8.0', '24 Dec 2026', [
+    'A dashboard of its own for every car, after photos of the real ones: Yugo in beige with its switches and open shelf, Opel with white dials, BMW turned towards the driver, ML 550 with round vents and wood',
+    'Real dials with figures and needles in the view from inside, lit at night in the colour of each car',
+    'Padded seats with side bolsters and head rests. The Mazda driver sits in the right place',
+    'Mirrors look like glass, and nothing of the engine shows behind the dashboard any more',
+  ]],
   ['5.7.0', '24 Dec 2026', [
     'Opel Astra, Opel Zafira and BMW: new fronts and rears after photos of the real cars, with clear headlamps, proper grilles, badges and tail lamps',
     'Astra: the back is as steep as on the real one. Astra and Zafira have pillars in the body colour',
