@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.33.0', '24 Dec 2026', [
+    'With friends you go on at the highest level one of you has reached: after an update, in a new game and when you come back',
+    'A new game, or a friend at a lower level, no longer costs you your level',
+    'Levels lost earlier come back from your best level',
+    'Four people sit in the cab of the 8x8 trucks, beside the seats in the back',
+  ]],
   ['0.32.0', '24 Dec 2026', [
     'Bullets kill animals now. The guns wait for people in the way, but no longer for animals',
     'A fast car runs over animals and survivors. A dead survivor counts off the number to save',

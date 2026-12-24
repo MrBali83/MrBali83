@@ -7,9 +7,10 @@ export const GLOCK = { hurt: 8, rate: 1.4, reach: 11, spread: .12, clip: 20, rel
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = Math.random, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), DRIVER = [.03, .17, .38];
 
 export function windowOf(model, i) { // where number i of the people in the car can lean out: { x, y, z, side, pane }, or null in the middle of a row
-  if (model.bench) { const w = model.bench.lean[i]; return w ? { x: w[0], y: 2.52 + model.bench.up, z: 1.16, side: w[1], pane: '' } : null; }
+  if (model.crew && i && i < model.inCab) return null; /* the back row of the cab */ if (model.crew && model.bench && i) i -= model.inCab; else if (model.crew && model.bench) i = -1;
+  if (model.bench && i >= 0) { const w = model.bench.lean[i]; return w ? { x: w[0], y: 2.52 + model.bench.up, z: 1.16, side: w[1], pane: '' } : null; }
   if (model.tall) return model.perch[i] || null;
-  const s = model.lean; if (!i) return { x: s.x, y: s.y, z: s.z, side: 1, pane: model.parts.winDR ? 'winDR' : 'winR' };
+  const s = model.lean; if (i <= 0) return { x: s.x, y: s.y, z: s.z, side: 1, pane: model.parts.winDR ? 'winDR' : 'winR' };
   const j = i - 1, side = j % 3 - 1; if (!side) return null; const w = model.slots.find(q => q.name === (side < 0 ? 'rearL' : 'rearR')); return w ? { x: j < 3 ? w.wx : s.x - 1.8, y: s.y, z: s.z, side, pane: j < 3 ? w.pane : '' } : null;
 }
 

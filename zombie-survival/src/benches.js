@@ -7,7 +7,15 @@ const ROOM = {
   hauler: { x0: -3.75, x1: .95, gap: [-1.95, -.92], up: 0, left: [-3.35, -2.45, -1.55, -.65, .25], right: [-3.4, -2.75, -2.1, -.45, .3], panes: [[-1, [[-3.4, -2.6], [-2.1, -1.3], [-.77, .17]]], [1, [[-3.38, -2.42], [-.53, .33]]]], lean: [[-3, -1], [-2.9, 1], [-1.7, -1], [-.1, 1], [-.3, -1]] },
 };
 export function fitCab(model, id) { // a truck: benches in the living box if it has one, otherwise the seats of the cab, and under a tarp nobody is seen
-  if (model.parts.room) model.bench = id === 'hauler' ? benches(model, ROOM.hauler) : salon(model); else { model.inCab = id === 'hxcargo' ? 1 : 4; model.tarp = id === 'hxcargo'; }
+  if (id !== 'hauler') model.crew = CREW; if (model.parts.room) model.bench = id === 'hauler' ? benches(model, ROOM.hauler) : salon(model); else model.tarp = id === 'hxcargo';
+  if (model.crew) model.inCab = model.bench || model.tarp ? 3 : 4;
+}
+// The cab of the 8x8 seats four: the driver, one beside him and two behind. On the crane truck, which has no other room, a fourth passenger squeezes in between those two
+const CREW = [null, [2.54, -.50], [2.54, .50], [2.54, 0]];
+export function seatOf(model, i) { // where passenger i sits, or null if nobody can see them there. bench: in the living box
+  const s = model.lean, cab = model.crew ? model.inCab : model.bench ? 0 : model.inCab ?? 99; if (i >= cab) { if (!model.bench) return null; const [x, z, a] = model.bench.place(i - cab); return { x, y: model.bench.seat, z, a, size: .92, lean: -.04, bench: true }; }
+  if (!i) return { x: s.x, y: s.seat, z: s.z * .48, a: 0, size: .88, lean: -.10 }; if (model.crew) return { x: CREW[i][0], y: s.seat + .10, z: CREW[i][1], a: 0, size: .86, lean: -.06 };
+  const j = i - 1; return { x: s.x - .88 * (1 + (j / 3 | 0)), y: s.seat, z: ((j % 3) - 1) * s.z * .52, a: 0, size: .88, lean: -.10 };
 }
 // The living box of the 8x8 is furnished by DriverBro: its dinette, its long bench, the seat at the front and the lower bunks hold twelve. By the windows first, left and right in turn
 const Q = Math.PI / 2, SALON = [[-1.24, -.90, Math.PI], [-2.68, .90, -Q], [-2.62, -.90, 0], [.84, .88, Math.PI], [-4.15, -.62, Q], [-1.35, .90, -Q], [-1.24, -.42, Math.PI], [-4.15, .62, -Q], [-2.62, -.42, 0], [-2.02, .90, -Q], [-3.50, -.62, Q], [-3.50, .62, -Q]];

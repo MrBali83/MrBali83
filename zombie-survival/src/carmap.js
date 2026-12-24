@@ -1,4 +1,5 @@
 // The little car at the top of the screen, seen from above: what is damaged and which seats are taken, in one picture. Drawn from the car's own measures, so a truck is a bigger picture than a Yugo.
+import { seatOf } from './benches.js';
 const PX = 15.5, LIMIT = { bumperF: .46, bumperR: .46, hood: .74, boot: .74, doorL: .8, doorR: .8, doorBL: .8, doorBR: .8 }; // pixels for a metre; damage at which DriverBro's parts come off
 const ramp = v => { const s = [[143, 176, 74], [255, 192, 74], [240, 106, 50], [214, 48, 28]], q = Math.min(2.999, Math.max(0, v) * 3), i = q | 0, k = q - i; return `rgb(${s[i].map((c, n) => Math.round(c + (s[i + 1][n] - c) * k)).join()})`; };
 const r = v => v.toFixed(1), rect = (x0, z0, x1, z1, fill, o = '') => `<rect x="${r(x0 * PX)}" y="${r(z0 * PX)}" width="${r((x1 - x0) * PX)}" height="${r((z1 - z0) * PX)}" fill="${fill}" ${o}/>`;
@@ -6,9 +7,9 @@ const r = v => v.toFixed(1), rect = (x0, z0, x1, z1, fill, o = '') => `<rect x="
 export function places(m, seats) {
   const g = m.geo, W = g.hw, L = g.x1 - g.x0, front = m.slots.find(s => s.name === 'frontR') || m.slots[0], l = [], pair = W * .44;
   if (L > 7.5) { // a cab, and a box or a bus behind it
-    if (m.bench) { l.push([Math.min(g.x1 - .75, front.wx + .1), -pair]); for (let i = 0; i < seats; i++) { const [x, z] = m.bench.place(i); l.push([x, z]); } return l; }
-    const bus = m.tall === 'bus', x = Math.min(g.x1 - .75, bus ? g.x1 - .8 : front.wx + .1), cab = bus ? 0 : Math.min(seats, m.inCab ?? seats); l.push([x, -pair]); const a = bus ? x - 1.1 : x - 1.75, b = g.x0 + .75;
-    for (let i = 0; i < cab; i++) l.push(i ? [x - .95 * Math.ceil(i / 3), [pair, 0, -pair][(i - 1) % 3 === 0 ? 2 : (i - 1) % 3 === 1 ? 1 : 0]] : [x, pair]);
+    if (m.bench || m.crew) { const x0 = Math.min(g.x1 - .75, front.wx + .1); l.push([x0, -pair]); for (let i = 0; i < seats; i++) { const q = seatOf(m, i); if (!q) break; l.push(i || m.bench && !m.crew ? [q.x, m.crew && !q.bench && q.z ? Math.sign(q.z) * pair : q.z] : [x0, pair]); } if (!m.tarp) return l; }
+    const bus = m.tall === 'bus', x = Math.min(g.x1 - .75, bus ? g.x1 - .8 : front.wx + .1), cab = bus ? 0 : Math.min(seats, m.inCab ?? seats); if (!m.crew) l.push([x, -pair]); const a = bus ? x - 1.1 : m.crew ? .9 : x - 1.75, b = g.x0 + .75;
+    if (!m.crew) for (let i = 0; i < cab; i++) l.push(i ? [x - .95 * Math.ceil(i / 3), [pair, 0, -pair][(i - 1) % 3 === 0 ? 2 : (i - 1) % 3 === 1 ? 1 : 0]] : [x, pair]);
     const n = seats - cab, rows = Math.ceil(n / (bus ? 4 : 2)); for (let i = 0; i < n; i++) { const k = bus ? i / 4 | 0 : i / 2 | 0, z = bus ? [-.72, -.27, .27, .72][i % 4] * W : (i % 2 ? 1 : -1) * W * .5; l.push([rows > 1 ? a + (b - a) * k / (rows - 1) : (a + b) / 2, z]); }
     return l;
   }

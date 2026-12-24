@@ -12,7 +12,7 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf, holes } from './seats.js';
 import { fitCab } from './benches.js';
 
-export const VERSION = 18; // of what the phones tell each other: only the same number plays together
+export const VERSION = 19; // of what the phones tell each other: only the same number plays together
 const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear', 'zebra', 'tiger', 'elephant'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096, aux: 524288 }, OPEN = ['hood', 'boot', 'doorL', 'doorR', 'doorBL', 'doorBR']; // what stands open follows the flags
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
@@ -30,9 +30,9 @@ export class Coop {
   // g: what the game offers: { scene, car, me, run, dead, folk, shots, env, height, ... } and the calls used below
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {};
-    this.room = new Room({ max: 4, version: VERSION, ...net, info: () => ({ name: g.name(), open: this.public }), on: {
+    this.room = new Room({ max: 4, version: VERSION, ...net, info: () => ({ name: g.name(), open: this.public, top: g.top() }), on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.public = false; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
-      join: p => { this.heed(p); this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { this.heed(p); if (!p.pal) return; const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
+      join: p => { this.heed(p); this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { this.heed(p); if (!p.pal) return; if (p.info.top !== p.pal.top) { p.pal.top = p.info.top; g.changed(); } const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
       leave: p => { if (!p.pal) return; if (this.room.on) g.say('', `${p.pal.name} left`, 2); this.remove(p); }, data: (p, k, d) => { if (p.pal) this.data(p.pal, k, d); },
       event: (k, x) => { if (k === 'dry') g.say('', 'Backup connection used up for this month', 3); if (k === 'version') this.why = x ? 'Your friend has a newer version. Update your game first.' : 'Your friend has an older version and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 100);
@@ -52,6 +52,7 @@ export class Coop {
   open(all = false) { this.enter(this.own = newCode()); this.made = true; this.public = all; } // all: everybody sees it in the list
   enter(code) { this.kept = null; this.why = ''; this.told = ''; this.room.enter(code); this.made = this.public = false; }
   get creator() { return this.on && (this.made || this.room.code === this.own); } // also after coming back with the code
+  get top() { return this.public ? 0 : Math.max(0, ...[...this.room.peers.values()].map(p => Math.min(44, Math.floor(+(p.info && p.info.top)) || 0))); } // the highest level a friend in my private game has reached. Strangers do not count
   get host() { return this.list.find(f => f.host) || null; }
   get station() { // the guns on the gas station belong to whoever created the game. They stay when that player leaves
     if (this.creator) return this.kept = this.g.mine().base; const h = this.host; if (h && h.base) this.kept = h.base; return this.kept || { mg: 0, gat: 0 };
