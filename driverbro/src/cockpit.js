@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { box, cyl, merge, rod } from './engine/geo.js';
 import { isTruck } from './setup.js';
 import { wheelParts } from './wheels.js';
+import { lockParts } from './engine/locks.js';
 // The dashboard, live gauges and turning steering wheel for the view from inside, plus the sky and haze the low cameras need.
 export const EYES = { scorpion: { eye: [-.08, 1.36, -.25], dash: [.52, .90], half: .42 } }; // cars without doors
 export function cockpit(model, spec) {
@@ -17,12 +18,18 @@ export function cockpit(model, spec) {
   tilt.rotation.set(0, -Math.PI / 2, 0); tilt.rotateX(big ? -.75 : -.42); tilt.add(wheel);
   let key = null; if (spec.key === 'button' || spec.key === 'both') { const y = dy + .052, zz = z + R + (spec.key === 'both' ? .125 : .045); g.add(new THREE.Mesh(merge([box(.07, .066, .066, C, dx - .108, y, zz), rod([dx - .140, y, zz], [dx - .150, y, zz], .027, '#c4c8cf', 16), rod([dx - .148, y, zz], [dx - .155, y, zz], .022, '#17181b', 16), rod([dx - .154, y + .010, zz], [dx - .1565, y + .010, zz], .005, '#ff5a3c', 8)]), dash.material)); }
   if (spec.key && spec.key !== 'button') { // the ignition key, right of the steering wheel. key(0 to 1) turns it
-    key = new THREE.Mesh(merge([rod([0, 0, 0], [-.035, 0, 0], .007, '#c9ccd2'), box(.012, .046, .026, '#101114', -.043, 0, 0), box(.014, .010, .014, '#e8b23c', -.044, .012, 0)]), dash.material); const at = [dx - .13, dy + .052, z + R + .045]; const lock = new THREE.Mesh(merge([box(.07, .062, .062, C, at[0] + .022, at[1], at[2]), rod([at[0] - .010, at[1], at[2]], [at[0] - .018, at[1], at[2]], .022, '#c4c8cf', 12)]), dash.material); g.add(lock); key.position.set(at[0] - .012, at[1], at[2]); g.add(key); }
+    const L = lockParts(spec.lock), at = [dx - .13, dy + .052, z + R + (spec.lock === 'plate' ? .085 : .045)], lock = new THREE.Mesh(merge(L.lock), dash.material); lock.position.set(...at); g.add(lock); key = new THREE.Mesh(merge(L.key), dash.material); key.position.set(at[0] - .012, at[1], at[2]); g.add(key); }
   g.scale.setScalar(k); const holder = new THREE.Group(); holder.scale.setScalar(k); holder.add(tilt); model.body.add(holder, g); g.visible = false;
   let last = '';
   return { key(a) { if (key) key.rotation.x = a * 1.75; }, eye: new THREE.Vector3(...eye).multiplyScalar(k), show(v) { g.visible = v; }, turn(a) { wheel.rotation.z = a; },
-    gauges(kmh, rpm, gear, hp, night) { // redrawn only when a value changed
-      const key = [kmh | 0, rpm * 40 | 0, gear, hp / 5 | 0, night > .4].join(); if (key === last) return; last = key; const c = cv.getContext('2d'), ink = night > .4 ? '#ffb35c' : '#f4efe2'; c.fillStyle = '#08090b'; c.fillRect(0, 0, 320, 128); c.lineWidth = 9; c.lineCap = 'butt';
-      const arc = (x, v, red) => { c.strokeStyle = '#2b2e35'; c.beginPath(); c.arc(x, 74, 46, Math.PI * .8, Math.PI * 2.2); c.stroke(); c.strokeStyle = red && v > .88 ? '#ff4a2e' : ink; c.beginPath(); c.arc(x, 74, 46, Math.PI * .8, Math.PI * (.8 + 1.4 * Math.min(1, Math.max(.001, v)))); c.stroke(); };
-      arc(68, kmh / (spec.dial || 200)); arc(252, rpm, true); c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 40px sans-serif'; c.fillText(kmh | 0, 68, 86); c.fillText(gear, 252, 88); c.font = '600 15px sans-serif'; c.fillText('km/h', 68, 108); c.fillText('gear', 252, 108); c.fillStyle = hp < 30 ? '#ff4a2e' : hp < 55 ? '#ffb648' : '#59c27a'; c.fillRect(134, 104, 52 * hp / 100, 8); if (hp < 55) { c.font = '700 26px sans-serif'; c.fillText('!', 160, 92); } tex.needsUpdate = true; } };
+    gauges(kmh, rpm, gear, hp, night, stage = 'run', wake = 0) { // redrawn only when a value changed. stage: see Ignition.stage. wake 0 to 1: how far the instruments have woken up
+      const dark = stage === 'off', lamps = !dark && stage !== 'run', sweep = stage === 'wake' ? Math.sin(Math.PI * Math.min(1, Math.max(0, wake))) : 0, slow = stage === 'settle';
+      const key = [kmh | 0, rpm * 40 | 0, gear, hp / 5 | 0, night > .4, stage, sweep * 24 | 0].join(); if (key === last) return; last = key; const c = cv.getContext('2d'), ink = dark ? '#34363b' : night > .4 ? '#ffb35c' : '#f4efe2'; c.fillStyle = '#08090b'; c.fillRect(0, 0, 320, 128); c.lineWidth = 9; c.lineCap = 'butt';
+      const arc = (x, v, red) => { c.strokeStyle = dark ? '#17181c' : '#2b2e35'; c.beginPath(); c.arc(x, 74, 46, Math.PI * .8, Math.PI * 2.2); c.stroke(); if (dark) return; c.strokeStyle = red && v > .88 ? '#ff4a2e' : ink; c.beginPath(); c.arc(x, 74, 46, Math.PI * .8, Math.PI * (.8 + 1.4 * Math.min(1, Math.max(.001, v)))); c.stroke(); };
+      arc(68, Math.max(sweep, kmh / (spec.dial || 200))); arc(252, Math.max(sweep, rpm), !sweep); c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 40px sans-serif'; if (!dark) { c.fillText(kmh | 0, 68, 86); c.fillText(gear, 252, 88); } c.font = '600 15px sans-serif'; c.fillText('km/h', 68, 108); c.fillText('gear', 252, 108);
+      if (!dark) { c.fillStyle = hp < 30 ? '#ff4a2e' : hp < 55 ? '#ffb648' : '#59c27a'; c.fillRect(134, 104, 52 * hp / 100, 8); if (hp < 55 && !lamps) { c.font = '700 26px sans-serif'; c.fillText('!', 160, 92); } }
+      if (lamps) { // battery, oil, engine, brakes: all on before the start. Battery and oil go out as soon as it runs
+        c.lineWidth = 3; c.lineJoin = 'round'; const at = (x, y, col) => { c.setTransform(1, 0, 0, 1, x, y); c.strokeStyle = c.fillStyle = col; c.beginPath(); };
+        if (!slow) { at(144, 34, '#ff4a2e'); c.rect(-11, -6, 22, 14); c.moveTo(-7, -9); c.lineTo(-3, -9); c.moveTo(3, -9); c.lineTo(7, -9); c.moveTo(-7, 1); c.lineTo(-3, 1); c.moveTo(3, 1); c.lineTo(7, 1); c.moveTo(5, -1); c.lineTo(5, 3); c.stroke(); at(178, 34, '#ff4a2e'); c.moveTo(-12, -4); c.lineTo(-6, 6); c.lineTo(6, 6); c.lineTo(12, -4); c.lineTo(4, -1); c.lineTo(-5, -1); c.closePath(); c.stroke(); c.beginPath(); c.arc(13, 5, 2, 0, 7); c.fill(); }
+        at(144, 66, '#ffb648'); c.rect(-9, -5, 18, 12); c.moveTo(-4, -9); c.lineTo(4, -9); c.moveTo(0, -9); c.lineTo(0, -5); c.moveTo(-13, -2); c.lineTo(-13, 5); c.moveTo(-13, 1); c.lineTo(-9, 1); c.moveTo(9, 1); c.lineTo(13, 1); c.stroke(); at(178, 66, '#ff4a2e'); c.arc(0, 1, 8, 0, 7); c.moveTo(0, -4); c.lineTo(0, 2); c.moveTo(0, 4.500); c.lineTo(0, 6); c.stroke(); c.setTransform(1, 0, 0, 1, 0, 0); } tex.needsUpdate = true; } };
 }

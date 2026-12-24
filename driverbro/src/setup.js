@@ -34,6 +34,9 @@ for (const [id, vol] of [['hxcrane', .74], ['hxcargo', .72]]) ENG[id] = { ...ENG
 export const CRUISE = ['atlas', 'hauler', 'hxcrane', 'hxcargo']; // cars with cruise control
 // how a car is started: 'key', 'button' (start/stop button) or 'both' (key first, then the button). Imported cars go by their year
 const START = { atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
+// the look of each car's ignition lock and key, see engine/locks.js. An imported car has a plain one
+const LOCK = { nomad: 'plate', mazda: 'collar', bmw: 'diamond', astra: 'twin', zafira: 'slim', scorpion: 'bare', hauler: 'truck', hxcrane: 'lever', hxcargo: 'lever' };
+export const lockOf = c => LOCK[c.id] || 'plain';
 export const startOf = c => START[c.id] || (c.own && c.own.b !== 'digger' && (c.own.f === 'electric' || c.own.y >= BUTTONS) ? 'button' : 'key');
 export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },

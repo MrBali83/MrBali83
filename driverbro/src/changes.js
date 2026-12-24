@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.3.0', '24 Dec 2026', [
+    'Overhaul, part 1. New steering wheels after real ones: Yugo, Mazda, BMW, Opel, ML 550 and the trucks, on the screen and as solid wheels in the cabin',
+    'Every car has its own ignition lock and key, on the screen and on the dashboard. The Yugo has the metal plate with the key ring, the Mazda the black collar',
+    'Starting goes step by step: warning lamps come on, the needles sweep, the starter turns, the engine catches and settles, the lamps go out',
+    'The instruments in the cabin are dark while the engine is switched off',
+  ]],
   ['5.2.0', '24 Dec 2026', [
     'The way into the workshop: a bigger gate that every truck fits through, one smooth roll with a soft start and stop, and the camera shows car and gate the whole way',
     'HX2 mobile home: a back door you can open, with its own steps',
