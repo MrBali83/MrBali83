@@ -10,4 +10,4 @@ export const nameOf = (id, own, keys) => !own ? id : keys && keys[id] ? `${id}:$
 // kilometres driven here that DriverBro has not counted so far
 export const fresh = (mine, theirs, name) => name ? Math.max(0, (mine.km[name] || 0) - (theirs.seen[name] || 0)) : 0;
 export function fuelOf(mine, theirs, name, now = Date.now()) { const a = mine.fuel[name], b = theirs.fuel[name], when = q => q ? Math.min(q[1], now) : -1; return !name || !a && !b ? 1 : (when(b) > when(a) ? b : a)[0]; }
-export function burned(mine, name, share, now = Date.now()) { const q = mine.fuel[name]; if (!name || q && Math.abs(q[0] - share) < 5e-4) return; mine.fuel[name] = [+share.toFixed(4), now]; } // only a change gets a new time, or a parked car would always win
+export function burned(mine, name, share, now = Date.now()) { const q = mine.fuel[name]; if (!name || !Number.isFinite(share) || q && Math.abs(q[0] - share) < 5e-4) return; mine.fuel[name] = [+share.toFixed(4), now]; } // only a change gets a new time, or a parked car would always win
