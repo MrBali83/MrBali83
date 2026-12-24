@@ -5,10 +5,9 @@ import { Crowd, survivorGeometry, gunGeometry } from './people.js';
 import * as noise from './noise.js';
 export const GLOCK = { hurt: 8, rate: 1.4, reach: 11, spread: .12, clip: 20, reload: 3.2, arc: 1.15 };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = Math.random, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), DRIVER = [.03, .17, .38];
-const TRUCK = [[-3, -1], [-2.9, 1], [-1.7, -1], [-.1, 1], [-.3, -1]]; // the windows of the living cabin, in the order the benches fill
 
 export function windowOf(model, i) { // where number i of the people in the car can lean out: { x, y, z, side, pane }, or null in the middle of a row
-  if (model.bench) { const w = TRUCK[i]; return w ? { x: w[0], y: 2.52, z: 1.16, side: w[1], pane: '' } : null; }
+  if (model.bench) { const w = model.bench.lean[i]; return w ? { x: w[0], y: 2.52 + model.bench.up, z: 1.16, side: w[1], pane: '' } : null; }
   if (model.tall) return model.perch[i] || null;
   const s = model.lean; if (!i) return { x: s.x, y: s.y, z: s.z, side: 1, pane: model.parts.winDR ? 'winDR' : 'winR' };
   const j = i - 1, side = j % 3 - 1; if (!side) return null; const w = model.slots.find(q => q.name === (side < 0 ? 'rearL' : 'rearR')); return w ? { x: j < 3 ? w.wx : s.x - 1.8, y: s.y, z: s.z, side, pane: j < 3 ? w.pane : '' } : null;
@@ -20,7 +19,7 @@ export class Guests {
   out(i) { const s = this.l[i]; return !!s && s.out > .3; } // leaning out: not in the seat
   outAt(pane) { return this.l.some(s => s.out > .3 && s.w && s.w.pane === pane); }
   pick(s, w, x, z) { // the nearest one on this side that can be seen, with nobody living in front
-    const { car, dead, sight, blocked } = this.g, to = car.a + w.side * Math.PI / 2; let best = GLOCK.reach, got = null; for (const q of dead) { if (q.life <= 0) continue; const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (Math.abs(wrap(Math.atan2(dz, dx) - to)) > GLOCK.arc) continue; const v = d + (q.slot ? 3 : 0) + (q === s.aim ? -1 : 0) + (this.l.some(o => o !== s && o.aim === q) ? 2 : 0); /* two do not shoot at the same one if there is another */ if (v < best && (q.slot || sight(x, z, q.x, q.z) && !blocked(x, z, dx / d, dz / d, d, .6))) { best = v; got = q; } } return got;
+    const { car, dead, sight, blocked, wild } = this.g, to = car.a + w.side * Math.PI / 2; let best = GLOCK.reach, got = null; for (const q of dead) { if (q.life <= 0) continue; const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (Math.abs(wrap(Math.atan2(dz, dx) - to)) > GLOCK.arc) continue; const v = d + (q.slot ? 3 : 0) + (q === s.aim ? -1 : 0) + (this.l.some(o => o !== s && o.aim === q) ? 2 : 0); /* two do not shoot at the same one if there is another */ if (v < best && (q.slot || sight(x, z, q.x, q.z))) { const e = !q.slot && blocked(x, z, dx / d, dz / d, d, .6) ? wild() ? 3 : 99 : 0; if (e < 99 && v + e < best) { best = v + e; got = q; } } } return got;
   }
   update(dt, model, people, on) {
     const { car, local } = this.g; this.l.length = people.length;
@@ -33,10 +32,10 @@ export class Guests {
     }
   }
   fire(s) {
-    const { car, dead, shots, debris, flash, sight, blocked, hit } = this.g, a = s.dir + (R() + R() - 1) * GLOCK.spread, dx = Math.cos(a), dz = Math.sin(a), bx = s.x + dx * .7, by = s.y + .06, bz = s.z + dz * .7; let best = GLOCK.reach + 3, got = s.aim.slot ? s.aim : null;
-    if (got) best = Math.hypot(got.x - bx, got.z - bz); else { if (blocked(s.x, s.z, dx, dz, Math.hypot(s.aim.x - s.x, s.aim.z - s.z), .6)) { s.cool = .2; return; } for (const z of dead) { if (z.life <= 0 || z.slot) continue; const ex = z.x - bx, ez = z.z - bz, u = ex * dx + ez * dz; if (u > -.6 && u < best && Math.abs(-ex * dz + ez * dx) < .42 * z.size) { best = u; got = z; } } if (got && !sight(bx, bz, got.x, got.z)) got = null; const p = blocked(bx, bz, dx, dz, best, .3); if (p) { got = null; best = Math.max(.4, (p.x - bx) * dx + (p.z - bz) * dz - .5); } }
+    const { car, dead, shots, debris, flash, sight, blocked, hit, stray, dares } = this.g, a = s.dir + (R() + R() - 1) * GLOCK.spread, dx = Math.cos(a), dz = Math.sin(a), bx = s.x + dx * .7, by = s.y + .06, bz = s.z + dz * .7; let best = GLOCK.reach + 3, got = s.aim.slot ? s.aim : null, victim = null;
+    if (got) best = Math.hypot(got.x - bx, got.z - bz); else { if (blocked(s.x, s.z, dx, dz, Math.hypot(s.aim.x - s.x, s.aim.z - s.z), .6) && !dares(s)) { s.cool = .2; return; } for (const z of dead) { if (z.life <= 0 || z.slot) continue; const ex = z.x - bx, ez = z.z - bz, u = ex * dx + ez * dz; if (u > -.6 && u < best && Math.abs(-ex * dz + ez * dx) < .42 * z.size) { best = u; got = z; } } if (got && !sight(bx, bz, got.x, got.z)) got = null; const p = blocked(bx, bz, dx, dz, best, .3); if (p && sight(bx, bz, p.x, p.z)) { victim = p; got = null; best = Math.max(.4, (p.x - bx) * dx + (p.z - bz) * dz); } }
     s.cool = (.8 + R() * .4) / GLOCK.rate; s.kick = 1; noise.shot('pistol', .5); flash.position.set(bx, by + .2, bz); flash.userData.v = Math.max(flash.userData.v || 0, .6); debris.shard('metal', s.x, by, s.z, car.vx - dz * 2, 2.2, car.vz + dx * 2, .24, [.85, .6, .2]);
-    if (got) hit(got, GLOCK.hurt * (got.slot ? .12 : 1), dx, dz, .7); shots.push({ x: bx, y: by, z: bz, a, u: 0, far: Math.max(.4, best), w: 0 }); if (shots.length > 48) shots.shift(); if (--s.clip <= 0) s.load = GLOCK.reload;
+    if (victim) stray(victim, GLOCK.hurt, 'A passenger'); else if (got) hit(got, GLOCK.hurt * (got.slot ? .12 : 1), dx, dz, .7); shots.push({ x: bx, y: by, z: bz, a, u: 0, far: Math.max(.4, best), w: 0 }); if (shots.length > 48) shots.shift(); if (--s.clip <= 0) s.load = GLOCK.reload;
   }
   get told() { return this.l.map((s, i) => s && s.w && s.out > .3 ? [i, Math.round(wrap(s.dir) * 100) / 100] : null).filter(Boolean).slice(0, 6); } // for the friends
   draw(people, calm, others = []) { // those who lean out, with their pistols

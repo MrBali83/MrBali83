@@ -53,7 +53,7 @@ export class Depot { // G: the game's side, see main.js
   arm(have) { this.have = { ...have }; this.ladder.visible = have.mg + have.gat > 0; for (const w of this.guns) w.o.visible = w.i < have[w.k]; }
   sees(w, z) { const hx = this.home.x, hz = this.home.z, dx = z.x - hx, dz = z.z - hz, d = Math.hypot(dx, dz); return d < EDGE + 1 || this.G.sight(hx + dx / d * EDGE, hz + dz / d * EDGE, z.x, z.z); } // the roof itself hides nobody
   pick(w) {
-    const wx = this.home.x + w.x, wz = this.home.z + w.z; let best = 1e9, got = null; for (const z of this.targets) { if (z.life <= 0) continue; const d = Math.hypot(z.x - wx, z.z - wz); if (d > w.T.reach) continue; const v = d + (z === w.aim ? -3 : 0) + (z.raid !== undefined && z.raid !== null ? -8 : 0) + (this.taken.has(z) ? 5 : 0); if (v < best && !this.G.blocked(wx, wz, (z.x - wx) / d, (z.z - wz) / d, d, .5)) { best = v; got = z; } }
+    const wx = this.home.x + w.x, wz = this.home.z + w.z; let best = 1e9, got = null; for (const z of this.targets) { if (z.life <= 0) continue; const d = Math.hypot(z.x - wx, z.z - wz); if (d > w.T.reach) continue; const v = d + (z === w.aim ? -3 : 0) + (z.raid !== undefined && z.raid !== null ? -8 : 0) + (this.taken.has(z) ? 5 : 0); if (v < best) { const e = this.G.blocked(wx, wz, (z.x - wx) / d, (z.z - wz) / d, d, .5) ? this.targets.length >= 5 && this.G.dares(w, true) ? 6 : 99 : 0; if (e < 99 && v + e < best) { best = v + e; got = z; } } }
     if (got) this.taken.add(got); return got;
   }
   update(dt, on) {
@@ -68,7 +68,7 @@ export class Depot { // G: the game's side, see main.js
   }
   fire(w, z, x, y, zz) { // the zombie's own phone counts the hit. The others only show the shot
     const { shots, flash, hard, hit, me } = this.G, T = w.T, d = Math.hypot(z.x - x, z.z - zz), a = w.a + (R01() + R01() - 1) * T.spread, c = Math.cos(a), s = Math.sin(a), out = Math.min(T.len * T.s * Math.cos(w.tilt), d); w.kick = 1; const by = y + Math.sin(w.tilt) * out, far = Math.max(.4, d - out), miss = Math.abs(wrap(a - Math.atan2(z.z - zz, z.x - x))) * d > .55 * z.size; shots.push({ x: x + c * out, y: by, z: zz + s * out, a, u: 0, far, s: (z.y + 1.1 * z.size - by) / Math.max(1, far), told: 1, d: hard() ? 1 : 0 }); if (shots.length > 48) shots.shift();
-    if (!miss && !z.far) { z.raid = z.raid === undefined ? null : z.raid; hit(z, T.hurt * (hard() ? DIAMOND.more : 1), c, s, .4, 'base'); } const near = Math.hypot(this.home.x - me.x, this.home.z - me.z); if (near < 30) { flash.position.set(x + c * out, by + .2, zz + s * out); flash.userData.v = Math.max(flash.userData.v || 0, .8); } if (this.quiet <= 0 && near < 70) { this.quiet = T.sound === 'gat' ? .13 : .08; noise.shot(T.sound, clamp(.75 - near / 90, .06, .7)); }
+    if (!miss && !z.far) { z.raid = z.raid === undefined ? null : z.raid; hit(z, T.hurt * (hard() ? DIAMOND.more : 1), c, s, .4, 'base'); } { const p = this.G.blocked(x, zz, c, s, d, .3); if (p && !p.far && (p.x - x) * c + (p.z - zz) * s > d * .8) this.G.stray(p, T.hurt, 'The gas station'); } /* it comes down from the roof: only somebody right in front of the target is in its way */ const near = Math.hypot(this.home.x - me.x, this.home.z - me.z); if (near < 30) { flash.position.set(x + c * out, by + .2, zz + s * out); flash.userData.v = Math.max(flash.userData.v || 0, .8); } if (this.quiet <= 0 && near < 70) { this.quiet = T.sound === 'gat' ? .13 : .08; noise.shot(T.sound, clamp(.75 - near / 90, .06, .7)); }
   }
 }
 const x0 = (d, i) => d.home.x + PUMPS[i][0];

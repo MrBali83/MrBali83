@@ -5,9 +5,9 @@ import { CARS, lookOf, loaded, tuned } from 'driverbro/cars.js';
 import { SLOTS, valid, setOwn } from 'driverbro/own.js';
 import * as sync from './sync.js';
 import * as rules from 'driverbro/garage.js';
-import { fitted, progress, readFit } from 'driverbro/fitting.js';
+import { fitted, progress, readFit, HOMES } from 'driverbro/fitting.js';
 const { AT, NEED_EACH: EACH } = rules; // DriverBro's own rules
-const SEATS = { nomad: 4, astra: 4, zafira: 6, bmw: 4, mazda: 4, atlas: 4, hauler: 10 }, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4, van: 8, bus: 16 }; // free seats beside the driver. No open cars and no diggers: nothing would keep the dead out
+const SEATS = { nomad: 4, astra: 4, zafira: 6, bmw: 4, mazda: 4, atlas: 4, hauler: 10, hxcrane: 4, hxcargo: 10 }, HOME = 12, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4, van: 8, bus: 16 }; // free seats beside the driver. No open cars and no diggers: nothing would keep the dead out
 export const garage = { at: 0, km: {}, look: {}, own: {}, keys: {}, sync: sync.clean() };
 let here = sync.clean(); export const useSync = s => { here = s; }; // this game's own part, see sync.js
 export const nameOf = id => sync.nameOf(id, SLOTS.includes(id), garage.keys), fuelOf = id => sync.fuelOf(here, garage.sync, nameOf(id)), burned = (id, share) => sync.burned(here, nameOf(id), share), driven = (id, km) => { const n = nameOf(id); if (n) here.km[n] = (here.km[n] || 0) + km; };
@@ -28,4 +28,5 @@ export const unlocked = id => rules.unlocked(all(), id);
 export const need = id => id === 'hauler' ? `${EACH} km in the Scorpion and in the ML 550` : `${AT[id]} km`;
 export const rides = () => [...Object.keys(SEATS), ...SLOTS.filter(id => garage.own[id] && SEATS_OWN[garage.own[id].b])];
 export const lookFor = id => lookOf(id, garage.look[id]);
-export function rideOf(id) { const c = CARS.find(q => q.id === id), l = lookFor(id); return { ...loaded(tuned(c, l.t), l.g), seats: SEATS[id] || SEATS_OWN[garage.own[id].b] }; }
+export const seatsOf = (id, l) => HOMES.includes(id) && l && l.g ? HOME : SEATS[id] || 4; // an 8x8 with the living box takes twelve
+export function rideOf(id) { const c = CARS.find(q => q.id === id), l = lookFor(id); return { ...loaded(tuned(c, l.t), l.g), seats: garage.own[id] ? SEATS_OWN[garage.own[id].b] : seatsOf(id, l) }; }
