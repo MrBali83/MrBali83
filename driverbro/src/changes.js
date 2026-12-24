@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.13.0', '24 Dec 2026', [
+    'Snorkel: the engine floods only when the water reaches the top of the pipe, on every car and truck. Waves and a tilted car count. Sealed electric cars: when the water covers the roof',
+    'A warning shows when the water is almost at the top',
+    'The sea gets deeper further out, down to 5 metres, so trucks can flood too',
+    'From the driver\'s seat you see the water rise outside the glass, and it turns green when you are under',
+  ]],
   ['5.12.0', '24 Dec 2026', [
     'HX2 with the crane: the view stays where you turn it, also with gas and on the support legs. A double tap sets it straight again',
     'Exhaust smoke comes out of the real pipe on every car. On the HX2 that is the stack behind the cab',

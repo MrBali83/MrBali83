@@ -38,6 +38,9 @@ export function noiseAt(x, z, size, ch) {
 const SWELL_GLSL = `
 vec3 swell(vec2 w,float t){ vec3 o=vec3(0.); float k=.0122718463; // slope x, slope z, height
   vec4 K=vec4(6.,-9.,14.,-23.)*k, M=vec4(22.,33.,47.,61.)*k, A=vec4(.150,.095,.055,.034), W=vec4(1.62,1.96,2.36,2.72), ph=K*w.x+M*w.y-W*t+vec4(0.,1.7,4.1,2.6), c=cos(ph)*A; o.x=dot(c,K); o.y=dot(c,M); o.z=dot(sin(ph),A); return o; }`;
+// the same waves for JavaScript: how high the open water stands at x, z at the time t (uTime), against still water
+const SW = [[6, 22, .150, 1.62, 0], [-9, 33, .095, 1.96, 1.7], [14, 47, .055, 2.36, 4.1], [-23, 61, .034, 2.72, 2.6]];
+export const swell = (x, z, t) => { const k = Math.PI * 2 / 512; let h = 0; for (const [a, b, A, w, p] of SW) h += A * Math.sin((a * x + b * z) * k - w * t + p); return h; };
 // water detail, tileable: slope x, slope z, height of the small waves, and a lace of foam bubbles
 function makeWater() {
   const N = 256, L = 2048, sn = new Float32Array(L), H = new Float32Array(N * N), out = new Uint8Array(N * N * 4); for (let i = 0; i < L; i++) sn[i] = Math.sin(i / L * Math.PI * 2); let seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -154,7 +157,7 @@ export function makeGround(shape) {
         vec2 r=vL-uCar.xz, q=vec2(abs(dot(r,uRear.xy)-uAux.x)-uAux.y,abs(dot(r,vec2(-uRear.y,uRear.x)))-uAux.z); float e=length(max(q,vec2(0.))); outgoingLight+=diffuseColor.rgb*vec3(.90,.96,1.)*uAux.w*(exp(-e*e*.022)+.35*exp(-e*.16))*smoothstep(-.6,1.6,max(q.x,q.y)); }
       if(uRear.w>0.){ // brake and reverse lights on the ground behind the car. uRear: where the car points, how far back its lights are, strength
         vec2 r=vL-uCar.xz; float bk=-dot(r,uRear.xy)-uRear.z, sd=dot(r,vec2(-uRear.y,uRear.x)); outgoingLight+=diffuseColor.rgb*uTailC*uRear.w*smoothstep(-.7,.7,bk)*exp(-max(bk,0.)*.36-sd*sd/(1.6+max(bk,0.)*.5)); }
-      if(uHullP.w>1.5){ vec2 r=vL-uHullP.xy, q=vec2(dot(r,uHull.xy),dot(r,vec2(-uHull.y,uHull.x))); if(q.x<uHull.z*.5&&q.x>-uHull.z&&abs(q.y)<uHull.w*.93) outgoingLight=vec3(.022,.020,.019)*(.4+uSkyH*.9); } /* seen from the driver's seat no water stands in the footwell */
+      if(uHullP.w>1.5){ vec2 r=vL-uHullP.xy, q=vec2(dot(r,uHull.xy),dot(r,vec2(-uHull.y,uHull.x))); if(q.x<uHull.z*(uHullP.w>2.5?uHullP.w-3.:.5)&&q.x>-uHull.z&&abs(q.y)<uHull.w*.93){ if(uHullP.w>2.5) discard; /* deep water: its surface would cut through the cabin */ outgoingLight=vec3(.022,.020,.019)*(.4+uSkyH*.9); } } /* seen from the driver's seat no water stands in the footwell */
       #include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);

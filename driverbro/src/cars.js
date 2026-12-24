@@ -253,7 +253,8 @@ const mazda = L => saloon({ C: L.c, g: L.g, grille: 'mazda', wide: 1, roll: .013
     side: [[[[.78, .98], [.09, 1.262], [-.46, 1.285], [-.445, .98]], 1], [[[-.545, .98], [-.56, 1.283], [-.80, 1.25], [-1.36, 1.03], [-1.36, .98]]]], dark: [[[-.44, .965], [-.455, 1.292], [-.565, 1.29], [-.55, .965]]] },
   head: [[.37, .622], [.37, .735], [1, .775], [1, .64]], headX: 1.80, cornerX: 1.90, headTop: .75, tailSide: null, doors: [[[.84, .93], [.80, .75], [.80, .30], [-.60, .30]], [[-.52, .96], [-.52, .60], [-.60, .30]]], handles: [-.36], mirror: .70, gap: [.70, .66, .97], plateY: .56, badgeY: .9, aerial: -.9, rack: [-.84, .06, .52], ...L.o });
 const MINE = 'SU-BALI83'; // the plate of the ML 550
-function ml550(L) { // W164: measured against photos from all sides. The bumpers are part of the skin, so they follow the body's own curve
+function ml550(L) {
+  let inlet; // W164: measured against photos from all sides. The bumpers are part of the skin, so they follow the body's own curve
   const C = L.c, D = '#17181b', T = '#b89a6a', O = '#e2661c', G = L.g, SEAM = shade(C, .42), SIL = '#a9adb0', BL = '#101114', b = [], lamp = [], tail = [], back = [], WR = G ? .47 : .435, AY = G ? .47 : .455, AR = G ? .535 : .495;
   const WD = [[-2.405, .50], [-2.385, .66], [-2.345, .775], [-2.318, .826], [-2.28, .868], [-2.22, .902], [-2.14, .927], [-1.8, .950], [-1.44, .950], [-.9, .934], [0, .932], [.8, .934], [1.47, .950], [1.8, .940], [2.0, .905], [2.14, .845], [2.25, .755], [2.32, .645], [2.365, .52], [2.392, .36]];
   const body = shell({ deck: [[-2.405, .69], [-2.40, .745], [-2.385, .785], [-2.355, .812], [-2.335, .826], [-2.332, 1.02], [-2.328, 1.18], [-2.312, 1.255], [-2.27, 1.298], [-2.19, 1.312], [-1.6, 1.315], [.9, 1.285], [1.06, 1.265], [1.6, 1.225], [1.95, 1.165], [2.13, 1.108], [2.20, 1.07], [2.25, .99], [2.285, .90], [2.305, .862], [2.345, .835], [2.375, .79], [2.388, .74], [2.392, .69]],
@@ -326,11 +327,12 @@ function ml550(L) { // W164: measured against photos from all sides. The bumpers
     b.push(cyl(.27, .27, .16, RUB, .08, Y + .11, .2, 0, 0, 0, 22), cyl(.15, .15, .18, SIL, .08, Y + .11, .2, 0, 0, 0, 16));
     b.push(pod(-.92, Y - .01, .86, 1.05, .075, .075, '#3d423a', .30), pod(.40, Y + .07, 0, .045, .055, .64, D, .4)); lamp.push(box(.02, .066, 1.18, '#fff', .45, Y + .07, 0));
     b.push(rod([1.12, 1.22, -.955], [1.02, 1.34, -.955], .042, D, 9), rod([1.02, 1.34, -.955], [.34, 1.84, -.80], .042, D, 9), pod(.30, 1.94, -.80, .075, .105, .055, D, .5));
+    inlet = [.30, 2.045, -.80]; // the top of its snorkel
     const w = at(tyre(.43, .25, true), -2.52, 1.15, .24, 0, Math.PI / 2, 0); b.push(...tag('boot', w, cyl(.25, .25, .27, SIL, -2.525, 1.15, .24, 0, 0, Math.PI / 2, 18), cyl(.06, .06, .285, D, -2.525, 1.15, .24, 0, 0, Math.PI / 2, 12)));
     for (const z of [-.74, -.46]) b.push(...tag('boot', rod([-2.42, .86, z], [-2.385, 1.32, z], .020, D, 7), rod([-2.385, 1.32, z], [-2.13, 1.84, z * .94], .020, D, 7))); for (let i = 0; i < 4; i++) { const y = .95 + i * .22, x = y < 1.32 ? -2.42 + (y - .86) * .076 : -2.385 + (y - 1.32) * .49; b.push(...tag('boot', rod([x, y, -.74], [x, y, -.46], .016, D, 6))); }
     b.push(rod([1.72, 1.2, .80], [1.64, 2.35, .80], .010, D, 4));
   }
-  return { b, lamp, tail, back, scale: 1.05, lens: 'clear', hw: .975, wheels: [1.47, -1.44].map(x => G ? [x, .47, .86, .47, .3] : [x, WR, .848, WR, .27]), rim: '#c3c7cb', style: L.g ? 'offroad' : 'road', spokes: [5, .70, 1] };
+  return { b, inlet, lamp, tail, back, scale: 1.05, lens: 'clear', hw: .975, wheels: [1.47, -1.44].map(x => G ? [x, .47, .86, .47, .3] : [x, WR, .848, WR, .27]), rim: '#c3c7cb', style: L.g ? 'offroad' : 'road', spokes: [5, .70, 1] };
 }
 function explorer(L) {
   const C = L.c, D = '#1b1c1f', G = '#4b4f45', W = '#e6dcc0', b = [], lamp = [], tail = [];
@@ -420,7 +422,7 @@ const electric = id => { const c = CARS.find(q => q.id === id); return !!(c && c
 export function buildCar(id, env, look) {
   const l = lookOf(id, look), m = BUILD[id]({ c: (l.c || STOCK[id][0]).replace('#17181b', '#1a1817'), g: l.g, b: l.b && l.b.replace('#17181b', '#1a1817') }), dm = m.decal && new THREE.MeshStandardMaterial({ map: decal(), transparent: true, roughness: .6 });
   if (l.r) { m.rim = RIMS[l.r][1]; m.spokes = RIMS[l.r][2]; if (m.style === 'steel') m.style = 'road'; } m.tune = l.t; if (l.t & 2) pipes(id, m); if (l.n && !(SNORK[id] && l.g) && !electric(id)) snorkel(m, { at: PIPE[id], sill: SILL[id] || SETUP[id].h * .58, roof: SETUP[id].h / (m.scale || 1), r: isTruck(id) ? .062 : .036 }, { rod, pod }, BLK); if (l.a) leds(m, m.led || [[3.42, 3.02, 0, 0], [-.4, 3.16, 1.28, 1], [-.4, 3.33, -1.28, -1], [-4.0, 3.30, 0, 2]]);
-  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.vents = mouths(m.b, M.k); M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) { M.crane = rig(M, m.crane); M.legs = legs(M, m.crane.paint); } return M;
+  const M = assemble(id, m, env, (r, w) => wheel(r, w, m.rim, m.style, m.spokes, l.s + (m.rims || 0)), dm); M.top = SETUP[id].h; M.vents = mouths(m.b, M.k); M.inlet = m.inlet ? m.inlet.map(v => v * M.k) : [0, M.top + .05, 0]; /* a sealed electric car: its roof */ M.box = !!KEYS[id] && !M.door; M.look = lookKey(id, l); if (m.crane) { M.crane = rig(M, m.crane); M.legs = legs(M, m.crane.paint); } return M;
 }
 buildCar.dims = () => ({ wheels: [[1.33, .354, .80, .354], [-1.24, .354, .80, .354]], x0: -2.1, x1: 2.1, hw: .92 });
 export { HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned, hasSnorkel, SNORK, reach };

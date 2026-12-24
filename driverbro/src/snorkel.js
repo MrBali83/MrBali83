@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const SNORK = { atlas: 1 }; // the overland gear of the ML 550 has one of its own
 export const hasSnorkel = (id, l) => !!l && (l.n === true || !!SNORK[id] && !!l.g);
-// How far out into the sea a car may go, in metres from the waterline (the floor falls 7 cm a metre and ends at 1.4 m, so a truck with one never drowns). h: the car's height
+// Without one: how far out into the sea a car may go, in metres from the waterline. With one DriverBro looks at the top of the pipe (model.inlet) instead. h: the car's height
 export const reach = (h, snorkel) => snorkel ? h > 2.3 ? -999 : -Math.min(19, h * .62 / .07) : -9;
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), HIT = new THREE.Vector3(), ray = new THREE.Ray();
@@ -21,5 +21,5 @@ export function snorkel(m, { at, sill, roof, r = .036 }, { rod, pod }, paint) {
     P = []; const n = 4; for (let i = 0; i <= n; i++) { const y = sill + .05 + (roof - .10 - sill - .05) * i / n; let z = .5, x = null; for (let k = 0; k < 4; k++) { x = nose(y, z); if (x === null) break; const s = side(x - .10, y); if (s === null) break; z = s - .07; } if (x === null) continue; const s = side(x - .07, y); if (s !== null) P.push([x - .07, y, s + r * .8]); }
     if (P.length < 3) return false; const f = P[0], bx = f[0] + .16, bs = side(bx, sill - .09); P.unshift([bx, sill - .09, (bs === null ? f[2] : bs) + r * .4]); const e = P[P.length - 1], q = P[P.length - 2]; P.push([e[0] - Math.min(.16, (q[0] - e[0]) * .8), roof + .10, e[2] - .01]);
   }
-  for (let i = 1; i < P.length; i++) m.b.push(rod(P[i - 1], P[i], r, paint, 10)); const [x, y, z] = P[P.length - 1]; m.b.push(pod(x + .02, y + .05, z, r * 2.3, r * 2.5, r * 1.6, paint, .4), pod(x + .02 + r * 2.1, y + .055, z, r * .5, r * 1.9, r * 1.2, '#0b0b0c', .3)); return true;
+  for (let i = 1; i < P.length; i++) m.b.push(rod(P[i - 1], P[i], r, paint, 10)); const [x, y, z] = P[P.length - 1]; m.b.push(pod(x + .02, y + .05, z, r * 2.3, r * 2.5, r * 1.6, paint, .4), pod(x + .02 + r * 2.1, y + .055, z, r * .5, r * 1.9, r * 1.2, '#0b0b0c', .3)); m.inlet = [x + .02, y + .05 + r * 2.5, z]; return true; // inlet: its top. Once the water is there, the engine drowns
 }

@@ -1,6 +1,6 @@
 import { Vector4 } from 'three';
 import { U } from './engine/uniforms.js';
-import { noiseAt } from './engine/ground.js';
+import { noiseAt, swell } from './engine/ground.js';
 // Shared world maths. JS works in doubles; shaders work in coordinates local to a floating origin,
 // so the desert can be endless without precision loss.
 export const K = [
@@ -11,7 +11,10 @@ const S = Math.sin;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ph = (i, x, z) => K[i][0] * x + K[i][1] * z + K[i][2];
 export const shore = x => 14 * S(ph(0, x, 0)) + 6 * S(ph(1, x, 0)) + 2 * S(ph(2, x, 0));
-export const inland = (x, z) => z - shore(x);
+export const inland = (x, z) => z - shore(x), FLOOR = -5; // the bottom of the sea, 50 m out
+// How high the water stands here, waves included, as the shader draws it. Only meant for places in the sea
+export const seaTop = (x, z) => -.02 + swell(x, z, U.uTime.value) * ss(2, 20, -inland(x, z));
+export const surface = (x, z) => inland(x, z) < 0 ? Math.max(height(x, z), seaTop(x, z)) : height(x, z); // ground or water, whichever is higher
 // ---- the coast road and the towns on it ----
 export const RD = 74, RH = 1.62, TOWN = 900; // the road keeps this distance from the water and this height
 const th = k => { let h = Math.imul(k ^ 0x5bd1e995, 2654435761); h ^= h >>> 15; return ((Math.imul(h, 1274126177) >>> 0) % 1000) / 1000; };
@@ -41,7 +44,7 @@ export function raw(x, z) { // the desert alone
   if (hq < 57) f = Math.max(f, 1 - ss(7, 57, hq)); if (cq < 38) f = Math.max(f, 1 - ss(4, 38, cq)); return h + (RH - h) * f;
 }
 function wild(x, z, d) {
-  if (d < 0) return Math.max(d * .07, -1.4);
+  if (d < 0) return d > -20 ? d * .07 : Math.max(-1.4 + (d + 20) * .12, FLOOR);
   const m = ss(12, 85, d);
   const crest = s => Math.max(0, 1 - Math.sqrt(s * s + .03));
   const a = 12.5 * crest(S(ph(3, x, z) * .5 + .55 * S(ph(4, x, z))));
@@ -57,7 +60,7 @@ float shoreL(float x){ return 14.*sin(.011*x+uP[0])+6.*sin(.031*x+uP[1])+2.*sin(
 vec2 tideL(vec2 p){ return vec2(.05*p.x+uP[1],.13*p.x+uP[2]); }
 float inlandL(vec2 p){ return p.y+uOz-shoreL(p.x); }
 float wildL(vec2 p,float d){
-  if(d<0.) return max(d*.07,-1.4);
+  if(d<0.) return d>-20.?d*.07:max(-1.4+(d+20.)*.12,-5.);
   float m=smoothstep(12.,85.,d);
   float s1=sin(.5*(dot(p,vec2(.030,.052))+uP[3])+.55*sin(dot(p,vec2(.017,-.023))+uP[4]));
   float s2=sin(.5*(dot(p,vec2(-.061,.083))+uP[5])+.4*sin(dot(p,vec2(.045,.03))+uP[6]));

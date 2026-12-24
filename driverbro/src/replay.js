@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { height, inland } from './terrain.js';
+import { height, inland, surface } from './terrain.js';
 // The last seconds of driving, played back with film cameras. Everything that moved is recorded 30 times a second into buffers that are reused.
 const HZ = 30, N = 360, CARS = 9, HERD = 64, CF = 10, HF = 10, lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Replay {
@@ -49,6 +49,6 @@ export class Replay {
     else if (s.k === 'air') { const a = s.a + s.t * .22; P.set(x + Math.cos(a) * 15 * L, y + 9 * L, z + Math.sin(a) * 15 * L); }
     else if (s.k === 'wheel') { const w = car.geo.hw + 1.15, o = -.4 * L; P.set(x + fx * o - fz * w * s.side, y + .62 * tall, z + fz * o + fx * w * s.side); T.set(x + fx * 4.5 * L - fz * .55 * s.side, y + .45, z + fz * 4.5 * L + fx * .55 * s.side); fov = 66; }
     else { const d = s.k === 'front' ? 6.2 * L : -6.6 * L, w = 1.7 * s.side; P.set(x + fx * d - fz * w, y + 1.0 + .5 * tall, z + fz * d + fx * w); T.x += fx * (s.k === 'front' ? .6 : 3); T.z += fz * (s.k === 'front' ? .6 : 3); fov = 52; }
-    P.y = Math.max(P.y, height(P.x, P.z) + .45); this.fov = fov; return this.cut ? (this.cut = false, true) : false;
+    P.y = Math.max(P.y, surface(P.x, P.z) + .45); this.fov = fov; return this.cut ? (this.cut = false, true) : false;
   }
 }
