@@ -1,5 +1,14 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.40.0', '24 Dec 2026', [
+    'Trees, palms and firs have real leaves',
+    'New extra graphics switch "Rich ground": thick grass that bends under the car, and loose stones. Part of High and Ultra',
+    'On a slow moment the extra graphics rest one at a time, and Settings names which. They come back when there is room',
+    'Choosing High or Ultra with Graphics on Auto lifts the phone to a level that can show them',
+    'You see further by day, and cloudy days have more sun',
+    'From DriverBro 5.18: broken clouds with blue sky between them, sharper ground from above, and all effects together need less power',
+    'No more short stop of the picture when an effect switches off',
+  ]],
   ['0.39.0', '24 Dec 2026', [
     'The survivors on the roof of the gas station have legs and stand in a real shooting pose',
     'Barbed wire on the sandbags, with ammunition boxes and canisters behind them, and a flag that waves in the wind',
