@@ -13,7 +13,7 @@ export function makeThings(scene) {
   const pool = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(shapes.ak, mat), r = new THREE.Mesh(rg, ring); m.castShadow = true; m.visible = r.visible = false; scene.add(m, r); return { m, r, used: false }; });
   return {
     list: [],
-    add(kind, crate, x, y, z) { let s = pool.find(p => !p.used); if (!s) { const i = this.list.findIndex(o => !o.crate); if (i < 0) return; s = this.list[i].s; this.list.splice(i, 1); } s.used = true; s.m.geometry = shapes[crate && kind !== 'can' ? 'crate' : kind]; s.m.visible = s.r.visible = true; this.list.push({ kind, crate, x, y, z, s, t: 0 }); },
+    add(kind, crate, x, y, z) { let s = pool.find(p => !p.used); if (!s) { const i = this.list.findIndex(o => !o.crate); if (i < 0) return; s = this.list[i].s; this.list.splice(i, 1); } s.used = true; s.m.geometry = shapes[crate && kind !== 'can' ? 'crate' : kind]; s.m.visible = s.r.visible = true; const o = { kind, crate, x, y, z, s, t: 0 }; this.list.push(o); return o; },
     drop(o) { const i = this.list.indexOf(o); if (i >= 0) { this.list.splice(i, 1); this.gone(o); } },
     gone(o) { o.s.used = o.s.m.visible = o.s.r.visible = false; }, clear() { for (const o of this.list) this.gone(o); this.list.length = 0; },
     near(p, r, take) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (Math.hypot(o.x - p.x, o.z - p.z) < r + (o.crate ? .4 : 0)) { this.list.splice(i, 1); this.gone(o); take(o); } } },

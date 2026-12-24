@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.35.0', '24 Dec 2026', [
+    'The gas station is a base now: a wall, a fast garage door at each end, the bunker and a staircase to the roof inside',
+    'A remote control lies in the station. Drive up to it, and the new button beside the weapons shuts and opens the doors. With friends only the one who has it can',
+    'Doors shut: the survivors go up and shoot from the roof. Doors open: they go into the bunker',
+    'Zombies tear down doors, wall and pumps. Park inside with the doors shut and everything is repaired, once nobody attacks',
+    'New in the workshop: search lights on the four corners of the roof, and sandbags for the survivors',
+    'With friends everybody sees the same AK-47, bullets and fuel can. Whoever takes one has it',
+  ]],
   ['0.34.1', '24 Dec 2026', [
     'Fixed: with every upgrade at its best, the upgrade screen came up empty and the game could not go on. Now you get 100 scrap instead and drive on',
   ]],

@@ -1,12 +1,16 @@
-// The way down: a steel hatch behind the gas station. It opens for the people who get out, they climb down one after the other, and it shuts behind the last one. Shut, it lies flat in the ground and cars roll over it. Open, it is a hole with a railing round it, and stops them.
+// The way down: a steel hatch in the back corner of the gas station. It opens for the people who get out, they climb down one after the other, and it shuts behind the last one. Shut, it lies flat in the ground and cars roll over it. Open, it is a hole with a railing round it, and stops them.
 import * as THREE from 'three';
 import { geo } from 'engine';
 const { box, cyl, merge } = geo, C = '#8b877c', D = '#5d5b55', S = '#4b5a4a', Y = '#c9a03a', K = '#1b1d1c';
+export const HATCH = [-6.6, -4.8]; // seen from the middle of the station
 export const DOWN = 2.3; // seconds on the stairs
 const HX = 1.12, HZ = 1.62, RISE = .16, RAMP = .75, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // the raised part, how high it is, and how long the slopes round it are
+export function overlaps(x, z, a, geo, cx, cz, HX, HZ, room = 0) { // the outline of a car, with some room to spare, against a box that lies along the axes
+  const c = Math.cos(a), s = Math.sin(a), m = (geo.x0 + geo.x1) / 2, L = (geo.x1 - geo.x0) / 2 + room, W = geo.hw + room, dx = cx - x - m * c, dz = cz - z - m * s, C = Math.abs(c), S = Math.abs(s); return Math.abs(dx) < C * L + S * W + HX && Math.abs(dz) < S * L + C * W + HZ && Math.abs(dx * c + dz * s) < L + C * HX + S * HZ && Math.abs(-dx * s + dz * c) < W + S * HX + C * HZ;
+}
 export class Bunker {
   constructor(scene, home) {
-    const x = this.x = home.x, z = this.z = home.z - 12.6; this.held = false; this.open = 0; this.wait = 0; this.front = [x, z + 2.3]; const g = this.g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const x = this.x = home.x + HATCH[0], z = this.z = home.z + HATCH[1]; this.held = false; this.open = 0; this.wait = 0; this.front = [x, z + 2.3]; const g = this.g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const l = [box(.28, .30, 3.2, C, -1.0, RISE - .15, 0), box(.28, .30, 3.2, C, 1.0, RISE - .15, 0), box(2.2, .30, .22, C, 0, RISE - .15, -1.5), box(2.2, .30, .22, D, 0, RISE - .15, 1.5)]; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) l.push(box(.29, .02, .27, i % 2 ? K : Y, s * 1.0, RISE + .001, -1.35 + i * .54)); // striped kerb, level with the doors
     { const P = [], a = HX + .02, b = HZ, A = a + RAMP, B = b + RAMP, y = RISE - .01, q = (...v) => { for (const n of [0, 1, 2, 0, 2, 3]) P.push(...v[n]); }; q([-a, y, b], [-A, -.06, B], [A, -.06, B], [a, y, b]); q([a, y, -b], [A, -.06, -B], [-A, -.06, -B], [-a, y, -b]); q([a, y, b], [A, -.06, B], [A, -.06, -B], [a, y, -b]); q([-a, y, -b], [-A, -.06, -B], [-A, -.06, B], [-a, y, b]); const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); s.computeVertexNormals(); const m = new THREE.Mesh(s, new THREE.MeshLambertMaterial({ color: '#b3ada0' })); m.receiveShadow = true; g.add(m); } // concrete slopes
     const rail = [box(.05, .05, 2.6, D, -1.0, 1.28, 0), box(.05, .05, 2.6, D, 1.0, 1.28, 0), box(.05, .05, 2.6, D, -1.0, .75, 0), box(.05, .05, 2.6, D, 1.0, .75, 0)]; for (const s of [-1, 1]) for (const u of [-1.3, 1.3]) rail.push(cyl(.045, .045, 1.25, D, s, .66, u, 0, 0, 0, 8)); this.rail = new THREE.Mesh(merge(rail), mat); this.rail.castShadow = true; g.add(this.rail); // comes up out of the kerb while the hatch is open
@@ -20,9 +24,7 @@ export class Bunker {
   place(height) { this.y = height(this.x, this.z); this.g.position.set(this.x, this.y, this.z); }
   get shut() { return this.open <= 0; }
   bump(x, z) { const d = Math.max(Math.abs(x - this.x) - HX, Math.abs(z - this.z) - HZ); return d >= RAMP ? 0 : RISE * (1 - clamp(d / RAMP, 0, 1)); } // what the slopes add to the ground
-  under(x, z, a, geo) { // does a car stand on it? Its outline against the hatch, with some room to spare
-    const c = Math.cos(a), s = Math.sin(a), m = (geo.x0 + geo.x1) / 2, L = (geo.x1 - geo.x0) / 2 + .25, W = geo.hw + .25, dx = this.x - x - m * c, dz = this.z - z - m * s, C = Math.abs(c), S = Math.abs(s); return Math.abs(dx) < C * L + S * W + HX && Math.abs(dz) < S * L + C * W + HZ && Math.abs(dx * c + dz * s) < L + C * HX + S * HZ && Math.abs(-dx * s + dz * c) < W + S * HX + C * HZ;
-  }
+  under(x, z, a, geo) { return overlaps(x, z, a, geo, this.x, this.z, HX, HZ, .25); } // does a car stand on it?
   update(dt, busy, sound, held = false) { // busy: somebody is on the way. held: a car stands on it, so it stays shut until the car is gone
     this.held = held && this.shut && busy; if (this.held) { this.wait = 0; busy = false; } this.wait = busy ? .7 : this.wait - dt; const to = this.wait > 0 ? 1 : 0, was = this.open; this.open += Math.max(-dt * .9, Math.min(dt * 1.7, to - this.open)); if (was <= 0 && this.open > 0) sound('open'); if (was > 0 && this.open <= 0) sound('shut'); const e = this.open * this.open * (3 - 2 * this.open); for (const [p, s] of this.doors) p.rotation.z = -s * e * 1.95; this.pit.visible = this.rail.visible = this.open > .01; this.rail.position.y = -1.2 * (1 - e);
   }

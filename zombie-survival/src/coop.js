@@ -12,8 +12,8 @@ import { EMPTY, gearOf } from './arms.js';
 import { slotsOf, holes } from './seats.js';
 import { fitCab } from './benches.js';
 
-export const VERSION = 19; // of what the phones tell each other: only the same number plays together
-const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear', 'zebra', 'tiger', 'elephant'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096, aux: 524288 }, OPEN = ['hood', 'boot', 'doorL', 'doorR', 'doorBL', 'doorBR']; // what stands open follows the flags
+export const VERSION = 20; // of what the phones tell each other: only the same number plays together
+const KINDS = ['walker', 'runner', 'brute', 'giant'], FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear', 'zebra', 'tiger', 'elephant'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096, aux: 524288, remote: 1048576, gate: 2097152 }, OPEN = ['hood', 'boot', 'doorL', 'doorR', 'doorBL', 'doorBR']; // what stands open follows the flags
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
 const nice = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) || 'Friend';
 const known = (id, own) => { if (!SLOTS.includes(id)) return CARS.some(c => c.id === id) ? id : null; const d = valid(own), g = d && guest(d); return g ? g.id : null; }; // an imported car comes with its figures
@@ -29,7 +29,7 @@ function pool(scene) {
 export class Coop {
   // g: what the game offers: { scene, car, me, run, dead, folk, shots, env, height, ... } and the calls used below
   constructor(g, net) {
-    this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {};
+    this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.had = new Map(); this.wants = new Map(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {};
     this.room = new Room({ max: 4, version: VERSION, ...net, info: () => ({ name: g.name(), open: this.public, top: g.top() }), on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.public = false; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
       join: p => { this.heed(p); this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { this.heed(p); if (!p.pal) return; if (p.info.top !== p.pal.top) { p.pal.top = p.info.top; g.changed(); } const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
@@ -55,7 +55,7 @@ export class Coop {
   get top() { return this.public ? 0 : Math.max(0, ...[...this.room.peers.values()].map(p => Math.min(44, Math.floor(+(p.info && p.info.top)) || 0))); } // the highest level a friend in my private game has reached. Strangers do not count
   get host() { return this.list.find(f => f.host) || null; }
   get station() { // the guns on the gas station belong to whoever created the game. They stay when that player leaves
-    if (this.creator) return this.kept = this.g.mine().base; const h = this.host; if (h && h.base) this.kept = h.base; return this.kept || { mg: 0, gat: 0 };
+    if (this.creator) return this.kept = this.g.mine().base; const h = this.host; if (h && h.base) this.kept = h.base; return this.kept || { mg: 0, gat: 0, lamp: 0, bags: 0 };
   }
   heed(p) { if (!this.made && p.info.open === true) this.public = true; } // whoever joins an open room keeps it open when the others leave. My own private room stays private, whatever arrives
   get ad() { // what the list says about this room. One phone speaks for all
@@ -66,7 +66,7 @@ export class Coop {
 
   /* ---------- a run ---------- */
   begin(st) { // st: join this run, null: a new one
-    this.no = st ? st.no : 1 + Math.floor(Math.random() * 1e9); this.j = Date.now(); this.killed.clear(); this.hurts.clear(); this.deaths.length = this.broken.length = 0; this.gone.clear(); this.mine = this.total = this.base = 0; this.level = st ? st.l : 0; for (const f of this.all.values()) { f.sum = f.st && f.st.no === this.no && f.st.l === this.level ? f.st.n : 0; f.tot = f.st ? f.st.tot : 0; }
+    this.no = st ? st.no : 1 + Math.floor(Math.random() * 1e9); this.j = Date.now(); this.killed.clear(); this.hurts.clear(); this.deaths.length = this.broken.length = 0; this.gone.clear(); this.had.clear(); this.wants.clear(); this.mine = this.total = this.base = 0; this.level = st ? st.l : 0; for (const f of this.all.values()) { f.sum = f.st && f.st.no === this.no && f.st.l === this.level ? f.st.n : 0; f.tot = f.st ? f.st.tot : 0; }
     if (st) { this.base = Math.max(0, st.got - this.counted()); this.room.send('ask', 1, st.from.peer); }
   }
   counted() { let n = this.mine; for (const f of this.all.values()) n += f.sum || 0; return n; }
@@ -94,16 +94,18 @@ export class Coop {
   data(f, k, d) {
     const g = this.g, same = g.run.on && f.play && f.st && f.st.no === this.no;
     if (k === 'fast') { this.fast(f, d); return; }
-    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0 }; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
-    if (k === 'ask') { if (g.run.on) this.room.send('world', { no: this.no, m: g.map(), x: [...this.gone].slice(0, 400), c: g.wrecks().map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]) }, f.peer); return; }
+    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0, lamp: num(b.lamp, 0, 1) | 0, bags: num(b.bags, 0, 1) | 0 }; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
+    if (k === 'ask') { if (g.run.on) this.room.send('world', { no: this.no, m: g.map(), x: [...this.gone].slice(0, 400), c: g.wrecks().map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]), t: g.things().filter(o => o.id).map(o => this.tell(o)) }, f.peer); return; }
     if (!d || typeof d !== 'object') return;
-    if (k === 'world') { if (g.run.on && d.no === this.no && d.m === g.map()) { for (const i of list(d.x, 400)) this.smash([i, 0, 0, 0, 0], f, true); for (const c of list(d.c, 60)) this.shove(c, true); } return; }
+    if (k === 'world') { if (g.run.on && d.no === this.no && d.m === g.map()) { for (const i of list(d.x, 400)) this.smash([i, 0, 0, 0, 0], f, true); for (const c of list(d.c, 60)) this.shove(c, true); this.lie(d.t); } return; }
     if (!same) return;
     if (k === 'r') this.bumped(f, d);
     else if (k === 'k') for (const e of list(d, 60)) { if (!Array.isArray(e) || !goodId(e[0])) continue; this.fell(e[0], num(e[1], -1, 1) || 0, num(e[2], -1, 1) || 0, typeof e[3] === 'string' ? e[3] : ''); }
     else if (k === 'h') for (const e of list(d, 60)) { if (!Array.isArray(e) || !goodId(e[0])) continue; const n = num(e[1], 0, 1e6), o = this.find(e[0]); if (n === null || !o || o.life <= 0) continue; if (o.k) g.maul(o, n, f.peer.id, e[2] === 1); else g.hit(o, n, num(e[2], -1, 1) || 0, num(e[3], -1, 1) || 0, num(e[4], 0, 10) || 0, f.peer.id); }
     else if (k === 'o') for (const e of list(d, 60)) this.takeOver(e, f);
     else if (k === 'b') { if (goodId(d.id)) { this.killed.set(d.id, performance.now()); const i = g.folk.findIndex(p => p.id === d.id); if (i >= 0) g.folk.splice(i, 1); } }
+    else if (k === 'd') { if (d.m === g.map()) this.lie(d.l); }
+    else if (k === 'p') { if (goodId(d.id)) this.wanted(d, f); }
     else if (k === 'x') { if (d.m === g.map()) for (const e of list(d.l, 40)) if (Array.isArray(e)) this.smash(e, f); }
     else if (k === 'c') { if (d.m === g.map()) for (const e of list(d.l, 20)) this.shove(e); }
   }
@@ -114,6 +116,14 @@ export class Coop {
     const nx = jx / l0, nz = jz / l0, had = Math.max(0, f.felt[0] * nx + f.felt[1] * nz), j = Math.min(l0, m * 25) - had; f.felt[0] -= nx * Math.min(had, l0); f.felt[1] -= nz * Math.min(had, l0); if (j <= 0) return;
     const far = Math.hypot(v[2], v[3]), k = far > car.x1 ? car.x1 / far : 1; car.hitAt(this.V.set(v[2] * k, 0, v[3] * k), new THREE.Vector3(nx, 0, nz), j, Math.max(0, v[4]) * j / l0, 1, 'car', 0);
   }
+  /* what lies on the ground. Whoever drives over it says so and waits a moment: did two want the same thing, the lower room number has it */
+  tell(o) { return [o.id, o.kind === 'can' ? 1 : 0, o.crate ? 1 : 0, r1(o.x), r1(o.z), r1(o.t)]; }
+  dropped(o) { if (this.live) this.room.send('d', { m: this.g.map(), l: [this.tell(o)] }); }
+  shed(id) { if (id && this.live) { this.had.set(id, ''); this.room.send('p', { id, w: 1 }); } }
+  lie(l) { for (const e of list(l, 16)) { if (!Array.isArray(e) || !goodId(e[0]) || this.had.has(e[0]) || this.wants.has(e[0])) continue; const v = e.slice(1, 6).map(x => num(x, -300, 300)); if (v.length === 5 && !v.includes(null)) this.g.shared(v[0] ? 'can' : 'ak', !!v[1], v[2], v[3], e[0], Math.max(0, v[4])); } }
+  claim(id, get) { if (!id || !this.live) { get(); return; } if (this.had.has(id) || this.wants.has(id)) return; this.wants.set(id, { at: performance.now(), get }); this.room.send('p', { id }); }
+  wanted(d, f) { const { id } = d, w = this.wants.get(id); if (w && d.w !== 1 && this.room.id < f.peer.id || this.had.get(id) === 'me') { this.room.send('p', { id, w: 1 }, f.peer); return; } this.wants.delete(id); this.had.set(id, f.peer.id); this.g.lostThing(id, w ? f.name : ''); }
+  settle() { for (const [id, w] of this.wants) if (performance.now() - w.at > 350) { this.wants.delete(id); this.had.set(id, 'me'); w.get(); } }
   smash(e, f, quiet) { const v = e.slice(0, 5).map(x => num(x, -500, 500)); if (v.length < 5 || v.includes(null)) return; const i = v[0]; if (this.gone.has(i)) return; this.gone.add(i); this.g.knockOut(i, { vx: v[1], vz: v[2], x: v[3] || f.x, z: v[4] || f.z, quiet }); }
   shove(e, now) { const v = list(e, 4).map(x => num(x, -500, 500)); if (v.length === 4 && !v.includes(null)) this.g.putWreck(v[0], v[1], v[2], v[3], now); }
   find(id) { return this.g.dead.find(z => z.id === id) || this.g.folk.find(p => p.id === id); }
@@ -130,10 +140,10 @@ export class Coop {
     o.nx = x; o.nz = z; o.nd = dir; o.life = Math.min(o.life, life); o.state = state; o.seen = now; if (person) { o.sinkTo = num(e[7], -4, 0) || 0; o.home = state === 1; o.gone = o.home; } else o.raider = e[7] === 1; return o;
   }
   fast(f, d) {
-    if (!d || typeof d !== 'object' || !Array.isArray(d.c) || d.c.length !== 14 || !Array.isArray(d.s) || d.s.length !== 24) return; const a = d.c.map(v => num(v, -1e13, 1e13)), s = d.s.map(v => num(v, -1e13, 1e13)); if (a.includes(null) || s.includes(null) || Math.abs(a[1]) > 400 || Math.abs(a[3]) > 400 || Math.abs(a[2]) > 100) return; const q = a.slice(7, 11), l = Math.hypot(...q); if (l < .5) return; const now = performance.now(), g = this.g;
+    if (!d || typeof d !== 'object' || !Array.isArray(d.c) || d.c.length !== 14 || !Array.isArray(d.s) || d.s.length !== 29) return; const a = d.c.map(v => num(v, -1e13, 1e13)), s = d.s.map(v => num(v, -1e13, 1e13)); if (a.includes(null) || s.includes(null) || Math.abs(a[1]) > 400 || Math.abs(a[3]) > 400 || Math.abs(a[2]) > 100) return; const q = a.slice(7, 11), l = Math.hypot(...q); if (l < .5) return; const now = performance.now(), g = this.g;
     if (!f.track.add(a[0], now, { p: a.slice(1, 4), v: a.slice(4, 7).map(x => Math.min(60, Math.max(-60, x))), q: q.map(x => x / l), steer: Math.min(1, Math.max(-1, a[11])) })) return;
-    const flags = a[12] & 1048575, was = f.flags; f.flags = flags; f.play = !!(flags & F.play); f.last = now; f.life = Math.min(100, Math.max(0, a[13])); f.j = s[1]; if (f.play !== !!(was & F.play)) g.changed();
-    const st = { no: s[0], l: Math.min(999, Math.max(1, s[2] | 0)), e: Math.min(99, Math.max(0, s[3] | 0)), clock: Math.min(300, Math.max(0, s[4])), goal: Math.min(40, Math.max(1, s[5] | 0)), m: Math.min(LAND, Math.max(0, s[6] | 0)), n: Math.min(60, Math.max(0, s[7] | 0)), tot: Math.max(0, s[8] | 0), got: Math.min(60, Math.max(0, s[9] | 0)), kills: Math.min(1e6, Math.max(0, s[10] | 0)), base: [Math.min(999, Math.max(0, s[11] | 0)), Math.min(100, Math.max(0, s[12])), Math.min(100, Math.max(0, s[13]))], have: { mg: Math.min(4, Math.max(0, s[14] | 0)), gat: Math.min(4, Math.max(0, s[15] | 0)) }, worn: s.slice(16).map(v => Math.min(1e5, Math.max(0, Math.floor(v)))) }; if (!this.kept && !this.creator && !this.host && st.have.mg + st.have.gat) this.kept = st.have; f.st = st;
+    const flags = a[12] & 4194303, was = f.flags; f.flags = flags; f.play = !!(flags & F.play); f.last = now; f.life = Math.min(100, Math.max(0, a[13])); f.j = s[1]; if (f.play !== !!(was & F.play)) g.changed();
+    const st = { no: s[0], l: Math.min(999, Math.max(1, s[2] | 0)), e: Math.min(99, Math.max(0, s[3] | 0)), clock: Math.min(300, Math.max(0, s[4])), goal: Math.min(40, Math.max(1, s[5] | 0)), m: Math.min(LAND, Math.max(0, s[6] | 0)), n: Math.min(60, Math.max(0, s[7] | 0)), tot: Math.max(0, s[8] | 0), got: Math.min(60, Math.max(0, s[9] | 0)), kills: Math.min(1e6, Math.max(0, s[10] | 0)), base: [Math.min(999, Math.max(0, s[11] | 0)), Math.min(100, Math.max(0, s[12])), ...s.slice(13, 17).map(v => Math.min(100, Math.max(0, v)))], have: { mg: Math.min(4, Math.max(0, s[17] | 0)), gat: Math.min(4, Math.max(0, s[18] | 0)), lamp: s[19] ? 1 : 0, bags: s[20] ? 1 : 0 }, worn: s.slice(21).map(v => Math.min(1e5, Math.max(0, Math.floor(v)))) }; if (!this.kept && !this.creator && !this.host && st.have.mg + st.have.gat + st.have.lamp + st.have.bags) this.kept = st.have; f.st = st;
     if (!g.run.on || !f.play || this.away) { f.tot = st.tot; return; }
     if (st.no !== this.no) { f.tot = st.tot; const w = this.world(); if (w && w.from === f && (f.j < this.j || f.j === this.j && f.peer.id < this.room.id)) g.join(w); return; } // two started at the same moment: the earlier one counts
     const boss = this.world(), rules = boss && boss.from === f && !this.boss; if (st.l > this.level) g.levelTo(st); if (st.l === this.level) { if (st.m === g.map()) g.pumps(st); if (st.n < f.sum) this.base += f.sum - st.n; /* came back into the run: starts counting again */ f.sum = st.n; if (rules) { if (st.got > this.got()) this.base += st.got - this.got(); if (st.goal !== g.run.goal) g.run.goal = st.goal; if (st.e > g.run.extra) g.waveTo(st); if (Math.abs(st.clock - g.run.clock) > 1.2) g.run.clock = st.clock; } }
@@ -169,7 +179,7 @@ export class Coop {
   flags() { const g = this.g, m = g.mine(); return (g.run.on ? F.play : 0) | (g.idle() ? F.menu : 0) | (g.me.down > 0 ? F.down : 0) | (this.away ? F.away : 0) | m.flags | OPEN.reduce((v, n, i) => v | (m.open[n] > 0 ? 8192 << i : 0), 0); }
   send(now0) {
     if (!this.on || !this.all.size) return; const g = this.g, now = performance.now(), { car, run, me } = g; if (this.away && !now0 && now - (this.sentAt || 0) < 900) return; this.sentAt = now; const P = car.ref(this.V), q = car.q, on = run.on;
-    const s = [this.no, this.j, run.level || 1, run.extra || 0, r1(Math.max(0, run.clock || 0)), run.goal || 1, g.map(), this.mine, this.total, on ? this.got() : 0, run.kills || 0, ...g.base(), ...(h => [h.mg, h.gat])(this.station), ...g.worn()], out = { c: [Math.round(now), r2(P.x), r2(P.y), r2(P.z), r2(car.vx), r2(car.v.y), r2(car.vz), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(car.steer), this.flags(), Math.round(me.life)], s };
+    const s = [this.no, this.j, run.level || 1, run.extra || 0, r1(Math.max(0, run.clock || 0)), run.goal || 1, g.map(), this.mine, this.total, on ? this.got() : 0, run.kills || 0, ...g.base(), ...(h => [h.mg, h.gat, h.lamp || 0, h.bags || 0])(this.station), ...g.worn()], out = { c: [Math.round(now), r2(P.x), r2(P.y), r2(P.z), r2(car.vx), r2(car.v.y), r2(car.vz), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(car.steer), this.flags(), Math.round(me.life)], s };
     const with0 = this.live; if (with0) { out.z = []; for (const o of g.dead) if (!o.far && o.life > 0 && o.id) out.z.push(this.entry(o)); for (const p of g.folk) if (!p.far && p.life > 0 && p.id) out.z.push(this.entry(p)); const b = []; for (const h of g.shots) if (!h.far0 && !h.told) { h.told = 1; if (b.length < 10) b.push([r1(h.x), r1(h.y), r1(h.z), r2(h.a), r1(h.far), r2(h.s || 0), h.w | 0]); } if (b.length) out.b = b; const w = g.leans(); if (w.length) out.w = w; const pins = g.dead.filter(z => z.stuck && z.id).slice(0, 9); if (pins.length) out.p = pins.map(z => [z.id, r2(z.stuck.x), r2(z.stuck.z), r2(z.stuck.a), r2(z.stuck.lean), r2(z.stuck.arms)]); }
     this.room.fast(out, !on || !with0);
     if (with0) for (const f of this.playing) if (f.bump) { const b = f.bump; f.bump = null; if (Math.hypot(b[0], b[1]) > .01) this.room.send('r', b.map(r3), f.peer); }
@@ -179,7 +189,7 @@ export class Coop {
   }
 
   /* ---------- every frame ---------- */
-  update(dt, t) {
+  update(dt, t) { this.settle();
     if (!this.all.size) return; const g = this.g, now = performance.now(), n = g.night(); if (this.live && (this.handT -= dt) < 0) { this.handT = .3; if (!this.away) this.hand(); }
     for (const f of this.all.values()) {
       const M = f.model, s = f.track.at(now, f.out), show = !!s && f.play && g.run.on && f.st.no === this.no; M.root.visible = show; if (f.pool) f.pool.visible = false; f.shown = show; const hoot = show && !!(f.flags & F.horn); if (hoot !== !!f.hoots) { f.hoots = hoot; g.honk(hoot ? HORN[f.id] || HORN.astra : null, f, 1 / (1 + (Math.hypot(f.x - g.me.x, f.z - g.me.z) / 22) ** 2)); } if (!s) continue;
