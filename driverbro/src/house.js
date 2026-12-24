@@ -28,11 +28,14 @@ export function house(o, C) {
   const face = t => { const a = t[0], b = t[1], c = t[2], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return n.map(q => q / l); };
   const S = o.seal || .016, cut = (pred, pl, big, part) => { const on = [], off = []; for (const t of T) (pred(face(t)) ? on : off).push(t); const [inn, rest] = split(on, big), [gl, rim] = split(inn, pl); T = off.concat(rest); const q = build(gl, GLASS, -.004), k = build(rim, '#101114', .001); out.push(q); if (part) k.userData.part = part; out.push(k); };
   for (const s of [-1, 1]) {
-    for (const d of o.dark || []) { const pred = n => n[2] * s > .5, on = [], off = []; for (const t of T) (pred(face(t)) ? on : off).push(t); const [inn, rest] = split(on, planes(d, 0, 1)); T = off.concat(rest); out.push(build(inn, '#101114', .001)); }
-    for (const [poly, door] of o.side) cut(n => n[2] * s > .5, planes(poly, 0, 1, S), planes(poly, 0, 1), door ? (door === 2 ? 'doorB' : 'door') + (s < 0 ? 'L' : 'R') : null);
+    const dk = d => { const pred = n => n[2] * s > .5, on = [], off = []; for (const t of T) (pred(face(t)) ? on : off).push(t); const [inn, rest] = split(on, planes(d, 0, 1)); T = off.concat(rest); out.push(build(inn, '#101114', .001)); };
+    for (const d of o.dark || []) dk(d);
+    for (const [poly, door] of o.side) cut(n => n[2] * s > .5, planes(poly, 0, 1, S), planes(poly, 0, 1), door ? (door === 2 ? 'doorB' : 'door') + (s < 0 ? 'L' : 'R') : null); for (const d of o.late || []) dk(d); /* late: black around the glass that is already cut */
   }
   const both = q => [...q, ...q.slice().reverse().map(([z, y]) => [-z, y])]; // from the right edge to the left one
   if (o.front) cut(n => n[0] > .22, planes(both(o.front), 2, 1, S), planes(both(o.front), 2, 1)); if (o.back) cut(n => n[0] < -.22, planes(both(o.back), 2, 1, S), planes(both(o.back), 2, 1));
+  if (o.wrap) { const [y0, y1, x] = o.wrap, on = [], off = []; for (const t of T) (face(t)[1] < .8 ? on : off).push(t); const [inn, rest] = split(on, [[0, 1, 0, y0], [0, -1, 0, -y1], [-1, 0, 0, -x]]); T = off.concat(rest); for (const [k, pl] of [['boot', o.gate], [null, null]]) { const [a, z] = o.gate, [i, r2] = split(inn, [[-1, 0, 0, -a], [0, 0, 1, -z], [0, 0, -1, -z]]), q = build(k ? i : r2, '#101114', .001); if (k) q.userData.part = k; out.push(q); } } /* black glass runs right round the rear corners */
+  if (o.trim) for (const s of [-1, 1]) { const on = T.filter(t => face(t)[2] * s > .5); out.push(build(split(on, planes(o.trim[1], 0, 1))[0], o.trim[0], .006)); }
   if (o.gate) { const [a, z, y] = o.gate, [r, rest] = split(T, [[-1, 0, 0, -a], [0, 0, 1, -z], [0, 0, -1, -z], [0, 1, 0, y]]), q = build(r, C); q.userData.part = 'boot'; out.push(q); T = rest; } // the frame of the tailgate
   out.push(build(T, C)); return out;
 }

@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.5.0', '24 Dec 2026', [
+    'Overhaul, part 3, first car: the ML 550 has a new body after photos of the real W164',
+    'Rounded bumpers that are one piece with the body, the wide silver grille with the big star, clear headlamps and fog lamps',
+    'Dark glass that runs round the back, new tail lamps, slim roof rails and rounded wheel arches',
+    'Without the overland gear it stands on road wheels of the real size. With the gear it keeps its big off-road tyres',
+  ]],
   ['5.4.0', '24 Dec 2026', [
     'Overhaul, part 2: how the cars drive. The BMW is a real rear-wheel drive now: with much gas in a bend the tail comes round little by little, the front wheels steer against it, and off the gas it catches itself',
     'The Scorpion and imported cars with rear-wheel drive slide too, each in its own measure',
