@@ -56,7 +56,7 @@ export function makeGround(shape) {
   U.uNoise.value = makeNoise(); U.uWater.value = makeWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uAux', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN', 'uHull', 'uHullP', 'uMir', 'uMirM', 'uMirP', 'uCaus']) sh.uniforms[k] = U[k];
+    Object.assign(sh.uniforms, shape.uniforms); for (const k of ['uOff', 'uTime', 'uNoise', 'uCar', 'uHead', 'uRear', 'uAux', 'uTailC', 'uSunC', 'uNight', 'uDetail', 'uSun', 'uWet', 'uSnow', 'uCov', 'uRain', 'uSkyC', 'uGust', 'uSkyT', 'uSkyH', 'uWater', 'uWake', 'uWakeN', 'uHull', 'uHullP', 'uMir', 'uMirM', 'uMirP', 'uCaus', 'uFine']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform vec3 uSun; varying vec2 vL; varying float vH; varying float vSh; varying float vCv;`)
@@ -73,11 +73,11 @@ export function makeGround(shape) {
       uniform vec2 uOff; uniform float uTime; ${shape.glsl} ${SWELL_GLSL}
       uniform sampler2D uWater; uniform vec3 uSkyT,uSkyH,uSun; uniform vec4 uWake[10]; uniform int uWakeN; uniform vec4 uHull,uHullP; vec3 gWn; float gFace; float gThin;
       uniform sampler2D uNoise; uniform vec3 uCar; uniform vec4 uHead; uniform vec4 uRear; uniform vec4 uAux; uniform vec3 uTailC; uniform vec3 uSunC; uniform float uNight; uniform float uDetail;
-      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud; uniform sampler2D uMir; uniform mat4 uMirM; uniform vec4 uMirP; uniform float uCaus;
+      varying vec2 vL; varying float vH; varying float vSh; varying float vCv; float gCloud; float gSea; float gGlint; float gFoam; float gRoad; float lineAt(float x,float w){ float f=fwidth(x)+.012; return smoothstep(w+f,w-f*.3,abs(x)); } uniform float uWet,uSnow,uCov,uRain,uGust; uniform vec3 uSkyC; float gPud; uniform sampler2D uMir; uniform mat4 uMirM; uniform vec4 uMirP; uniform float uCaus,uFine; vec3 gFn;
       vec3 mirrorAt(vec3 q,vec3 N,vec3 other,float far){ // what stands above the water, looked up in the mirrored picture; waves bend it
         vec4 m=uMirM*vec4(q.x,uMirP.y,q.z,1.); if(m.w<.05) return other; vec2 u=m.xy/m.w; vec3 b=(viewMatrix*vec4(N.x,N.y-1.,N.z,0.)).xyz; u+=b.xy*vec2(.16,.30)/(1.+far*.018); vec2 e=smoothstep(vec2(-.02),vec2(.05),u)*smoothstep(vec2(-.02),vec2(.05),1.-u); vec4 r=texture2D(uMir,clamp(u,vec2(.002),vec2(.998))); return mix(other,min(r.rgb,vec3(6.)),r.a*e.x*e.y*uMirP.x); }`)
       .replace('#include <color_fragment>', `
-      vec2 w=vL+uOff; float d=inlandL(vL);
+      vec2 w=vL+uOff; float d=inlandL(vL); gFn=vec3(0.);
       vec4 n1=texture2D(uNoise,w/256.), n2=texture2D(uNoise,w/32.), n3=texture2D(uNoise,vec2(w.x*3.+w.y,w.y*3.-w.x)/64.);
       float swash=1.1*sin(uTime*.55+tideL(vL).x)+2.6*(n2.r-.5)+.8*sin(uTime*.9+tideL(vL).y)-1.;
       float sd=d-swash;
@@ -92,6 +92,13 @@ export function makeGround(shape) {
       ${shape.over || ''}
       if(uGust>.01){ // snakes of sand that the wind drives over the ground and the asphalt
         vec2 q=vec2(w.x*.97+w.y*.26,w.y*.97-w.x*.26); float s1=texture2D(uNoise,vec2(q.x-uTime*11.,q.y*5.)/128.).g, s2=texture2D(uNoise,vec2(q.x-uTime*7.,q.y*3.+uTime*.6)/64.).a; float sn=smoothstep(.52,.74,s1*.62+s2*.42)*uGust*(1.-uWet); sand=mix(sand,vec3(.93,.74,.48),sn*(.30+.45*gRoad)); }
+      if(uFine>.01){ float nr=uFine*(1.-smoothstep(9.,34.,length(vViewPosition))); if(nr>.01){ // close by: sand grains, stones of three sizes lying about, and the grit in the asphalt
+        vec4 f1=texture2D(uNoise,w*1.0), f2=texture2D(uNoise,w.yx*vec2(.53,-.53)+.2); float land=1.-gRoad;
+        gFn=vec3(f1.b-.5,0.,f1.g-.5)*mix(.40,.62,gRoad)+vec3(f2.b-.5,0.,f2.g-.5)*.20; sand*=1.+nr*(.30*(f1.b-.5)+.08*(f2.b-.5))*(1.+.5*gRoad);
+        float grit=smoothstep(.62,.74,f1.b)*gRoad; sand=mix(sand,vec3(.34,.32,.29)*(.7+.6*f2.g),grit*.26*nr);
+        for(int k=0;k<2;k++){ float cs=k==0?2.7:8.3; vec2 sq=w*cs+float(k)*17.3, sc=floor(sq), sf=fract(sq)-.5; vec2 sh2=fract(sin(vec2(dot(sc,vec2(127.1,311.7)),dot(sc,vec2(269.5,183.3))))*43758.5); float on=step(k==0?.93:.85,sh2.x)*smoothstep(.40,.58,n1.a*.5+n2.a*.5+.10*float(k)); if(on>0.){ vec2 so=sf-(sh2-.5)*.4; float an=sh2.y*6.28; so=vec2(so.x*cos(an)-so.y*sin(an),so.x*sin(an)+so.y*cos(an))*vec2(1.,1.5); float rr=(.09+.13*fract(sh2.y*7.))*(1.+.22*sin(atan(so.y,so.x+1e-4)*3.+sh2.x*40.)+.10*sin(atan(so.y,so.x+1e-4)*5.+sh2.y*30.)), l=length(so)/rr; float body=1.-smoothstep(.86,1.,l), foot=(1.-smoothstep(.75,1.35,length(sf-(sh2-.5)*.4+uSun.xz*rr*.75)/rr))*(1.-body);
+          sand*=1.-.32*foot*nr*land; vec3 st=mix(vec3(.52,.39,.26),vec3(.78,.67,.53),fract(sh2.y*13.))*(.75+.6*f1.b); sand=mix(sand,st*(1.-.35*uWet),body*nr*land*step(4.,sd)); vec2 sn=sf-(sh2-.5)*.4; gFn=mix(gFn,vec3(sn.x,0.,sn.y)/rr*.95+vec3(f1.g-.5,0.,f1.b-.5)*.8,body*land*step(4.,sd)); } }
+        gFn*=nr; } }
       // puddles gather in the hollows, snow stays off them
       gPud=uWet*smoothstep(.50,.62,n1.a*.55+n2.r*.45-vCv*.05)*smoothstep(4.,9.,sd); sand=mix(sand,vec3(.23,.155,.09)*(.8+.4*gr.b),.62*gPud);
       sand=mix(sand,vec3(.86,.89,.94),uSnow*smoothstep(.30,.52,n2.a*.6+n1.r*.4+uSnow*.32)*(1.-gPud)*smoothstep(1.,6.,sd)); } // nothing of this is worked out where the sea covers it
@@ -136,7 +143,7 @@ export function makeGround(shape) {
         float r1=6.28318*(w.x*215.+w.y*527.)/512.+11.*n2.r+16.*n1.a, r2=6.28318*(w.x*2.+w.y*5.)/16.+8.*n2.r+18.*n1.a;
         float c1=cos(r1); c1=c1*.6+c1*abs(c1)*.7;
         vec3 bump=vec3(215.,0.,527.)/569.*(c1*.20*(.25+.9*smoothstep(.35,.7,n2.a)))*land+vec3(2.,0.,5.)*(cos(r2)*.020*land);
-        bump+=vec3(n3.r-.5,0.,n3.a-.5)*.30*uDetail*(1.-gSea)+vec3(gr.g-.5,0.,gr.r-.5)*.30*uDetail*(1.-gSea); bump*=1.-.6*gRoad;
+        bump+=vec3(n3.r-.5,0.,n3.a-.5)*.30*uDetail*(1.-gSea)+vec3(gr.g-.5,0.,gr.r-.5)*.30*uDetail*(1.-gSea); bump*=1.-.6*gRoad; bump+=gFn*(1.-gSea)*(1.-.9*gPud)*(1.-.5*uSnow);
         vec3 wn=inverseTransformDirection(normal,viewMatrix);
         wn=normalize(mix(wn+bump,normalize(vec3(gWn.x*.6,1.,gWn.z*.6)),gSea));
         normal=normalize((viewMatrix*vec4(wn,0.)).xyz);

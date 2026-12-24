@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.16.0', '24 Dec 2026', [
+    'Extra graphics, Surface detail: stones and grains in the sand, grit in the asphalt, layers in the rocks, rough plaster, grained rubber, plastic and leather, metallic car paint',
+    'For everybody: car windows reflect the sky properly, and sunlit sand throws warm light on cars and walls',
+  ]],
   ['5.15.0', '24 Dec 2026', [
     'Extra graphics, Water caustics: moving nets of sunlight on the sea floor, sharpest in shallow water, and finer waves close by',
     'Extra graphics, Mirror reflections: cars, houses, palms, lit windows and clouds are reflected in the sea, in puddles and on wet roads',

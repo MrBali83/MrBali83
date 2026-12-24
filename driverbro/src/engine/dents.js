@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 import { U } from './uniforms.js';
+import { FINE_GLSL, fineU } from './detail.js';
 // Sheet metal that bends where it is hit. A model is { parts: { name: { mesh, base, baseN, pv } }, geo: { x1 } }; every mesh has unshared
 // triangles, vertex colours and an attribute aD (0 = as new, 1 = wrecked) that the material turns into scratches, bare metal or cracked glass.
 const wobble = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(z * 8.3 - y * 7.1 + x * 2.2); // smooth, so neighbours move together
@@ -17,11 +18,11 @@ export function panel(mesh, pv = [0, 0, 0]) {
 }
 export function panelMat(o, glass) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = sh => { fineU(sh);
     sh.uniforms.uNoise = U.uNoise; sh.uniforms.uIn = U.uIn; sh.uniforms.uRain = U.uRain; sh.uniforms.uTime = U.uTime; for (const k of ['uSkyT', 'uSkyH', 'uSun', 'uSunC']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD; vO=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform vec3 uSkyT,uSkyH,uSun,uSunC; uniform float uIn,uRain,uTime; varying float vD; varying vec3 vO; float gScr;
+      uniform sampler2D uNoise; uniform vec3 uSkyT,uSkyH,uSun,uSunC; uniform float uIn,uRain,uTime; varying float vD; varying vec3 vO; float gScr; ${FINE_GLSL}
       vec2 cell(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }`)
       .replace('#include <color_fragment>', glass ? `#include <color_fragment>
       gScr=0.; if(vD>.02){ // cracks: borders between random cells, finer near the impact
@@ -41,14 +42,16 @@ export function panelMat(o, glass) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       float trim=${glass ? '0.' : 'step(vColor.r+.0001,vColor.b)*(1.-smoothstep(.030,.045,vColor.b))'}; // near-black with a hint of blue is plastic or rubber: no lacquer
       roughnessFactor=mix(roughnessFactor,.74,clamp(gScr*.7+vD*.75+trim*.75,0.,1.));`)
+      .replace('#include <normal_fragment_maps>', glass ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
+      if(uFine>.01&&uIn<.9){ float nr=uFine*(1.-smoothstep(5.,14.,length(vViewPosition))); if(nr>.01){ vec3 fg=texture2D(uNoise,vec2(vO.x*.9+vO.y*.5,vO.z+vO.y*.8)*3.4).bgb-.5; fg.z=-fg.z; float tr=step(vColor.r+.0001,vColor.b)*(1.-smoothstep(.030,.045,vColor.b)); normal=normalize(normal+(viewMatrix*vec4(fg,0.)).xyz*mix(.022+.3*vD,.30,tr)*nr); diffuseColor.rgb*=1.+tr*nr*.35*fg.y; } } /* a breath of orange peel in the lacquer, grained plastic */`)
       .replace('#include <opaque_fragment>', `{ // clear lacquer over the paint, and glass: a sharp mirror of the sky, the horizon and the sun as they are now
         vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float nv=clamp(dot(normal,V),0.,1.), f=1.-nv; f=${glass ? '.075+.925' : '.045+.80'}*f*f*f*f; float ridge=.05+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.16,.31)).r, up=r.y-ridge;
         vec3 land=uSkyH*vec3(.52,.40,.27)*(1.+.5*clamp(r.y*3.,-1.,0.)), sky=mix(uSkyH*1.12,uSkyT,smoothstep(0.,.75,up)), m=mix(land,sky,smoothstep(-.012,.012,up)); float shine=${glass ? '1.-.8*gScr' : '(1.-clamp(gScr+vD*1.1,0.,1.))*(1.-.86*trim)*(1.-.80*step(.9,uIn))'}, lit=clamp(dot(reflectedLight.directSpecular+reflectedLight.directDiffuse,vec3(1.))*4.,0.,1.);
         float s=max(dot(r,uSun),0.), s2=s*s; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; s2*=s2; vec3 glint=uSunC*(s2*s2*s2*s2*26.+s2*.5)*lit;${glass ? '' : ' outgoingLight=mix(outgoingLight,min(outgoingLight,diffuseColor.rgb*(uSkyH+uSunC*.6)*1.1+.010),step(.9,uIn)*.94);'} // seen flat over the hood: the colour of the paint, not a sheet of sky
         
-        ${glass ? '' : 'vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine;${glass ? '' : ' if(distance(vColor.rgb,vec3(.0931,.1620,.2159))<.012) { float y=r.y*.8+.13; vec2 g=r.xz/max(.05,-y+.03); vec3 n=texture2D(uNoise,g*.035).rgb; float hz=.02+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.35,.7)).g; vec3 sand=uSkyH*vec3(.62,.46,.30)*(.72+.55*n.g), far=mix(sand,uSkyH*.95,smoothstep(-.16,.0,y)); outgoingLight=mix(mix(far,uSkyH*vec3(.62,.60,.62),smoothstep(-.004,.004,y)),mix(uSkyH*1.08,uSkyT,smoothstep(.02,.6,y)),smoothstep(hz-.004,hz+.004,y))*(.92-.25*vD)+glint*.3; } /* the glass of the mirrors shows the land behind the car */'} }
+        ${glass ? '' : 'if(uFine>.01&&uIn<.9){ float cl=(1.-clamp(gScr+vD*1.1,0.,1.))*(1.-trim)*uFine; outgoingLight*=mix(1.,.80+.42*nv*nv,cl); /* metallic paint: bright towards you, deeper at the edges */ float nr=1.-smoothstep(4.,13.,length(vViewPosition)); if(nr>.01){ vec3 k=texture2D(uNoise,(vO.xz*vec2(1.,1.1)+vO.yy*vec2(.7,.4))*7.3).rgb; float hl=pow(max(dot(normalize(r+vec3(0.,1e-4,0.)),uSun),0.),6.); outgoingLight+=(diffuseColor.rgb*1.6+.05)*(uSunC*hl*lit+uSkyT*.18)*smoothstep(.60,.78,k.b)*nr*cl*1.5; } if(r.y<0.){ vec2 gp=r.xz/max(.12,-r.y); float gn=texture2D(uNoise,vO.xz*.12+gp*.05).g; m*=1.+.7*(gn-.5)*uFine; m+=uBnc*.55*cl*smoothstep(0.,-.25,r.y); } } vec3 fl=texture2D(uNoise,(vO.xz+vO.yy*vec2(.7,.3))*2.3).rgb; glint+=uSunC*outgoingLight*smoothstep(.62,.80,fl.b)*s2*3.*lit; '}${glass ? '' : 'outgoingLight+=diffuseColor.rgb*uBnc*max(0.,.50-.62*inverseTransformDirection(normal,viewMatrix).y)*(1.-step(.9,uIn)); '}outgoingLight=outgoingLight*(1.-f*shine)+(m*f*${glass ? '1.25' : '1.7'}+glint*(.06+f))*shine;${glass ? '' : ' if(distance(vColor.rgb,vec3(.0931,.1620,.2159))<.012) { float y=r.y*.8+.13; vec2 g=r.xz/max(.05,-y+.03); vec3 n=texture2D(uNoise,g*.035).rgb; float hz=.02+.07*texture2D(uNoise,vec2(atan(r.z,r.x)*.35,.7)).g; vec3 sand=uSkyH*vec3(.62,.46,.30)*(.72+.55*n.g), far=mix(sand,uSkyH*.95,smoothstep(-.16,.0,y)); outgoingLight=mix(mix(far,uSkyH*vec3(.62,.60,.62),smoothstep(-.004,.004,y)),mix(uSkyH*1.08,uSkyT,smoothstep(.02,.6,y)),smoothstep(hz-.004,hz+.004,y))*(.92-.25*vD)+glint*.3; } /* the glass of the mirrors shows the land behind the car */'} }
       #include <opaque_fragment>`);
-  }; return m;
+  }; m.customProgramCacheKey = () => 'panel' + (glass ? 'glass' : 'paint'); return m; // paint and glass have the same text here, so without a key they would share one program
 }
 // h = { p:[x,y,z] point, d:[x,y,z] direction into the car, s: depth in metres }
 export function dent(M, h) { for (const n in M.parts) { const q = M.parts[n]; if (push(q, h, M.geo) && h.s >= .01) normals(q); } }

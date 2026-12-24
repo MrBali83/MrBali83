@@ -9,6 +9,7 @@ Everything here is free of DriverBro. A new game imports from `engine/index.js` 
 | `weather.js`, `sky.js` | rain, snow, fog, storm, sandstorm, live weather, sky dome with clouds, stars and, if wanted, far mountains (`uHills`) |
 | `surface.js` | `weathered(material)`: grain, stains, blown sand, dirt at the foot, rock layers, for any plain coloured material |
 | `post.js` | glow, contact shadows, reflections, heat haze, motion blur, depth of field. `render(..., { fog })` adds fog with depth and sun rays |
+| `detail.js` | `U.uFine` = 1 switches on fine surface detail in ground, walls, rocks and car bodies; `grained(material)` adds it to leather, plastic and tyres. `U.uBnc`: colour of the light that comes back up from the ground, black = none |
 | `mirror.js` | `Mirror`: a true reflection for the sea or wet ground. Call `update` before the picture is drawn; the ground shader does the rest. `U.uCaus` = 1 switches on caustics and finer waves |
 | `light.js` | `softShadows(sun, on)`: shadows that soften with distance (call it again whenever the shadow camera changes size); `thin(material)`: leaves and cloth glow when lit from behind; `cloth(material)`: flags that wave |
 | `damage.js` | what a crash does: dents, cracked glass, parts and wheels that come off, mechanical faults, doors that swing |
