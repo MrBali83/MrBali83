@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.44.0', '25 Dec 2026', [
+    'With friends the gas station works on two vehicles at a time: repairs and bullets. The third waits until one is done',
+    'The damage warnings are small now and stand at the top beside the little car picture',
+    'No more text when a rock holds you: find out yourself',
+  ]],
   ['0.43.0', '25 Dec 2026', [
     'New car from DriverBro: the Seat Leon Cupra with 300 hp. It is yours from the start, with room for 4 people, armour and machine guns',
   ]],

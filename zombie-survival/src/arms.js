@@ -63,6 +63,7 @@ export class Arms { // G: the game's side, see main.js
   barrels(k) { const g = this.gear; return !g ? [] : k === 'gatling' ? g.gat ? [g.gat] : [] : k === 'front' ? g.fro ? [g.fro] : [] : g[k]; }
   get fitted() { return Object.keys(AMMO).filter(k => this.barrels(k).length); }
   get low() { return this.fitted.some(k => this.ammo[k] < this.max[k] * .15); }
+  get hungry() { return this.fitted.some(k => this.ammo[k] < this.max[k]); }
   get short() { return this.fitted.some(k => this.ammo[k] < this.max[k] * .9); }
   release() { for (const k in this.guns) this.guns[k].held = false; }
   refill(dt) { let more = false; for (const k of this.fitted) if (this.ammo[k] < this.max[k]) { this.ammo[k] = Math.min(this.max[k], this.ammo[k] + this.max[k] * dt / 4); more = true; } return more; } // true while there is something to fill
