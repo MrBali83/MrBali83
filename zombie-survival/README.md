@@ -1,4 +1,4 @@
-# Zombie Survivor Drive
+# Zombiland
 
 A driving game on DriverBro's engine: keep moving, save people, never let a zombie into the car.
 

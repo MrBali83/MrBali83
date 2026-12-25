@@ -25,6 +25,7 @@ export const WEAPONS = {
 };
 export const DIAMOND = { cost: 2500, more: 1.5 }, AK = { most: 500, each: .5 }; // hard bullets for everything mounted on a car, bought once for all cars. The driver's rifle: rounds at most, and scrap for each
 export const EMPTY = { armour: 0, shock: 0, guns: 0, gatling: 0, turrets: 0, front: 0, hull: 0, ram: 0, tank: 0 };
+export const MOVE = 50, MOVES = [...Object.keys(WEAPONS), 'tank']; // from one car to another, taking off and putting on together. Armour and plates are made for one car
 export const RAM = { cost: 500, crash: .5 }, TANK = { cost: 500 }; // thick plates on the nose: what the car rams hurts half as much. A second tank as big as the first
 const MORE = ['', '', 'Hits a third harder, shoots further and stays cool longer.', 'Hits almost twice as hard, shoots furthest and hardly gets hot.'];
 export const moreOf = (k, n) => (WEAPONS[k].more || MORE)[n], costOf = (k, n) => Math.round(WEAPONS[k].cost * [0, 1, 3, 8][n] / 10) * 10; // of level n
