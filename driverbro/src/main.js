@@ -24,7 +24,7 @@ import { Friends, nice, cleanCode, goodCode, CODE, FLAG } from './friends.js';
 import { Replay } from './replay.js';
 import { World, CH, RAMP } from './world.js';
 import { Gulls } from './fx.js';
-import { AT, DREAM, NEED_EACH, total as sumKm, unlocked as isOpen } from './garage.js';
+import { AT, BY, DREAM, NEED_EACH, total as sumKm, unlocked as isOpen } from './garage.js';
 import { HOMES, STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
 import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS, wheelName } from './engine/damage.js';
 
@@ -398,12 +398,15 @@ function speedUp() { // one time chest finishes everything the workshop is doing
 }
 const unlockQ = [];
 function showUnlock() {
-  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'own2' ? `You drove ${DREAM} km in the truck. Import any car you dream of, in the garage.` : l[0].id === 'hauler' ? 'Scorpion and ML 550 both passed 500 km. The truck is yours.' : `You drove ${f0(AT[l[0].id])} km. ${l.length > 1 ? 'Two new cars are' : 'It is'} in the garage.`;
+  const l = unlockQ.splice(0); $('uName').textContent = l.map(c => c.name).join(' + '); $('uSub').textContent = l[0].id === 'own2' ? `You drove ${DREAM} km in the truck. Import any car you dream of, in the garage.` : l[0].id === 'hauler' ? 'Scorpion and ML 550 both passed 500 km. The truck is yours.' : BY[l[0].id] ? `You drove ${BY[l[0].id][1]} km in the ${carName(BY[l[0].id][0])}. The truck is in the garage.` : `You drove ${f0(AT[l[0].id])} km. ${l.length > 1 ? 'Two new cars are' : 'It is'} in the garage.`;
   $('unlock').classList.add('on'); A.chime(); persist(); clearTimeout(showUnlock.t); showUnlock.t = setTimeout(() => $('unlock').classList.remove('on'), 6500);
 }
+const carName = id => CARS.find(c => c.id === id).name, SHORT = { hxcrane: '8x8 Crane', hxcargo: '8x8 Cargo' }, by = id => [`${SHORT[id]}: ${carName(BY[id][0])}`, save.km[BY[id][0]], BY[id][1]];
 function next() { // [label, done, need]
+  for (const id in BY) if (BY[id][0] === car.spec.id && !unlocked(id)) return by(id); // the car you sit in unlocks a truck of its own
   for (const id in AT) if (!unlocked(id)) return [CARS.find(c => c.id === id).name, total(), AT[id]];
   if (!unlocked('hauler')) { const id = car.spec.id === 'atlas' && save.km.atlas < NEED_EACH ? 'atlas' : car.spec.id === 'scorpion' && save.km.scorpion < NEED_EACH ? 'scorpion' : save.km.scorpion < NEED_EACH ? 'scorpion' : 'atlas'; return [`Truck: ${CARS.find(c => c.id === id).name}`, save.km[id], NEED_EACH]; }
+  for (const id in BY) if (!unlocked(id)) return by(id);
   if (!unlocked('own2')) return ['Dream car: truck', save.km.hauler, DREAM];
   return null;
 }
@@ -740,7 +743,7 @@ function garage(tick) { // tick: the timer refresh, which leaves an open inspect
   for (const b of ['chU', 'cuCh']) { $(b).hidden = !(save.chests && (left || fit)); $(b).textContent = `Finish now: use 1 of ${save.chests} time chest${save.chests > 1 ? 's' : ''}`; }
   { const s = $('shopB'), to = $('chU').hidden ? $('gos') : $('insp').parentNode; if (s.parentNode !== to) to === $('gos') ? to.insertBefore(s, $('go')) : to.append(s); } // the chest needs the room next to Drive
   $('shopB').hidden = !ok; $('insp').hidden = !ok || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').hidden = !ok || left > 0 || fit > 0 || (hp >= 100 && !dmgOf(c.id).hits.length); $('fix').textContent = `Repair (${mmss(fixTime(c.id))})`; $('sHp').style.transform = `scaleX(${left ? 1 - left / REPAIR_MS : hp / 100})`; if (ok && left && hp <= 0 && !save.wet[c.id]) model.mats.forEach(m => m.color.setScalar(clean ? 1 : burnt(repaired(c.id)))); const L = $('lock'); L.hidden = ok; $('stats').hidden = !ok; const own = SLOTS.includes(c.id); $('swap').hidden = own ? !ok || left > 0 || fit > 0 || hp < 100 || dmgOf(c.id).hits.length > 0 : !!save.own.own1; $('swap').textContent = own ? 'Import another car here' : 'Import your own car'; if (empty) $('cKm').textContent = '';
-  if (empty) L.innerHTML = '<p>Type the name of a real car. The game finds its size, weight, power and speed, then builds it for you.</p>'; else if (!ok) L.innerHTML = c.id === 'own2' ? row('Mercedes truck', save.km.hauler, DREAM) + `<p>Drive ${DREAM} km in the truck, then import your dream car.</p>` : c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
+  if (empty) L.innerHTML = '<p>Type the name of a real car. The game finds its size, weight, power and speed, then builds it for you.</p>'; else if (!ok) L.innerHTML = c.id === 'own2' ? row('Mercedes truck', save.km.hauler, DREAM) + `<p>Drive ${DREAM} km in the truck, then import your dream car.</p>` : c.id === 'hauler' ? row('Scorpion', save.km.scorpion, NEED_EACH) + row('ML 550', save.km.atlas, NEED_EACH) + '<p>Drive 500 km in each of these two cars.</p>' : BY[c.id] ? row(carName(BY[c.id][0]), save.km[BY[c.id][0]], BY[c.id][1]) + `<p>Drive ${BY[c.id][1]} km in the ${carName(BY[c.id][0])} to unlock it.</p>` : row('Total distance', total(), AT[c.id]) + `<p>Drive ${f0(AT[c.id])} km in any car to unlock it.</p>`;
 }
 const row = (n, a, b) => `<div class="pr"><span>${n}</span><b>${f0(Math.min(a, b))} / ${f0(b)} km</b><u><i style="transform:scaleX(${Math.min(1, a / b)})"></i></u></div>`;
 function pickCar(d) { if (orbit.zoom > 3) toMap(false); idx = (idx + d + CARS.length) % CARS.length; if (mine(CARS[idx].id)) { save.car = CARS[idx].id; persist(); } garage(); }
@@ -853,7 +856,7 @@ function ride() { // the friends sheet and the button that opens it
 const nick = () => { save.nick = $('fName').value.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14); persist(); };
 $('zom').onclick = () => { // our other game reads this garage from the saved file, so everything has to be on the disk first
   persist(); let ok = false; try { ok = !!(app && app.zombie && app.zombie()); } catch (e) { __log('zombie game: ' + e.message); }
-  if (!ok) { toast('Zombie Survivor Drive is not installed yet. Opening the store.', 2600); setTimeout(() => { location.href = 'https://www.mrbali83.eu/store/'; }, 900); }
+  if (!ok) { toast('Zombiland is not installed yet. Opening the store.', 2600); setTimeout(() => { location.href = 'https://www.mrbali83.eu/store/'; }, 900); }
 };
 $('fr').onclick = () => { A.initAudio(); $('fName').value = save.nick; if (!pals.on) { pals.why = ''; fresh4all = false; } $('ride').classList.add('on'); lobby.tick(); ride(); }; for (const b of $('fKind').children) b.onclick = () => { fresh4all = b.dataset.v === '1'; ride(); }; $('fClose').onclick = () => closeSheets(); $('fName').onchange = nick;
 $('fNew').onclick = () => { nick(); pals.came = false; toMain = true; clearTimeout(joinT); pals.open(fresh4all); ride(); };
@@ -1022,7 +1025,7 @@ if (window.__errs) __errs(__VERSION__); manyFingers(); const touch = new Touch(c
 }, input);
 // what was driven and burnt in our zombie game since the last look
 function fetchOther() { if (!app || !app.zombieSave || testing) return; let o = null; try { o = parse(app.zombieSave()); } catch (e) { __log('zombie save: ' + e.message); } if (o) takeIn(o); }
-function takeIn(o) { const before = CARS.map(c => unlocked(c.id)), r = merge(save, o, Date.now()); if (!r.km && !r.fuel.length) return r; persist(); CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); }); if (r.fuel.includes(car.spec.id)) { tank.fill = 0; tank.low = 0; } if (r.km >= 1) toast(`${f0(r.km)} km from Zombie Survivor Drive added`, 2600); if (mode === 'menu') garage(true); if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); return r; }
+function takeIn(o) { const before = CARS.map(c => unlocked(c.id)), r = merge(save, o, Date.now()); if (!r.km && !r.fuel.length) return r; persist(); CARS.forEach((c, i) => { if (!before[i] && unlocked(c.id)) unlockQ.push(c); }); if (r.fuel.includes(car.spec.id)) { tank.fill = 0; tank.low = 0; } if (r.km >= 1) toast(`${f0(r.km)} km from Zombiland added`, 2600); if (mode === 'menu') garage(true); if (unlockQ.length && !$('unlock').classList.contains('on')) showUnlock(); return r; }
 fetchOther(); // and twice when we come back, because the other game may still be writing
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchOther(); setTimeout(fetchOther, 1500); } persist(); if (document.hidden) { running = false; touch.clear(); pads.clear(); A.pauseAudio(true); } else if (!running && !window.DB_MANUAL) { running = true; lastT = performance.now(); A.pauseAudio(false); requestAnimationFrame(frame); } });
 window.__back = () => { if (testing) return true; if (rep.on) { endReplay(); return true; } if (imp.back()) return true; if (document.querySelector('.sheet.on')) { closeSheets(); return true; } if (doorT) return true; if (shop.ride.on) { skipRide(); return true; } if (tuning) { goShop(false); return true; } if (inspecting) { inspect(false); return true; } if (mode === 'drive') { setMode('menu'); return true; } persist(); return false; };

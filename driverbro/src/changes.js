@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.21.0', '25 Dec 2026', [
+    'The 8x8 trucks are now earned: 50 km in the Yugo unlocks the one with the crane, 50 km in the SEAT Leon the one without. Their km, tuning and look stay saved',
+    'The zombie game has a new name: Zombiland',
+  ]],
   ['5.20.0', '25 Dec 2026', [
     'New car, yours from the start: SEAT Leon SC Cupra from 2017, three doors, 300 hp, white with a red badge, red brakes and its own interior, steering wheel and engine sound',
     'All cars: the foot of the windscreen pillars is closed, there was a small gap before',

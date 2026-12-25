@@ -1,6 +1,7 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 const out = '/tmp/shots'; fs.mkdirSync(out, { recursive: true });
 module.exports = async (fn, { w = 412, h = 892, dpr = 1, manual = true, store, q = 'high', fuel = false } = {}) => {
+  if (store && /^hxc/.test(store.car)) store.km = { nomad: 50, leon: 50, ...store.km }; // the 8x8 trucks are earned in these two cars
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true });
   const errs = []; p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text().slice(0, 700)); }); p.on('pageerror', e => errs.push('PAGE ' + e.stack.slice(0, 700)));

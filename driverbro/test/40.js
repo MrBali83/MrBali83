@@ -1,6 +1,6 @@
 // 4.7: the workshop. Button and double tap open it, every car fits in, nothing of the desert is changed by it
 const assert = require('assert'), T = require('./shots.js');
-const st = { car: 'atlas', km: { nomad: 5000, scorpion: 600, atlas: 600 }, q: 'high', test: { q: 'high', fps: 60 }, seen: { hint: 1, low: 1 } };
+const st = { car: 'atlas', km: { leon: 60, nomad: 5000, scorpion: 600, atlas: 600 }, q: 'high', test: { q: 'high', fps: 60 }, seen: { hint: 1, low: 1 } };
 const cust = p => p.evaluate(() => document.body.classList.contains('cust')), free = p => p.waitForFunction(() => !DB.busy(), null, { timeout: 20000 }), shut = async p => { await free(p); await p.evaluate(() => DB.skipRide()); await free(p); await p.waitForTimeout(350); };
 const way = () => T(async ({ p, run }) => { await run(.5); const light = () => p.evaluate(() => { let l = []; DB.scene.traverse(o => { if (o.isLight) l.push([o.type, o.intensity, o.color.getHex(), ...o.position.toArray()]); }); l.sort(); return JSON.stringify([l, DB.model.root.parent === DB.scene, DB.model.root.quaternion.toArray()]); });
   await p.click('#shopB'); assert(await cust(p) && await p.evaluate(() => DB.shop.ride.on), 'it rolls off at once'); await shut(p); assert(await p.isVisible('#cPan'));
