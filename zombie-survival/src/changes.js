@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.41.0', '25 Dec 2026', [
+    'The anhilator can be pressed 3 times, then it reloads for 1 minute, or 30 seconds with solar in daylight. The dots on the button show how many are left',
+    'The garage door button is above the gas, cruise control moved to the top',
+    'No handbrake button any more: that one belongs to DriverBro',
+  ]],
   ['0.40.0', '24 Dec 2026', [
     'Trees, palms and firs have real leaves',
     'New extra graphics switch "Rich ground": thick grass that bends under the car, and loose stones. Part of High and Ultra',
