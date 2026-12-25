@@ -7,6 +7,7 @@ import { wheelParts } from './wheels.js';
 // What you find behind the doors, under the hood and in the boot. Units are the modeller's, like CUT in body.js.
 export const INNER = { // seat, seat insert, plastics, engine cover
   nomad: ['#8a6a48', '#a98558', '#4a3a2c', '#9aa0a5'], astra: ['#33383f', '#3f5f94', '#3b3f46', '#2f3339'], zafira: ['#4b5056', '#6d757c', '#454a50', '#34383d'],
+  leon: ['#26282d', '#3a3d43', '#2c2e33', '#1b1c1f'],
   bmw: ['#a5744a', '#b98a5e', '#33353a', '#23262b'], mazda: ['#24262b', '#b3261e', '#2b2d32', '#b3261e'], atlas: ['#9c8460', '#b59c74', '#3f3b36', '#2c2f33'], hauler: ['#5c5a52', '#8b8675', '#4a4a46', '#30333a'],
   hxcrane: ['#6e6d56', '#8f8c70', '#45473c', '#30333a'], hxcargo: ['#6e6d56', '#8f8c70', '#45473c', '#30333a'],
 };
@@ -20,6 +21,7 @@ export function cabin(id, cut, HW) { // returns { rest, dash }: the dash is hidd
   const [C, I, P] = INNER[id], [a, b, c, d] = cut.door, w = HW * 1.62, big = isTruck(id), rest = [], dash = [], y0 = c + .06, Q = cut.seat || { k: d - c > .62 ? 1.08 : 1, rk: 1 }, x = big ? (a + b) / 2 - .1 : a + .22 + (Q.fx || 0), crew = id.startsWith('hx'), /* two rows: no wall behind the front seats */ back = crew ? 2.26 : big ? a - .1 : a - 1.04, sw = HW * .50;
   rest.push(box(b - back, .04, w, cut.seat ? '#34332f' : '#1d1c1c', (b + back) / 2, c + .04, 0), box(.05, d - c + (big && !crew ? .5 : .02), w, P, back, (c + d) / 2, 0), box(.05, d - c - .06, cut.seat ? HW * 1.86 : w, K, b + .06 - (cut.seat ? .05 : 0), (c + d) / 2 - .03, 0));
   for (const s of [-1, 1]) rest.push(...seat(x, y0 + .06, s * HW * .42, sw, C, I, Q.k));
+  if (id === 'leon') for (const s of [-1, 1]) for (const q of [-1, 1]) { const z = s * HW * .42 + q * sw * .33, X = v => x - .165 - .20 * v + .075, y = y0 + .14; rest.push(rod([X(.06), y + .08, z], [X(.50), y + .50, z], .0045, '#c4222c', 4), rod([x - .04, y + .068, z], [x + .30, y + .066, z], .0045, '#c4222c', 4)); } // red seams on the sports seats
   if (!big && Q.rk) { const r = x - .74, h = Q.rk, y = y0 + .10; rest.push(pod(r + .06, y, 0, .21, .07, w * .46, C, .35), pod(r - .19, y + .27 * h, 0, .07, .265 * h, w * .46, C, .35, 0, 0, .2)); for (const s of [-1, 1]) rest.push(pod(r + .07, y + .052, s * w * .22, .17, .028, w * .17, I, .45), pod(r - .145, y + .28 * h, s * w * .22, .038, .19 * h, w * .17, I, .45, 0, 0, .2), pod(r - .27, y + .59 * h, s * w * .22, .042, .062, w * .11, C, .5, 0, 0, .2)); }
   rest.push(box(.62, .15, HW * .20, P, x + .12, y0 + .10, 0), box(.20, .02, HW * .16, K, x + .28, y0 + .18, 0), rod([x + .30, y0 + .18, 0], [x + .27, y0 + .33, 0], .012, S), cyl(.028, .024, .05, K, x + .268, y0 + .345, 0), rod([x - .06, y0 + .17, .03], [x + .10, y0 + .25, .03], .014, K));
   if (!big && cut.boot) { const H = Q.k, wz = HW * .80, z0 = d + .02; for (const s of [-1, 1]) { rest.push(rod([a - .05, z0 + .22, s * wz], [x - .02, y0 + .14, s * (HW * .42 + sw * .52)], .012, '#101113', 4), box(.03, .10, .035, '#1b1c1f', a - .05, z0 + .20, s * wz)); // seat belts

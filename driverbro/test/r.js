@@ -1,6 +1,6 @@
 // unlock rules and deep water
 const T = require('./shots.js'), assert = require('assert'), st = (km, car = 'nomad') => ({ q: 'low', km, car, test: { q: 'low', fps: 60, gpu: 'x' }, seen: { hint: 1 } });
-const locked = p => p.evaluate(() => ['nomad', 'astra', 'zafira', 'mazda', 'bmw', 'scorpion', 'atlas', 'hauler'].filter(c => { DB.pick(c); return document.getElementById('go').disabled; }).join());
+const locked = p => p.evaluate(() => ['nomad', 'astra', 'zafira', 'leon', 'mazda', 'bmw', 'scorpion', 'atlas', 'hauler'].filter(c => { DB.pick(c); return document.getElementById('go').disabled; }).join());
 const rule = (km, want) => T(async ({ p }) => assert.equal(await locked(p), want), { store: st(km) });
 (async () => {
   await Promise.all([rule({ nomad: 99 }, 'mazda,bmw,scorpion,atlas,hauler'), rule({ nomad: 60, astra: 41 }, 'bmw,scorpion,atlas,hauler'), rule({ nomad: 200 }, 'scorpion,atlas,hauler'), rule({ nomad: 499 }, 'scorpion,atlas,hauler'), rule({ nomad: 300, zafira: 200 }, 'atlas,hauler'), rule({ nomad: 999 }, 'atlas,hauler'), rule({ nomad: 1000 }, 'hauler'), rule({ nomad: 1000, scorpion: 500, atlas: 499 }, 'hauler'), rule({ nomad: 1000, scorpion: 500, atlas: 500 }, '')]);

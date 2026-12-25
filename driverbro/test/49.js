@@ -14,7 +14,7 @@ for (const s of ['road', 'wroad', 'sand']) {
   const e = make('bmw', s, 24); run(e, 1.5, { gas: .4, steer: .5 }); assert(-beta(e) < 12, 'little gas: no slide'); const g = make('bmw', s); run(g, 3, { gas: 1 }); assert(Math.abs(beta(g)) < 2 && Math.abs(g.a) < .05, 'straight start stays straight');
 }
 // the handbrake brings the tail round in every car
-for (const id of ['nomad', 'astra', 'zafira', 'bmw', 'mazda', 'scorpion']) { const q = [0, 1].map(lever => { const c = make(id, 'road', 18); let m = 0; run(c, .8, { lever, steer: .8 }, () => { m = Math.max(m, -beta(c)); }); return m; }); console.log('handbrake', id, q.map(x => x.toFixed(0)).join(' to ')); assert(q[1] > q[0] + 4, id); }
+for (const id of ['nomad', 'astra', 'zafira', 'leon', 'bmw', 'mazda', 'scorpion']) { const q = [0, 1].map(lever => { const c = make(id, 'road', 18); let m = 0; run(c, .8, { lever, steer: .8 }, () => { m = Math.max(m, -beta(c)); }); return m; }); console.log('handbrake', id, q.map(x => x.toFixed(0)).join(' to ')); assert(q[1] > q[0] + 4, id); }
 // stopping from the same speed: dry, wet, mud, snow, each longer than the last
 const stop = (id, s) => { const c = make(id, s, 20), x = c.x; let t = 0; while (speed(c) > .9 && t < 8) { run(c, H, { brake: 1 }); t += H; } return c.x - x; };
 for (const id of ['nomad', 'bmw', 'atlas', 'hauler']) { const d = ['road', 'wroad', 'snow'].map(s => stop(id, s)); console.log('stop', id, d.map(x => x.toFixed(1)).join()); assert(d[1] > d[0] * 1.05 && d[2] > d[1] * 1.05, id); }

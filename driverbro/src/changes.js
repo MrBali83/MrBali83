@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.20.0', '25 Dec 2026', [
+    'New car, yours from the start: SEAT Leon SC Cupra from 2017, three doors, 300 hp, white with a red badge, red brakes and its own interior, steering wheel and engine sound',
+    'All cars: the foot of the windscreen pillars is closed, there was a small gap before',
+  , 'The wooden windmills can be knocked over: trucks push them down, a small car needs speed. The water trough beside them breaks too']],
   ['5.19.0', '25 Dec 2026', [
     'Handbrake above the brake pedal, now in every car and truck (two-hand driving). Hold it to swing the tail round.',
     'Tap it while standing and it stays on. The gas, reversing or another tap lets it go.',

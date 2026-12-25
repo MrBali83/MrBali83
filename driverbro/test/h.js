@@ -1,7 +1,7 @@
 // handling numbers for every car on a flat, open test pad. node test/h.js [json out]
 const T = require('./shots.js'), fs = require('fs');
 T(async ({ p }) => {
-  const r = await p.evaluate(() => { const out = {}, dt = .0058; for (const id of ['nomad', 'astra', 'zafira', 'bmw', 'mazda', 'scorpion', 'atlas', 'hauler', 'hxcrane', 'hxcargo']) { DB.setMode('menu'); DB.pick(id); const c = DB.car, w0 = c.world, hit = c.onHit; const o = out[id] = {};
+  const r = await p.evaluate(() => { const out = {}, dt = .0058; for (const id of ['nomad', 'astra', 'zafira', 'leon', 'bmw', 'mazda', 'scorpion', 'atlas', 'hauler', 'hxcrane', 'hxcargo']) { DB.setMode('menu'); DB.pick(id); const c = DB.car, w0 = c.world, hit = c.onHit; const o = out[id] = {};
       for (const surf of ['road', 'sand']) { c.world = { ground: (x, z, y, g) => { g.y = 0; g.nx = 0; g.ny = 1; g.nz = 0; g.s = surf; return g; }, cols: () => [], wall: () => null, smash() {} }; c.onHit = null; for (const k in c.mech) c.mech[k] = Array.isArray(c.mech[k]) ? c.mech[k].map(() => 0) : 0;
         const put = v => { c.stop(); c.q.identity(); c.axes(); c.p.set(0, c.s.hc, 0); c.a = 0; c.p.y = c.s.hc; for (let i = 0; i < 300; i++) { c.pilot(dt, 0, 0, false); c.step(dt); } c.v.set(v, 0, 0); for (const w of c.wheels) w.u = v; if (v) { c.gear = 1; while (c.gear < c.s.gears && v > c.S[c.gear] * .8) c.gear++; } }, deg = x => +(x * 57.3).toFixed(1), pitch = () => Math.asin(c.F.y), roll = () => Math.asin(c.R.y), sp = () => Math.hypot(c.v.x, c.v.z), m = o[surf] = {};
         put(0); let t = 0, sq = 0; while (sp() < 20 && t < 20) { c.pilot(dt, 60, 0, true); c.step(dt); sq = Math.max(sq, pitch()); t += dt; } m.t20 = +t.toFixed(2); m.squat = deg(sq);

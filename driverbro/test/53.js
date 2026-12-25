@@ -11,7 +11,7 @@ const deep = (car, look, own) => T(async ({ p }) => { const r = await p.evaluate
 (async () => {
   const run = async (car, look) => { let r; await T(async ({ p }) => { r = await sea(p); }, { store: st(car, look) }); console.log(car, JSON.stringify(look || {}), JSON.stringify(r)); return r; };
   if (process.argv[2] !== 'b') { const [a, c] = [await run('nomad'), await run('atlas', { g: false })]; assert(a.wet && a.far > -9.6 && a.far < -8.9, 'without it as before'); assert(c.wet && c.far > -9.6);
-    for (const [id, l] of [['nomad', { n: true }], ['astra', { n: true }], ['zafira', { n: true }], ['bmw', { n: true }], ['mazda', { n: true }], ['scorpion', { n: true }], ['atlas', { n: true }], ['atlas', { g: true }]]) await deep(id, l); if (process.argv[2] === 'a') return; }
+    for (const [id, l] of [['nomad', { n: true }], ['leon', { n: true }], ['astra', { n: true }], ['zafira', { n: true }], ['bmw', { n: true }], ['mazda', { n: true }], ['scorpion', { n: true }], ['atlas', { n: true }], ['atlas', { g: true }]]) await deep(id, l); if (process.argv[2] === 'a') return; }
   for (const [id, l] of [['hauler', { n: true }], ['hauler', { n: true, g: true }], ['hxcrane', { n: true }], ['hxcargo', { n: true }], ['hxcargo', { n: true, g: true }]]) await deep(id, l);
   for (const o of [{ n: 'Honda Accord', b: 'estate', y: 2007, hp: 140, f: 'diesel' }, { n: 'Tesla Model S', b: 'saloon', y: 2018, hp: 400, f: 'electric' }, { n: 'Setra', b: 'bus', y: 2010, hp: 400, f: 'diesel' }]) await deep('own1', { n: true }, o);
   await T(async ({ p }) => { // workshop: the switch, the work, the model

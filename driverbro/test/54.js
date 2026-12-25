@@ -2,7 +2,7 @@
 const T = require('./shots.js'), assert = require('assert');
 const st = x => ({ q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, km: { nomad: 3000, scorpion: 600, atlas: 600, hauler: 600 }, ...x });
 const smoke = () => T(async ({ p }) => {
-  const r = await p.evaluate(() => { const o = {}, V = DB.scene.position.constructor, list = ['nomad', 'astra', 'zafira', 'bmw', 'mazda', 'scorpion', 'atlas', 'hauler', 'hxcrane', 'hxcargo'].flatMap(id => [0, 2].map(t => [id, t, 0])).concat([['hauler', 0, 1], ['hauler', 2, 1], ['hxcrane', 0, 1], ['hxcargo', 2, 1]]);
+  const r = await p.evaluate(() => { const o = {}, V = DB.scene.position.constructor, list = ['nomad', 'astra', 'zafira', 'leon', 'bmw', 'mazda', 'scorpion', 'atlas', 'hauler', 'hxcrane', 'hxcargo'].flatMap(id => [0, 2].map(t => [id, t, 0])).concat([['hauler', 0, 1], ['hauler', 2, 1], ['hxcrane', 0, 1], ['hxcargo', 2, 1]]);
     const C = [['Honda Accord', 'estate', 2007], ['Lamborghini Gallardo', 'coupe', 2008], ['Ford Mustang', 'coupe', 2016], ['Setra', 'bus', 2010], ['VW Transporter', 'van', 2010]]; for (const c of C) list.push([c[0], 0, 0, c]);
     const all = []; for (const [id, t, g, own] of list) {
       if (own) { DB.putOwn('own1', DB.complete({ n: own[0], b: own[1], y: own[2], hp: own[0].includes('Honda') ? 140 : 420, f: 'petrol' })); DB.pick('own1'); } else { DB.save.look[id] = { c: '', g: !!g, r: 0, s: 0, t }; DB.pick(id); } DB.step(.02);

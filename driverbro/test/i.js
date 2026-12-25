@@ -14,4 +14,4 @@ const touch = () => T(async ({ p, shot, run }) => {
   // a totaled car is always shown from outside, and the garage is unchanged
   await p.evaluate(() => { DB.setView(1, true); DB.step(1 / 60); DB.car.z = -40; DB.car.x = 0; DB.car.y = DB.h(0, -40); }); await run(1.5); assert.equal(await p.evaluate(() => document.body.classList.contains('in')), false); await run(5); assert.equal(await p.evaluate(() => document.body.dataset.mode + DB.cam.fov.toFixed(0)), 'menu38'); await shot('i_garage');
 }, { store: st });
-Promise.all([touch(), look(['nomad', 'atlas'], 412, 892, ''), look(['hauler', 'scorpion'], 412, 892, ''), look(['bmw', 'zafira'], 412, 892, ''), look(['mazda', 'astra'], 892, 412, 'w')]).catch(e => { console.error(e); process.exit(1); });
+Promise.all([touch(), look(['nomad', 'atlas'], 412, 892, ''), look(['hauler', 'scorpion'], 412, 892, ''), look(['bmw', 'leon', 'zafira'], 412, 892, ''), look(['mazda', 'astra'], 892, 412, 'w')]).catch(e => { console.error(e); process.exit(1); });

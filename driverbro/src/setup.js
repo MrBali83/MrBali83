@@ -5,6 +5,7 @@ export const SETUP = {
   nomad: { m: .85, soft: 1.1, br: .8, rg: 1.08, ff: .60, hc: .52, h: 1.4, sag: .13, z: .34, mu: 1.42, lat: .62, drive: 'f', gears: 4, lock: 0, pk: .62, abs: 0, tc: 0, esc: 0, steer: 5, on: OLD },
   astra: { m: 1.2, br: 1.05, rg: 1.12, ff: .61, hc: .54, h: 1.46, sag: .12, z: .42, mu: 1.58, lat: .42, drive: 'f', gears: 5, lock: .1, pk: .66, abs: 1, tc: 1, esc: 1, steer: 6 },
   zafira: { m: 1.45, br: .98, rg: 1.14, ff: .58, hc: .64, h: 1.68, sag: .14, z: .40, mu: 1.60, lat: .62, drive: 'f', gears: 5, lock: .1, pk: .6, abs: 1, tc: 1, esc: 1, steer: 5.4 },
+  leon: { m: 1.3, br: 1.28, rg: 1.02, ff: .61, hc: .48, h: 1.42, sag: .095, z: .52, mu: 1.70, lat: .30, drive: 'f', gears: 7, lock: .5, pk: .70, turbo: 1, abs: 1, tc: 1, esc: 1, steer: 7.2, on: SPORT },
   bmw: { m: 1.4, br: 1.12, rg: .99, ff: .50, hc: .50, h: 1.42, sag: .12, z: .44, mu: 1.52, lat: .36, drive: 'r', gears: 5, lock: .35, pk: .68, abs: 1, tc: 0, esc: 0, steer: 7, drift: 1, on: SPORT },
   mazda: { m: 1.18, soft: 1.05, br: 1.2, rg: 1.07, ff: .60, hc: .47, h: 1.36, sag: .09, z: .55, mu: 1.66, lat: .30, drive: 'f', gears: 5, lock: .5, pk: .72, turbo: 1, abs: 1, tc: 0, esc: 0, steer: 7, on: SPORT },
   scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7, drift: .5, on: KNOBBY },
@@ -20,6 +21,8 @@ export const ENG = {
   nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .8, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
   astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .92 },
   zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 250, 680], g: [1, .92, .97, .9], grit: .28, vol: .8, body: [170, 3] },
+  // two litre turbo with a sports exhaust, matched to a recording by measurement: full between 300 and 900 Hz, little above, so it growls and does not hiss
+  leon: { cyl: 4, squeal: 1.0, idle: 850, red: 6500, res: [76, 325, 620], g: [1, .93, .98, .9], grit: .45, vol: .78, sat: 1.6, open: 800, body: [540, 4], pop: .7, tone: [2, -2, 5, 3, 2, 0, -3] },
   // straight six: even, silky, singing towards the red line
   bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .34, vol: .92, ring: 1.0, body: [680, 4], tone: [2, 0, -2, 0, -1, 1, 2] },
   // tuned four with a sports exhaust and a turbo: hard, bright, crackles when the gas is let go
@@ -35,13 +38,13 @@ for (const [id, vol] of [['hxcrane', .74], ['hxcargo', .72]]) ENG[id] = { ...ENG
 // The horn of each car, see honk() in engine/sound.js
 export const CRUISE = ['atlas', 'hauler', 'hxcrane', 'hxcargo']; // cars with cruise control
 // how a car is started: 'key', 'button' (start/stop button) or 'both' (key first, then the button). Imported cars go by their year
-const START = { atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
+const START = { leon: 'button', atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
 // the look of each car's ignition lock and key, see engine/locks.js. An imported car has a plain one
 const LOCK = { nomad: 'plate', mazda: 'collar', bmw: 'diamond', astra: 'twin', zafira: 'slim', scorpion: 'bare', hauler: 'truck', hxcrane: 'lever', hxcargo: 'lever' };
 export const lockOf = c => LOCK[c.id] || 'plain';
 export const startOf = c => START[c.id] || (c.own && c.own.b !== 'digger' && (c.own.f === 'electric' || c.own.y >= BUTTONS) ? 'button' : 'key');
 export const HORN = {
-  nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
+  nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, leon: { f: [405, 505], vol: .13, cut: 3200 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
   scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
 };
 HORN.hxcrane = HORN.hxcargo = { f: [123, 156, 185], vol: .34, cut: 1500, air: 1 };

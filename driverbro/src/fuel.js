@@ -2,7 +2,7 @@ import { townPlan, lonePlan } from './town.js';
 import { townK } from './terrain.js';
 // Fuel. Every town has one station, and some stand alone at the straight desert road; a car that stands under its roof fills up by itself. An empty car rolls out, and the tow truck brings a can.
 // litres: size of the tank. range: km on the odometer with a full tank in normal driving
-export const TANK = { nomad: [32, 170], astra: [52, 220], zafira: [58, 220], bmw: [63, 200], mazda: [60, 170], scorpion: [40, 140], atlas: [95, 200], hauler: [300, 300], hxcrane: [400, 400], hxcargo: [400, 400] };
+export const TANK = { nomad: [32, 170], astra: [52, 220], zafira: [58, 220], leon: [50, 190], bmw: [63, 200], mazda: [60, 170], scorpion: [40, 140], atlas: [95, 200], hauler: [300, 300], hxcrane: [400, 400], hxcargo: [400, 400] };
 export const LOW = .15, CAN = .3, NEAR = 7.5; // share that counts as low, what the truck brings, how close to the station counts
 const spots = new Map();
 export function station(k) { // where the pumps of town k are

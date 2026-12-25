@@ -28,7 +28,16 @@ const TRUCK = badge => ({ r: 87, w: 16, c: '#1d1e1f', seg: [], parts: [
   { d: 'M100 74Q122 75 136 81Q140 83 139 89L128 126Q124 139 117 142Q110 144 100 144Q90 144 83 142Q76 139 72 126L61 89Q60 83 64 81Q78 75 100 74Z', c: '#2b2c2e', z: 11, h: 5, soft: 1 },
   ...both(rr(24, 91, 26, 19, 4), { c: '#0c0d0e', z: 6, h: 3 }), ...both(rr(31, 96, 12, 7, 1), { c: '#9fb4bd', z: 7, h: 3, metal: 1 }), ...both(rr(26, 93, 4, 4, 1), { c: '#33363a', z: 7, h: 3, btn: 1 }), ...both(rr(26, 104, 4, 4, 1), { c: '#33363a', z: 7, h: 3, btn: 1 }), ...both(rr(44.5, 93, 4, 4, 1), { c: '#33363a', z: 7, h: 3, btn: 1 }), ...both(rr(44.5, 104, 4, 4, 1), { c: '#33363a', z: 7, h: 3, btn: 1 }),
   ...(badge ? [{ d: disc(100, 107, 12.5), hole: disc(100, 107, 11), c: '#d5d8dc', z: 13, h: 2, metal: 1, logo: 1 }, { d: star(100, 107, 11.4), c: '#d5d8dc', z: 13, h: 2, metal: 1, logo: 1 }] : [])] });
+const HOOK = [[0, .42], [0, .90], [.10, 1], [1, 1], [1, .79], [.27, .79], [.27, .61], [.64, .61], [.42, .42]], letterS = (x, y, w, h) => [HOOK, HOOK.map(([a, b]) => [1 - a, 1 - b])].map(l => 'M' + l.map(([a, b]) => `${(x + (a - .5) * w).toFixed(2)} ${(y - (b - .5) * h).toFixed(2)}`).join('L') + 'Z'); // the S of SEAT in two hooks
 const W = {
+  // Leon Cupra: flat at the bottom, black leather with red stitches, a tapered pad, two blocks of keys, a silver arch below
+  leon: { r: 86, w: 16.5, c: '#1c1d1f', stitch: '#c4222c', flat: 77, grip: [[188, 222, 3.5], [-42, -8, 3.5]], seg: [], parts: [
+    ...both('M17 88Q34 86 60 80L64 122Q42 114 19 116Z', { arm: 1, c: '#222326', z: 3, h: 8, soft: 1 }),
+    { arm: 1, d: 'M74 126L126 126L121 160Q119 172 110 178L90 178Q81 172 79 160Z', hole: 'M88 146L112 146L109 163L91 163Z', c: '#c6cace', z: 3, h: 7, metal: 1 },
+    { d: 'M100 67Q126 68 143 76Q148 79 147 86L139 121Q135 136 122 142Q112 145 100 145Q88 145 78 142Q65 136 61 121L53 86Q52 79 57 76Q74 68 100 67Z', c: '#0e0f10', z: 8, h: 8, soft: 1 },
+    { d: 'M100 70Q124 71 140 78Q144 80 143 86L135 119Q132 132 120 138Q111 141 100 141Q89 141 80 138Q68 132 65 119L57 86Q56 80 60 78Q76 71 100 70Z', c: '#2a2b2e', z: 11, h: 6, soft: 1 },
+    ...both(rr(28, 90, 25, 21, 4), { c: '#0c0d0e', z: 6, h: 3 }), ...[92.5, 98.5, 104.5].flatMap(y => both(rr(30.5, y, 8.5, 4.5, 1), { c: '#34373b', z: 7.5, h: 2, btn: 1 }).concat(both(rr(42, y, 8.5, 4.5, 1), { c: '#34373b', z: 7.5, h: 2, btn: 1 }))),
+    ...letterS(100, 101, 17, 18).map(d => ({ d, c: '#dfe3e6', z: 12.4, h: 2, metal: 1, logo: 1 })), { d: rr(91, 167.500, 18, 4.500, 1), c: '#15161a', z: 4.4, h: 2, logo: 1 }, { d: rr(93, 169, 14, 1.500, .4), c: '#c4222c', z: 5, h: 2, logo: 1 }] },
   // one light brown moulding: two broad arms that droop to the rim, a six-sided horn plate with the silver Y
   nomad: { r: 88.5, w: 13, c: '#a06f52', seg: [], parts: [
     { arm: 1, d: 'M100 74Q112 74 121 83L176 131L152 176Q147 164 136 153L112 131Q100 122 88 131L64 153Q53 164 48 176L24 131L79 83Q88 74 100 74Z', c: '#a57557', z: 4, h: 8, soft: 1 },
@@ -69,12 +78,14 @@ const tint = (c, k) => { const n = parseInt(c.slice(1), 16); return '#' + [16, 8
 // how much thicker the rim is at an angle: thumb rests swell and fade softly
 const deg = a => ((a % 360) + 360) % 360, inside = (a, f, t) => deg(a - f) <= t - f, swell = (o, a) => (o.grip || []).reduce((m, [f, t, w]) => inside(a, f, t) ? Math.max(m, w * Math.sin(Math.PI * deg(a - f) / (t - f)) ** .7) : m, 0);
 // a round tube seen from the front: dark at its edges, light along its crown. a to b in degrees
-const band = (o, a, b, k, up = 0) => { const q = []; for (let t = a; t < b; t += 3) q.push(t); q.push(b); const at = (t, r) => P(t, r).join(' '), out = q.map(t => at(t, o.r + up + o.w * k / 2)), inn = q.map(t => at(t, o.r + up - (o.w / 2 + swell(o, t)) * k)); return b - a >= 360 ? `M${out.join('L')}ZM${inn.join('L')}Z` : `M${out.join('L')}L${inn.reverse().join('L')}Z`; };
+// how far the rim is pushed in at the bottom of a wheel that is flat there
+const flatAt = (o, a) => { const s = Math.sin(a * Math.PI / 180); return o.flat && s > 0 ? Math.max(0, o.r - o.flat / s) : 0; };
+const band = (o, a, b, k, up = 0) => { const q = []; for (let t = a; t < b; t += 3) q.push(t); q.push(b); const at = (t, r) => P(t, r - flatAt(o, t)).join(' '), out = q.map(t => at(t, o.r + up + o.w * k / 2)), inn = q.map(t => at(t, o.r + up - (o.w / 2 + swell(o, t)) * k)); return b - a >= 360 ? `M${out.join('L')}ZM${inn.join('L')}Z` : `M${out.join('L')}L${inn.reverse().join('L')}Z`; };
 const tube = (o, a, b, c) => { const f = (k, q, up = 0) => fill(band(o, a, b, k, up), q, 'fill-rule="evenodd"'); return f(1, tint(c, -.62)) + f(.87, tint(c, -.2)) + f(.6, c, .4) + f(.24, tint(c, .13), 1.6); };
 const piece = q => { const d = q.hole ? q.d + q.hole : q.d, x = q.hole ? 'fill-rule="evenodd"' : ''; let s = fill(d, q.c, `${x} ${q.flat ? '' : `stroke="${tint(q.c, -.6)}" stroke-width="${q.btn || q.logo ? .5 : 1}"`}`); if (!q.flat && (q.soft || q.metal || q.btn)) s += fill(d, q.metal ? 'url(#whM)' : 'url(#whT)', x); return s; };
 function art(o) {
   let s = DEFS + o.parts.filter(q => q.arm).map(piece).join('') + tube(o, 0, 360, o.c); // the arms run in under the rim
-  if (o.stitch) s += ring(o.r - o.w / 2 + 1.6, .9, o.stitch, 'stroke-dasharray="2 1.800"');
+  if (o.stitch) s += line('M' + Array.from({ length: 121 }, (_, i) => P(i * 3, o.r - o.w / 2 + 1.6 - flatAt(o, i * 3)).join(' ')).join('L'), .9, o.stitch, 'stroke-dasharray="2 1.800"');
   for (const [a, b, c, k] of o.seg) { s += tube(o, a, b, c); if (k === 'wood') for (const [r, q, d] of [[-5, .5, '9 5 17 3'], [-2.5, .35, '21 7 6 4'], [1, .4, '13 4 25 6'], [4.5, .5, '7 3 19 5']]) s += line(arc(o.r + r, a + 1, b - 1), 1.1, '#4d1c08', `opacity="${q}" stroke-dasharray="${d}"`); else for (const r of [-6, -3, 0, 3, 6]) s += line(arc(o.r + r, a + 1, b - 1), 1.5, '#6a6f76', `opacity=".55" stroke-dasharray="1.500 1.500" stroke-dashoffset="${r / 3 & 1 ? 1.5 : 0}"`);
     s += line(arc(o.r + 3.4, a + 4, b - 4), 2.4, '#fff', `opacity="${k === 'wood' ? .55 : .3}" stroke-linecap="round"`) + [a, b].map(q => spoke(q, o.r - o.w / 2, o.r + o.w / 2, .7, .7, '#0c0b0a')).join(''); }
   s += line(arc(o.r + 2, 225, 315), 2, '#fff', 'opacity=".16" stroke-linecap="round"');
@@ -94,7 +105,7 @@ function outline(d, k, S = THREE.Shape) { const s = new S(), X = v => (v - C) * 
 // the solid wheel out of the same shapes, facing z, for a rim of about R metres
 function solid(o, R) {
   const k = R / 86, r = o.r * k, rim = new THREE.TorusGeometry(r, o.w * k / 2, 10, 56), p = rim.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(-y, x) * 180 / Math.PI, g = swell(o, a); if (!g) continue; const q = Math.hypot(x, y), e = 1 + g / o.w * 1.4, n = r + (q - r) * (q < r ? e : 1); p.setXYZ(i, x / q * n, y / q * n, p.getZ(i) * (1 + g / o.w * .5)); } rim.computeVertexNormals();
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(-y, x) * 180 / Math.PI, g = swell(o, a), fl = flatAt(o, a) * k; if (!g && !fl) continue; const q = Math.hypot(x, y), e = 1 + g / o.w * 1.4, n = r + (q - r) * (q < r ? e : 1) - fl; p.setXYZ(i, x / q * n, y / q * n, p.getZ(i) * (1 + g / o.w * .5)); } rim.computeVertexNormals();
   const l = [paint(rim, a => { const q = -a * 180 / Math.PI, s = o.seg.find(([f, t]) => inside(q, f, t)); return s ? s[2] : o.c; })];
   for (const q of o.parts) { if (q.flat) continue; const s = outline(q.d, k), h = q.h * k, b = q.soft ? 2.2 * k : q.logo ? 0 : .5 * k; if (q.hole) s.holes.push(outline(q.hole, k, THREE.Path)); const g = new THREE.ExtrudeGeometry(s, { depth: h, curveSegments: q.logo || q.btn ? 4 : 7, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: q.soft ? 3 : 1 }); l.push(paint(g.translate(0, 0, q.z * k - h - b), q.c)); }
   return l;
