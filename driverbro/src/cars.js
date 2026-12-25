@@ -16,7 +16,7 @@ export const CARS = [
   { id: 'mazda', hp: 200, name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 17.66, first: 0.06, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .73, .55] },
   { id: 'scorpion', hp: 95, name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 17.68, first: 0.106, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .82, .5] },
   { id: 'atlas', name: 'ML 550', tag: '388 hp V8 overlander with a roof tent', vmax: 49.6, acc: 13.6, first: 0.092, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.97, .92, .95] },
-  { id: 'hauler', hp: 330, name: 'Mercedes Explorer', tag: '6x6 expedition camper. The big one', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
+  { id: 'hauler', hp: 330, name: 'Mercedes Explorer', tag: '6x6 expedition camper. Two seats in the cab', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
   { id: 'hxcrane', hp: 440, name: 'HX2 Crane 8x8', tag: 'Recovery truck with a crane. Four seats in the cab', vmax: 20.8, acc: 14.6, first: 0.105, grip: 3.6, turn: 1.9, len: 4.8, armor: .40, stats: [.40, .24, .86] },
   { id: 'hxcargo', hp: 440, name: 'HX2 Cargo 8x8', tag: 'Army truck with a tarp. Four seats in the cab', vmax: 21.8, acc: 16.2, first: 0.105, grip: 3.6, turn: 2.0, len: 4.8, armor: .42, stats: [.42, .28, .88] },
 ].map(c => ({ hp: parseInt(c.tag), ...c, phys: SETUP[c.id], motor: ENG[c.id] }));

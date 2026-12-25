@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.19.0', '25 Dec 2026', [
+    'Handbrake above the brake pedal, now in every car and truck (two-hand driving). Hold it to swing the tail round.',
+    'Tap it while standing and it stays on. The gas, reversing or another tap lets it go.',
+    'Cruise control stays above the gas pedal, and the handbrake ends it.',
+    'Crane truck: its light and crane buttons no longer touch the cruise control button on upright phones.',
+    'The garage now says that the Mercedes truck has two seats in the cab.',
+  ]],
   ['5.18.0', '24 Dec 2026', [
     'New sea birds with round bodies, feathered wings and a natural wing beat',
     'Cloudy days are bright again: broken clouds with blue sky between them, stronger sun and shadows, and you see further',
