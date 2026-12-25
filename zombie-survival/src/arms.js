@@ -18,7 +18,7 @@ export const AMMO = { guns: 2000, gatling: 5000, turrets: 4000, front: 5000 }, S
 const suv = (m, ride) => !m.cab && (ride.own ? ['suv', 'pickup', 'van', 'bus'].includes(ride.own.b) : ride.id === 'atlas');
 export const WEAPONS = {
   shock: { cost: 200, name: 'Anhilator', text: 'Every press kills all zombies within 2 metres. After 3 presses it reloads for 1 minute, or 30 seconds with solar in daylight.', more: ['', '', 'Reaches 2.4 metres.', 'Reaches 2.8 metres.'], who: 'the Zafira, the ML 550 and the truck', fits: m => m.cab || m.top >= 1.6 },
-  guns: { cost: 180, name: 'Machine guns', text: 'Two on the hood. Hold to fire, tap for automatic.', who: 'the Zafira, BMW, Mazda and ML 550', fits: (m, ride) => !m.cab && !!m.parts.hood && (ride.own ? ride.own.b !== 'hatch' : ['bmw', 'zafira', 'mazda', 'atlas'].includes(ride.id)) },
+  guns: { cost: 180, name: 'Machine guns', text: 'Two on the hood. Hold to fire, tap for automatic.', who: 'the Zafira, Leon, BMW, Mazda and ML 550', fits: (m, ride) => !m.cab && !!m.parts.hood && (ride.own ? ride.own.b !== 'hatch' : ['bmw', 'zafira', 'leon', 'mazda', 'atlas'].includes(ride.id)) },
   gatling: { cost: 300, name: 'Gatling gun', text: 'Turns on the roof. Hold to fire, tap to lock on by itself.', who: 'the ML 550 and the truck', fits: (m, ride) => m.cab || suv(m, ride) },
   turrets: { cost: 300, name: 'Four roof guns', text: 'They turn and find zombies. Hold to fire, tap for automatic.', who: 'the truck', fits: m => m.cab },
   front: { cost: 300, name: 'Front gatling', text: 'A second gatling on the bumper. It covers everything ahead. Hold to fire, tap to lock on by itself.', who: 'the truck', fits: m => m.cab },

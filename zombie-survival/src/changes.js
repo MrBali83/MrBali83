@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.43.0', '25 Dec 2026', [
+    'New car from DriverBro: the Seat Leon Cupra with 300 hp. It is yours from the start, with room for 4 people, armour and machine guns',
+  ]],
   ['0.42.0', '25 Dec 2026', [
     'New in the workshop: front metal plates for 500 scrap. Everything you ram on the map hurts half as much. Big zombies can tear them off',
     'New in the workshop: an extra fuel tank for 500 scrap. Twice the fuel, with its own gauge beside the normal one. Zombies cannot take it',
