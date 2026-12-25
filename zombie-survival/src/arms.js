@@ -24,14 +24,15 @@ export const WEAPONS = {
   front: { cost: 300, name: 'Front gatling', text: 'A second gatling on the bumper. It covers everything ahead. Hold to fire, tap to lock on by itself.', who: 'the truck', fits: m => m.cab },
 };
 export const DIAMOND = { cost: 2500, more: 1.5 }, AK = { most: 500, each: .5 }; // hard bullets for everything mounted on a car, bought once for all cars. The driver's rifle: rounds at most, and scrap for each
-export const EMPTY = { armour: 0, shock: 0, guns: 0, gatling: 0, turrets: 0, front: 0, hull: 0 };
+export const EMPTY = { armour: 0, shock: 0, guns: 0, gatling: 0, turrets: 0, front: 0, hull: 0, ram: 0, tank: 0 };
+export const RAM = { cost: 500, crash: .5 }, TANK = { cost: 500 }; // thick plates on the nose: what the car rams hurts half as much. A second tank as big as the first
 const MORE = ['', '', 'Hits a third harder, shoots further and stays cool longer.', 'Hits almost twice as hard, shoots furthest and hardly gets hot.'];
 export const moreOf = (k, n) => (WEAPONS[k].more || MORE)[n], costOf = (k, n) => Math.round(WEAPONS[k].cost * [0, 1, 3, 8][n] / 10) * 10; // of level n
 /* ================= weight ================= */
-const KG = { armour: [0, 70, 130, 210], shock: [0, 60, 80, 105], guns: [0, 60, 90, 130], gatling: [0, 140, 200, 280], turrets: [0, 170, 240, 330], front: [0, 140, 200, 280], hull: [0, 90, 170, 260] }, ROUND = { guns: .025, gatling: .025, front: .025, turrets: .012 }, ten = v => Math.round(v / 5) * 5; // armour for a car of 4 m, more for a bigger one
+const KG = { armour: [0, 70, 130, 210], shock: [0, 60, 80, 105], guns: [0, 60, 90, 130], gatling: [0, 140, 200, 280], turrets: [0, 170, 240, 330], front: [0, 140, 200, 280], hull: [0, 90, 170, 260], ram: [0, 70], tank: [0, 55] }, ROUND = { guns: .025, gatling: .025, front: .025, turrets: .012 }, ten = v => Math.round(v / 5) * 5; // armour for a car of 4 m, more for a bigger one
 export const roundsFor = m => ({ ...AMMO, gatling: m.cab ? AMMO.gatling : SUV_GAT });
-export const kgOf = (m, k, n) => ten(KG[k][n] * (k === 'armour' || k === 'hull' ? (m.geo.x1 - m.geo.x0) * m.top / 5.6 : 1));
-export function weigh(m, gear) { const armour = kgOf(m, 'armour', gear.armour) + kgOf(m, 'hull', gear.hull || 0), R = roundsFor(m); let weapons = 0, ammo = 0; for (const k in WEAPONS) { weapons += kgOf(m, k, gear[k] || 0); if (gear[k] && ROUND[k]) ammo += ten(R[k] * ROUND[k]); } return { armour, weapons, ammo, roof: kgOf(m, 'gatling', gear.gatling) + kgOf(m, 'turrets', gear.turrets) + kgOf(m, 'shock', gear.shock), all: armour + weapons + ammo }; }
+export const kgOf = (m, k, n) => ten(KG[k][n] * (k === 'armour' || k === 'hull' || k === 'ram' || k === 'tank' ? (m.geo.x1 - m.geo.x0) * m.top / 5.6 : 1));
+export function weigh(m, gear) { const armour = kgOf(m, 'armour', gear.armour) + kgOf(m, 'hull', gear.hull || 0) + kgOf(m, 'ram', gear.ram || 0), tank = kgOf(m, 'tank', gear.tank || 0), R = roundsFor(m); let weapons = 0, ammo = 0; for (const k in WEAPONS) { weapons += kgOf(m, k, gear[k] || 0); if (gear[k] && ROUND[k]) ammo += ten(R[k] * ROUND[k]); } return { armour, weapons, ammo, tank, roof: kgOf(m, 'gatling', gear.gatling) + kgOf(m, 'turrets', gear.turrets) + kgOf(m, 'shock', gear.shock), all: armour + weapons + ammo + tank }; }
 /* what a car can carry: the level of its armour and of its best weapon together. The truck takes everything */
 export const limitOf = (m, ride) => m.cab ? 6 : Math.min(6, (suv(m, ride) ? 5 : WEAPONS.guns.fits(m, ride) ? 4 : 6) + strong(ride)); // a strong engine carries more: one level from stage 4 on, everything with stage 5 or 500 hp
 const strong = ride => ride.stage >= 5 || ride.hp >= 500 ? 2 : ride.stage >= 4 ? 1 : 0;
@@ -39,7 +40,7 @@ export const nimble = ride => 1 - .13 * Math.min(5, ride.stage || 0); // how muc
 export const bestGun = g => Math.max(0, ...Object.keys(WEAPONS).map(k => g[k]));
 export function split(own, limit, guns) { const W = bestGun(own), A = own.armour; if (A + W <= limit) return [A, W]; return guns ? [Math.min(A, limit - W), W] : [A, Math.min(W, limit - A)]; } // [armour, weapons] when armour or the guns come first
 export function carried(own, limit, guns) { const [A, W] = split(own, limit, guns), o = { ...own, armour: A }; for (const k in WEAPONS) o[k] = Math.min(o[k], W); return o; }
-export const gearOf = (save, id) => { const g = save.gear && typeof save.gear === 'object' ? save.gear[id] : null, o = { ...EMPTY }; if (g && typeof g === 'object') { o.armour = clamp(Math.floor(+g.armour) || 0, 0, 3); o.hull = clamp(Math.floor(+g.hull) || 0, 0, 3); for (const k in WEAPONS) o[k] = g[k] ? clamp(Math.floor(+g[k]) || 1, 1, 3) : 0; } return o; };
+export const gearOf = (save, id) => { const g = save.gear && typeof save.gear === 'object' ? save.gear[id] : null, o = { ...EMPTY }; if (g && typeof g === 'object') { o.armour = clamp(Math.floor(+g.armour) || 0, 0, 3); o.hull = clamp(Math.floor(+g.hull) || 0, 0, 3); o.ram = g.ram ? 1 : 0; o.tank = g.tank ? 1 : 0; for (const k in WEAPONS) o[k] = g[k] ? clamp(Math.floor(+g[k]) || 1, 1, 3) : 0; } return o; };
 
 /* ================= numbers to tune ================= */
 const TYPE = { // heat: seconds of fire until it is too hot. cool: seconds until it is cold again. arc: how far it turns from straight ahead

@@ -7,7 +7,7 @@ export const GLOCK = { hurt: 8, rate: 1.4, reach: 11, spread: .12, clip: 20, rel
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = Math.random, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), DRIVER = [.03, .17, .38];
 
 export function windowOf(model, i) { // where number i of the people in the car can lean out: { x, y, z, side, pane }, or null in the middle of a row
-  if (model.crew && i && i < model.inCab) return null; /* the back row of the cab */ if (model.crew && model.bench && i) i -= model.inCab; else if (model.crew && model.bench) i = -1;
+  if (model.crew && i && i < model.inCab) return null; /* the back row of the cab */ if (model.bench) i = i ? i - model.inCab : -1; /* the one beside the driver has the window of the cab */
   if (model.bench && i >= 0) { const w = model.bench.lean[i]; return w ? { x: w[0], y: 2.52 + model.bench.up, z: 1.16, side: w[1], pane: '' } : null; }
   if (model.tall) return model.perch[i] || null;
   const s = model.lean; if (i <= 0) return { x: s.x, y: s.y, z: s.z, side: 1, pane: model.parts.winDR ? 'winDR' : 'winR' };

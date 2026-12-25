@@ -1,6 +1,6 @@
 // The 8x8 trucks: seats, getting in, air brakes, LED lamps. node test/trucks.cjs
 const T = require('./page.cjs'); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
-const KINDS = [['hauler', false, 10], ['hxcrane', false, 4], ['hxcrane', true, 15], ['hxcargo', false, 13], ['hxcargo', true, 15]];
+const KINDS = [['hauler', false, 11], ['hxcrane', false, 4], ['hxcrane', true, 15], ['hxcargo', false, 13], ['hxcargo', true, 15]];
 T(async ({ p, shot, errors }) => {
   const E = (f, a) => p.evaluate(f, a), ride = (id, g) => E(([id, g]) => { const G = GAME; G.bring(G.readGarage(JSON.stringify({ km: { nomad: 3000, scorpion: 600, atlas: 600 }, look: { [id]: { g, a: true } } }))); G.title(); G.choose(id); G.save.ride = id; G.start(); G.save.time = 'day'; }, [id, g]);
   for (const [id, g, n] of KINDS) {

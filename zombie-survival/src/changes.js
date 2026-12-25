@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.42.0', '25 Dec 2026', [
+    'New in the workshop: front metal plates for 500 scrap. Everything you ram on the map hurts half as much. Big zombies can tear them off',
+    'New in the workshop: an extra fuel tank for 500 scrap. Twice the fuel, with its own gauge beside the normal one. Zombies cannot take it',
+    'Gas station: the car is repaired and the guns are loaded only while the garage doors are shut. Fuel flows with open doors too, but not with a live zombie inside',
+    'The Mercedes truck has a second seat in the cabin: 11 free seats now, and survivors get in through the front right door too',
+    'The garage door button blinks calmly red while the station is open and glows green when it is shut and safe',
+  ]],
   ['0.41.0', '25 Dec 2026', [
     'The anhilator can be pressed 3 times, then it reloads for 1 minute, or 30 seconds with solar in daylight. The dots on the button show how many are left',
     'The garage door button is above the gas, cruise control moved to the top',

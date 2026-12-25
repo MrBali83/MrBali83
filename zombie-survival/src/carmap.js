@@ -7,7 +7,7 @@ const r = v => v.toFixed(1), rect = (x0, z0, x1, z1, fill, o = '') => `<rect x="
 export function places(m, seats) {
   const g = m.geo, W = g.hw, L = g.x1 - g.x0, front = m.slots.find(s => s.name === 'frontR') || m.slots[0], l = [], pair = W * .44;
   if (L > 7.5) { // a cab, and a box or a bus behind it
-    if (m.bench || m.crew) { const x0 = Math.min(g.x1 - .75, front.wx + .1); l.push([x0, -pair]); for (let i = 0; i < seats; i++) { const q = seatOf(m, i); if (!q) break; l.push(i || m.bench && !m.crew ? [q.x, m.crew && !q.bench && q.z ? Math.sign(q.z) * pair : q.z] : [x0, pair]); } if (!m.tarp) return l; }
+    if (m.bench || m.crew) { const x0 = Math.min(g.x1 - .75, front.wx + .1); l.push([x0, -pair]); for (let i = 0; i < seats; i++) { const q = seatOf(m, i); if (!q) break; l.push(i || q.bench ? [q.x, m.crew && !q.bench && q.z ? Math.sign(q.z) * pair : q.z] : [x0, pair]); } if (!m.tarp) return l; }
     const bus = m.tall === 'bus', x = Math.min(g.x1 - .75, bus ? g.x1 - .8 : front.wx + .1), cab = bus ? 0 : Math.min(seats, m.inCab ?? seats); if (!m.crew) l.push([x, -pair]); const a = bus ? x - 1.1 : m.crew ? .9 : x - 1.75, b = g.x0 + .75;
     if (!m.crew) for (let i = 0; i < cab; i++) l.push(i ? [x - .95 * Math.ceil(i / 3), [pair, 0, -pair][(i - 1) % 3 === 0 ? 2 : (i - 1) % 3 === 1 ? 1 : 0]] : [x, pair]);
     const n = seats - cab, rows = Math.ceil(n / (bus ? 4 : 2)); for (let i = 0; i < n; i++) { const k = bus ? i / 4 | 0 : i / 2 | 0, z = bus ? [-.72, -.27, .27, .72][i % 4] * W : (i % 2 ? 1 : -1) * W * .5; l.push([rows > 1 ? a + (b - a) * k / (rows - 1) : (a + b) / 2, z]); }

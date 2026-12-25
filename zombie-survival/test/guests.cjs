@@ -7,7 +7,7 @@ T(async ({ p, shot, errors }) => {
   r = await go('astra', 1, [[9, 0], [-5, 0]], 6); ok('the one in front covers the right side only', r.hurt[0] > 20 && r.hurt[1] === 0 && r.out === 1, JSON.stringify(r));
   r = await go('astra', 4, [[9, 0], [-5, 0]], 6); ok('four people: both sides, the middle one has no window', r.hurt.every(h => h > 20) && r.out === 3, JSON.stringify(r));
   const rate = r.hurt[0] / 6; r = await go('astra', 1, [[9, 0]], 30); ok('they reload and go on', r.hurt[0] > 120 && r.hurt[0] < 30 * 12, r.hurt + ' in 30 s');
-  r = await go('hauler', 10, [[10, 0], [-6, 0], [2, 14]], 6); ok('the truck fires from its five windows', r.out === 5 && r.hurt[0] > 20 && r.hurt[1] > 20 && r.hurt[2] === 0, JSON.stringify(r));
+  r = await go('hauler', 11, [[10, 0], [-6, 0], [2, 14]], 6); ok('the truck fires from its five windows and the cab', r.out === 6 && r.hurt[0] > 20 && r.hurt[1] > 20 && r.hurt[2] === 0, JSON.stringify(r));
   r = await go('astra', 4, [[10, 0]], 8, [[6, 0]]); ok('nobody living is shot at or through', r.folk && r.hurt[0] === 0, JSON.stringify(r));
   r = await go('astra', 1, [[9, 0]], 3, [], 1); ok('no shots from a car that is out', r.hurt[0] === 0 && r.out === 0);
   r = await go('astra', 4, [[2.1, -40]], 2); ok('they sit down when nobody is near', r.out === 0);

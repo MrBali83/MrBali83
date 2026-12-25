@@ -8,12 +8,12 @@ const ROOM = {
 };
 export function fitCab(model, id) { // a truck: benches in the living box if it has one, otherwise the seats of the cab, and under a tarp nobody is seen
   if (id !== 'hauler') model.crew = CREW; if (model.parts.room) model.bench = id === 'hauler' ? benches(model, ROOM.hauler) : salon(model); else model.tarp = id === 'hxcargo';
-  if (model.crew) model.inCab = model.bench || model.tarp ? 3 : 4;
+  if (id === 'hauler') model.inCab = 1; /* the Mercedes: one beside the driver, ten in the box */ if (model.crew) model.inCab = model.bench || model.tarp ? 3 : 4;
 }
 // The cab of the 8x8 seats four: the driver, one beside him and two behind. On the crane truck, which has no other room, a fourth passenger squeezes in between those two
 const CREW = [null, [2.54, -.50], [2.54, .50], [2.54, 0]];
 export function seatOf(model, i) { // where passenger i sits, or null if nobody can see them there. bench: in the living box
-  const s = model.lean, cab = model.crew ? model.inCab : model.bench ? 0 : model.inCab ?? 99; if (i >= cab) { if (!model.bench) return null; const [x, z, a] = model.bench.place(i - cab); return { x, y: model.bench.seat, z, a, size: .92, lean: -.04, bench: true }; }
+  const s = model.lean, cab = model.inCab ?? (model.bench ? 0 : 99); if (i >= cab) { if (!model.bench) return null; const [x, z, a] = model.bench.place(i - cab); return { x, y: model.bench.seat, z, a, size: .92, lean: -.04, bench: true }; }
   if (!i) return { x: s.x, y: s.seat, z: s.z * .48, a: 0, size: .88, lean: -.10 }; if (model.crew) return { x: CREW[i][0], y: s.seat + .10, z: CREW[i][1], a: 0, size: .86, lean: -.06 };
   const j = i - 1; return { x: s.x - .88 * (1 + (j / 3 | 0)), y: s.seat, z: ((j % 3) - 1) * s.z * .52, a: 0, size: .88, lean: -.10 };
 }
