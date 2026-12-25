@@ -1,5 +1,6 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.46.0', '25 Dec 2026', ['News during a run comes as a small message at the top, like on a phone', 'Workshop with pictures: what is mounted stands above the list, tap it to take it off or raise its level. Taken off, it comes back into the list', 'The anhilator kills everything in reach, animals and survivors too. Whoever is in a car is safe, and a giant is only stunned']],
   ['0.45.0', '25 Dec 2026', ['The game has a new name: Zombiland. Your progress stays', 'The workshop opens step by step with all your kills together, from window grilles at 50 to diamond tip bullets at 10,000. What you bought stays yours', 'Your best level opens the maps, also in Africa, and the map button picks where a saved run goes on', 'Weapons and the extra tank move to another car for 50 scrap: take them off in the workshop, then mount them on a car that fits']],
   ['0.44.0', '25 Dec 2026', [
     'With friends the gas station works on two vehicles at a time: repairs and bullets. The third waits until one is done',
