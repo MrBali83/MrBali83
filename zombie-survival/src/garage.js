@@ -6,8 +6,9 @@ import { SLOTS, valid, setOwn } from 'driverbro/own.js';
 import * as sync from './sync.js';
 import * as rules from 'driverbro/garage.js';
 import { fitted, progress, readFit, HOMES } from 'driverbro/fitting.js';
-const { AT, NEED_EACH: EACH } = rules; // DriverBro's own rules
-const SEATS = { nomad: 4, astra: 4, zafira: 6, leon: 4, bmw: 4, mazda: 4, atlas: 4, hauler: 11, hxcrane: 4, hxcargo: 13 }, HOME = 15, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4, van: 8, bus: 16 }; // free seats beside the driver. No open cars and no diggers: nothing would keep the dead out
+import { carNeed } from './unlocks.js';
+setOwn('van', valid({ n: 'Mercedes Sprinter', y: 2014, b: 'van', f: 'diesel', hp: 190, kg: 2150, top: 165, acc: 12.6, cyl: 6, d: 'r', g: 6, l: 5910, w: 1990, h: 2520, wb: 3665, c: '#d7dad6', e: [] })); // this game's own van, made the way DriverBro makes imported cars
+const SEATS = { nomad: 4, astra: 4, leon: 4, bmw: 4, mazda: 4, zafira: 6, atlas: 4, van: 8, hauler: 11, hxcrane: 4, hxcargo: 13 } /* from the smallest to the biggest, as they open */, HOME = 15, SEATS_OWN = { hatch: 4, saloon: 4, estate: 4, coupe: 3, super: 1, suv: 4, mpv: 6, pickup: 4, van: 8, bus: 16 }; // free seats beside the driver. No open cars and no diggers: nothing would keep the dead out
 export const garage = { at: 0, km: {}, look: {}, own: {}, keys: {}, sync: sync.clean() };
 let here = sync.clean(); export const useSync = s => { here = s; }; // this game's own part, see sync.js
 export const nameOf = id => sync.nameOf(id, SLOTS.includes(id), garage.keys), fuelOf = id => sync.fuelOf(here, garage.sync, nameOf(id)), burned = (id, share) => sync.burned(here, nameOf(id), share), driven = (id, km) => { const n = nameOf(id); if (n && Number.isFinite(km)) here.km[n] = (here.km[n] || 0) + km; };
@@ -24,8 +25,7 @@ export function useGarage(g) { // also with what an older run of this game store
   const ok = g && typeof g === 'object' ? g : {}; garage.at = Number.isFinite(ok.at) ? ok.at : 0; garage.km = numbers(ok.km, 0, 1e7); garage.look = ok.look && typeof ok.look === 'object' ? ok.look : {}; garage.own = {}; garage.sync = sync.clean(ok.sync); garage.keys = {}; for (const id of SLOTS) if (ok.keys && typeof ok.keys[id] === 'string') garage.keys[id] = ok.keys[id];
   for (const id of SLOTS) { const d = valid(ok.own && ok.own[id]); if (d) { garage.own[id] = d; setOwn(id, d); } }
 }
-export const unlocked = id => rules.unlocked(all(), id);
-export const need = id => id === 'hauler' ? `${EACH} km in the Scorpion and in the ML 550` : `${AT[id]} km`;
+export const needOf = id => carNeed(id, garage.own[id] && garage.own[id].b); // zombies to kill for it. Kilometres open cars only in DriverBro
 export const rides = () => [...Object.keys(SEATS), ...SLOTS.filter(id => garage.own[id] && SEATS_OWN[garage.own[id].b])];
 export const lookFor = id => lookOf(id, garage.look[id]);
 export const seatsOf = (id, l) => HOMES.includes(id) && l && l.g ? HOME : SEATS[id] || 4; // an 8x8 with the living box takes twelve in there and three beside the driver
