@@ -29,7 +29,7 @@ export class Lobby {
   got(event, d) {
     if (event === 'ask') { this.owed = true; return; } if (!this.looking || !d || typeof d !== 'object' || typeof d.code !== 'string' || !goodCode(d.code)) return;
     if (event === 'gone') { if (this.games.delete(d.code)) this.o.changed(); return; }
-    if (event !== 'game' || !whole(d.n, 1, 4) || !whole(d.m, 0, LAND) || !whole(d.l, 0, 999) || !this.games.has(d.code) && this.games.size >= MOST) return; this.games.set(d.code, { code: d.code, n: d.n, m: d.m, l: d.l, name: String(d.name ?? '').slice(0, 40), at: Date.now() }); this.o.changed();
+    if (event !== 'game' || !whole(d.n, 1, 4) || !whole(d.m, 0, LAND) || !whole(d.l, 0, 999) || !this.games.has(d.code) && this.games.size >= MOST) return; this.games.set(d.code, { code: d.code, n: d.n, m: d.m, l: d.l, r: d.r === 1, name: String(d.name ?? '').slice(0, 40), at: Date.now() }); this.o.changed();
   }
   close() { if (this.ad) this.cast('gone', { code: this.ad.code }); this.ad = null; this.hang(); }
 }
