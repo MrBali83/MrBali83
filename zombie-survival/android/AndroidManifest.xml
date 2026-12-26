@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.zombiedrive" android:versionCode="63" android:versionName="0.48.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.zombiedrive" android:versionCode="64" android:versionName="0.49.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -13,7 +13,7 @@
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <application android:label="Zombiland" android:icon="@mipmap/icon" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game">
     <!-- raise this when the Java code or this manifest changes (more than the version): phones then install the APK instead of only swapping the game page -->
-    <meta-data android:name="zombiedrive.shell" android:value="4"/>
+    <meta-data android:name="zombiedrive.shell" android:value="5"/>
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>

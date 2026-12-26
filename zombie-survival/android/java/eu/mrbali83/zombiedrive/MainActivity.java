@@ -42,6 +42,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void locate(boolean ask) { runOnUiThread(() -> place.find(ask)); }
         @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
         @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
+        @JavascriptInterface public String device() { return Device.about(MainActivity.this); }
+        @JavascriptInterface public String heat() { return Device.heat(MainActivity.this); }
+        /** Every refresh rate of the screen at today's resolution, as a JSON list. */
+        @JavascriptInterface public String rates() {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode now = d.getMode();
+            org.json.JSONArray l = new org.json.JSONArray();
+            for (Display.Mode m : d.getSupportedModes())
+                if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()) l.put(Math.round(m.getRefreshRate()));
+            return l.toString();
+        }
         @JavascriptInterface public String garage() { return driverbro(); }
         /** Opens DriverBro. False when it is not installed. */
         @JavascriptInterface public boolean openDriverBro() {
