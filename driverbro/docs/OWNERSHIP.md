@@ -55,3 +55,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.26 | traffic lights |
 | 5.27 | passengers in the car, hotel transfers, shared rides |
 | 5.28 | car deliveries with the crane truck, view distance |
+| 5.29 | a new quarter with hotel, car dealer, clinic, offices, flats and park in every town |

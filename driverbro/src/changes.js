@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.29.0', '28 Dec 2026', [
+    'Every town has a new quarter along its side road: hotel, car dealer, clinic, office tower, flats and a park with a fountain',
+    'People walk on the pavements there, and at night the windows, signs and street lamps light up',
+    'Trips now start and end at these buildings. The crane truck can also bring a car to the dealer',
+  ]],
   ['5.28.0', '28 Dec 2026', [
     'Car deliveries for the HX2 with the crane: load a broken-down car, bring it to the gas station or the airport and set it down there',
     'The arrows lead to the car and then to the goal. Drive gently, a knock costs a star here too',
