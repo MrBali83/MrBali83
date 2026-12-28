@@ -1,6 +1,7 @@
 // Playing together: up to four phones in one room, in the same run against the same dead. There is no server that runs the game. Every zombie and every
 // person is moved by the phone whose car is nearest to them, and the others only show it. When another car comes closer, that phone takes over.
 // The one who has played longest runs the clock and the levels. Everything that arrives comes from other people's phones, so it is checked before use.
+import { decal, isFlag } from './flags.js';
 import * as THREE from 'three';
 import { LAND } from './land.js';
 import { ANIMALS, LIVES } from './animals.js';
@@ -86,15 +87,15 @@ export class Coop {
   wear(f, id, look, gear, D) {
     if (look || f.id !== id) f.look = lookOf(id, look); const L = lookKey(id, f.look), g = JSON.stringify(gear || EMPTY);
     if (!f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id) || guestOf(id); const M = f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); if (!M.slots) { M.slots = slotsOf(M, id); M.glassMat.transparent = true; M.glassMat.depthWrite = false; if (M.cab) fitCab(M, id); } M.root.visible = false; this.g.scene.add(M.root); f.worn = ''; const q = M.geo, c = f.col; c.hx = (q.x1 - q.x0) / 2; f.mx = (q.x1 + q.x0) / 2; c.hz = q.hw; c.r = Math.hypot(c.hx, c.hz); c.h = f.spec.phys.h; c.m = f.spec.phys.m; f.D = undamaged(); M.rebuild([]); dress(M, f.D); }
-    if (f.worn !== g) { f.worn = g; f.gear = dressGear(f.model, gear || EMPTY, this.g.env); } if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); } this.g.layer(f.model.root);
+    if (f.worn !== g) { f.worn = g; f.gear = dressGear(f.model, gear || EMPTY, this.g.env); } if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); } if (f.mag) decal(f.model, ...f.mag); this.g.layer(f.model.root);
   }
-  look() { const m = this.g.mine(), D = m.D; return { car: m.car, own: m.own, look: m.look, gear: m.gear, base: m.base, host: this.creator ? 1 : 0, in: this.g.me.in.map(c => this.g.cloth(c)), hits: D.hits.slice(-20), off: D.off }; }
+  look() { const m = this.g.mine(), D = m.D; return { car: m.car, own: m.own, look: m.look, gear: m.gear, mag: m.mag, base: m.base, host: this.creator ? 1 : 0, in: this.g.me.in.map(c => this.g.cloth(c)), hits: D.hits.slice(-20), off: D.off }; }
 
   /* ---------- what arrives ---------- */
   data(f, k, d) {
     const g = this.g, same = g.run.on && f.play && f.st && f.st.no === this.no;
     if (k === 'fast') { this.fast(f, d); return; }
-    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0, lamp: num(b.lamp, 0, 1) | 0, bags: num(b.bags, 0, 1) | 0 }; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
+    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0, lamp: num(b.lamp, 0, 1) | 0, bags: num(b.bags, 0, 1) | 0, flag: isFlag(b.flag) ? b.flag : '' }; f.mag = Array.isArray(d.mag) ? [num(d.mag[0], 0, 2) | 0, isFlag(d.mag[1]) ? d.mag[1] : ''] : [0, '']; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
     if (k === 'ask') { if (g.run.on) this.room.send('world', { no: this.no, m: g.map(), x: [...this.gone].slice(0, 400), c: g.wrecks().map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]), t: g.things().filter(o => o.id).map(o => this.tell(o)) }, f.peer); return; }
     if (!d || typeof d !== 'object') return;
     if (k === 'world') { if (g.run.on && d.no === this.no && d.m === g.map()) { for (const i of list(d.x, 400)) this.smash([i, 0, 0, 0, 0], f, true); for (const c of list(d.c, 60)) this.shove(c, true); this.lie(d.t); } return; }
@@ -187,7 +188,7 @@ export class Coop {
     if (with0) for (const f of this.playing) if (f.bump) { const b = f.bump; f.bump = null; if (Math.hypot(b[0], b[1]) > .01) this.room.send('r', b.map(r3), f.peer); }
     if (with0) { if (this.hurts.size) { const by = new Map(); for (const h of this.hurts.values()) { if (!by.has(h[5])) by.set(h[5], []); by.get(h[5]).push([h[0], r1(h[1]), h[2], h[3], h[4]]); } this.hurts.clear(); for (const [id, l] of by) { const f = this.all.get(id); if (f) this.room.send('h', l, f.peer); } } if (this.deaths.length) this.room.send('k', this.deaths.splice(0, 60)); if (this.broken.length) this.room.send('x', { m: g.map(), l: this.broken.splice(0, 40) }); const w = g.pushed(); if (w.length) this.room.send('c', { m: g.map(), l: w.map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]) }); }
     else { this.hurts.clear(); this.deaths.length = this.broken.length = 0; }
-    if (now - (this.slowT || 0) < 700) return; this.slowT = now; const m = g.mine(), key = JSON.stringify([m.car, lookKey(m.car, m.look), m.gear, m.base, me.in, m.D.hits.length, m.D.off]); if (key !== this.told) { this.told = key; this.room.send('car', this.look()); } for (const [i, at] of this.killed) if (now - at > 30000) this.killed.delete(i);
+    if (now - (this.slowT || 0) < 700) return; this.slowT = now; const m = g.mine(), key = JSON.stringify([m.car, lookKey(m.car, m.look), m.gear, m.mag, m.base, me.in, m.D.hits.length, m.D.off]); if (key !== this.told) { this.told = key; this.room.send('car', this.look()); } for (const [i, at] of this.killed) if (now - at > 30000) this.killed.delete(i);
   }
 
   /* ---------- every frame ---------- */
