@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.33.0', '28 Dec 2026', [
+    'Drive with friends now also lists the open rooms of ZombieLand and says which game each room plays. Tap one and that game opens and joins',
+    'ZombieLand can send you straight into a DriverLand room',
+    'Your own photo on the driver licence. It stays on your device: nobody you drive with sees it',
+  ]],
   ['5.32.0', '28 Dec 2026', [
     'Emergency trips: somebody feels unwell and has to get to the clinic fast. The clock is short, there is no speed limit, and it pays more',
   ]],

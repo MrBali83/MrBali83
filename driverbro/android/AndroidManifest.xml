@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.driverbro" android:versionCode="88" android:versionName="5.32.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.driverbro" android:versionCode="89" android:versionName="5.33.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -16,9 +16,11 @@
     <meta-data android:name="author" android:value="MrBali83, mrbali83.eu"/>
     <meta-data android:name="build" android:value="{BUILDID}"/>
     <!-- raise this when the Java code or this manifest changes: phones then install the APK instead of only swapping the game page -->
-    <meta-data android:name="driverbro.shell" android:value="9"/>
+    <meta-data android:name="driverbro.shell" android:value="10"/>
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <!-- driverland://join/CODE from ZombieLand and ScrapLand. Not BROWSABLE: no web page may put somebody into a room -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="driverland" android:host="join"/></intent-filter>
     </activity>
     <!-- our other games may read the progress: read only, same signing key only (checked in Progress.java) -->
     <provider android:name=".Progress" android:authorities="eu.mrbali83.driverbro.progress" android:exported="true"/>

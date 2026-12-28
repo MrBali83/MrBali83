@@ -27,6 +27,20 @@ public class MainActivity extends Activity {
     private Updater updater;
     private Backup backup;
     private Place place;
+    private Photo photo;
+    private volatile String link = "";
+
+    /** The room in the link that opened the game, or nothing. */
+    private static String linkOf(Intent i) {
+        String s = i == null || i.getData() == null ? "" : i.getData().toString();
+        return s.matches("driverland://join/[A-Z0-9]{4,12}") ? s : "";
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        link = linkOf(i);
+        if (!link.isEmpty() && web != null) web.evaluateJavascript("window.__link&&__link(PhoneApp.link())", null);
+    }
 
     /** Called by the game page. */
     private final class Bridge {
@@ -47,11 +61,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String zombieSave() {
             return Other.save(MainActivity.this, "eu.mrbali83.zombiedrive");
         }
+        /** The room another of our games sent us to, once. Empty when there is none. */
+        @JavascriptInterface public String link() { String l = link; link = ""; return l; }
+        /** Opens a room of one of the other two games. False when that game is not installed or does not know the link. */
+        @JavascriptInterface public boolean openLink(String url) {
+            if (url == null || !url.matches("(zombieland|scrapland)://join/[A-Z0-9]{4,12}")) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (ActivityNotFoundException e) { return false; }
+        }
+        /** The player picks one picture for the driver licence. It comes back small, through __pic. */
+        @JavascriptInterface public void pickPhoto() { runOnUiThread(() -> photo.pick()); }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b == null) link = linkOf(getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams p = getWindow().getAttributes();
@@ -81,6 +105,7 @@ public class MainActivity extends Activity {
         Store store = new Store(this);
         web.addJavascriptInterface(store, "PhoneStore");
         backup = new Backup(this, store, (state, detail) -> runOnUiThread(() -> tellBackup("window.__bak?(__bak(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + "),1):0", 40)));
+        photo = new Photo(this, (state, data) -> runOnUiThread(() -> tellBackup("window.__pic?(__pic(" + JSONObject.quote(state) + "," + JSONObject.quote(data) + "),1):0", 40)));
         s.setAllowFileAccess(true); // a downloaded update is opened from the app's private folder
         updater = new Updater(this, (state, detail) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__upd&&__upd(" + JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")", null); }));
         place = new Place(this, (state, lat, lon) -> { if (web != null) web.evaluateJavascript("window.__loc&&__loc(" + JSONObject.quote(state) + "," + lat + "," + lon + ")", null); });
@@ -131,7 +156,7 @@ public class MainActivity extends Activity {
         if (web == null) return;
         web.evaluateJavascript(js, r -> { if (!"1".equals(r) && tries > 0 && web != null) web.postDelayed(() -> tellBackup(js, tries - 1), 250); });
     }
-    @Override protected void onActivityResult(int code, int result, Intent data) { if (code == Backup.SAVE || code == Backup.OPEN) backup.done(code, result, data); else super.onActivityResult(code, result, data); }
+    @Override protected void onActivityResult(int code, int result, Intent data) { if (code == Backup.SAVE || code == Backup.OPEN) backup.done(code, result, data); else if (code == Photo.PICK) photo.done(result, data); else super.onActivityResult(code, result, data); }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { if (code == Place.ASK) place.answered(results); }
     @Override protected void onPause() { place.stop(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }

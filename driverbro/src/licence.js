@@ -10,6 +10,8 @@ export function readPro(p, now) { // from a file, so nothing in it is trusted
   const q = p && typeof p === 'object' ? p : {}, o = { id: /^DL-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(q.id) ? q.id : newId(), since: num(q.since, now + 864e5) || now, face: Math.min(FACES - 1, Math.floor(num(q.face, 99))) };
   for (const k of ['km', 'sec', 'hits', 'wrecks', 'clean', 'best']) o[k] = num(q[k], 1e9); return o;
 }
+// save.pic = { d: the player's own picture as a small JPEG, on: is it on the card }. It stays on this device and in the backup file: friends and the account never get it
+export const readPic = p => p && typeof p === 'object' && typeof p.d === 'string' && p.d.length < 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p.d) ? { d: p.d, on: p.on !== false } : null;
 export const level = km => { const n = 1 + Math.floor(Math.sqrt(km / 5)), a = 5 * (n - 1) ** 2, b = 5 * n * n; return { n, part: (km - a) / (b - a), next: b }; };
 export const classes = save => ['hauler', 'hxcrane', 'hxcargo'].some(id => unlocked(save, id)) ? 'B, C' : 'B'; // C is the class for trucks
 export const stars = p => p.km < NEED ? null : Math.round(Math.min(5, Math.max(1, 5 - (p.hits + p.wrecks * LOST) / p.km * 100 * WORTH)) * 2) / 2;
@@ -34,19 +36,21 @@ const star = v => { let t = ''; for (let i = 1; i <= 5; i++) t += `<i style="--f
 const row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
 export function front(save, game) {
   const p = save.pro, km = total(save), l = level(km + save.job.xp), s = stars(p);
-  return `<header><b>Driver licence</b><span>${game}</span></header><div class="dlF">${face(p.face)}<div><strong>${esc(save.nick || 'Driver')}</strong><dl>${row('Licence no.', p.id)}${row('Class', classes(save))}${row('Level', l.n)}${row('Driven', f0(km) + ' km')}${row('Rating', s ? `<span class="dlS" role="img" aria-label="${s} of 5 stars">${star(s)}</span>` : `After ${NEED} km`)}</dl></div><img src="${LOGO}" alt="MrBali83.eu"></div><u><i style="transform:scaleX(${l.part.toFixed(3)})"></i></u>`;
+  return `<header><b>Driver licence</b><span>${game}</span></header><div class="dlF">${save.pic && save.pic.on ? `<img class="me" src="${save.pic.d}" alt="Your photo">` : face(p.face)}<div><strong>${esc(save.nick || 'Driver')}</strong><dl>${row('Licence no.', p.id)}${row('Class', classes(save))}${row('Level', l.n)}${row('Driven', f0(km) + ' km')}${row('Rating', s ? `<span class="dlS" role="img" aria-label="${s} of 5 stars">${star(s)}</span>` : `After ${NEED} km`)}</dl></div><img src="${LOGO}" alt="MrBali83.eu"></div><u><i style="transform:scaleX(${l.part.toFixed(3)})"></i></u>`;
 }
 export function back(save) {
   const p = save.pro, won = MEDALS.filter(m => m[1](save)).length, own = save.gar.cars.filter(id => KIND[id]).length;
   return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Money earned', '€' + f0(save.job.sum))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(p.since))}</dl>`;
 }
 export class Licence {
-  constructor(h) { // h: { $, save, game, click(), changed() }
+  constructor(h) { // h: { $, save, game, click(), changed(), pick: opens the phone's picker, or null }
     this.h = h; this.turned = false; const { $, save } = h;
     $('dl').onclick = () => { h.click(); this.turned = !this.turned; $('dl').classList.toggle('turn', this.turned); $('dl').setAttribute('aria-label', this.turned ? 'Driver licence, back. Tap to turn' : 'Driver licence, front. Tap to turn'); };
     $('dlName').onchange = $('dlName').oninput = () => { save.nick = $('dlName').value.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14); h.changed(); this.draw(); };
-    $('dlW').onclick = e => { const b = e.target.closest('button'); if (b) { h.click(); save.pro.face = +b.dataset.v; h.changed(); this.show(); } };
+    $('dlW').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v === 'me') { h.click(); if (save.pic && !save.pic.on) { save.pic.on = true; h.changed(); this.show(); } else h.pick(); } else if (b) { h.click(); if (save.pic) save.pic.on = false; save.pro.face = +b.dataset.v; h.changed(); this.show(); } };
+    $('dlX').onclick = () => { h.click(); save.pic = null; h.changed(); this.show(); };
   }
-  show() { const { $, save } = this.h; $('dlName').value = save.nick; $('dlW').innerHTML = Array.from({ length: FACES }, (_, i) => `<button data-v="${i}" class="${i === save.pro.face ? 'on' : ''}" aria-label="Avatar ${i + 1}" aria-pressed="${i === save.pro.face}">${face(i)}</button>`).join(''); $('dlA').innerHTML = MEDALS.map(m => `<li class="${m[1](save) ? 'on' : ''}">${m[0]}</li>`).join(''); $('dlN').textContent = `Time, hits and rating count from ${day(save.pro.since)}, the day your licence was issued.`; this.draw(); }
+  own(d) { const p = readPic({ d }); if (!p) return false; this.h.save.pic = p; this.h.changed(); this.show(); return true; }
+  show() { const { $, save, pick } = this.h, pic = save.pic, mine = !!pic && pic.on; $('dlName').value = save.nick; $('dlW').innerHTML = Array.from({ length: FACES }, (_, i) => `<button data-v="${i}" class="${i === save.pro.face && !mine ? 'on' : ''}" aria-label="Avatar ${i + 1}" aria-pressed="${i === save.pro.face && !mine}">${face(i)}</button>`).join('') + (pick || pic ? `<button data-v="me" class="me${mine ? ' on' : ''}" aria-pressed="${mine}">${pic ? `<img src="${pic.d}" alt="">` : ''}<span>${mine ? 'Change photo' : pic ? 'Use my photo' : 'Your photo'}</span></button>` : ''); $('dlX').hidden = !pic; $('dlA').innerHTML = MEDALS.map(m => `<li class="${m[1](save) ? 'on' : ''}">${m[0]}</li>`).join(''); $('dlN').textContent = `Time, hits and rating count from ${day(save.pro.since)}, the day your licence was issued.`; this.draw(); }
   draw() { const { $, save, game } = this.h; $('dl').style.fontSize = $('dl').clientWidth / 27 + 'px'; $('dlf').innerHTML = front(save, game); $('dlb').innerHTML = back(save); }
 }

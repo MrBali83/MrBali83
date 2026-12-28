@@ -59,3 +59,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.30 | MrBali83 logo on the doors, computed crash sounds |
 | 5.31 | a small workshop crane that brings the parts and fits them |
 | 5.32 | emergency trips to the clinic |
+| 5.33 | common lobby for the three games, own photo on the driver licence |
