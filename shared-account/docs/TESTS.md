@@ -1,6 +1,6 @@
 # What was tested, and what is still open
 
-As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. Both games have the account since that day, DriverLand from 5.36.0 and ZombieLand from 0.62.1, and the first account from a real phone brought its old scrap, kilometres and nitro along complete.
+As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. Both games have the account since that day, DriverLand from 5.36.0 and ZombieLand from 0.62.1, and on the same day a real phone and a real tablet signed in with both. The scrap of the two games was added up, the better of the two ZombieLand saves counted, all equipment came along and nothing was refused.
 
 ## Results
 
@@ -38,7 +38,7 @@ Both apps were packed separately from these versions, each with its own package 
 
 ## Open
 
-1. **Real phones.** The tests use a browser that pretends to be one. One real phone has signed in to DriverLand so far, ZombieLand and a second device are still to come.
+1. **More real devices.** The tests use a browser that pretends to be a phone. One real phone and one real tablet are signed in so far.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
 3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.
