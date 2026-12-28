@@ -15,7 +15,7 @@ export class Lights {
   constructor(scene, world, now = () => Date.now() / 1000) {
     this.world = world; this.now = now; const I = (g, m) => { const q = new THREE.InstancedMesh(g, m, MAX); q.frustumCulled = false; q.count = 0; q.visible = false; q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); scene.add(q); return q; };
     this.bulb = I(new THREE.SphereGeometry(.185, 14, 8).scale(1, 1, .5), new THREE.MeshBasicMaterial()); const flat = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 };
-    this.line = I(new THREE.PlaneGeometry(.5, 3.300).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...flat, opacity: .9 })); this.line.renderOrder = 2; // the line on the road has the colour of the light: it can be read from above, where the lamps face away
+    this.line = I(new THREE.PlaneGeometry(.5, 3.300).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...flat, opacity: .9 })); this.line.renderOrder = -3; // the line on the road has the colour of the light: it can be read from above, where the lamps face away
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3(1, 1, 1);
   }
   up(k, way) { const L = townPlan(k).L, i = L.findIndex(o => o.t === 'signal' && o.way === way); return i >= 0 && !this.world.hit.has('T' + k + ':' + i) && L[i]; } // a post that lies on the ground shows nothing, and nobody waits for it

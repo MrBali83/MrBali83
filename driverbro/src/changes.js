@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.27.0', '28 Dec 2026', [
+    'Your passengers sit in the car: you see them through the windows',
+    'They take their seats one after the other, and the seats empty again when they get out',
+    'The turquoise arrows and the light over the goal now also show in the view from inside',
+    'Driving with friends: when the other player left just after you joined, the room closed. Now you stay in it',
+    'Hotel transfers between the airport and the town',
+    'Shared rides with two stops: some get out at the first stop, the others ride on. They pay more',
+  ]],
   ['5.26.0', '28 Dec 2026', [
     'Traffic lights in every town, where the side road meets the coast road. The other cars stop at red',
     'The line on the road glows in the colour of the light, so you can read it from above',

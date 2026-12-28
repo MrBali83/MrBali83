@@ -53,3 +53,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.24 | driver licence, build numbers, this file |
 | 5.25 | airport transfers |
 | 5.26 | traffic lights |
+| 5.27 | passengers in the car, hotel transfers, shared rides |
