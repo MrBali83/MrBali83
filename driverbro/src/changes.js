@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.39.0', '28 Dec 2026', [
+    'Many more logos for your doors: the flags of the countries, yin and yang, peace, dragon, flames, crown, planets and more. Choose Small or Big under Logo on the doors, then tap Change',
+    'Type a name to find a logo. You see it on the car right away, and friends see it too',
+  ]],
   ['5.38.0', '28 Dec 2026', [
     'Your garage is now an aircraft hangar beside the runway. All your own cars stand in it, each in its own place, with your paint, parts and damage',
     'Touch a car to walk up to it, drag to look around, two fingers to zoom. Choose it, exchange it or buy the next place right there',
