@@ -1,11 +1,11 @@
-// The settings sheet. Everything DriverBro lets a driver choose that has a meaning here, with the same names and the same effect.
+// The settings sheet. Everything DriverLand lets a driver choose that has a meaning here, with the same names and the same effect.
 import { CHANGES } from './changes.js';
 import { sound, fetchReal, fromReal, wmo } from 'engine';
 import { advanced } from './advanced.js';
 import { PROFILES } from './quality.js';
 import { readGarage, garage, total, rides } from './garage.js';
 const $ = id => document.getElementById(id), all = (q, f) => document.querySelectorAll(q).forEach(f), app = window.PhoneApp;
-const COAST = [-22.7, 14.5]; // Swakopmund, Namibia, as in DriverBro
+const COAST = [-22.7, 14.5]; // Swakopmund, Namibia, as in DriverLand
 export function settings(G) { // G: the game's side, see main.js
   const { save } = G; let real = 0, note = '', busy = false, tried = 0, loc = null, incoming = null, undo = null; const write = () => { G.persist(); fill(); };
   const PICK = { h: v => G.hands(+v), q: v => { save.q = v; save.gx.set = {}; save.gx.none = false; G.graphics(); }, t: v => { save.time = v; }, f: v => { save.fov = +v; }, d: v => { save.dist = +v; }, m: v => { save.max = +v; G.rate(); }, w: v => { save.weather = v; real++; busy = false; save.real = G.weather.real = null; note = ''; }, r: v => { if (save.weather !== 'real' || save.src !== v) save.real = G.weather.real = null; save.weather = 'real'; save.src = v; realWeather(true); } };
@@ -18,7 +18,7 @@ export function settings(G) { // G: the game's side, see main.js
     for (const k in NOW) all(`[data-pick=${k}] button`, b => { const on = b.dataset.v === String(NOW[k]()); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (k === 'm') { const v = +b.dataset.v, hz = G.maxHz(); b.hidden = v === 45 ? !G.can45() : v === 999 ? hz < 126 : v > 60 && hz < v - 5; } });
     for (const id in SW) $(id).setAttribute('aria-checked', !!save[SW[id]]); const two = save.hands === 2, a = save.side ? 'Right' : 'Left', b = save.side ? 'Left' : 'Right'; $('hMsg').textContent = two ? `${a} thumb: brake and gas. ${b} thumb: steer. The middle of the wheel is the horn.` : 'Hold a finger where you want to drive.'; $('grips').hidden = !two; $('oVol').hidden = !save.sound; $('oLoud').value = save.loud; $('oLoudN').textContent = save.loud * 10 + '%';
     $('qNow').textContent = (save.q === 'auto' ? `Auto is using ${G.levelName()}.` : save.q === 'perf' ? 'Everything that is not needed is off, for the most FPS.' : 'Set by you.') + (save.gx.none ? ' All extra graphics are off.' : Object.keys(save.gx.set).length ? ' With your own choices from Advanced graphics.' : '') + (save.bench ? ` Last test: ${PROFILES[save.bench.q].label}, ${Math.round(save.bench.fps)} FPS.` : ''); if (!$('adv').hidden) adv.fill(); $('oHap').hidden = !G.canBuzz; $('mMsg').textContent = G.maxHz() < 70 ? `This screen shows up to ${G.maxHz()} FPS.` : save.max === 30 ? '30 saves battery and keeps the phone cool.' : ''; $('wMsg').textContent = realText();
-    $('gMsg').textContent = garage.at ? `${Math.round(total())} km driven in both games. Your cars look and drive here as in DriverBro. Zombie kills unlock them.` : app && app.garage ? 'No garage found yet. It arrives by itself when DriverBro on this phone can share it. Until then, save a backup in DriverBro (Settings, Backup) and open it here.' : 'Save a backup in DriverBro (Settings, Backup) and open it here. It brings the paint, rims and tuning of your cars, and your imported ones.';
+    $('gMsg').textContent = garage.at ? `${Math.round(total())} km driven in both games. Your cars look and drive here as in DriverLand. Zombie kills unlock them.` : app && app.garage ? 'No garage found yet. It arrives by itself when DriverLand on this phone can share it. Until then, save a backup in DriverLand (Settings, Backup) and open it here.' : 'Save a backup in DriverLand (Settings, Backup) and open it here. It brings the paint, rims and tuning of your cars, and your imported ones.';
     $('ver').textContent = G.version; $('tot').textContent = save.best ? `Best level ${save.best}, ${save.saved} saved, ${save.kills} killed` : 'No run yet'; $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
   }
   /* ---------- real weather ---------- */
@@ -33,19 +33,19 @@ export function settings(G) { // G: the game's side, see main.js
   }
   const fresh = () => save.real && Date.now() - save.real.at < 3 * 3600000; if (save.weather === 'real' && fresh()) G.weather.real = fromReal(save.real.c);
   setInterval(() => { if (save.weather === 'real' && !document.hidden && navigator.onLine && Date.now() - Math.max(tried, save.real ? save.real.at : 0) > (note ? 5 : 20) * 60000) realWeather(false); if (G.weather.real && !fresh()) G.weather.real = null; }, 5000);
-  /* ---------- the garage from DriverBro, backup and import ---------- */
+  /* ---------- the garage from DriverLand, backup and import ---------- */
   const say = (m, yes) => { $('bMsg').textContent = m; $('bYes').hidden = !yes; if (yes) $('bYes').textContent = yes; };
   const pick = () => { incoming = undo = null; say(''); if (app && app.openBackup) app.openBackup(); else if (app) say('Opening a file needs the newest app from the store.'); else $('bFile').click(); }; $('gOpen').onclick = $('bOpen').onclick = pick;
   $('verB').onclick = () => { // build details and the history of changes
     const d = $('verD'), open = d.hidden; d.hidden = !open; $('verB').setAttribute('aria-expanded', open); $('verT').textContent = open ? 'Hide' : 'Details'; if (!open || d.firstChild) return;
-    const el = (t, x, to) => { const e = document.createElement(t); e.textContent = x; to.append(e); return e; }; el('p', `Build ${G.build}, driving engine of DriverBro ${G.engine}`, d);
+    const el = (t, x, to) => { const e = document.createElement(t); e.textContent = x; to.append(e); return e; }; el('p', `Build ${G.build}, driving engine of DriverLand ${G.engine}`, d);
     for (const [v, day, list] of CHANGES) { el('span', day, el('h4', v === G.version ? `New in ${v}` : v, d)); const u = el('ul', '', d); for (const c of list) el('li', c, u); }
   };
   $('bSave').onclick = () => { G.persist(); const name = `ZombieLand_backup_${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify({ zombiedrive: G.version, save }); if (app && app.saveBackup) { app.saveBackup(name, text); return; } if (app) { say('Backup needs the newest app from the store.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('Backup saved to your downloads.'); };
   $('bFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) window.__bak('data', f.size < 1 << 20 ? await f.text() : ''); };
   window.__bak = (st, x) => {
     G.open(); if (st === 'saved') { say('Backup saved.'); return; } if (st === 'error') { say('That did not work: ' + x + '.'); return; } let o = null; try { o = JSON.parse(x); } catch (e) {} const own = o && o.zombiedrive && o.save && typeof o.save === 'object' ? o.save : null;
-    if (own) { incoming = own; say(`This backup has level ${+own.best || 0} as the best and ${+own.saved || 0} people saved. It replaces the progress on this phone.`, 'Use this backup'); return; } const g = readGarage(x); if (!g) { say('This is not a backup from DriverBro or from this game.'); return; } G.garage(g); say('Your DriverBro garage is here.'); fill();
+    if (own) { incoming = own; say(`This backup has level ${+own.best || 0} as the best and ${+own.saved || 0} people saved. It replaces the progress on this phone.`, 'Use this backup'); return; } const g = readGarage(x); if (!g) { say('This is not a backup from DriverLand or from this game.'); return; } G.garage(g); say('Your DriverLand garage is here.'); fill();
   };
   $('bYes').onclick = () => { if (undo) { G.restore(undo); undo = null; say('Your earlier progress is back.'); } else if (incoming) { undo = JSON.parse(JSON.stringify(save)); G.restore(incoming); incoming = null; fill(); say('Backup is in use.', 'Undo'); } fill(); };
   $('reset').onclick = () => { const b = $('reset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete levels and records'; return; } G.reset(); write(); };

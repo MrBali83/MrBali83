@@ -32,6 +32,19 @@ public class MainActivity extends Activity {
     private Updater updater;
     private Backup backup;
     private Place place;
+    private volatile String link = "";
+
+    /** The room in the link that opened the game, or nothing. */
+    private static String linkOf(Intent i) {
+        String s = i == null || i.getData() == null ? "" : i.getData().toString();
+        return s.matches("zombieland://join/[A-Z0-9]{4,12}") ? s : "";
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        link = linkOf(i);
+        if (!link.isEmpty() && web != null) web.evaluateJavascript("window.__link&&__link(PhoneApp.link())", null);
+    }
 
     /** Called by the game page. */
     private final class Bridge {
@@ -60,11 +73,19 @@ public class MainActivity extends Activity {
             if (i == null) return false;
             try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
         }
+        /** The room another of the games sent us to, once. Empty when there is none. */
+        @JavascriptInterface public String link() { String l = link; link = ""; return l; }
+        /** Opens a room of one of the other two games. False when that game is not installed or does not know the link. */
+        @JavascriptInterface public boolean openLink(String url) {
+            if (url == null || !url.matches("(driverland|scrapland)://join/[A-Z0-9]{4,12}")) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (ActivityNotFoundException e) { return false; }
+        }
         @JavascriptInterface public void started() { updater.started(); }
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b == null) link = linkOf(getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams p = getWindow().getAttributes();
