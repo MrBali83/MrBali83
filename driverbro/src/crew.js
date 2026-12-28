@@ -15,7 +15,7 @@ function sitting(drives) { // the hip is at 0, looking along +x. White takes the
 }
 export function placesIn(id, model, eye) { // where the hips are, in the units of the model: the driver first, then the seats in the order in which they fill
   const o = EYES[id], d = CUT[id] && CUT[id].door, z = Math.abs(eye.z) / model.k, x = eye.x / model.k, y = eye.y / model.k, low = o ? y - .74 : d[2] + (isTruck(id) ? .40 : .27), s = Math.min(1.06, Math.max(.62, (y - .02 - low) / SEATED)), P = [[x, low, -z, s], [x, low, z, s]]; if (o) return P;
-  if (id.startsWith('hx')) for (const q of [-1, 1]) P.push([BENCH[0] + .02, BENCH[1] + .12, q * .50, .98]); else if (!isTruck(id)) { const X = d[0] + .22 - .72, b = s * .95, w = model.halfW * .81 * .62; P.push([X, low + .01, -w, b], [X, low + .01, w, b], [X, low + .01, 0, b * .97]); if (id === 'zafira') P.push([X - .78, low + .06, -w * .8, b * .92], [X - .78, low + .06, w * .8, b * .92]); }
+  if (id.startsWith('hx')) for (const q of [-1, 1]) P.push([BENCH[0] + .02, BENCH[1] + .12, q * .50, .98]); else if (!isTruck(id)) { const X = d[0] + .22 - .72, b = s * .95, w = model.halfW * .81 * .62; P.push([X, low + .01, -w, b], [X, low + .01, w, b], [X, low + .01, 0, b * .97]); if (id === 'zafira' || id === 'sprinter') P.push([X - .78, low + (id === 'zafira' ? .06 : .01), -w * .8, b * .92], [X - .78, low + (id === 'zafira' ? .06 : .01), w * .8, b * .92]); }
   return P;
 }
 export class Crew {

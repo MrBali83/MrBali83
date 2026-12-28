@@ -36,11 +36,11 @@ const star = v => { let t = ''; for (let i = 1; i <= 5; i++) t += `<i style="--f
 const row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
 export function front(save, game) {
   const p = save.pro, km = total(save), l = level(km + save.job.xp), s = stars(p);
-  return `<header><b>Driver licence</b><span>${game}</span></header><div class="dlF">${save.pic && save.pic.on ? `<img class="me" src="${save.pic.d}" alt="Your photo">` : face(p.face)}<div><strong>${esc(save.nick || 'Driver')}</strong><dl>${row('Licence no.', p.id)}${row('Class', classes(save))}${row('Level', l.n)}${row('Driven', f0(km) + ' km')}${row('Rating', s ? `<span class="dlS" role="img" aria-label="${s} of 5 stars">${star(s)}</span>` : `After ${NEED} km`)}</dl></div><img src="${LOGO}" alt="MrBali83.eu"></div><u><i style="transform:scaleX(${l.part.toFixed(3)})"></i></u>`;
+  return `<header><b>Driver licence</b><span>${game}</span></header><div class="dlF">${save.pic && save.pic.on ? `<img class="me" src="${save.pic.d}" alt="Your photo">` : face(p.face)}<div><strong>${esc(save.nick || 'Driver')}</strong><dl>${row('Licence no.', esc(save.acct ? save.acct.id : p.id))}${row('Class', classes(save))}${row('Level', l.n)}${row('Driven', f0(km) + ' km')}${row('Rating', s ? `<span class="dlS" role="img" aria-label="${s} of 5 stars">${star(s)}</span>` : `After ${NEED} km`)}</dl></div><img src="${LOGO}" alt="MrBali83.eu"></div><u><i style="transform:scaleX(${l.part.toFixed(3)})"></i></u>`;
 }
 export function back(save) {
   const p = save.pro, won = MEDALS.filter(m => m[1](save)).length, own = save.gar.cars.filter(id => KIND[id]).length;
-  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Scrap earned', f0(save.job.won))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(p.since))}</dl>`;
+  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Scrap earned', f0(save.job.won))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(save.acct && save.acct.since || p.since))}</dl>`;
 }
 export class Licence {
   constructor(h) { // h: { $, save, game, click(), changed(), pick: opens the phone's picker, or null }

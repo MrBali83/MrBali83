@@ -11,6 +11,6 @@ T(async ({ p }) => {
     }
     return out;
   });
-  const looks = new Set(); for (const [id, o] of Object.entries(r)) { console.log(id, JSON.stringify(o)); assert.deepEqual(o.seen, ['run', 'off', 'wake', 'crank', 'settle', 'run'], id); assert(o.lampT > .3 && o.lampT < .7 && !o.early && o.lit && !o.dark && !o.end && !o.off && o.fuelC === o.fuel, id + ' starts in steps'); assert(['off', 'power'].includes(o.abort), id + ' can be switched off while the lamps are on ' + o.abort); if (id !== 'atlas' && id !== 'hxcargo') { assert(!looks.has(o.look), id + ' has a lock of its own'); looks.add(o.look); } assert(o.art > 400 && o.wheel > 1500); }
+  const looks = new Set(); for (const [id, o] of Object.entries(r)) { console.log(id, JSON.stringify(o)); assert.deepEqual(o.seen, ['run', 'off', 'wake', 'crank', 'settle', 'run'], id); assert(o.lampT > .3 && o.lampT < .7 && !o.early && o.lit && !o.dark && !o.end && !o.off && o.fuelC === o.fuel, id + ' starts in steps'); assert(['off', 'power'].includes(o.abort), id + ' can be switched off while the lamps are on ' + o.abort); if (!['atlas', 'sprinter', 'hxcargo'].includes(id)) { assert(!looks.has(o.look), id + ' has a lock of its own'); looks.add(o.look); } assert(o.art > 400 && o.wheel > 1500); }
   assert.equal(r.nomad.look, 'plate'); assert.equal(r.mazda.look, 'collar');
 }, { store: { hands: 2, km: { nomad: 5000, scorpion: 600, atlas: 600, hauler: 300 }, q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1, low: 1 } } }).then(() => console.log('48 ok')).catch(e => { console.error(e); process.exit(1); });

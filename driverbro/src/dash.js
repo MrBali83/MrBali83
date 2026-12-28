@@ -13,6 +13,7 @@ export const LOOKS = {
   bmw: { kind: 'bmw', top: '#383b41', low: '#43474d', trim: '#b4b8bc', hub: '#17181b', ring: '#c4c8cc', face: '#0a0b0d', ink: '#f6f1e6', needle: '#ff6a2c', night: '#ff7a30' },
   mazda: { kind: 'mazda', top: '#3b3c41', low: '#45474d', trim: '#a5231c', hub: '#17181b', square: .6, face: '#0b0c0e', ink: '#f4efe2', needle: '#ff3a24', night: '#ffb35c' },
   atlas: { kind: 'merc', top: '#36383d', low: '#8d8067', trim: '#7a4422', hub: '#1b1c1f', ring: '#d5d9dc', tubes: 1, face: '#101215', ink: '#f6f4ee', needle: '#ff5a2c', night: '#fff0d0' },
+  sprinter: { kind: 'merc', top: '#2f3136', low: '#4a4c51', trim: '#1b1c1f', hub: '#17181b', ring: '#b4b9be', face: '#0a0b0d', ink: '#f4f6f8', needle: '#ff5a2c', night: '#e9f2ff' },
   scorpion: { kind: 'race', top: '#2a2c30', low: '#8a8f95', trim: '#e2661c', hub: '#17181b', face: '#0a0b0d', ink: '#fff', needle: '#ffcf3c', night: '#ffcf3c' },
   truck: { kind: 'truck', top: '#404346', low: '#53575a', trim: '#4d5052', hub: '#1b1c1f', ring: '#8d9196', face: '#0c0d10', ink: '#f4efe2', needle: '#ff8a3c', night: '#9fe08a' },
   own: { kind: 'own', top: '#3a3d42', low: '#484c52', trim: '#9ba1a7', hub: '#17181b', ring: '#c4c8cc', face: '#0a0b0d', ink: '#f6f6f2', needle: '#ff5a3c', night: '#ffd9a0' },

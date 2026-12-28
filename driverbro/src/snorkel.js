@@ -2,7 +2,7 @@
 // Its line is measured on the car itself, so it fits the imported cars too.
 import * as THREE from 'three';
 
-export const SNORK = { atlas: 1 }; // the overland gear of the ML 550 has one of its own
+export const SNORK = { atlas: 1, sprinter: 1 }; // the gear of the ML 550 and the Sprinter has one of its own
 export const hasSnorkel = (id, l) => !!l && (l.n === true || !!SNORK[id] && !!l.g);
 // Without one: how far out into the sea a car may go, in metres from the waterline. With one DriverBro looks at the top of the pipe (model.inlet) instead. h: the car's height
 export const reach = (h, snorkel) => snorkel ? h > 2.3 ? -999 : -Math.min(19, h * .62 / .07) : -9;

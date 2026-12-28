@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.36.0', '28 Dec 2026', [
+    'New in the showroom: the Mercedes Sprinter, a high-roof 4x4 camper with a 190 hp diesel, for 3,000 scrap. Six passengers fit in',
+    'Its roof rack, solar panels, awning, snorkel and spare wheel come off in the workshop',
+    'New: one account for DriverLand and ZombieLand. Scrap, km and nitro follow you into both games. You find it in Settings; without it everything works as before',
+    'The blue nitro light has more distance from the fuel gauge',
+    'Imported SUVs, pickups and vans now pay 14 scrap for a fill-up, imported trucks 35',
+  ]],
   ['5.35.0', '28 Dec 2026', [
     'Trips now call you on a small old flip phone on the right side. Green key takes the trip, red key says no',
     'What to do next, and your stars and scrap at the end, come on the phone too, so the road stays free',

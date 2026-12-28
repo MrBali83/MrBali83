@@ -6,7 +6,7 @@ for (const k of ['c', 'p', 'd', 's']) assert(!M.lifts(k), k); for (const k of ['
 T(async ({ p, shot }) => {
   const fr = n => p.evaluate(n => { for (let i = 0; i < n; i++) DB.step(1 / 60); DB.draw(); }, n);
   const go = async (id, s, q) => { await p.evaluate(([id, s, q]) => { DB.save.fit = {}; DB.setMode('menu'); DB.pick(id); DB.save.fit = { [id]: { at: Date.now() + 60000 * q.length - s * 1000, q } }; }, [id, s, q]); await fr(5); await p.evaluate(() => DB.goShop(true)); await p.waitForTimeout(700); await fr(30); }, out = async () => { await p.evaluate(() => { DB.save.fit = {}; DB.goShop(false); }); await p.waitForTimeout(700); await fr(10); };
-  for (const id of ['nomad', 'astra', 'zafira', 'leon', 'bmw', 'mazda', 'scorpion', 'atlas', 'hauler', 'hxcrane', 'hxcargo']) {
+  for (const id of ['nomad', 'astra', 'zafira', 'leon', 'bmw', 'mazda', 'scorpion', 'sprinter', 'atlas', 'hauler', 'hxcrane', 'hxcargo']) {
     await go(id, 1, [['b1', 1]]);
     const bad = await p.evaluate(id => { const o = [], L = DB.shop.lift, m = DB.model; for (const [k, v] of [['b1', 1], ['b2', 1], ['b4', 1], ['b8', 1], ['b16', 1], ['b32', 1], ['x', true], ['n', true], ['a', true], ['g', true], ['w', [4, 2]]]) for (const off of k === 'w' ? [false] : [false, true]) for (let s = 0; s <= 60; s += .25) { L.pose({ id, k, v: off ? 0 : v, s, len: 60, geo: m.geo, top: m.top, truck: m.geo.wheels.length > 2 }); const q = L.part.position, h = L.hook.position; if (![q.x, q.y, q.z, h.x, h.y, h.z].every(Number.isFinite) || Math.abs(h.x) > 7 || Math.abs(h.z) > 6 || h.y < .2 || q.y < .05) o.push([k, off, s]); if ((off ? 60 - s : s) > 10 && L.stage) o.push([k, 'stage', s]); } return o.slice(0, 5); }, id); assert.deepEqual(bad, [], id); await out();
   }

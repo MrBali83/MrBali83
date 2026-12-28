@@ -18,11 +18,12 @@ export const CUT = {
   mazda: { door: [-.52, .80, .30, .945], hood: [1.06, 2.12, .72, 1.05], boot: [-9, -1.78, .72, 1.35], bf: [1.84, .50], br: [-1.86, .52] },
   scorpion: { bf: [1.80, 1.2], br: [-1.86, 1.0] },
   atlas: { door: [-.12, .86, .56, 1.265], back: [-1.11, -.12, .56, 1.285, -.63, .57, 1.10], hood: [1.06, 2.22, 1.0, 1.4], boot: [-9, -2.24, .834, 1.34], bf: [2.26, .845], br: [-2.24, .822], lid0: -2.02 },
+  sprinter: { door: [.76, 1.90, .56, 1.355], hood: [2.24, 2.74, 1.17, 1.42], bf: [2.70, .80], br: [-2.98, .72], rear: -1.30 },
   hauler: { door: [2.14, 3.30, 1.05, 1.99], bf: [3.62, 1.48], br: [-3.9, 1.2] },
   hxcrane: { door: [2.86, 4.02, 1.50, 2.12], bf: [4.12, 1.365], br: [-4.68, 1.26] }, hxcargo: { door: [2.86, 4.02, 1.50, 2.12], bf: [4.12, 1.365], br: [-4.68, 1.26] },
 };
 // height of the window sills: the strip of body between the top of a door and its window swings with that door
-export const SILL = { nomad: .925, astra: .985, zafira: 1.035, leon: .992, bmw: 1.0, mazda: .98, atlas: 1.345, hauler: 2.08, hxcrane: 2.17, hxcargo: 2.17 };
+export const SILL = { nomad: .925, astra: .985, zafira: 1.035, leon: .992, bmw: 1.0, mazda: .98, sprinter: 1.47, atlas: 1.345, hauler: 2.08, hxcrane: 2.17, hxcargo: 2.17 };
 const AMBER = ['#e79a2c', '#e08a1e'].map(c => new THREE.Color(c));
 
 /* triangle soup helpers: a vertex is [x,y,z, nx,ny,nz, r,g,b] */
@@ -103,7 +104,7 @@ export function assemble(id, m, env, wheelGeo, decalMat) {
   if (HATCH) inn.push(box(cut.door[0] - 1.14 - cut.boot[1] - .10, .025, HW * 1.42, '#1f2023', (cut.door[0] - 1.14 + cut.boot[1] + .10) / 2, cut.boot[3] - .04, 0)); // parcel shelf over the luggage
   if (cut.bf && cut.hood) inn.push(box(.08, .12, HW * 1.1, '#6e7277', cut.bf[0] + .03, cut.bf[1] - .1, 0), box(.05, .2, HW * 1.0, '#2b2d31', cut.bf[0] - .02, cut.bf[1] - .12, 0)); if (cut.br && cut.boot) inn.push(box(.08, .12, HW * 1.4, '#6e7277', cut.br[0] - .06, cut.br[1] - .1, 0));
   if (cut.door) { // the body's closed top under the windows is taken away while the player sits inside
-    const [a, b, c, d] = cut.door, w = HW * .82; let t; [r, B] = region(B, [[0, 1, HATCH ? cut.lid0 ?? cut.boot[1] : a - 1.1], [0, -1, b + .22], [1, 1, c + .1], [1, -1, d + (cut.top || .10)], [2, 1, -w], [2, -1, w]]); t = r.filter(q => Math.abs(q[0][4] + q[1][4] + q[2][4]) / 3 > .45 && (q[0][3] + q[1][3] + q[2][3] < .75 || (q[0][0] + q[1][0] + q[2][0]) / 3 < b - .2)); /* the foot of the windscreen pillars leans and stays */ B.push(...r.filter(q => !t.includes(q))); put('lid', t); }
+    const [a, b, c, d] = cut.door, w = HW * .82; let t; [r, B] = region(B, [[0, 1, HATCH ? cut.lid0 ?? cut.boot[1] : cut.rear ?? a - 1.1], [0, -1, b + .22], [1, 1, c + .1], [1, -1, d + (cut.top || .10)], [2, 1, -w], [2, -1, w]]); t = r.filter(q => Math.abs(q[0][4] + q[1][4] + q[2][4]) / 3 > .45 && (q[0][3] + q[1][3] + q[2][3] < .75 || (q[0][0] + q[1][0] + q[2][0]) / 3 < b - .2)); /* the foot of the windscreen pillars leans and stays */ B.push(...r.filter(q => !t.includes(q))); put('lid', t); }
   for (const g of inn) B.push(...soup(g)); put('shell', B);
   // glass panes; the hidden top and bottom of the cabin block are dropped
   const G = {}, pg = (n, t) => (G[n] || (G[n] = [])).push(t); { let g2 = glass; if (cut.door) { const [a, b, , d] = cut.door; for (const s of [-1, 1]) { [r, g2] = region(g2, [[0, 1, a], [0, -1, b], [2, s, s * HW * .3]]); for (const t of r) { const nz = (t[0][5] + t[1][5] + t[2][5]) / 3; (Math.abs(nz) > .6 ? pg(s < 0 ? 'winDL' : 'winDR', t) : g2.push(t)); } } }

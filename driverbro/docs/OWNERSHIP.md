@@ -62,3 +62,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.33 | common lobby for the three games, own photo on the driver licence |
 | 5.34 | trips pay Scrap Metal, fuel prices, limp mode, paid tow truck |
 | 5.35 | Trips come on a small flip phone on the right side |
+| 5.36 | Mercedes Sprinter in the showroom, one account for the games, smaller phone |

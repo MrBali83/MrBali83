@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, mouth, mouths, GLASS } from './engine/geo.js';
 import { house, pod, tag, planes } from './house.js';
 import { hx, HX } from './hx.js';
+import { sprinter } from './sprinter.js';
 import { assemble, SILL } from './body.js';
 import { snorkel, hasSnorkel, SNORK, reach } from './snorkel.js';
 import { rig } from './crane.js';
@@ -17,13 +18,14 @@ export const CARS = [
   { id: 'bmw', name: 'BMW 320', tag: '170 hp straight six that likes to slide', vmax: 44.8, acc: 11.6, first: 0.088, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.87, .66, .48] },
   { id: 'mazda', hp: 200, name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 17.66, first: 0.06, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .73, .55] },
   { id: 'scorpion', hp: 95, name: 'Scorpion', tag: 'Light dune buggy, loves jumps', vmax: 37.7, acc: 17.68, first: 0.106, grip: 2.2, turn: 3.3, len: 2.0, armor: 1.1, stats: [.73, .82, .5] },
+  { id: 'sprinter', hp: 190, name: 'Mercedes Sprinter', tag: '190 hp 2.0 turbo diesel. High-roof 4x4 camper', vmax: 32.3, acc: 9.2, first: 0.092, grip: 4.0, turn: 2.4, len: 3, armor: .7, stats: [.64, .38, .84] },
   { id: 'atlas', name: 'ML 550', tag: '388 hp V8 overlander with a roof tent', vmax: 49.6, acc: 13.6, first: 0.092, grip: 4.6, turn: 2.8, len: 2.6, armor: .75, stats: [.97, .92, .95] },
   { id: 'hauler', hp: 330, name: 'Mercedes Explorer', tag: '6x6 expedition camper. Two seats in the cab', vmax: 23.8, acc: 17.64, first: 0.106, grip: 3.4, turn: 2.1, len: 4, armor: .5, stats: [.46, .30, .72] },
   { id: 'hxcrane', hp: 440, name: 'HX2 Crane 8x8', tag: 'Recovery truck with a crane. Four seats in the cab', vmax: 20.8, acc: 14.6, first: 0.105, grip: 3.6, turn: 1.9, len: 4.8, armor: .40, stats: [.40, .24, .86] },
   { id: 'hxcargo', hp: 440, name: 'HX2 Cargo 8x8', tag: 'Army truck with a tarp. Four seats in the cab', vmax: 21.8, acc: 16.2, first: 0.105, grip: 3.6, turn: 2.0, len: 4.8, armor: .42, stats: [.42, .28, .88] },
 ].map(c => ({ hp: parseInt(c.tag), ...c, phys: SETUP[c.id], motor: ENG[c.id] }));
 // tyre with grooves in the tread, rounded shoulders and a raised ring on the sidewall
-const tyre = (r, w, off, f = 1) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(([a, z]) => [a < r ? r - (r - a) * (1 - .63 * f) / .37 : a, z]).map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
+export const tyre = (r, w, off, f = 1) => { const k = off ? .055 : .032, h = w / 2, G = off ? 0 : .009, half = [[r * .63, h * .82], [r * .68, h * .97], [r * .80, h * 1.03], [r * .82, h * 1.05], [r * .84, h * 1.03], [r - k, h * .97], [r - k * .3, h * .84], [r, h * .70], [r, h * .56], [r - G, h * .54], [r - G, h * .46], [r, h * .44], [r + .004, h * .08], [r - G, h * .06]], p = [...half.map(([a, z]) => [a, -z]), ...half.slice().reverse()].map(([a, z]) => [a < r ? r - (r - a) * (1 - .63 * f) / .37 : a, z]).map(q => new THREE.Vector2(...q)); const g = new THREE.LatheGeometry(p, 30); g.rotateX(Math.PI / 2); return paint(g, RUB); };
 // one cast wheel face: a disc with `n` rounded windows cut out of it, so the brake disc shows behind the spokes
 function face(R, n, wide, split, c) {
   const S = new THREE.Shape(); S.absarc(0, 0, R, 0, Math.PI * 2, false); const hole = (a, w0, w1, r0, r1) => { const h = new THREE.Path(), P = (q, o) => [Math.cos(a) * q - Math.sin(a) * o, Math.sin(a) * q + Math.cos(a) * o]; h.moveTo(...P(r0, -w0)); h.lineTo(...P(r1 * .93, -w1)); h.quadraticCurveTo(...P(r1 * 1.03, 0), ...P(r1 * .93, w1)); h.lineTo(...P(r0, w0)); h.closePath(); S.holes.push(h); };
@@ -125,7 +127,7 @@ function scorpion(L) {
 // lamps, trim and shut lines that follow a skin: an outline seen from the front or back (z, y), or from the side (x, y), on side s
 export const onEnd = (g, c, off, poly, s, ...more) => skin(g, c, off, [...planes(poly.map(([z, y]) => [z * s, y]), 2, 1), ...more]);
 export const onSide = (g, c, off, poly, s, ...more) => skin(g, c, off, [...planes(poly, 0, 1), [0, 0, s, .3], ...more]);
-const star = (x, y, r, c, lean = 0) => { const l = [paint(at(new THREE.TorusGeometry(r, r * .10, 6, 26), x, y, 0, 0, Math.PI / 2, 0), c)]; for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944; l.push(rod([x, y, 0], [x - Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r], r * .09, c, 5)); } return l; };
+export const star = (x, y, r, c, lean = 0) => { const l = [paint(at(new THREE.TorusGeometry(r, r * .10, 6, 26), x, y, 0, 0, Math.PI / 2, 0), c)]; for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944; l.push(rod([x, y, 0], [x - Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r], r * .09, c, 5)); } return l; };
 // the letters of a plate as thin strokes, each on a field one wide and one high
 const LET = { R: [[.08, 0, .08, 1, .70, 1, .92, .84, .92, .62, .70, .46, .08, .46], [.52, .46, .94, 0]], O: [[.28, .01, .72, .01, .94, .18, .94, .82, .72, .99, .28, .99, .06, .82, .06, .18, .28, .01]], E: [[.92, 1, .08, 1, .08, 0, .92, 0], [.08, .52, .78, .52]], S: [[.95, .84, .75, .98, .25, .98, .05, .82, .08, .60, .30, .52, .70, .48, .93, .38, .95, .16, .75, .02, .25, .02, .05, .16]], U: [[.06, 1, .06, .20, .25, .02, .75, .02, .94, .20, .94, 1]], B: [[.08, 0, .08, 1, .70, 1, .90, .86, .90, .64, .70, .52, .08, .52], [.70, .52, .94, .38, .94, .14, .74, 0, .08, 0]], A: [[.02, 0, .5, 1, .98, 0], [.18, .30, .82, .30]], L: [[.10, 1, .10, 0, .92, 0]], I: [[.5, 0, .5, 1]], 8: [[.28, .53, .08, .68, .10, .86, .30, .99, .70, .99, .90, .86, .92, .68, .72, .53, .28, .53, .05, .38, .05, .14, .28, .01, .72, .01, .95, .14, .95, .38, .72, .53]], 3: [[.06, .86, .28, .99, .72, .99, .92, .85, .90, .64, .66, .53, .38, .53], [.66, .53, .95, .38, .95, .15, .74, .01, .26, .01, .05, .15]], '-': [[.15, .46, .85, .46]] };
 // a Serbian plate with a text of one's own: blue band on the left, black letters, a small red shield after the town
@@ -439,7 +441,7 @@ function explorer(L) {
 }
 const HXC = { hxcrane: L => hx('hxcrane', L), hxcargo: L => hx('hxcargo', L) };
 export const KEYS = {}; // what an imported car is made of, so a new import is a new model
-export const BUILD = { nomad: yugo, astra, zafira, leon, bmw, mazda, scorpion, atlas: ml550, hauler: explorer, ...HXC };
+export const BUILD = { nomad: yugo, astra, zafira, leon, bmw, mazda, scorpion, sprinter, atlas: ml550, hauler: explorer, ...HXC };
 function decal() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const g = c.getContext('2d'); g.fillStyle = '#3c4038'; g.font = '700 200px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('#MrBali83', 512, 178);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -447,7 +449,7 @@ function decal() {
 export const PLATES = { leon: 'SU ROLEE' }; // cars that come with a plate of their own; the workshop can take it off. A new text only needs its letters in LET
 export const petrol = id => { if (isTruck(id) || DIESEL.includes(id)) return false; const c = CARS.find(q => q.id === id); return !(c && c.own) || c.own.f === 'petrol' && !['bus', 'digger'].includes(c.own.b); }; // nitro is for these only
 // how a car can be changed: x nitro (petrol cars), p its own plate (see PLATES), d the logo on the doors (1 small, 2 big), c paint, g overland gear on the roof, r rims (0 = its own), s their size 0..2, t tuning parts (the sum of the bits in TUNE), n a snorkel, a (trucks only) four LED lamps around it. On the HX2 g is the mobile home instead
-export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], leon: ['#eef0ee', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1], hxcrane: [HX.hxcrane, 0], hxcargo: [HX.hxcargo, 0] };
+export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], leon: ['#eef0ee', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], sprinter: ['#b5ad92', 1], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1], hxcrane: [HX.hxcrane, 0], hxcargo: [HX.hxcargo, 0] };
 // the black paint is saved as #17181b and built a touch warmer: near-black with a hint of blue is drawn as plastic, see damageMat
 export const PAINTS = [['Red', '#b5120f'], ['Orange', '#e2590f'], ['Yellow', '#e8b90c'], ['Green', '#1f5a35'], ['Blue', '#1748a8'], ['Turquoise', '#0f8a92'], ['Purple', '#5a2a86'], ['Sand', '#c2a878'], ['White', '#eef0ee'], ['Silver', '#9aa3a9'], ['Black', '#17181b']];
 export const RIMS = [['Original'], ['Five spoke', '#cfd3d6', [5, .74, 1]], ['Multi spoke', '#cfd3d6', [10, .62]], ['Black', '#1d1e22', [7, .70]], ['Gold', '#c79a3c', [6, .62]]];
@@ -456,7 +458,7 @@ export const loaded = (spec, gear) => { const d = (gear ? 1 : 0) - STOCK[spec.id
 export const lookOf = (id, l) => ({ c: l && PAINTS.some(p => p[1] === l.c) ? l.c : '', g: l && typeof l.g === 'boolean' ? l.g : !!STOCK[id][1], r: l && RIMS[l.r] ? +l.r : 0, s: l && [1, 2].includes(l.s) ? l.s : 0, t: l && Number.isInteger(l.t) && l.t > 0 && l.t < 64 ? l.t : 0, ...(l && l.n === true ? { n: true } : {}), ...(l && l.x === true && petrol(id) ? { x: true } : {}), ...(l && [1, 2].includes(l.d) ? { d: l.d } : {}), ...(PLATES[id] ? { p: !(l && l.p === false) } : {}), ...(isTruck(id) ? { a: !!l && l.a === true } : {}), ...(id.startsWith('hx') ? { b: l && PAINTS.some(p => p[1] === l.b) ? l.b : '' } : {}) }); // anything unknown becomes the original
 export const lookKey = (id, l) => { const q = lookOf(id, l); return id + (KEYS[id] || '') + q.c + (q.g ? '+' : '-') + q.r + (q.s || q.t ? `.${q.s}.${q.t}` : '') + (q.a ? 'a' : '') + (q.n ? 'n' : '') + (q.x ? 'x' : '') + (q.d ? 'd' + q.d : '') + (q.p === false ? 'p' : '') + (q.b && q.g ? 'b' + q.b : ''); };
 // open exhaust: fat polished tips (black on the ML 550), and two chimneys behind the cab of the truck
-export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], leon: [-2.18, .262, [-.60, -.49, .49, .60]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]] };
+export const TIPS = { nomad: [-1.84, .27, [.42]], astra: [-2.12, .30, [.42]], zafira: [-2.26, .31, [.42]], leon: [-2.18, .262, [-.60, -.49, .49, .60]], bmw: [-2.30, .30, [.34, .48]], mazda: [-2.28, .29, [-.46, .46]], atlas: [-2.42, .555, [-.60, -.46, .46, .60]], sprinter: [-3.0, .42, [.55, .69]] };
 function pipes(id, m) {
   for (const g of m.b) delete g.userData.vent; // the smoke now leaves the new pipes
   if (HX[id]) { for (const z of [-1.02, -.80]) m.b.push(cyl(.092, .092, 1.9, CHR, 2.02, 2.50, z, 0, 0, 0, 16), mouth(rod([2.02, 3.43, z], [1.92, 3.60, z], .092, CHR, 14), [-.5, .87, 0], [1.91, 3.62, z])); return; } // a pair on the left, where the stack stands

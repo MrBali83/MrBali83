@@ -9,13 +9,14 @@ export const SETUP = {
   bmw: { m: 1.4, br: 1.12, rg: .99, ff: .50, hc: .50, h: 1.42, sag: .12, z: .44, mu: 1.52, lat: .36, drive: 'r', gears: 5, lock: .35, pk: .68, abs: 1, tc: 0, esc: 0, steer: 7, drift: 1, on: SPORT },
   mazda: { m: 1.18, soft: 1.05, br: 1.2, rg: 1.07, ff: .60, hc: .47, h: 1.36, sag: .09, z: .55, mu: 1.66, lat: .30, drive: 'f', gears: 5, lock: .5, pk: .72, turbo: 1, abs: 1, tc: 0, esc: 0, steer: 7, on: SPORT },
   scorpion: { m: .68, soft: .35, br: .85, rg: 1.0, ff: .42, hc: .50, h: 1.6, sag: .24, z: .36, mu: 1.50, lat: .40, drive: 'r', gears: 4, lock: .8, pk: .75, abs: 0, tc: 0, esc: 0, steer: 7, drift: .5, on: KNOBBY },
+  sprinter: { m: 3.1, soft: .5, br: .92, rg: 1.08, ff: .50, hc: .74, h: 3.0, sag: .19, z: .42, mu: 1.52, lat: .36, drive: '4', gears: 7, lock: .5, pk: .55, abs: 1, tc: 1, esc: 1, steer: 4.4, on: KNOBBY },
   atlas: { m: 2.45, soft: .55, br: 1.02, rg: 1.05, ff: .52, hc: .78, h: 1.95, sag: .19, z: .40, mu: 1.72, lat: .40, drive: '4', gears: 7, lock: .6, pk: .55, abs: 1, tc: 1, esc: 1, steer: 5, on: KNOBBY },
   hauler: { m: 11.5, soft: .4, br: .74, rg: 1.1, ff: .35, hc: 1.35, h: 3.4, sag: .20, z: .46, mu: 1.45, lat: .30, drive: '4', gears: 8, lock: .8, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.4, on: LORRY },
   // the HX2 on four driven axles, the first two steer: heavier, slower, and nothing holds it up off the road
   hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2, on: LORRY },
   hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3, on: LORRY },
 };
-export const DIESEL = ['astra', 'zafira']; // small cars with a diesel engine: no nitro
+export const DIESEL = ['astra', 'zafira', 'sprinter']; // small cars with a diesel engine: no nitro
 export const isTruck = id => id === 'hauler' || id === 'hxcrane' || id === 'hxcargo'; // big trucks: air brakes, a high cab, the reversing beep
 export const ENG = {
   // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
@@ -25,6 +26,8 @@ export const ENG = {
   zafira: { cyl: 4, idle: 780, red: 4600, res: [80, 196, 530], g: [1, .9, .97, .88], grit: .38, clat: .9, knock: 860, vol: .80, open: 640, body: [430, 5], tone: [-4, 0, -1, 0, 1, 1, 2] },
   // two litre turbo with a sports exhaust, matched to a recording by measurement: full between 300 and 900 Hz, little above, so it growls and does not hiss
   leon: { cyl: 4, squeal: 1.0, idle: 850, red: 6500, res: [76, 325, 620], g: [1, .93, .98, .9], grit: .45, vol: .78, sat: 1.6, open: 800, body: [540, 4], pop: .7, tone: [2, -2, 5, 3, 2, 0, -3] },
+  // four-cylinder van diesel: deeper than the Opels, a soft knock behind a long bonnet
+  sprinter: { cyl: 4, squeal: .9, idle: 740, red: 4400, res: [72, 170, 430], g: [1.05, .9, .98, .86], grit: .36, clat: .95, knock: 760, vol: .82, open: 620, body: [360, 5], tone: [-4, 1, 1, 1, 1, 0, 0] },
   // straight six: even, silky, singing towards the red line
   bmw: { cyl: 6, squeal: .97, idle: 720, red: 6700, res: [112, 330, 980], g: [1, .97, .98, 1, .96, .98], grit: .34, vol: .92, ring: 1.0, body: [680, 4], tone: [2, 0, -2, 0, -1, 1, 2] },
   // tuned four with a sports exhaust and a turbo: hard, bright, crackles when the gas is let go
@@ -38,16 +41,16 @@ export const ENG = {
 // The HX2 has a big straight six diesel: the same heavy voice, but an even beat and a harder knock
 for (const [id, vol] of [['hxcrane', .74], ['hxcargo', .72]]) ENG[id] = { ...ENG.hauler, cyl: 6, idle: 580, red: 2100, res: [76, 156, 320], g: [1.08, .74, .92, 1.05, .78, .95], off: [0, .05, 0, -.03, .06, 0], odd: .35, knock: 520, vol };
 // The horn of each car, see honk() in engine/sound.js
-export const CRUISE = ['atlas', 'hauler', 'hxcrane', 'hxcargo']; // cars with cruise control
+export const CRUISE = ['sprinter', 'atlas', 'hauler', 'hxcrane', 'hxcargo']; // cars with cruise control
 // how a car is started: 'key', 'button' (start/stop button) or 'both' (key first, then the button). Imported cars go by their year
-const START = { leon: 'button', atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
+const START = { leon: 'button', sprinter: 'button', atlas: 'button', hauler: 'both', hxcrane: 'both', hxcargo: 'both' }, BUTTONS = 2010;
 // the look of each car's ignition lock and key, see engine/locks.js. An imported car has a plain one
 const LOCK = { nomad: 'plate', mazda: 'collar', bmw: 'diamond', astra: 'twin', zafira: 'slim', scorpion: 'bare', hauler: 'truck', hxcrane: 'lever', hxcargo: 'lever' };
 export const lockOf = c => LOCK[c.id] || 'plain';
 export const startOf = c => START[c.id] || (c.own && c.own.b !== 'digger' && (c.own.f === 'electric' || c.own.y >= BUTTONS) ? 'button' : 'key');
 export const HORN = {
   nomad: { f: [420], vol: .10, cut: 2600 }, astra: { f: [400, 500], vol: .13, cut: 3000 }, zafira: { f: [370, 466], vol: .13, cut: 2800 }, leon: { f: [405, 505], vol: .13, cut: 3200 }, bmw: { f: [415, 520], vol: .14, cut: 3400 }, mazda: { f: [440, 554], vol: .14, cut: 3800 },
-  scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
+  sprinter: { f: [345, 430], vol: .15, cut: 2600 }, scorpion: { f: [310, 330], vol: .13, cut: 2400 }, atlas: { f: [330, 415], vol: .16, cut: 2600 }, hauler: { f: [139, 175, 208], vol: .34, cut: 1500, air: 1 },
 };
 HORN.hxcrane = HORN.hxcargo = { f: [123, 156, 185], vol: .34, cut: 1500, air: 1 };
 // Tuning parts: name, bit, what they add to the power, and what you notice. They come on top of the real figures.

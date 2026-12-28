@@ -4,7 +4,8 @@ module.exports = async (fn, { w = 412, h = 892, dpr = 1, manual = true, store, q
   if (store && /^hxc/.test(store.car)) store.km = { nomad: 50, leon: 50, ...store.km }; // the 8x8 trucks are earned in these two cars
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true });
-  const errs = []; p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text().slice(0, 700)); }); p.on('pageerror', e => errs.push('PAGE ' + e.stack.slice(0, 700)));
+  await p.context().route(/supabase\.co/, r => r.abort()); /* tests never reach the live server: no accounts, no store traffic. A test may put its own route on the page */
+  const errs = []; p.on('console', m => { if (['error', 'warning'].includes(m.type())) /supabase|ERR_FAILED/.test(m.text() + m.location().url) || errs.push(m.text().slice(0, 700)); }); p.on('pageerror', e => errs.push('PAGE ' + e.stack.slice(0, 700)));
   await p.addInitScript(([m, s, q, all]) => { if (all) window.DB_ALL = 1; if (m) window.DB_MANUAL = 1; if (s !== null && !localStorage.driverbro1) localStorage.driverbro1 = JSON.stringify(s || { q, test: { q: 'high', fps: 60, gpu: 'x' }, seen: { hint: 1 } }); }, [manual, store === undefined ? 0 : store, q, !places]);
   await p.goto('file://' + require('path').resolve(__dirname, '../dist/index.html') + ''); await p.waitForFunction('window.DB', null, { timeout: 60000 }).catch(() => {}); if (!fuel) await p.evaluate(() => { if (window.DB && DB.tank) DB.tank.use = 0; if (window.DB && DB.air) DB.air.use = 0; });
   const shot = async n => { await p.evaluate(() => DB.draw()); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 85 }); };

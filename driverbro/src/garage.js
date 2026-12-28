@@ -1,7 +1,7 @@
 // Which cars the kilometres have unlocked. Pure rules on the progress file, so another game that reads the same file agrees with this one.
 export const FREE = ['nomad', 'astra', 'zafira', 'leon']; // cars that can be ordered from the start
 export const AT = { mazda: 100, bmw: 200, atlas: 1000 }; // total km that unlocks each car
-export const SHOW = { scorpion: 0 }; // cars of the showroom and their price in Scrap Metal. They need no kilometres
+export const SHOW = { scorpion: 0, sprinter: 3000 }; // cars of the showroom and their price in Scrap Metal. They need no kilometres
 export const BY = { hxcrane: ['nomad', 50], hxcargo: ['leon', 50] };     // the 8x8 trucks: km in one certain car
 export const NEED_EACH = 500;                                          // km in EACH of Scorpion and ML 550 for the truck
 export const DREAM = 220;                                               // km in the truck for the second import, the dream car
@@ -20,15 +20,16 @@ export function unlocked(save, id) {
    Pure functions on the progress file. `now` is always the time of clock.js, never the phone's clock. Everything that sets the pace stands in the next lines. */
 // Scrap Metal is one whole number, save.scrap. It changes only in these two functions, so that the account shared by the three games can follow every change. The caller writes the file once, after the whole step
 export const readScrap = v => typeof v === 'number' && v > 0 && v <= 1e9 ? Math.floor(v) : 0;
-export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }
-export function spend(save, item, price, carId = '') { if (readScrap(save.scrap) < price) return false; save.scrap = readScrap(save.scrap) - Math.round(price); return true; }
+let desk = null; export const useDesk = d => { desk = d; }; // cloud.js: with it every change is also noted for the account
+export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); if (desk) desk.earn(kind, n, carId); else save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }
+export function spend(save, item, price, carId = '') { if (readScrap(save.scrap) < price) return false; if (desk) return desk.spend(item, Math.round(price), carId); save.scrap = readScrap(save.scrap) - Math.round(price); return true; }
 const MIN = 60000;
 export const PLACES = 5;
 export const WAIT = [5 * MIN, 20 * MIN, 30 * MIN, 40 * MIN, 300 * MIN]; // delivery of the first, second ... fifth car
 export const SHOW_WAIT = 10 * MIN;                                      // delivery from the showroom, one order a day
-export const KIND = { nomad: ['Small car', 100], astra: ['Compact car', 150], zafira: ['Family car', 200], leon: ['Sports car', 350], mazda: ['Coupe', 250], bmw: ['Saloon', 250], scorpion: ['Dune buggy', 300], atlas: ['SUV', 500], hauler: ['6x6 truck', 800], hxcrane: ['8x8 truck', 1000], hxcargo: ['8x8 truck', 900], own1: ['Imported car', 200], own2: ['Imported car', 300] }; // what it is, and its Scrap Metal
+export const KIND = { nomad: ['Small car', 100], astra: ['Compact car', 150], zafira: ['Family car', 200], leon: ['Sports car', 350], mazda: ['Coupe', 250], bmw: ['Saloon', 250], scorpion: ['Dune buggy', 300], sprinter: ['Camper van', 1000], atlas: ['SUV', 500], hauler: ['6x6 truck', 800], hxcrane: ['8x8 truck', 1000], hxcargo: ['8x8 truck', 900], own1: ['Imported car', 200], own2: ['Imported car', 300] }; // what it is, and its Scrap Metal
 export const TOW = 100; // Scrap Metal for one trip of the tow truck
-export const fuelCost = id => ['hauler', 'hxcrane', 'hxcargo'].includes(id) ? 35 : id === 'atlas' || id === 'sprinter' ? 14 : 7; // Scrap Metal for one fill-up: trucks, SUVs and vans, all other cars
+export const fuelCost = (id, own) => ['hauler', 'hxcrane', 'hxcargo'].includes(id) || own && own.kg > 6000 ? 35 : id === 'atlas' || id === 'sprinter' || own && ['suv', 'pickup', 'van'].includes(own.b) ? 14 : 7; // Scrap Metal for one fill-up: trucks, SUVs and vans, all other cars. own: the data of an imported car
 export const pay = (save, item, price, carId) => { const n = Math.min(readScrap(save.scrap), price); return n && spend(save, item, n, carId) ? n : 0; }; // who has less pays what is there, so nobody is ever stuck. What was paid
 export const AGAIN = .1; // a car that was ordered again pays this part, so nobody gets rich by ordering and scrapping
 const own = id => id === 'own1' || id === 'own2', real = (save, id) => Object.hasOwn(KIND, id) && (!own(id) || !!(save.own && save.own[id]));
@@ -50,7 +51,7 @@ export function scrap(save, id) { // takes the car out and pays once. Kilometres
   const i = save.gar.cars.indexOf(id); if (i < 0) return 0; const n = worth(save, id); save.gar.cars.splice(i, 1); earn(save, 'scrapcar', n, id); save.gar.paid[id] = 1; return n;
 }
 export function newGar(save, old) { // old: a player from before 5.23, who keeps every car he had
-  const g = { cars: [], orders: [], paid: {}, day: '' }; if (old) { g.cars = Object.keys(KIND).filter(id => real(save, id) && (id === 'scorpion' ? total(save) >= 500 : unlocked(save, id))); if (g.cars.length > PLACES) g.pick = 1; } return g;
+  const g = { cars: [], orders: [], paid: {}, day: '' }; if (old) { g.cars = Object.keys(KIND).filter(id => real(save, id) && (id === 'scorpion' ? total(save) >= 500 : !Object.hasOwn(SHOW, id) && unlocked(save, id))); if (g.cars.length > PLACES) g.pick = 1; } return g;
 }
 export function readGar(s, save, now) { // from a file, so nothing in it is trusted
   if (!s || typeof s !== 'object' || !Array.isArray(s.cars) || !Array.isArray(s.orders)) return null; const g = newGar(save, false), n = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi; g.cars = [...new Set(s.cars)].filter(id => typeof id === 'string' && real(save, id)); if (s.pick && g.cars.length > PLACES) g.pick = 1; else g.cars.length = Math.min(g.cars.length, PLACES);

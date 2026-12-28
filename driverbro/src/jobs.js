@@ -7,14 +7,14 @@ import { earn } from './garage.js';
 //   save.job = { won: Scrap Metal earned in all, xp, done: rides, people: passengers carried, last: the latest rides [{ at, k, n, km, stars, pay }], off: true when no calls are wanted }. Up to 5.33 the pay was in euros
 export const KM = 1.4 / 1000 * 8; // metres of the world to the kilometres the game shows (see KM_SCALE in main.js)
 const num = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi ? v : 0, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), int = Math.floor;
-export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15], hotel: ['Hotel transfer', 1.1], multi: ['Shared ride, two stops', 1.35], car: ['Car delivery', 1.9], sos: ['Emergency trip', 2.2] };
+export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15], hotel: ['Hotel transfer', 1.1], multi: ['Shared ride', 1.35], car: ['Car delivery', 1.9], sos: ['Emergency trip', 2.2] };
 const EURO = 20, BASE = 1100, SHORT = 500, price = (kind, v) => Math.round(((kind === 'taxi' ? SHORT : BASE) + 8 * v * KINDS[kind][1]) / 10) * 10; // Scrap Metal of a trip: with five stars an airport transfer pays well over 1,000. The account believes 5,000 for one trip
 export function readJobs(j) { // from a file, so nothing in it is trusted
   const q = j && typeof j === 'object' ? j : {}, o = { won: int(num(q.won, 1e9)) || int(num(q.sum, 5e7)) * EURO, xp: int(num(q.xp, 1e9)), done: int(num(q.done, 1e7)), people: int(num(q.people, 1e8)), last: [], off: q.off === true };
   if (Array.isArray(q.last)) for (const l of q.last.slice(-20)) if (l && Object.hasOwn(KINDS, l.k)) o.last.push({ at: num(l.at, 1e14), k: l.k, n: clamp(int(num(l.n, 20)), 1, 20), km: num(l.km, 1e4), stars: clamp(num(l.stars, 5), 1, 5), pay: int(num(l.pay, 1e6)) || int(num(l.euro, 5e4)) * EURO }); return o;
 }
 export function takeJobs(save) { const e = int(num(save.job && save.job.euro, 5e7)); save.job = readJobs(save.job); if (e) earn(save, 'euros', e * EURO); return e * EURO; } // money of older versions becomes Scrap Metal, once: the field is gone in the same step
-export const SEATS = { nomad: 3, astra: 4, zafira: 6, leon: 4, mazda: 3, bmw: 4, scorpion: 1, atlas: 4, hauler: 1, hxcrane: 3, hxcargo: 3, own1: 3, own2: 3 }; // free places beside the driver
+export const SEATS = { nomad: 3, astra: 4, zafira: 6, leon: 4, mazda: 3, bmw: 4, scorpion: 1, sprinter: 6, atlas: 4, hauler: 1, hxcrane: 3, hxcargo: 3, own1: 3, own2: 3 }; // free places beside the driver
 
 /* ---------- places ---------- */
 // where people wait: { x, z, road: 'C' coast road or 'S' straight road, name }
