@@ -1,0 +1,106 @@
+import * as THREE from 'three';
+import { HW, LINK, townK, townX, portX, portK, shore, roadD, height, inTown, linkD } from './terrain.js';
+import { onRoad, lonePlan } from './town.js';
+// Transfers: a call comes in, people wait at the roadside, walk to the car and get in, the way is shown along the real roads, and at the end they pay by how good the ride was.
+//   save.job = { euro: money earned and kept, sum: earned in all, xp, done: rides, people: passengers carried, last: the latest rides [{ at, k, n, km, stars, euro }], off: true when no calls are wanted }
+export const KM = 1.4 / 1000 * 8; // metres of the world to the kilometres the game shows (see KM_SCALE in main.js)
+const num = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi ? v : 0, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), int = Math.floor;
+export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15] };
+export function readJobs(j) { // from a file, so nothing in it is trusted
+  const q = j && typeof j === 'object' ? j : {}, o = { euro: int(num(q.euro, 1e9)), sum: int(num(q.sum, 1e9)), xp: int(num(q.xp, 1e9)), done: int(num(q.done, 1e7)), people: int(num(q.people, 1e8)), last: [], off: q.off === true };
+  if (Array.isArray(q.last)) for (const l of q.last.slice(-20)) if (l && Object.hasOwn(KINDS, l.k)) o.last.push({ at: num(l.at, 1e14), k: l.k, n: clamp(int(num(l.n, 20)), 1, 20), km: num(l.km, 1e4), stars: clamp(num(l.stars, 5), 1, 5), euro: int(num(l.euro, 1e6)) }); return o;
+}
+export const SEATS = { nomad: 3, astra: 4, zafira: 6, leon: 4, mazda: 3, bmw: 4, scorpion: 1, atlas: 4, hauler: 1, hxcrane: 3, hxcargo: 3, own1: 3, own2: 3 }; // free places beside the driver
+
+/* ---------- places ---------- */
+// where people wait: { x, z, road: 'C' coast road or 'S' straight road, name }
+export function townSpot(k, rnd = Math.random) { const u = [-56, -30, -14, 14, 30, 56][int(rnd() * 6)], side = rnd() < .5 ? -1 : 1, p = onRoad(townX(k) + u, side * 7.2); return { x: p.x, z: p.z, road: 'C', name: ['the hotel', 'the market', 'the town'][int(rnd() * 3)], k }; }
+export const portSpot = k => ({ x: portX(k) + 20, z: HW + 47, road: 'S', name: 'the airport', k });
+export const stopSpot = k => { const p = lonePlan(k); return p && { x: p.X - 9.500, z: HW + 9.500, road: 'S', name: 'the gas station', k }; };
+export function offer(x, seats, night, rnd = Math.random) { // a call for somebody who is at x
+  const k = townK(x), a = townSpot(k, rnd), p = portSpot(portK(x)), q = rnd(); let kind = 'air', from, to;
+  if (q < .30) [from, to] = [a, p]; else if (q < .55) [from, to] = [p, a]; else if (q < .72) { kind = 'taxi'; [from, to] = [a, rnd() < .4 && stopSpot(k & 1 ? k - 1 : k) || townSpot(k + (rnd() < .5 ? -1 : 1), rnd)]; } else if (q < .86) { kind = 'vip'; [from, to] = rnd() < .5 ? [a, p] : [p, a]; } else { kind = 'far'; [from, to] = [a, portSpot(portK(x) + (rnd() < .5 ? -2 : 2))]; }
+  if (night && kind === 'air') kind = 'night'; const n = kind === 'vip' ? 1 + int(rnd() * Math.min(2, seats)) : 1 + int(rnd() * seats), m = length(route(from.x, from.z, to)), km = m * KM; return { kind, from, to, n, m, km, time: Math.round(45 + m / 10), euro: Math.round((8 + km * 4) * (1 + .2 * (n - 1)) * KINDS[kind][1]) };
+}
+
+/* ---------- the way along the roads ---------- */
+const STEP = 12, coast = x => { const z = shore(x) + 74; return [x, z]; };
+function along(P, road, x0, x1) { const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / STEP)); for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; P.push(road === 'C' ? coast(x) : [x, HW]); } }
+export function roadOf(x, z) { if (linkD(x, z) < 9) return 'L'; return Math.abs(roadD(x, z)) < Math.abs(z - HW) ? 'C' : 'S'; }
+export function route(x, z, to) { // points [x, z] from here to the place, on the roads. The first one is on the road next to x, z. P.turn: the places where the road changes
+  const P = []; P.turn = []; let r = roadOf(x, z), X = x; if (r === 'L') { X = townX(townK(x)) + LINK; P.push([X, z]); const e = to.road === 'C' ? coast(X)[1] : HW, n = Math.max(1, Math.ceil(Math.abs(e - z) / STEP)); for (let i = 1; i <= n; i++) P.push([X, z + (e - z) * i / n]); P.turn.push(P.length - 1); r = to.road; } else P.push(r === 'C' ? coast(x) : [x, HW]);
+  if (r !== to.road) { let best = 1e9, L = X; const c = townK((X + to.x) / 2); for (let k = c - 2; k <= c + 2; k++) { const l = townX(k) + LINK, d = Math.abs(X - l) + Math.abs(to.x - l); if (d < best) { best = d; L = l; } }
+    along(P, r, X, L); P.turn.push(P.length - 1); const a = P[P.length - 1][1], b = to.road === 'C' ? coast(L)[1] : HW, n = Math.ceil(Math.abs(b - a) / STEP); for (let i = 1; i <= n; i++) P.push([L, a + (b - a) * i / n]); P.turn.push(P.length - 1); X = L; }
+  along(P, to.road, X, to.x); if (to.road === 'S' && to.z > HW + 20) P.push([to.x, HW + 22]); P.push([to.x, to.z]); return P;
+}
+export const length = P => { let s = 0; for (let i = 1; i < P.length; i++) s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return s; };
+export function pointAt(P, d) { for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dz = P[i][1] - P[i - 1][1], l = Math.hypot(dx, dz); if (l < 1e-6) continue; if (d <= l) return { x: P[i - 1][0] + dx * d / l, z: P[i - 1][1] + dz * d / l, a: Math.atan2(dz, dx) }; d -= l; } return null; }
+export function nextTurn(P) { // { d: metres to it, side: 'left' or 'right' }
+  let s = 0; for (let i = 1; i < P.length; i++) { s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (P.turn.includes(i) && i + 1 < P.length) { const a = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), b = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]), w = wrap(b - a); if (Math.abs(w) > .5) return { d: s, side: w > 0 ? 'right' : 'left' }; } } return null;
+}
+
+/* ---------- how good the ride was ---------- */
+export const newRide = () => ({ t: 0, hits: 0, brakes: 0, fast: 0, v: 0, hard: 0, over: 0, rest: 0 });
+export function feel(r, dt, v, kmh, town) { // v: m/s along the ground
+  r.t += dt; r.rest -= dt; const a = (r.v - v) / Math.max(dt, 1e-3); r.v = v; r.hard = a > 9 ? r.hard + dt : 0; if (r.hard > .8 && r.rest <= 0) { r.brakes++; r.rest = 3; r.hard = 0; return 'brake'; }
+  r.over = kmh > (town ? 80 : 150) ? r.over + dt : Math.max(0, r.over - dt); if (r.over > 4) { r.over = 0; r.fast++; return 'fast'; } return '';
+}
+export const starsOf = (r, time) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0)) * 2) / 2, 1, 5);
+export const payOf = (o, stars) => Math.round(o.euro * (.4 + .12 * stars)), xpOf = (o, stars) => Math.max(1, Math.round(o.km * stars * .4));
+
+/* ---------- what is drawn ---------- */
+function chevron() { const s = new THREE.Shape([[-.9, -1.1], [.5, 0], [-.9, 1.1], [0, 1.1], [1.4, 0], [0, -1.1]].map(p => new THREE.Vector2(...p))); const g = new THREE.ShapeGeometry(s); g.rotateX(Math.PI / 2); return g; }
+function beacon() {
+  const g = new THREE.Group(), h = 30, c = new THREE.CylinderGeometry(.7, 1.1, h, 20, 6, true).toNonIndexed(), p = c.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const f = Math.pow(Math.max(0, .5 - p.getY(i) / h), 1.6); a[i * 3] = .25 * f; a[i * 3 + 1] = f; a[i * 3 + 2] = .85 * f; } c.setAttribute('color', new THREE.BufferAttribute(a, 3)); c.translate(0, h / 2, 0);
+  const beam = new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })), ring = new THREE.Mesh(new THREE.RingGeometry(2.500, 3.100, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4fe0cf', transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide })); beam.renderOrder = 5; ring.renderOrder = 4; g.add(beam, ring); return { g, beam, ring };
+}
+const CLOTHES = [[.20, .26, .42], [.75, .70, .62], [.55, .20, .18], [.18, .18, .20], [.36, .48, .40], [.82, .62, .30]], N = 22, GAP = 6.500, FIRST = 40, LATER = 100, NOT_NOW = 300, NEARBY = 9;
+
+export class Jobs {
+  // h: { save, scene, life, car(), model(), kmh(), night(), free() is the player simply driving, say(text), call(offer or null), done(result), beep(), door(name, open), persist() }
+  constructor(h) {
+    this.h = h; this.st = ''; this.o = null; this.wait = FIRST; this.men = []; this.P = null; this.tick = 0; this.t = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(1, 1, 1);
+    this.ar = new THREE.InstancedMesh(chevron(), new THREE.MeshBasicMaterial({ color: '#4fe0cf', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), N); this.ar.frustumCulled = false; this.ar.count = 0; this.ar.visible = false; this.ar.renderOrder = 3; h.scene.add(this.ar); this.b = beacon(); this.b.g.visible = false; h.scene.add(this.b.g);
+  }
+  get on() { return this.st === 'to' || this.st === 'in' || this.st === 'ride' || this.st === 'out'; }
+  get goal() { return this.st === 'to' || this.st === 'in' ? this.o.from : this.st === 'ride' || this.st === 'out' ? this.o.to : null; }
+  propose(o) { this.o = o; this.st = 'call'; this.left = 14; this.h.beep(); this.h.call(o); }
+  no() { if (this.st !== 'call') return; this.st = ''; this.o = null; this.wait = NOT_NOW; this.h.call(null); }
+  yes() { if (this.st !== 'call') return; this.h.call(null); this.st = 'to'; this.P = null; this.tick = 0; this.h.say(`Drive to ${this.o.from.name}. The arrows on the road show the way`); this.people(this.o.from); }
+  people(at) { // they stand in a row beside the road and look at it
+    const { life } = this.h; this.men = Array.from({ length: this.o.n }, (_, i) => { const x = at.x + (i - (this.o.n - 1) / 2) * 1.1, z = at.z + (i % 2) * .5; return { k: 'man', x, z, hx: x, hz: z, tx: x, tz: z, a: -Math.PI / 2, v: 0, ph: i, amp: 0, wait: 3, fear: 0, cell: 'job', tint: this.o.kind === 'vip' ? [.12, .12, .14] : CLOTHES[(i * 5 + this.o.n) % CLOTHES.length], s: .96 + (i * 37 % 10) / 100, roam: 0 }; }); life.herd = [...this.men, ...life.herd.filter(q => q.cell !== 'job')];
+  }
+  stop(why) { if (this.st) this.wait = Math.max(this.wait, 45); if (this.st === 'call') this.h.call(null); if (this.on && why) this.h.say(why); if (this.gate) this.h.door(this.gate, 0); this.gate = ''; for (const m of this.men) m.cell = 'gone'; this.h.life.herd = this.h.life.herd.filter(q => q.cell !== 'gone' && q.cell !== 'left'); this.men = []; this.st = ''; this.o = null; this.P = null; this.hide(); }
+  hit() { if (this.st === 'ride') { this.r.hits++; this.h.say('Your passengers felt that. One star less'); } }
+  hide() { this.ar.visible = this.b.g.visible = false; this.ar.count = 0; }
+  gateOf(m) { // the door on the side where the person stands: its name, and the place in front of it
+    const c = this.h.car(), md = this.h.model(), l = Math.hypot(c.F.x, c.F.z) || 1, fx = c.F.x / l, fz = c.F.z / l, side = (m.x - c.x) * -fz + (m.z - c.z) * fx < 0 ? -1 : 1, s = side < 0 ? 'L' : 'R', n = ['doorB' + s, 'door' + s].find(q => md.parts[q] && !(q === 'doorBR' && md.cab) && !(q === 'doorBL' && md.aft)) || '', u = n ? md.parts[n].pv[0] - .55 : 0, v = side * (c.geo.hw + 1.050);
+    return { n, x: c.x + fx * u - fz * v, z: c.z + fz * u + fx * v };
+  }
+  update(dt, ox, oz) {
+    const { h } = this, c = h.car(); this.t += dt; const free = h.free(); if (!this.st) { if (free && !h.save.job.off && !window.DB_ALL && (this.wait -= dt) <= 0) this.propose(offer(c.x, SEATS[c.spec.id] || 3, h.night())); return; }
+    if (!free) { if (this.st === 'call') { this.no(); this.wait = 60; } else if (h.lost()) this.stop('Your passengers take another car'); this.hide(); return; }
+    if (this.st === 'call') { if ((this.left -= dt) <= 0) { this.no(); this.wait = LATER; } return; }
+    const g = this.goal, sp = Math.hypot(c.vx, c.vz), d = Math.hypot(g.x - c.x, g.z - c.z), stands = sp < .7, near = NEARBY + c.geo.hw + Math.max(0, (c.x1 - c.x0) / 2 - 2);
+    for (const m of this.men) if (!h.life.herd.includes(m)) h.life.herd.unshift(m); // a new part of the world was filled
+    if (this.st === 'to') { if (stands && d < near) { this.st = 'in'; h.beep(); } else if (d < 45) for (const m of this.men) m.wait = Math.max(m.wait, .5); }
+    if (this.st === 'in') this.board(dt, stands, d, near); else if (this.st === 'ride') { const f = feel(this.r, dt, sp, h.kmh(), inTown(c.x, c.z)); if (f) h.say(f === 'brake' ? 'Gently! Hard braking costs stars' : 'Too fast for your passengers'); if (stands && d < near + 3) { this.st = 'out'; this.i = 0; this.gap = .4; } }
+    if (this.st === 'out') this.leave(dt, sp); if (!this.on) return; this.way(dt, c, ox, oz, d);
+  }
+  board(dt, stands, d, near) {
+    const { h } = this; if (!stands || d > near + 4) { for (const m of this.men) { m.tx = m.hx; m.tz = m.hz; } if (this.gate) { h.door(this.gate, 0); this.gate = ''; } if (d > near + 4) this.st = 'to'; return; }
+    const first = this.men[0]; if (!first) return; const w = this.gateOf(first); for (const [i, m] of this.men.entries()) { const a = i ? 1 + i * .9 : 0, l = Math.hypot(m.hx - w.x, m.hz - w.z) || 1; m.tx = w.x + (m.hx - w.x) / l * a; m.tz = w.z + (m.hz - w.z) / l * a; m.wait = 0; m.lost = 0; }
+    const e = Math.hypot(first.x - w.x, first.z - w.z); if (e < 3 && w.n && this.gate !== w.n) { if (this.gate) h.door(this.gate, 0); this.gate = w.n; h.door(w.n, 1); } this.slow = (this.slow || 0) + dt; // somebody who is held up by a wall gets in all the same
+    if (e < .75 || this.slow > 14) { this.men.shift(); this.slow = 0; h.life.herd = h.life.herd.filter(q => q !== first); h.thud(); if (!this.men.length) { if (this.gate) h.door(this.gate, 0); this.gate = ''; this.st = 'ride'; this.r = newRide(); this.P = null; this.tick = 0; h.say(`${this.o.n > 1 ? this.o.n + ' passengers' : 'Your passenger'} to ${this.o.to.name}. Drive gently`); } }
+  }
+  leave(dt, sp) {
+    const { h, o } = this, c = h.car(); if (sp > 2.500) { this.st = 'ride'; if (this.gate) h.door(this.gate, 0); this.gate = ''; return; } if ((this.gap -= dt) > 0) return; const w = this.gateOf(o.to); if (w.n && this.gate !== w.n) { this.gate = w.n; h.door(w.n, 1); this.gap = .7; return; }
+    if (this.i < o.n) { const i = this.i++, x = o.to.x + (i - (o.n - 1) / 2) * 1.2, z = o.to.z + (o.to.road === 'S' ? 3.500 : Math.sign(roadD(o.to.x, o.to.z)) * 2.200) + (i % 2) * .8; h.life.herd.unshift({ k: 'man', x: w.x, z: w.z, hx: x, hz: z, tx: x, tz: z, a: Math.atan2(z - c.z, x - c.x), v: 0, ph: i, amp: 0, wait: 0, fear: 0, cell: 'left', tint: o.kind === 'vip' ? [.12, .12, .14] : CLOTHES[(i * 5 + o.n) % CLOTHES.length], s: .96 + (i * 37 % 10) / 100, roam: 1 }); this.gap = 1.1; return; }
+    if (this.gate) h.door(this.gate, 0); this.gate = ''; const stars = starsOf(this.r, o.time), euro = payOf(o, stars), xp = xpOf(o, stars), J = h.save.job; J.euro += euro; J.sum += euro; J.xp += xp; J.done++; J.people += o.n; J.last.push({ at: h.now(), k: o.kind, n: o.n, km: +o.km.toFixed(1), stars, euro }); if (J.last.length > 20) J.last.shift(); this.st = ''; this.o = null; this.P = null; this.wait = LATER * .6; this.hide(); h.persist(); h.done({ stars, euro, xp, n: o.n, kind: o.kind, late: this.r.t > o.time });
+  }
+  way(dt, c, ox, oz, d) { // the arrows on the road and the light over the goal
+    const g = this.goal; if ((this.tick -= dt) <= 0 || !this.P) { this.tick = .4; this.P = route(c.x, c.z, g); this.off = Math.hypot(this.P[0][0] - c.x, this.P[0][1] - c.z); this.m = length(this.P) + this.off; this.turn = nextTurn(this.P); this.ahead = this.off > 14 ? { x: this.P[0][0], z: this.P[0][1] } : pointAt(this.P, 24) || g; if (d < 30) this.ahead = g; }
+    let n = 0; const flow = this.t * 5 % GAP; if (d > 10) for (let i = 0; i < N; i++) { const p = pointAt(this.P, c.x1 + 2 + i * GAP + flow); if (!p) break; const lane = Math.hypot(g.x - p.x, g.z - p.z) < 16 ? 0 : 2, x = p.x - Math.sin(p.a) * lane, z = p.z + Math.cos(p.a) * lane, y = height(x, z), f = 1.5, pitch = Math.atan2(height(x + Math.cos(p.a) * f, z + Math.sin(p.a) * f) - y, f); this.Q.setFromEuler(this.E.set(0, -p.a, pitch, 'YXZ')); this.ar.setMatrixAt(n++, this.M.compose(this.V.set(x - ox, y + .1, z - oz), this.Q, this.S.setScalar(clamp(.45 + (i + flow / GAP) * .4, .45, 1)))); }
+    this.ar.count = n; this.ar.visible = n > 0; if (n) this.ar.instanceMatrix.needsUpdate = true; const b = this.b, y = height(g.x, g.z); b.g.visible = d < 420; b.g.position.set(g.x - ox, y + .12, g.z - oz); b.beam.material.opacity = clamp(d / 60, .10, .5) * (.9 + .1 * Math.sin(this.t * 3)); const s = 1 + .08 * Math.sin(this.t * 4); b.ring.scale.set(s, 1, s);
+  }
+}

@@ -14,7 +14,7 @@ export const level = km => { const n = 1 + Math.floor(Math.sqrt(km / 5)), a = 5 
 export const classes = save => ['hauler', 'hxcrane', 'hxcargo'].some(id => unlocked(save, id)) ? 'B, C' : 'B'; // C is the class for trucks
 export const stars = p => p.km < NEED ? null : Math.round(Math.min(5, Math.max(1, 5 - (p.hits + p.wrecks * LOST) / p.km * 100 * WORTH)) * 2) / 2;
 const top = save => Math.max(0, ...Object.values(save.top || {}));
-export const MEDALS = [['100 km driven', s => total(s) >= 100], ['1,000 km driven', s => total(s) >= 1000], ['5,000 km driven', s => total(s) >= 5000], ['200 km/h reached', s => top(s) >= 200], ['250 km/h reached', s => top(s) >= 250], ['50 km without a hard hit', s => s.pro.best >= 50], ['200 km without a hard hit', s => s.pro.best >= 200], ['Garage full', s => s.gar.cars.length >= PLACES], ['Truck class', s => classes(s) !== 'B'], ['10 hours at the wheel', s => s.pro.sec >= 36000]];
+export const MEDALS = [['100 km driven', s => total(s) >= 100], ['1,000 km driven', s => total(s) >= 1000], ['5,000 km driven', s => total(s) >= 5000], ['200 km/h reached', s => top(s) >= 200], ['250 km/h reached', s => top(s) >= 250], ['50 km without a hard hit', s => s.pro.best >= 50], ['200 km without a hard hit', s => s.pro.best >= 200], ['Garage full', s => s.gar.cars.length >= PLACES], ['Truck class', s => classes(s) !== 'B'], ['First transfer', s => s.job.done >= 1], ['100 passengers', s => s.job.people >= 100], ['10 hours at the wheel', s => s.pro.sec >= 36000]];
 export const drive = (p, km) => { p.km += km; p.clean += km; if (p.clean > p.best) p.best = p.clean; };
 export const hit = p => { p.hits++; p.clean = 0; };
 export const wrecked = p => { p.wrecks++; p.clean = 0; };
@@ -33,12 +33,12 @@ export const face = i => `<svg viewBox="0 0 100 110" aria-hidden="true"><path d=
 const star = v => { let t = ''; for (let i = 1; i <= 5; i++) t += `<i style="--f:${Math.min(1, Math.max(0, v - i + 1)) * 100}%"></i>`; return t; };
 const row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
 export function front(save, game) {
-  const p = save.pro, km = total(save), l = level(km), s = stars(p);
+  const p = save.pro, km = total(save), l = level(km + save.job.xp), s = stars(p);
   return `<header><b>Driver licence</b><span>${game}</span></header><div class="dlF">${face(p.face)}<div><strong>${esc(save.nick || 'Driver')}</strong><dl>${row('Licence no.', p.id)}${row('Class', classes(save))}${row('Level', l.n)}${row('Driven', f0(km) + ' km')}${row('Rating', s ? `<span class="dlS" role="img" aria-label="${s} of 5 stars">${star(s)}</span>` : `After ${NEED} km`)}</dl></div><img src="${LOGO}" alt="MrBali83.eu"></div><u><i style="transform:scaleX(${l.part.toFixed(3)})"></i></u>`;
 }
 export function back(save) {
   const p = save.pro, won = MEDALS.filter(m => m[1](save)).length, own = save.gar.cars.filter(id => KIND[id]).length;
-  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Missions', 0)}${row('Passenger transfers', 0)}${row('Time at the wheel', hours(p.sec))}${row('Hard hits', f0(p.hits))}${row('Total losses', f0(p.wrecks))}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(p.since))}</dl>`;
+  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Money earned', '€' + f0(save.job.sum))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(p.since))}</dl>`;
 }
 export class Licence {
   constructor(h) { // h: { $, save, game, click(), changed() }
@@ -47,6 +47,6 @@ export class Licence {
     $('dlName').onchange = $('dlName').oninput = () => { save.nick = $('dlName').value.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14); h.changed(); this.draw(); };
     $('dlW').onclick = e => { const b = e.target.closest('button'); if (b) { h.click(); save.pro.face = +b.dataset.v; h.changed(); this.show(); } };
   }
-  show() { const { $, save } = this.h; $('dlName').value = save.nick; $('dlW').innerHTML = Array.from({ length: FACES }, (_, i) => `<button data-v="${i}" class="${i === save.pro.face ? 'on' : ''}" aria-label="Avatar ${i + 1}" aria-pressed="${i === save.pro.face}">${face(i)}</button>`).join(''); $('dlA').innerHTML = MEDALS.map(m => `<li class="${m[1](save) ? 'on' : ''}">${m[0]}</li>`).join(''); $('dlN').textContent = `Time, hits and rating count from ${day(save.pro.since)}, the day your licence was issued. Missions and transfers come with the open world.`; this.draw(); }
+  show() { const { $, save } = this.h; $('dlName').value = save.nick; $('dlW').innerHTML = Array.from({ length: FACES }, (_, i) => `<button data-v="${i}" class="${i === save.pro.face ? 'on' : ''}" aria-label="Avatar ${i + 1}" aria-pressed="${i === save.pro.face}">${face(i)}</button>`).join(''); $('dlA').innerHTML = MEDALS.map(m => `<li class="${m[1](save) ? 'on' : ''}">${m[0]}</li>`).join(''); $('dlN').textContent = `Time, hits and rating count from ${day(save.pro.since)}, the day your licence was issued.`; this.draw(); }
   draw() { const { $, save, game } = this.h; $('dl').style.fontSize = $('dl').clientWidth / 27 + 'px'; $('dlf').innerHTML = front(save, game); $('dlb').innerHTML = back(save); }
 }

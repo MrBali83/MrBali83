@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.25.0', '28 Dec 2026', [
+    'Passenger transfers: while you drive, people call. Airport, night, VIP and long-distance transfers, and city taxi rides',
+    'Accept, follow the turquoise arrows on the road and stop beside the people. They walk to your car, a door opens and they get in',
+    'The way follows the real roads, finds a new one when you take another turn, and shows the distance, the next turn and the time left',
+    'Drive gently: crashes, hard braking, speeding and being late cost stars. Stars decide the money and the points for your level',
+    'How many people call depends on the seats of your car. Six fit in the Zafira',
+    'Your licence now shows transfers, passengers and money earned. Calls can be switched off in Settings',
+  ]],
   ['5.24.0', '28 Dec 2026', [
     'Your own driver licence: open My garage and tap Licence. Tap the card and it turns over',
     'Front: your name and picture, licence number, class, level, km, star rating and the MrBali83 logo',
