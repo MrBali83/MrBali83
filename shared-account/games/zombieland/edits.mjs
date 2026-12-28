@@ -1,4 +1,4 @@
-// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.65.0. apply.mjs makes them all, or none.
+// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.66.0. apply.mjs makes them all, or none.
 export const edits = [
   ['src/index.html', `<h3>Driving</h3><div class="seg" data-pick="h">`, `<h3>Account</h3><p id="acT" role="status"></p><button class="sec" id="acB"></button><h3>Driving</h3><div class="seg" data-pick="h">`],
   ['src/index.html', `<p id="tallyP"></p></div>`, `<p id="tallyP"></p><button class="sec" id="acL"></button></div>`],
@@ -32,5 +32,5 @@ cloud = connect({ save, persist, busy: () => run.on || hoist.on, playing: () => 
 acctText(); $('acB').onclick = $('acL').onclick = () => cloud.sheet.open(); cloud.account.start();
 window.GAME = {`],
   ['src/main.js', `window.GAME = {`, `window.GAME = { cloud,`, /window\.GAME = \{[^\n]*\bcloud\b/],
-  ['src/main.js', `window.__back = () => { if (!$('co').hidden)`, `window.__back = () => { if (cloud.sheet.back()) return true; if (!$('co').hidden)`],
+  ['src/main.js', `window.__back = () => { if (!$('co').hidden)`, `window.__back = () => { if (cloud.sheet.back()) return true; if (!$('co').hidden)`, /window\.__back = [^\n]*\bcloud\.sheet\.back\(\)/],
 ];

@@ -104,7 +104,7 @@ export class Account {
   soon(ms = 0) { if (this.on) this.later(ms, () => this.sync()); }
 
   async sync({ short } = {}) { // -> true when the server has heard everything
-    if (!this.on) return false; if (this.busyNet) return this.busyNet.then(() => this.waiting ? this.sync({ short }) : true, () => false);
+    if (!this.on) return false; if (this.busyNet) return this.busyNet.then(() => this.waiting || short ? this.sync({ short }) : true, () => false); // short = now, with the save: the one under way may have left the save out
     this.busyNet = this.exchange(short); this.host.changed(); try { await this.busyNet; this.fails = 0; this.error = this.code = ''; this.next = this.now() + EVERY; return !this.waiting; }
     catch (e) { this.error = e.message; this.code = e.code || 'bug'; this.next = this.now() + Math.min(10 * MIN, e.info && e.info.wait ? e.info.wait * 1000 : 15e3 * 2 ** this.fails++); return false; } finally { this.busyNet = null; this.host.changed(); }
   }
@@ -166,7 +166,7 @@ export class Account {
   async sail(to, car = null, load = {}) { // just before the other game opens -> {ok, car: what it is called over there or null, why}. It never throws and answers within some seconds, because the ship leaves in any case
     const a = this.my, no = why => ({ ok: false, car: null, why }); if (a && a.trip) { a.trip = null; this.host.persist(); } if (!this.on) return no(a ? 'signed_out' : 'guest'); let t;
     const go = async () => {
-      await this.sync({ short: 4000 }); const r = await this.call('POST', '/journeys', { to, car, load: JSON.stringify(load).length < 3900 ? load : {} }, { short: 4000 }); // first the garage as it is now, because the server looks into it
+      const ask = () => this.call('POST', '/journeys', { to, car, load: JSON.stringify(load).length < 3900 ? load : {} }, { short: 6000 }), up = this.sync({ short: 4000 }); let r = await ask(); if (r.why === 'not_yours') { await up; r = await ask(); } // one question is quick, also on a slow line. Only a car that is newer than the save on the server has to wait for the save
       if (this.my === a) { a.trip = { t: r.ticket, from: this.host.game, to, until: Date.parse(r.until) }; this.host.persist(); } return { ok: true, car: r.car || null, why: r.why || '' }; // the other game finds the ticket in this save. Without its own sign-in to the same account it is worth nothing
     };
     try { return await Promise.race([go(), new Promise(f => { t = setTimeout(f, 6000, no('offline')); })]); } catch (e) { return no(e.code || 'server'); } finally { clearTimeout(t); }

@@ -48,7 +48,7 @@ Names have 3 to 16 letters or numbers; capitals, spaces and dots make no differe
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /journeys` | `to` (the other game), `car` (its name in the account, or none), `load` (what the other game may want to know about it, at most 4,000 characters) | `ticket`, `until`, and `car`: what it is called over there, or `why` it stays at home: `not_yours`, `no_place` |
+| `POST /journeys` | `to` (the other game), `car` (its name in the account, or none), `load` (what the other game may want to know about it, at most 4,000 characters) | `ticket`, `until`, and `car`: what it is called over there, or `why` it stays at home: `not_yours`, `no_place`. The server looks into the newest save, so a car that came a moment ago needs `PUT /save` first |
 | `POST /journeys/land` | `ticket` | `from`, `load`, and `car` or `why` |
 
 The car stays in its garage in DriverLand and nothing is written into the other game: a journey only says which of the player's cars comes along. `not_yours` means that it does not stand in the garage DriverLand saved last, `no_place` that the other game has nothing like it. Both are looked at again on arrival.

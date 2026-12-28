@@ -1,4 +1,4 @@
-// The edits that put the account into DriverLand, [file, the text that stands there now, the new text]. Made against 5.43.0. apply.mjs makes them all, or none.
+// The edits that put the account into DriverLand, [file, the text that stands there now, the new text]. Made against 5.45.0. apply.mjs makes them all, or none.
 export const edits = [
   ['src/garage.js', `export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }`,
     `let desk = null; export const useDesk = d => { desk = d; }; // cloud.js: with it every change is also noted for the account
@@ -29,6 +29,6 @@ function acctText() { const [a, b] = cloud.label(); $('acB').textContent = $('ac
 cloud = connect({ save, cars: CARS, persist, now: () => time.now(), busy: () => mode === 'drive' || testing || tuning || inspecting || imp.on || shop.ride.on || !!doorT, driving: () => mode === 'drive' && !testing && !rep.on, fetch: fetchOther, other: () => app && app.zombieSave ? parse(app.zombieSave()) : null, raise, own: id => putOwn(id, save.own[id] || null), again, restore: adopt, wipe, toast: t => toast(t, 3000), changed: () => acctText() });
 acctText(); $('acB').onclick = $('acL').onclick = () => { A.initAudio(); A.click(); cloud.sheet.open(); }; cloud.account.start();
 fetchOther(); // and twice when we come back`],
-  ['src/main.js', `window.__back = () => { if (testing) return true;`, `window.__back = () => { if (testing || cloud.sheet.back()) return true;`],
+  ['src/main.js', `window.__back = () => { if (testing) return true;`, `window.__back = () => { if (testing || cloud.sheet.back()) return true;`, /window\.__back = [^\n]*\bcloud\.sheet\.back\(\)/],
   ['src/main.js', `window.DB = {`, `window.DB = { cloud,`, /window\.DB = \{[^\n]*\bcloud\b/],
 ];
