@@ -67,3 +67,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.38 | The garage as an aircraft hangar at the airport with all own cars in it |
 | 5.39 | 228 logos and country flags for the doors, with a search |
 | 5.40 | Garage and workshop at the airport to drive into, with own cars inside and a road to both |
+| 5.41 | Low and high beam, emergency vehicles, smoother crashes |

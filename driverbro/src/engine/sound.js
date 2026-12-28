@@ -115,6 +115,13 @@ export function honk(h, who = 'me', loud = 1) { // who: every car has its own ho
   hoot.set(who, { g, o: h.f.flatMap(q => (h.air ? [-5, 6] : [0]).map(det => { const o = C.createOscillator(); o.type = h.air ? 'sawtooth' : 'square'; o.detune.value = det; o.frequency.setValueAtTime(q * (h.air ? .94 : .985), n); o.frequency.linearRampToValueAtTime(q, n + rise); o.connect(f); o.start(n); return o; })) });
 }
 export const honking = (who = 'me') => hoot.has(who);
+// A siren of two tones that drives by, one at a time. o: { v how loud 0..1, side -1..1, rate for the pitch as it comes and goes }, or nothing for silence. Called with every picture
+let howl = null;
+export function siren(o) {
+  if (!C || !o && !howl) return; const n = C.currentTime; if (!o) { howl.g.gain.setTargetAtTime(0, n, .12); for (const q of howl.o) q.stop(n + .8); howl = null; return; }
+  if (!howl) { const g = C.createGain(), p = C.createStereoPanner(), f = C.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1700; howl = { g, p, o: [[1, .8, 'triangle'], [2, .16, 'square']].map(([m, a, type]) => { const q = C.createOscillator(), k = C.createGain(); q.type = type; q.m = m; k.gain.value = a; q.connect(k).connect(f); q.start(n); return q; }) }; f.connect(g).connect(p).connect(master); }
+  const hz = Math.floor(n / .7) % 2 ? 435 : 580; for (const q of howl.o) q.frequency.setTargetAtTime(hz * q.m * o.rate, n, .008); howl.g.gain.setTargetAtTime(.075 * o.v, n, .1); howl.p.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, o.side)), n, .08);
+}
 export function horn(v) { if (!C) return; const n = C.currentTime; for (const f of [392, 494]) { const o = C.createOscillator(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.045 * v, n + .02); g.gain.setValueAtTime(.045 * v, n + .38); g.gain.linearRampToValueAtTime(0, n + .45); o.connect(g).connect(master); o.start(n); o.stop(n + .5); } }
 // The air brakes of a truck. 'park': the springs clamp and the air rushes out, 'release': a short puff and a clunk, 'purge': the dryer spits when the tanks are full
 export function airSound(kind) {

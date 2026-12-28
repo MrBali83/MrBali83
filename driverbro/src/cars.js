@@ -5,7 +5,7 @@ import { box, cyl, prism, rod, merge, paint, at, shell, skin, curve, mouth, mout
 import { house, pod, tag, planes } from './house.js';
 import { hx, HX } from './hx.js';
 import { sprinter } from './sprinter.js';
-import { assemble, SILL } from './body.js';
+import { assemble, SILL, far } from './body.js';
 import { snorkel, hasSnorkel, SNORK, reach } from './snorkel.js';
 import { rig } from './crane.js';
 import { legs } from './legs.js';
@@ -55,7 +55,7 @@ function gear(b, lamp, x0, x1, y, w, small) {
   for (const x of [x0, x1]) b.push(rod([x, Y + .09, -w * 1.02], [x, Y + .09, w * 1.02], .014, D)); const k = Math.max(4, Math.round(n / .2)); for (let i = 0; i <= k; i++) b.push(box(.05, .016, w * 2, D, x0 + n * i / k, Y, 0));
   const t = n * (small ? .44 : .56), tx = x0 + .06 + t / 2; b.push(box(t, .19, w * 1.5, '#b89a6a', tx, Y + .11, -w * .2), box(t + .03, .03, w * 1.54, '#3a3a36', tx, Y + .215, -w * .2)); for (const q of [-.28, .28]) b.push(box(.045, .2, w * 1.55, D, tx + t * q, Y + .113, -w * .2));
   b.push(box(t * .8, .07, w * .3, '#e2661c', tx, Y + .05, w * .78)); const cx = x0 + .06 + t + (n - t - .1) * .42; for (const [z, c] of [[-w * .5, '#a3201a'], [0, '#5b6440']]) b.push(box(.2, .26, w * .36, c, cx, Y + .14, z), box(.07, .04, .04, D, cx, Y + .285, z));
-  b.push(box(.07, .09, w * 1.8, D, x1 + .02, Y + .07, 0)); lamp.push(box(.02, .055, w * 1.7, '#fff', x1 + .06, Y + .07, 0));
+  b.push(box(.07, .09, w * 1.8, D, x1 + .02, Y + .07, 0)); lamp.push(far(box(.02, .055, w * 1.7, '#fff', x1 + .06, Y + .07, 0)));
 }
 function yugo(L) {
   const C = L.c, dark = shade(C, .47), D = '#1b1b1f', b = [], lamp = [], tail = [], K = '#101114';
@@ -104,7 +104,7 @@ function scorpion(L) {
   for (const s of [-1, 1]) {
     b.push(box(.5, .5, .4, BLK, -.42, 1.05, s * .25, 0, 0, .15), box(.5, .12, .4, BLK, -.12, .9, s * .25));
     b.push(rod([1.35, .5, s * .4], [1.4, .4, s * .95], .045, CHR), rod([-1.35, .55, s * .4], [-1.35, .46, s * .95], .06, CHR), rod([1.35, .5, s * .82], [1.1, .95, s * .45], .05, '#ffd23c'), rod([-1.35, .5, s * .85], [-1.0, 1.15, s * .5], .06, '#ffd23c'));
-    lamp.push(cyl(.11, .11, .1, '#fff', .32, 1.76, s * .3, 0, 0, Math.PI / 2), cyl(.1, .1, .08, '#fff', 1.95, .68, s * .28, 0, 0, Math.PI / 2));
+    lamp.push(far(cyl(.11, .11, .1, '#fff', .32, 1.76, s * .3, 0, 0, Math.PI / 2)), cyl(.1, .1, .08, '#fff', 1.95, .68, s * .28, 0, 0, Math.PI / 2));
     tail.push(box(.05, .1, .16, '#fff', -1.78, .86, s * .42)); b.push(box(.05, .1, .10, '#e79a2c', -1.78, .86, s * .56), box(.05, .07, .12, '#e79a2c', 2.165, .72, s * .36));
     b.push(rod([-1.5, .9, s * .2], [-2.0, 1.15, s * .22], .06, CHR));
   }
@@ -365,21 +365,21 @@ function ml550(L) {
   b.push(onEnd(body, BL, .005, round(both([[.40, .718], [.44, .790]]), .12), 1, F(2.1))); for (const v of [.737, .754, .771]) b.push(onEnd(body, '#33363a', .010, [[-.41, v - .003], [-.41, v + .003], [.41, v + .003], [.41, v - .003]], 1, F(2.1)));
   b.push(onEnd(body, '#8e9295', .014, round(both([[.40, .40], [.50, .500], [.54, .560]]), .1), 1, F(2.1)), onEnd(body, '#8e9295', .012, round(both([[.34, .40], [.36, .540], [.40, .585]]), .1), 1, R(2.1))); for (const x of [F(2.1), R(2.1)]) b.push(onEnd(body, '#2a2c30', .018, round(both([[.24, .46], [.26, .515]]), .2), 1, x));
   // LED light bar in the front, under the star: in the lower intake, or on the bull bar of the overland kit. It shines with the headlamps
-  if (!G) { b.push(onEnd(body, '#0a0a0b', .012, both([[.385, .736], [.385, .776]]), 1, F(2.1))); for (let i = 0; i < 16; i++) { const z = (i - 7.5) * .0475; lamp.push(onEnd(body, '#fff', .018, [[z - .017, .741], [z - .017, .771], [z + .017, .771], [z + .017, .741]], 1, F(2.1))); } }
-  else { b.push(box(.06, .062, .92, D, 2.515, .862, 0)); for (let i = 0; i < 16; i++) lamp.push(box(.012, .040, .042, '#fff', 2.548, .862, (i - 7.5) * .055)); }
+  if (!G) { b.push(onEnd(body, '#0a0a0b', .012, both([[.385, .736], [.385, .776]]), 1, F(2.1))); for (let i = 0; i < 16; i++) { const z = (i - 7.5) * .0475; lamp.push(far(onEnd(body, '#fff', .018, [[z - .017, .741], [z - .017, .771], [z + .017, .771], [z + .017, .741]], 1, F(2.1)))); } }
+  else { b.push(box(.06, .062, .92, D, 2.515, .862, 0)); for (let i = 0; i < 16; i++) lamp.push(far(box(.012, .040, .042, '#fff', 2.548, .862, (i - 7.5) * .055))); }
   // tailgate: star, chrome handle, wiper, name
   const X = -2.338; b.push(...tag('boot', pod(X, 1.105, 0, .020, .017, .31, CHR, .5), rod([-2.29, 1.41, 0], [-2.265, 1.45, -.34], .010, D, 5))); { const l = star(X + .014, 1.205, .060, '#e6eaed'); b.push(...tag('boot', ...l)); }
   b.push(...tag('boot', ...[0, .05, .10, .15].map((q, i) => box(.012, .035, i ? .03 : .04, '#dfe4e8', X + .030, 1.215, -.56 + q))));
   if (!G) { b.push(...plateOf(MINE, 2.408, .648, 0), ...tag('boot', ...plateOf(MINE, X - .004, 1.010, 0, -1))); }
   else { // overland kit: steel bumper with winch, lamps, rack, tent, boards, cans, snorkel, spare and ladder
     b.push(...plateOf(MINE, 2.545, .60, .50), ...plateOf(MINE, -2.44, .665, -.50, -1)); b.push(prism([[2.30, .53], [2.52, .53], [2.54, .60], [2.50, .72], [2.34, .72]], 1.62, D, .03), cyl(.07, .07, .46, '#8b8d90', 2.50, .755, 0, Math.PI / 2, 0, 0, 14));
-    const q = [[2.50, .70, .50], [2.49, 1.10, .46], [2.44, 1.20, .38]]; for (const s of [-1, 1]) { b.push(rod([q[0][0], q[0][1], s * q[0][2]], [q[1][0], q[1][1], s * q[1][2]], .030, D, 9), rod([q[1][0], q[1][1], s * q[1][2]], [q[2][0], q[2][1], s * q[2][2]], .030, D, 9), cyl(.105, .085, .07, D, 2.50, 1.21, s * .25, 0, 0, -Math.PI / 2, 16)); lamp.push(cyl(.095, .095, .02, '#fff', 2.545, 1.21, s * .25, 0, 0, Math.PI / 2, 16)); } b.push(rod([q[2][0], q[2][1], -q[2][2]], [q[2][0], q[2][1], q[2][2]], .030, D, 9), rod([q[0][0], .815, -.485], [q[0][0], .815, .485], .024, D, 9));
+    const q = [[2.50, .70, .50], [2.49, 1.10, .46], [2.44, 1.20, .38]]; for (const s of [-1, 1]) { b.push(rod([q[0][0], q[0][1], s * q[0][2]], [q[1][0], q[1][1], s * q[1][2]], .030, D, 9), rod([q[1][0], q[1][1], s * q[1][2]], [q[2][0], q[2][1], s * q[2][2]], .030, D, 9), cyl(.105, .085, .07, D, 2.50, 1.21, s * .25, 0, 0, -Math.PI / 2, 16)); lamp.push(far(cyl(.095, .095, .02, '#fff', 2.545, 1.21, s * .25, 0, 0, Math.PI / 2, 16))); } b.push(rod([q[2][0], q[2][1], -q[2][2]], [q[2][0], q[2][1], q[2][2]], .030, D, 9), rod([q[0][0], .815, -.485], [q[0][0], .815, .485], .024, D, 9));
     const Y = 2.02; for (const s of [-1, 1]) { b.push(rod([-1.98, Y, s * .73], [.34, Y, s * .73], .026, D, 8), rod([-1.98, Y + .09, s * .75], [.34, Y + .09, s * .75], .016, D, 6)); for (const x of [-1.9, -.8, .26]) b.push(rod([x, 1.90, s * .66], [x, Y + .09, s * .75], .018, D)); }
     for (let i = 0; i < 9; i++) b.push(box(.07, .02, 1.44, D, -1.94 + i * .28, Y, 0)); for (const x of [-1.98, .34]) b.push(rod([x, Y + .09, -.75], [x, Y + .09, .75], .016, D));
     b.push(pod(-1.24, Y + .135, .06, .66, .125, .60, T, .22), pod(-1.24, Y + .262, .06, .675, .018, .615, '#3a3a36', .22)); for (const z of [-.32, .44]) b.push(box(1.36, .05, .045, D, -1.24, Y + .14, z)); for (const x of [-1.66, -.82]) b.push(box(.045, .275, 1.225, D, x, Y + .135, .06));
     b.push(pod(-.02, Y + .055, -.55, .52, .040, .125, O, .35), pod(-.02, Y + .115, -.55, .50, .022, .115, '#b84c10', .35)); for (const z of [.12, .40]) b.push(pod(-.30, Y + .17, z, .165, .145, .095, z < .3 ? '#a3201a' : '#5b6440', .35), box(.10, .05, .05, D, -.30, Y + .335, z));
     b.push(cyl(.27, .27, .16, RUB, .08, Y + .11, .2, 0, 0, 0, 22), cyl(.15, .15, .18, SIL, .08, Y + .11, .2, 0, 0, 0, 16));
-    b.push(pod(-.92, Y - .01, .86, 1.05, .075, .075, '#3d423a', .30), pod(.40, Y + .07, 0, .045, .055, .64, D, .4)); lamp.push(box(.02, .066, 1.18, '#fff', .45, Y + .07, 0));
+    b.push(pod(-.92, Y - .01, .86, 1.05, .075, .075, '#3d423a', .30), pod(.40, Y + .07, 0, .045, .055, .64, D, .4)); lamp.push(far(box(.02, .066, 1.18, '#fff', .45, Y + .07, 0)));
     b.push(rod([1.12, 1.22, -.955], [1.02, 1.34, -.955], .042, D, 9), rod([1.02, 1.34, -.955], [.34, 1.84, -.80], .042, D, 9), pod(.30, 1.94, -.80, .075, .105, .055, D, .5));
     inlet = [.30, 2.045, -.80]; // the top of its snorkel
     const w = at(tyre(.43, .25, true), -2.52, 1.15, .24, 0, Math.PI / 2, 0); b.push(...tag('boot', w, cyl(.25, .25, .27, SIL, -2.525, 1.15, .24, 0, 0, Math.PI / 2, 18), cyl(.06, .06, .285, D, -2.525, 1.15, .24, 0, 0, Math.PI / 2, 12)));
@@ -404,7 +404,7 @@ function explorer(L) {
     b.push(box(1.0, .62, .42, G, .35, .86, s * .92), box(1.0, .015, .43, D, .35, 1.0, s * .925), box(.05, .1, .03, CHR, .35, .92, s * 1.14));
     for (const [x, w] of s > 0 ? [[-.1, .85], [-2.9, .95]] : [[-.3, .95], [-1.7, .8], [-3.0, .8]]) b.push(box(w + .12, .62, .03, D, x, 2.52, s * 1.262), box(w, .5, .035, GLASS, x, 2.52, s * 1.272), box(w + .16, .05, .16, D, x, 2.86, s * 1.31));
     b.push(box(5.2, .05, .04, G, -1.28, 1.62, s * 1.262), box(5.2, .05, .04, G, -1.28, 3.26, s * 1.262));
-    lamp.push(cyl(.1, .1, .08, '#fff', 3.42, 3.06, s * .72, 0, 0, Math.PI / 2, 12), cyl(.1, .1, .08, '#fff', 3.42, 3.06, s * .26, 0, 0, Math.PI / 2, 12));
+    lamp.push(far(cyl(.1, .1, .08, '#fff', 3.42, 3.06, s * .72, 0, 0, Math.PI / 2, 12)), far(cyl(.1, .1, .08, '#fff', 3.42, 3.06, s * .26, 0, 0, Math.PI / 2, 12)));
   }
   // nose: grille with ring emblem, bull bar, winch
   b.push(box(.05, .62, 1.1, D, 3.69, 1.52, 0)); for (let i = 0; i < 4; i++) b.push(box(.05, .035, 1.06, '#9b9d9f', 3.72, 1.30 + i * .15, 0)); b.push(paint(at(new THREE.TorusGeometry(.15, .02, 6, 24), 3.755, 1.53, 0, 0, Math.PI / 2, 0), CHR)); for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944; b.push(rod([3.757, 1.53, 0], [3.757, 1.53 + Math.sin(a) * .15, Math.cos(a) * .15], .012, CHR, 4)); }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { far } from './body.js';
 import { box, cyl, prism, rod, paint, at, taper, loft, skin, mouth, GLASS } from './engine/geo.js';
 import { pod, podLow, tag } from './house.js';
 import { seat } from './inside.js';
@@ -59,7 +60,7 @@ export function hx(id, L) {
   'HX2'.split('').forEach((q, n) => [...FONT[q]].forEach((v, i) => { if (v === '1') b.push(box(.012, .026, .026, '#17181a', 4.557 - .0045 * (3 - (i / 3 | 0)) + .004, 1.955 - (i / 3 | 0) * .028,   .17 - n * .13 - (i % 3) * .028, 0, 0, .18)); }));
   const BP = [[4.02, 1.06], [4.26, .74], [4.58, .74], [4.86, 1.06], [4.83, 1.33], [4.40, 1.36], [4.02, 1.36]]; b.push(...co(prism(BP, 1.56, C, .03)));
   for (const s of [-1, 1]) { const g = paint(bend(new THREE.ExtrudeGeometry(shape(BP), { depth: .47, bevelEnabled: false }), (x, y, z) => { const q = s > 0 ? z : .47 - z; return [x - Math.max(0, x - 4.10) * q * .95, y + (y < .9 ? q * .38 : 0), s > 0 ? .765 + z : -.765 - .47 + z]; }), C); b.push(...co(g));
-    b.push(pod(4.69, 1.13, s * .93, .07, .10, .17, D, .35)); lamp.push(cyl(.085, .085, .05, '#fff', 4.755, 1.13, s * .85, 0, 0, Math.PI / 2, 16), cyl(.062, .062, .05, '#fff', 4.70, 1.13, s * 1.02, 0, 0, Math.PI / 2, 14));
+    b.push(pod(4.69, 1.13, s * .93, .07, .10, .17, D, .35)); lamp.push(cyl(.085, .085, .05, '#fff', 4.755, 1.13, s * .85, 0, 0, Math.PI / 2, 16), far(cyl(.062, .062, .05, '#fff', 4.70, 1.13, s * 1.02, 0, 0, Math.PI / 2, 14)));
     b.push(cyl(.075, .075, .10, D, 4.85, 1.20, s * .56, Math.PI / 2, 0, 0, 12), box(.12, .16, .05, D, 4.86, 1.20, s * .50), box(.12, .16, .05, D, 4.86, 1.20, s * .62)); }
   b.push(box(.04, .13, .62, D, 4.86, 1.16, 0), box(.05, .20, .42, D, 4.75, .92, 0, 0, 0, -.72), box(.012, .11, .50, '#e9ebe8', 4.885, 1.17, 0), rod([4.40, .76, .62], [4.40, .48, .62], .014, D), rod([4.40, .76, .88], [4.40, .48, .88], .014, D), box(.14, .03, .30, D, 4.40, .47, .75));
   // ---- behind the cab: stack, air filter, spare wheel, beacons ----
@@ -96,7 +97,7 @@ function recovery(b, C, dk, lamp) { // crane behind the cab, and a flat bed that
     b.push(...co(box(4.42, .13, .07, C, -2.66, DECK + .045, s * 1.205))); for (let i = 0; i < 6; i++) { const x = -.80 - i * .74; b.push(box(.10, .15, .03, D, x, DECK + .03, s * 1.248), paint(at(new THREE.TorusGeometry(.045, .012, 6, 12), x + .3, DECK + .035, s * 1.10, 1.57, 0, 0), AL)); } // low rail, stake pockets, lashing rings
     b.push(box(1.9, .05, .30, AL, -3.86, 1.42, s * .72)); for (let i = 0; i < 6; i++) b.push(box(.03, .06, .30, D, -3.05 - i * .32, 1.42, s * .72)); // ramps stowed under the bed
     b.push(rod([1.05, 2.72, s * 1.14], [-.42, 2.72, s * 1.14], .020, D, 7)); for (const x of [1.05, .32, -.42]) b.push(rod([x, 2.26, s * 1.14], [x, 2.72, s * 1.14], .018, D, 6)); // rail
-    lamp.push(cyl(.06, .06, .05, '#fff', 1.10, 2.84, s * .95, 0, 0, Math.PI / 2, 12)); b.push(cyl(.075, .075, .07, D, 1.06, 2.84, s * .95, 0, 0, Math.PI / 2, 12)); } // work lamps; the support legs are in legs.js
+    lamp.push(far(cyl(.06, .06, .05, '#fff', 1.10, 2.84, s * .95, 0, 0, Math.PI / 2, 12))); b.push(cyl(.075, .075, .07, D, 1.06, 2.84, s * .95, 0, 0, Math.PI / 2, 12)); } // work lamps; the support legs are in legs.js
   // turret and the boom that lies along the truck
   b.push(...tag('krT', cyl(.46, .50, .20, D, .30, 2.34, 0, 0, 0, 0, 24), ...co(box(.74, .56, .62, C, .30, 2.66, 0)), cyl(.10, .10, .72, CHR, .42, 2.86, 0, Math.PI / 2, 0, 0, 14))); // parts named kr… move: crane.js
   const B = (x0, x1, y0, y1, h, w, c) => { const a = Math.atan2(y1 - y0, x1 - x0), l = Math.hypot(x1 - x0, y1 - y0); return box(l, h, w, c, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, a); };
@@ -119,7 +120,7 @@ function home(b, C, lamp, own) { // the living box: twelve can sleep and sit in 
       for (const q of [-1, 1]) b.push(box(.06, h + .12, .10, D, x + q * (w / 2 + .03), y, s * 1.235), box(w + .12, .06, .10, D, x, y + q * (h / 2 + .03), s * 1.235)); b.push(paint(at(new THREE.PlaneGeometry(w, h), x, y, s * 1.252, 0, s > 0 ? 0 : Math.PI, 0), GLASS), box(w + .16, .05, .16, D, x, y + .34, s * 1.31), box(w + .17, .035, .05, '#e9e9e4', x, y - .33, s * 1.272), box(.022, h, .03, '#e9e9e4', x, y, z)); }
     for (const x of [x0 + .035, x1 - .035]) b.push(box(.07, 1.94, .05, AL, x, 2.36, s * 1.262)); b.push(box(l, .05, .05, AL, m, 1.43, s * 1.262), rod([x0 + .11, 3.54, s * 1.16], [x1 - .2, 3.54, s * 1.16], .028, AL, 6), box(l - .1, .05, .04, G, m, 3.37, s * 1.262), box(l - .1, .10, .03, C, m, 1.98, s * 1.262));
     for (const x of s > 0 ? [.77, -1.10, -2.30, -3.50, -4.40] : [.45, -.75, -2.0, -3.4, -4.4]) b.push(box(.66, .34, .016, shade('#c9c4ae', 0.85), x, 1.70, s * 1.258), box(.62, .30, .020, W, x, 1.70, s * 1.258), cyl(.022, .022, .02, CHR, x + .22, 1.70, s * 1.27, Math.PI / 2, 0, 0, 10));
-    for (let i = 0; i < 11; i++) b.push(box(.30, .045, .012, i % 2 ? '#d9dcdd' : '#c4241d', x0 + .25 + i * .56, 1.50, s * 1.268)); b.push(box(.07, .05, .12, '#c4241d', x0 - .02, 3.30, s * 1.05)); lamp.push(cyl(.09, .09, .07, '#fff', 3.62, 3.50, s * .62, 0, 0, Math.PI / 2, 12), cyl(.09, .09, .07, '#fff', 3.62, 3.50, s * .22, 0, 0, Math.PI / 2, 12));
+    for (let i = 0; i < 11; i++) b.push(box(.30, .045, .012, i % 2 ? '#d9dcdd' : '#c4241d', x0 + .25 + i * .56, 1.50, s * 1.268)); b.push(box(.07, .05, .12, '#c4241d', x0 - .02, 3.30, s * 1.05)); lamp.push(far(cyl(.09, .09, .07, '#fff', 3.62, 3.50, s * .62, 0, 0, Math.PI / 2, 12)), far(cyl(.09, .09, .07, '#fff', 3.62, 3.50, s * .22, 0, 0, Math.PI / 2, 12)));
   }
   for (const [x, z] of [[-4.1, -.58], [-4.1, .58], [-2.8, -.58], [-2.8, .58], [-1.5, -.58], [-1.5, .58]]) { b.push(box(1.22, .05, 1.06, '#b9bec2', x, 3.60, z), box(1.16, .055, 1.0, '#12264a', x, 3.605, z)); for (const q of [-.29, 0, .29]) b.push(box(.012, .058, 1.0, '#5a6f96', x + q, 3.606, z)); b.push(box(1.16, .058, .012, '#5a6f96', x, 3.606, z)); }
   b.push(box(.75, .14, .75, '#dfe3e4', -.35, 3.62, -.5), box(.6, .15, .6, '#8fa3ad', -.35, 3.63, -.5), box(.8, .22, .6, '#f1efe6', .45, 3.66, .45), box(.5, .02, .4, D, .45, 3.78, .45), cyl(.1, .1, 4.4, G, -1.8, 3.46, 1.33, 0, 0, Math.PI / 2, 10));

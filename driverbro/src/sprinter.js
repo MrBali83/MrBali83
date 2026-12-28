@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { far } from './body.js';
 import { box, cyl, rod, prism, paint, at, shell, skin, curve, mouth } from './engine/geo.js';
 import { house, pod, tag } from './house.js';
 import { onEnd, onSide, star, plateNo, tyre } from './cars.js';
@@ -43,7 +44,7 @@ export function sprinter(L) {
   }
   // grille: a wide black trapezium in a bright frame, three bars and the big star
   mid([[.415, .835], [.500, .960], [.470, 1.135]], SIL, .012, F(2.5)); mid([[.400, .850], [.482, .960], [.455, 1.120]], '#08090a', .016, F(2.5)); for (const v of [.895, .965, 1.035, 1.100]) mid([[.44, v - .010], [.44, v + .010]], '#4d5156', .024, F(2.5));
-  b.push(...star(2.868, .985, .112, '#eef1f3', .10), cyl(.030, .030, .07, SIL, 2.835, .985, 0, 0, 0, Math.PI / 2, 10)); for (const s of [-1, 1]) { b.push(box(.045, .062, .235, D, 2.842, .965, s * .275)); for (let i = 0; i < 5; i++) lamp.push(box(.012, .040, .036, '#fff', 2.868, .965, s * (.185 + i * .045))); } // LED lamps in the grille
+  b.push(...star(2.868, .985, .112, '#eef1f3', .10), cyl(.030, .030, .07, SIL, 2.835, .985, 0, 0, 0, Math.PI / 2, 10)); for (const s of [-1, 1]) { b.push(box(.045, .062, .235, D, 2.842, .965, s * .275)); for (let i = 0; i < 5; i++) lamp.push(far(box(.012, .040, .036, '#fff', 2.868, .965, s * (.185 + i * .045)))); } // LED lamps in the grille
   mid([[.40, .665], [.44, .765]], '#0c0d0f', .011, F(2.5)); for (const v of [.690, .715, .740]) mid([[.41, v - .003], [.41, v + .003]], '#3a3c41', .015, F(2.5)); b.push(prism([[2.40, .44], [2.84, .56], [2.83, .60], [2.40, .50]], 1.0, SIL, .01)); for (const z of [-.3, -.1, .1, .3]) b.push(box(.16, .012, .07, '#2a2c30', 2.70, .545, z, 0, 0, .27)); // guard under the engine
   b.push(...plateNo(N + .010, .625, 0), ...plateNo(R - .085, .60, 0, -1), box(.05, .10, .62, PL, R - .045, .60, 0));
   { const X = R - .012; b.push(box(.010, 1.55, .012, SEAM, X + .004, 1.35, 0), box(.03, .17, .035, D, X - .012, 1.16, -.07), box(.012, .012, .01, D, X, 1.0, 0)); const l = star(X - .008, 1.46, .062, '#e6eaed'); b.push(...l); for (let i = 0; i < 8; i++) b.push(box(.010, .032, i === 5 ? .012 : .026, '#dfe4e8', X - .004, 1.46, .22 + i * .042)); } // star and name on the rear doors
@@ -55,7 +56,7 @@ export function sprinter(L) {
     for (let i = 0; i < 9; i++) b.push(box(.06, .022, 1.58, D, -2.80 + i * .42, Y, 0)); b.push(rod([-2.85, Y, -.80], [-2.85, Y, .80], .028, D, 8));
     for (const x of [-2.12, -1.02]) { b.push(box(1.02, .035, 1.18, '#b9bec2', x, Y + .035, 0), box(.97, .040, 1.13, '#12264a', x, Y + .037, 0)); for (const q of [-.24, 0, .24]) b.push(box(.010, .043, 1.13, '#5a6f96', x + q, Y + .037, 0)); b.push(box(.97, .043, .010, '#5a6f96', x, Y + .037, 0)); } // solar panels
     b.push(pod(-.02, Y + .115, .34, .36, .11, .24, '#4b5a3c', .25), pod(-.02, Y + .115, -.30, .34, .10, .22, '#2b2d31', .25), box(.74, .012, .05, SIL, -.02, Y + .225, .34)); // boxes
-    b.push(pod(.88, Y - .035, 0, .045, .055, .66, D, .35)); lamp.push(box(.02, .064, 1.18, '#fff', .925, Y - .035, 0)); // light bar
+    b.push(pod(.88, Y - .035, 0, .045, .055, .66, D, .35)); lamp.push(far(box(.02, .064, 1.18, '#fff', .925, Y - .035, 0))); // light bar
     b.push(pod(-1.05, 2.72, .985, 1.55, .070, .075, '#25272b', .22), box(3.0, .012, .012, SIL, -1.05, 2.70, 1.058)); // awning
     b.push(rod([2.36, 1.24, .90], [2.18, 1.42, .985], .044, D, 9), rod([2.18, 1.42, .985], [1.36, 2.42, .925], .044, D, 9), rod([1.36, 2.42, .925], [1.30, 2.66, .92], .044, D, 9), pod(1.33, 2.74, .92, .085, .095, .060, D, .45), pod(1.42, 2.745, .92, .018, .070, .046, '#0b0b0c', .3)); inlet = [1.33, 2.835, .92]; // snorkel
     b.push(at(tyre(.40, .25, true), R - .20, 1.24, .49, 0, Math.PI / 2, 0), cyl(.235, .235, .27, '#2a2c30', R - .205, 1.24, .49, 0, 0, Math.PI / 2, 18), cyl(.06, .06, .285, SIL, R - .205, 1.24, .49, 0, 0, Math.PI / 2, 12), box(.10, .08, .5, D, R - .04, 1.24, .49));

@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.41.0', '28 Dec 2026', [
+    'Low beam and high beam are now different on every car. Low beam: the normal headlights and fog lights. High beam: all lamps, also the light bars and the lamps on the roof and bull bar',
+    'Smoother crashes: the metal bends over a few pictures, so the game no longer stops for a moment',
+    'Ambulance, police and fire engine drive on the coast road, with blue lights and a siren. Other cars move over for them, so keep to the right',
+    'When a car is wrecked on the road, the police or an ambulance comes, stands there with its lights on, and drives on after a while',
+  ]],
   ['5.40.0', '28 Dec 2026', [
     'Your garage is part of the world: roll up to it and the doors open by themselves. Your own cars stand inside, and you drive straight in',
     'The workshop stands beside the garage at every airport, with the same door. Drive in and stop, and tuning opens',
