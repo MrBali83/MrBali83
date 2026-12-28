@@ -86,7 +86,7 @@ Which cars the player owns, how they look, and the imported ones: they all stand
 account.garage; // { 'gar:leon': [time, 1], 'order:bmw': [time, { from, to }], 'look:leon': [time, { ... }], own1: [time, { ... }] }, null for what is gone. null as a whole: a guest, or a player without DriverLand
 ```
 
-It comes by itself with the next sync after a change and stays for the time without internet. When DriverLand is on the same device its own save can be newer: `garage()` in `games/zombieland/cloud.js` shows how to put both together.
+It comes by itself with the next sync after a change and stays for the time without internet. When DriverLand is on the same device its own save can be newer: `garage()` in `games/zombieland/cloud.js` shows how to put both together. Without DriverLand on the device it also puts in the kilometres of the player's other devices, because they open the cars in its showroom. So a list of cars says the same everywhere.
 
 When a ship from DriverLand brings somebody, and when they go home:
 
