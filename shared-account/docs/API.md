@@ -117,7 +117,7 @@ An operation in neither list has to wait until the held scrap is believed: send 
 
 ## Open to everybody
 
-`GET /health` says whether everything runs. `GET /catalog/<game>` lists what a game may report and what it pays (`rules`), what it can sell or use (`items`, with the accepted prices for every level and the games where each works) and its achievements (`goals`).
+`GET /health` says whether everything runs. `GET /catalog/<game>` lists what a game may report and what it pays (`rules`), what it can sell or use (`items`, with the price of every level and the games where each works) and its achievements (`goals`).
 
 ## Limits
 

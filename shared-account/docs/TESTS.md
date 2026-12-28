@@ -11,10 +11,11 @@ As of 28 December 2026. Everything here ran on a copy of the server on one compu
 | `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
 | `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.26.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 15 of 15 | the real ZombieLand 0.55.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 16 of 16 | the real ZombieLand 0.56.0 on two pretend phones, also with its workshop crane |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
+| `test/live.mjs` | 14 of 14 steps | the check for the live server, so far against the test server |
 
-ZombieLand's own tests on the version with the account: garage, moves, keep, unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. DriverLand's own tests on the version with the account are still to be run by its thread, with the release that has it.
+ZombieLand's own tests on the version with the account: on 0.56.0 hoist, garage, moves and unlocks, before that on 0.55.0 also keep, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. DriverLand's own tests on the version with the account are still to be run by its thread, with the release that has it.
 
 Both apps were packed separately from these versions, each with its own package name (`eu.mrbali83.driverbro`, `eu.mrbali83.zombiedrive`), signed with a throwaway key and checked. The page inside is the tested one, and there is no secret key in either.
 
