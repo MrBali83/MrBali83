@@ -286,6 +286,18 @@
                 android:visibility="gone" />
 
             <TextView
+                android:id="@+id/playOnTv"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/mini_box"
+                android:contentDescription="Play on TV"
+                android:gravity="center"
+                android:text="📺"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp" />
+
+            <TextView
                 android:id="@+id/subscribe"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"

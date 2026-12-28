@@ -1113,6 +1113,7 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         findViewById<TextView>(R.id.share).setOnClickListener { shareVideo(this@PlayerActivity, videoUrl, info.name) }
+        findViewById<TextView>(R.id.playOnTv).setOnClickListener { showTvMenu() }
         setUpLikes(info)
         applyInfoPrefs()
         val channelUrl = info.uploaderUrl ?: return
@@ -1552,6 +1553,52 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Native playback failed: say why, and let you choose (never switch to the web player silently). */
     /** Country block (the uploader's choice): say so plainly, offer YouTube's own player just in case. */
+    /** 📺: Chromecast / Google TV / Android TV, smart TVs on the Wi-Fi (DLNA), or screen mirroring. */
+    private fun showTvMenu() {
+        val i = info ?: return
+        val media = TvCast.mediaFor(i)
+        val q = media?.label?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""
+        fun noMedia() = toast("YouTube gives no TV-playable file for this video. Use screen mirroring.")
+        val pausePhone = { runOnUiThread { player.pause(); toast("Playing on TV") } }
+        val rows = mutableListOf<Sheet.Row>()
+        if (TvCast.isCasting(this)) rows += Sheet.Row.Action("⏹ Stop playing on Chromecast / Google TV") { TvCast.stopChromecast(this) }
+        TvCast.dlnaTv?.let { tv -> rows += Sheet.Row.Action("⏹ Stop playing on ${tv.name}") { TvCast.stopDlna() } }
+        rows += Sheet.Row.Action("Chromecast / Google TV / Android TV$q") {
+            if (media == null) noMedia() else TvCast.chromecast(this, media, player.currentPosition, pausePhone)
+        }
+        rows += Sheet.Row.Action("Smart TV on this Wi-Fi (Samsung, LG, Sony, Philips… DLNA)$q") {
+            if (media == null) noMedia() else pickDlnaTv(media)
+        }
+        rows += Sheet.Row.Action("Mirror the screen (Smart View / Cast screen) · full quality") { TvCast.mirror(this) }
+        Sheet.menu(this, "Play on TV (same Wi-Fi)", rows)
+    }
+
+    private fun pickDlnaTv(media: TvCast.Media) {
+        toast("Looking for TVs on this Wi-Fi…")
+        val position = player.currentPosition
+        thread {
+            val tvs = runCatching { TvCast.findTvs(this) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (tvs.isEmpty()) {
+                    toast("No smart TV found. Is the TV on and on the same Wi-Fi? Chromecast/Android TV: use the first option.")
+                    return@runOnUiThread
+                }
+                Sheet.menu(this, "Choose a TV", tvs.map { tv ->
+                    Sheet.Row.Action(tv.name) {
+                        thread {
+                            val error = TvCast.playOnTv(tv, media, position)
+                            runOnUiThread {
+                                if (error != null) toast("${tv.name}: $error")
+                                else { player.pause(); toast("Playing on ${tv.name}") }
+                            }
+                        }
+                    }
+                })
+            }
+        }
+    }
+
     private fun isClaimBlock(e: Throwable) =
         e.message?.let { it.contains("claimed content", true) || it.contains("copyright", true) } == true
 

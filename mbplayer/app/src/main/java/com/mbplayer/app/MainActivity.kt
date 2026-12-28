@@ -373,7 +373,12 @@ class MainActivity : AppCompatActivity() {
         if (tab != Tab.SEARCH) show(tab)
     }
 
+    /** Each tab's scroll position, so switching back lands where you were (not at the top). */
+    private val tabScroll = HashMap<Tab, android.os.Parcelable?>()
+
     private fun show(newTab: Tab) {
+        val results = findViewById<RecyclerView>(R.id.results)
+        if (tab != Tab.SEARCH && adapter.itemCount > 0) tabScroll[tab] = results.layoutManager?.onSaveInstanceState()
         tab = newTab
         homeTab.alpha = if (tab == Tab.HOME) 1f else 0.5f
         subsTab.alpha = if (tab == Tab.SUBS) 1f else 0.5f
@@ -389,6 +394,28 @@ class MainActivity : AppCompatActivity() {
             Tab.SUBS -> loadFeed()
             Tab.SEARCH -> Unit
         }
+        // Shown straight from memory: put the list back where it was.
+        if (adapter.itemCount > 0) tabScroll[newTab]?.let { results.layoutManager?.onRestoreInstanceState(it) }
+    }
+
+    /**
+     * Refreshes a list in the background without a spinner or an empty screen. The new list is
+     * shown only if you're still on that tab and at the top; otherwise it's ready for next time.
+     */
+    private var refreshing = HashSet<Tab>()
+    private fun refreshQuietly(forTab: Tab, emptyText: String, onLoaded: (List<Video>) -> Unit, task: () -> List<Video>) {
+        if (!refreshing.add(forTab)) return
+        thread {
+            val result = runCatching(task)
+            runOnUiThread {
+                refreshing.remove(forTab)
+                if (isDestroyed) return@runOnUiThread
+                val fresh = result.getOrNull()?.takeIf { it.isNotEmpty() } ?: return@runOnUiThread
+                onLoaded(fresh)
+                val results = findViewById<RecyclerView>(R.id.results)
+                if (tab == forTab && !results.canScrollVertically(-1)) setItems(fresh, emptyText)
+            }
+        }
     }
 
     private var homeCache: List<Video>? = null
@@ -400,9 +427,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun loadHome() {
         val cached = homeCache
-        if (cached != null && System.currentTimeMillis() - homeTime < 10 * 60_000) {
+        if (cached != null) {
             setItems(cached, "Nothing to show.")
-            return
+            if (System.currentTimeMillis() - homeTime < 10 * 60_000) return
         }
         // Home = discovery: videos related to what you watch and follow, plus trending,
         // but never uploads from channels you're subscribed to (those are in Subs).
@@ -410,9 +437,7 @@ class MainActivity : AppCompatActivity() {
         val subUrls = subs.map { it.url }.toSet()
         val historySeeds = Library.history(this).take(30).shuffled().take(3).map { it.url }
         val subSeeds = subs.shuffled().take(3)
-        load(emptyText = "Nothing to show. Try again later.", onLoaded = {
-            homeCache = it; homeTime = System.currentTimeMillis()
-        }) {
+        val homeTask: () -> List<Video> = {
             val pool = Executors.newFixedThreadPool(6)
             try {
                 fun related(url: String) = StreamInfo.getInfo(ServiceList.YouTube, url).relatedItems
@@ -468,6 +493,9 @@ class MainActivity : AppCompatActivity() {
                 pool.shutdown()
             }
         }
+        val save: (List<Video>) -> Unit = { homeCache = it; homeTime = System.currentTimeMillis() }
+        if (cached != null) refreshQuietly(Tab.HOME, "Nothing to show.", save, homeTask)
+        else load(emptyText = "Nothing to show. Try again later.", onLoaded = save, task = homeTask)
     }
 
     private var feedCache: List<Video>? = null
@@ -482,13 +510,15 @@ class MainActivity : AppCompatActivity() {
         }
         // Reuse the feed for 10 minutes unless subscriptions changed.
         val cached = feedCache
-        if (cached != null && feedKey == subs && System.currentTimeMillis() - feedTime < 10 * 60_000) {
+        val save: (List<Video>) -> Unit = { feedCache = it; feedKey = subs; feedTime = System.currentTimeMillis() }
+        if (cached != null && feedKey == subs) {
+            // Show the last feed at once; if it's older than 10 minutes, refresh it quietly.
             setItems(cached, "No new videos.")
+            if (System.currentTimeMillis() - feedTime >= 10 * 60_000)
+                refreshQuietly(Tab.SUBS, "No new videos.", save) { fetchFeed(subs) }
             return
         }
-        load(emptyText = "No new videos.", onLoaded = {
-            feedCache = it; feedKey = subs; feedTime = System.currentTimeMillis()
-        }) { fetchFeed(subs) }
+        load(emptyText = "No new videos.", onLoaded = save) { fetchFeed(subs) }
     }
 
     /** Loads Subs and Reels in the background after start, so the first swipe there is instant. */
