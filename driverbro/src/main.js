@@ -12,7 +12,7 @@ import { Crew } from './crew.js';
 import { Lights } from './lights.js';
 import { Phone, stars5 } from './phone.js';
 import { Hangar } from './hangar.js';
-import { portSpot, stopSpot, Jobs, KINDS as RIDES, KM as TO_KM, readJobs, takeJobs } from './jobs.js';
+import { portSpot, stopSpot, Jobs, KINDS as RIDES, KM as TO_KM, readJobs, takeJobs, placeNear } from './jobs.js';
 import { districtPlan } from './district.js';
 import { LogoPick } from './logopick.js';
 import { Licence, readPro, readPic, drive as counted, hit as hardHit, wrecked, HARD_HIT } from './licence.js';
@@ -725,7 +725,7 @@ function tune() {
   fxLog.all++; if (post.on) fxLog.on++;
   if (save.q === 'auto') gov.tick(cap() === 30 ? fps * 2 : fps); // 30 on purpose is not slow
 }
-let lastT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 60, running = true; const frameCbs = [];
+let lastT = 0, hudT = 0, fpsN = 0, fpsT = 0, halt = 0, fps = 60, running = true; const frameCbs = [];
 let ox0 = 0, oz0 = 0, focus = 8, open = 0;
 function draw(dt = 1 / 60) { // the finished picture, with the extra passes when they are on
   R.info.reset(); if (hall.on) { hall.draw({ home: scene, sun, hemi, cam, shadow: R.shadowMap, night: U.uNight.value }, s => paintIt(s, dt)); return; } if (tuning && mode === 'menu' && shop.scene) drawShop(); else { portDoors(dt); paintIt(scene, dt); }
@@ -752,8 +752,8 @@ function frame(t) {
   if (!running) return; requestAnimationFrame(frame); if (!testing && t - lastT < 640 / cap()) return; /* a lower rate skips whole screen refreshes, so the pictures stay evenly spaced */ const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; const dt = Math.min(raw, .05);
   if ($('settings').classList.contains('on')) { A.drive({ on: false, dt: raw, sea: 999, t: clockT }); return; } // paused behind Settings
   if (!testing && mode === 'menu' && ++warmN === 5) warmUp(); if (warmN === 30 && post.on) plainToo(); if (hall.on) hallTick(raw); else if (warmN > 8) { shopReady(raw); if (mode === 'menu' && !testing && !doorT && !tuning && shop.ready && orbit.idle > 2.5 && vista.t < .02 && (hallT += raw) > 1.6) { hallT = 0; hall.prepare(); } }
-  clockF.begin(); const s0 = performance.now(); step(dt); const s1 = performance.now(); draw(raw); clockF.end(); if (mode === 'drive' && !testing && !rep.on && (slow.t += raw) > 1) { const ms = performance.now() - s0; if (ms > slow.ms) Object.assign(slow, { ms, a: s1 - s0, at: slow.t, v: Math.round(kmh()), hit: clockT - lastHit < .1 }); } for (const f of frameCbs) f(raw);
-  fpsN++; fpsT += raw; if (fpsT > .5) { fps = fpsN / fpsT; fpsN = fpsT = 0; if (mode === 'drive' && !testing) driveFps += (fps - driveFps) * .12; tune(); }
+  clockF.begin(); const had = R.info.programs.length, s0 = performance.now(); step(dt); const s1 = performance.now(); draw(raw); clockF.end(); if (performance.now() - s0 > 120 && R.info.programs.length > had) halt = 3; /* the phone was preparing an effect: that says nothing about how fast it is */ if (mode === 'drive' && !testing && !rep.on && (slow.t += raw) > 1) { const ms = performance.now() - s0; if (ms > slow.ms) Object.assign(slow, { ms, a: s1 - s0, at: slow.t, v: Math.round(kmh()), hit: clockT - lastHit < .1 }); } for (const f of frameCbs) f(raw);
+  if (halt > 0) { halt--; fpsN = fpsT = 0; } else { fpsN++; fpsT += raw; } if (fpsT > .5) { fps = fpsN / fpsT; fpsN = fpsT = 0; if (mode === 'drive' && !testing) driveFps += (fps - driveFps) * .12; tune(); }
   if ((hudT += raw) > .1) { hudT = 0; hud(); }
 }
 // fuel, engine temperature and the warning lamps: only what is broken shows
@@ -832,6 +832,7 @@ function portDoors(dt) {
   const k = portK(car.x), s = garageSpot(k), at = { x: s.x, y: height(s.x, s.z - 25) + .02, z: s.z }, menu = mode === 'menu', say = (n, q) => { if (n && !testing) shutter(q); };
   if (ownLit) { const e = cam.matrixWorld.elements, q = Math.min(1, Math.max(0, (e[10] - .1) / .6)), k = ownLit * (1 - q * q * (3 - 2 * q)); hemi.color.lerp(GREY.set('#e8eefc'), k); hemi.groundColor.lerp(GREY.set('#8b8378'), k); hemi.intensity += (1.55 - hemi.intensity) * k * U.uNight.value; if (!R.shadowMap.enabled) sun.intensity *= 1 - k; } // without shadows the roof cannot keep the sun out; inside, the light is that of the hall, but not when the picture looks out through the doors
   say(hall.stand(scene, at, { car: { x: car.x, z: car.z, v: Math.hypot(car.vx, car.vz), id: car.spec.id }, ox: world.ox, oz: world.oz, cam, dt, hemi, night: U.uNight.value, menu }), 2.2);
+  if (hall.fresh && hall.near && !hall.on && hall.gate === 0) { hall.fresh = false; const t = R.getRenderTarget(); R.setRenderTarget(post.on ? post.a : null); try { R.compile(hall.g, cam, scene); } finally { R.setRenderTarget(t); } } // the effects of the cars inside are prepared while the doors are still shut, and the chip does it beside the game
   say(shop.stand(scene, world.ox, world.oz, cam, menu && !room ? null : { x: car.x, z: car.z, dt, hemi }), 1.7);
   { const to = room && hall.gate + (shop.open || 0) > 0 && save.hp[car.spec.id] > 0 ? 1 : 0, was = ownLit; ownLit += Math.max(-dt * 1.5, Math.min(dt * 1.5, to - ownLit)); if (was || ownLit) { const c = lamplight(hemi, 1.55); if (save.hp[car.spec.id] > 0) model.mats.forEach(m => m.color.setRGB(1 + (c.r - 1) * ownLit, 1 + (c.g - 1) * ownLit, 1 + (c.b - 1) * ownLit)); } } // his own car stands under the same lamps
   if (room) weather.mesh.visible = false;
@@ -839,7 +840,7 @@ function portDoors(dt) {
 function roomTick(dt) {
   const was = room, S = shop.site; room = inHall(car.x, car.z) ? { kind: 'hall' } : S && S.port !== undefined && Math.abs(car.x - S.x) < HZ - .8 && Math.abs(car.z - S.z) < HX - .5 ? { kind: 'shop' } : null; if (room) { const g = garageSpot(portK(car.x)); room.box = room.kind === 'hall' ? [g.x - 16.3, g.x + 16.3, g.z - 28, g.z + 30, 5.2] : [S.x - HZ + .5, S.x + HZ - .5, S.z - HX, S.z + HX - .7, 4.2]; }
   if (!was !== !room && mode === 'drive' && !save.view && !save.inside && !testing) { glide(); yawC = car.a; if (world.wide !== far()) origin(true); }
-  const free = mode === 'drive' && !testing && !rep.on && !tow.busy && !wreck, b = $('inB'), show = free && !!room && room.kind === 'hall'; if (b.hidden === show) b.hidden = !show; if (!room) roomIn = false; if (!free || jobs.on && room && room.kind === 'shop') { roomWait = 0; return; }
+  const free = mode === 'drive' && !testing && !rep.on && !tow.busy && !wreck, b = $('inB'), show = free && !!room && room.kind === 'hall'; if (b.hidden === show) b.hidden = !show; if (!room) roomIn = false; if (!free || jobs.on && jobs.st !== 'nav' && room && room.kind === 'shop') { roomWait = 0; return; }
   if (room && room.kind === 'shop' && !roomIn && Math.abs(car.z - S.z) < HX - 2 - car.geo.x1 * .5 && Math.hypot(car.vx, car.vz) < 1) { if ((roomWait += dt) > .7) { roomWait = 0; roomIn = true; if (mine(car.spec.id)) rollInShop(); else toast('This car is not yours, so nobody works on it', 2400); } } else roomWait = 0;
 }
 const put = (x, z, a) => { car.stop(); car.x = x; car.z = z; car.a = a; car.y = height(x, z); car.stop(); car.a = a; look0 = false; origin(); }, atGate = () => { const S = shop.site, [x, z] = toWorld(S, -HX - 13 - car.geo.x1, 0); put(x, z, S.a); }; // the place in front of the workshop's gate
@@ -1015,18 +1016,20 @@ function work(k) {
   o[k] = o[k] > .5 ? 0 : 1; if (o[k]) A.click(); toast({ hood: 'Hood', boot: 'Trunk', doorL: 'Left door', doorR: 'Right door', doorBL: model.aft ? 'Back door' : 'Rear left door', doorBR: model.cab ? 'Cabin door' : 'Rear right door' }[k] + (o[k] ? ' open' : ' closed'), 900); return k;
 }
 $('home').onclick = () => { setMode('menu'); };
-{ let sure = 0; $('job').onclick = () => { if (clockT - sure < 4) { sure = 0; jobs.wait = 120; jobs.stop('Transfer ended'); } else { sure = clockT; toast('Tap again to end this transfer', 2400); } }; } $('oJob').onclick = () => { save.job.off = !save.job.off; if (save.job.off) jobs.no(); persist(); settings(); };
+{ let sure = 0; $('job').onclick = () => { if (clockT - sure < 4) { sure = 0; jobs.wait = 120; jobs.stop(jobs.st === 'nav' ? 'Route ended' : 'Transfer ended'); } else { sure = clockT; toast(jobs.st === 'nav' ? 'Tap again to end this route' : 'Tap again to end this transfer', 2400); } }; } $('oJob').onclick = () => { save.job.off = !save.job.off; if (save.job.off) jobs.no(); persist(); settings(); };
 $('gear').onclick = $('gear2').onclick = () => { $('settings').classList.add('on'); A.initAudio(); settings(); }; // opens first, so a fault in one line can never lock the player out of the update button
 $('close').onclick = () => closeSheets(); $('unlock').onclick = () => $('unlock').classList.remove('on');
 function closeSheets() { $('gar').classList.remove('on'); $('settings').classList.remove('on'); $('ride').classList.remove('on'); document.activeElement && document.activeElement.blur(); }
 function settings() {
-  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === save.q)); document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', +b.dataset.s === (save.sight || 0))); document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === save.time));
+  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === save.q)); document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === save.job.lvl)); document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', +b.dataset.s === (save.sight || 0))); document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === save.time));
   document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', +b.dataset.h === save.hands)); $('hMsg').textContent = two() ? `${save.side ? 'Right' : 'Left'} thumb: brake and gas. ${save.side ? 'Left' : 'Right'} thumb: slide to steer.` : 'Hold a finger where you want to drive.';
   $('oSound').setAttribute('aria-checked', save.sound); $('oVol').hidden = !save.sound; $('oJob').setAttribute('aria-checked', !save.job.off); $('oLoud').value = save.loud; $('oLoudN').textContent = save.loud * 10 + '%'; $('grips').hidden = save.hands !== 2; for (const [b, k] of [['oSide', 'side'], ['oSwap', 'swap'], ['oWheel', 'wheel'], ['oHap', 'hap']]) $(b).setAttribute('aria-checked', !!save[k]); document.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === save.weather)); document.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', save.weather === 'real' && b.dataset.r === save.src)); $('wMsg').textContent = realText(); $('oFps').setAttribute('aria-checked', save.fps); $('oAids').setAttribute('aria-checked', save.aids); $('oKey').setAttribute('aria-checked', save.key); for (const [b, k] of [['oFx', 'fx'], ['oMb', 'mb'], ['oDof', 'dof']]) $(b).setAttribute('aria-checked', save[k]); gfxRows(); $('oMb').hidden = $('oDof').hidden = !save.fx; $('fxMsg').textContent = !save.fx ? '' : post.dead ? 'This phone cannot show the effects.' : Q.fx < 1 ? 'Effects need High or Ultra graphics.' : post.on < Q.fx ? 'Some effects are resting to keep the game smooth.' : ''; { const hz = maxHz(); document.querySelectorAll('[data-m]').forEach(b => { b.hidden = +b.dataset.m > 60 && hz < b.dataset.m - 5; b.classList.toggle('on', +b.dataset.m === Math.min(save.max, hz < 85 ? 60 : hz < 115 ? 90 : 120)); }); $('mMsg').textContent = hz < 70 ? 'This screen shows up to 60 pictures a second.' : hzOff ? 'Settled at an even 60, because more was not steady.' : save.max === 30 ? '30 saves battery.' : ''; } document.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', +b.dataset.d === save.dist)); document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', +b.dataset.f === save.fov));
   $('qNow').textContent = save.q === 'auto' ? `Auto is using ${LEVELS[level].label}.` : 'Set by you.'; $('tLast').textContent = save.test ? `Last test: ${LEVELS[save.test.q].label}, ${save.test.fps} FPS, ${save.test.gpu}` : 'Not tested yet.'; $('ver').textContent = VERSION; $('bld').textContent = `${BUILD}, ${BUILD_ID}`; $('tot').textContent = f0(total()) + ' km';
   $('diagTx').hidden = true; $('diagMsg').textContent = '';
   $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure;
 }
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (!jobs.go(placeNear(car.x, b.dataset.go))) return toast('Finish your trip first, or tap its sign twice to end it', 2800); closeSheets(); toast(`${jobs.o.to.name.replace('the ', '').replace(/^./, c => c.toUpperCase())}: follow the arrows on the road${mode === 'drive' ? '' : '. Press Drive'}`, 3200); });
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { save.job.lvl = +b.dataset.l; persist(); settings(); });
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { save.sight = +b.dataset.s; applyLevel(level); persist(); settings(); });
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { save.q = b.dataset.q; save.rung = 0; gov.reset();  hzOff = 0; rate(); applyLevel(save.q === 'auto' ? save.autoQ || 'medium' : save.q); persist(); settings(); });
 /* ---------- weather, also the real one where the player is ---------- */

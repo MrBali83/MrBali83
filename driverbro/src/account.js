@@ -45,7 +45,7 @@ export class Account {
        totals(o)   {km: {leon: 250000}, own: {leon: 180000}, stats: {kills: 812}}, the sums of all devices, km in all games and own in this one. The game raises its odometers and counters to them, never lowers them
        apply(things, known)  puts the account's things into the save. Only what is in "known" is the account's business
        pack()      the rest of the progress, in pieces: {'look:leon': {...}, level: 12}.  unpack(pieces) takes over the ones that are newer on another device; null means it is gone
-       best        for pieces where the better one counts and not the newer one: {level: Math.max}. Also by the word before the colon
+       best        for pieces where the better one counts and not the newer one: {level: Math.max}. Also by the word before the colon. It gives undefined when neither is better: then the newer one counts
        swap(save)  replaces the whole progress with another save, or with a fresh start when it is null
        busy()      true while a run or a drive is on: then only the scrap changes.  playing(): true while time counts
        other()     the save of another of our games on this phone, or null
@@ -132,19 +132,26 @@ export class Account {
     const a = this.my, first = !Object.keys(a.t).length, o = obj(this.host.pack()), at = Math.round(this.now() + (a.skew || 0)); for (const k of new Set([...Object.keys(o), ...Object.keys(a.t)])) { const h = hash(o[k]), m = a.t[k]; if (!m || m[0] !== h) a.t[k] = [h, ours ? m ? m[1] : 0 : first ? 0 : at]; } return o;
   }
   async cloud(short) {
-    const a = this.my, { host } = this, c = a.cloud, now = this.now(); if (c && c.rev > (a.rev || 0)) {
-      if (host.busy()) return; const s = await this.call('GET', '/save'); if (this.my !== a || host.busy()) return; const news = this.merge(obj(s.data)); a.rev = s.rev; a.sent = ''; host.persist(); host.changed(); if (news && s.device && Math.abs(now - this.told) > MIN) { this.told = now; host.say(`Your progress from ${s.device} is here.`); }
+    const a = this.my, { host } = this, c = a.cloud, now = this.now(); let there = null; if (c && c.rev > (a.rev || 0)) {
+      if (host.busy()) return; const s = await this.call('GET', '/save'); if (this.my !== a || host.busy()) return; there = obj(s.data); const news = this.merge(there); a.rev = s.rev; a.sent = ''; host.persist(); host.changed(); if (news && s.device && Math.abs(now - this.told) > MIN) { this.told = now; host.say(`Your progress from ${s.device} is here.`); }
     }
-    const o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; const key = hash(data); if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
+    const o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; const key = hash(data); if (there && !this.more(data, there)) a.sent = key; if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
     try { const r = await this.call('PUT', '/save', { base: a.rev || 0, data }, { short }); if (this.my !== a) return; Object.assign(a, { rev: r.rev, sent: key, sentAt: now, cloud: null }); host.persist(); }
     catch (e) { if (e.code !== 'newer_save' || this.my !== a) throw e; a.cloud = e.info.save; if (!short && !host.busy()) return this.cloud(short); } // another device was faster: first take that in, then send both together
+  }
+  pick(k, at, a, bt, b) { // two versions of a piece, a from the time at and b from bt: which one counts. The better one, else the newer one. At the same time the fuller one, because an older version of the game drops what it does not know; and of two from before the account the one the account has already
+    const { best } = this.host, f = best && (best[k] || best[k.split(':')[0]]), x = f && a !== null && b !== null ? f(a, b) : undefined; if (x !== undefined) return x; if (at !== bt) return at > bt ? a : b; if (a === null || b === null || !at) return b === null ? a : b;
+    const p = canon(a), q = canon(b); return (p.length - q.length || (p > q ? 1 : -1)) > 0 ? a : b;
+  }
+  more(ours, there) { // does anything here count more than what the server has? If not, nothing is sent: two devices would answer each other for ever
+    const s = obj(there.d); return ours.era > whole(there.era) || Object.entries(ours.d).some(([k, [at, v]]) => { const q = Array.isArray(s[k]) ? s[k] : [-1, null], w = q[1] === undefined ? null : q[1]; return hash(v) !== hash(w) && hash(this.pick(k, at, v, q[0] < 0 ? -1 : whole(q[0]), w)) !== hash(w); });
   }
   merge(s) { // -> true when something was new
     const a = this.my, { host } = this, era = whole(s.era), limit = Math.round(this.now() + (a.skew || 0)); if (era < (a.era || 0)) return false; this.count(); // era counts how often the player started over: that is not undone by an older save
     if (era > (a.era || 0)) { host.swap(null); host.save.acct = a; a.era = era; a.t = {}; } const o = this.stamp(), out = {};
     for (const [k, q] of Object.entries(obj(s.d))) {
-      if (!Array.isArray(q)) continue; const at = Math.min(whole(q[0]), limit), v = q[1] === undefined ? null : q[1], h = hash(v), m = a.t[k], mine = o[k] === undefined ? null : o[k], f = host.best && (host.best[k] || host.best[k.split(':')[0]]); if (m && m[0] === h) { m[1] = Math.max(m[1], at); continue; }
-      let x; if (f && mine !== null && v !== null) x = f(mine, v); else if (!m || at > m[1] || at === m[1] && v !== null) x = v; else continue; if (m && hash(x) === m[0]) continue; out[k] = x; a.t[k] = [hash(x), hash(x) === h ? at : limit];
+      if (!Array.isArray(q)) continue; const at = Math.min(whole(q[0]), limit), v = q[1] === undefined ? null : q[1], h = hash(v), m = a.t[k], mine = o[k] === undefined ? null : o[k]; if (m && m[0] === h) { m[1] = Math.max(m[1], at); continue; }
+      const x = this.pick(k, m ? m[1] : -1, mine, at, v); if (m && hash(x) === m[0]) continue; out[k] = x; a.t[k] = [hash(x), hash(x) === h ? at : limit];
     }
     const news = Object.keys(out); if (news.length) { host.unpack(out); const now = obj(host.pack()); for (const k of news) a.t[k][0] = hash(now[k]); } this.rebase(); a.shown = ''; this.show(); return news.length > 0;
   }

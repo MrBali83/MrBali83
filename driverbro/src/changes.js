@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.42.0', '28 Dec 2026', [
+    'Show me the way: open Settings, touch a place, and the arrows on the road lead you there. Airport, garage, workshop, gas station, hotel, clinic, the next town and more',
+    'Every town has a train station with a clock tower. People want to go there, or arrive there and need a ride',
+    'New trips: business people who have to be on time, and with the crane truck rental cars that are needed somewhere else',
+    'Trips can be easy, normal or hard. Hard gives less time and pays more. You find it in Settings',
+    'The cars in your garage are prepared before you arrive, so the doors open without a stop',
+  ]],
   ['5.41.0', '28 Dec 2026', [
     'Low beam and high beam are now different on every car. Low beam: the normal headlights and fog lights. High beam: all lamps, also the light bars and the lamps on the roof and bull bar',
     'Smoother crashes: the metal bends over a few pictures, so the game no longer stops for a moment',
