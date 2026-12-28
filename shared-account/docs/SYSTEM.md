@@ -127,6 +127,8 @@ Backup files from any version still open. One that belongs to an account brings 
 
 **Check the live server** after a change: `node test/live.mjs`, and `node test/live-games.mjs` with both built games. Each makes one account and deletes it again.
 
+**A function that changes**: `create or replace function …`, and after it `alter function … set search_path = ''`, because replacing drops that setting. Tried first on the test server, then compared with the live one.
+
 **A new thing, price or reward in a game**: one line in `server/catalogue.sql`, run it again, before the game's release. What players bought before the line existed is given to them then.
 
 **Look after it**, in the SQL editor:

@@ -3,7 +3,7 @@ export const edits = [
   ['src/garage.js', `export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }`,
     `let desk = null; export const useDesk = d => { desk = d; }; // cloud.js: with it every change is also noted for the account
 export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); if (desk) desk.earn(kind, n, carId); else save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }`],
-  ['src/garage.js', `{ if (readScrap(save.scrap) < price) return false; save.scrap =`, `{ if (readScrap(save.scrap) < price) return false; if (desk) return desk.spend(item, Math.round(price)); save.scrap =`],
+  ['src/garage.js', `{ if (readScrap(save.scrap) < price) return false; save.scrap =`, `{ if (readScrap(save.scrap) < price) return false; if (desk) return desk.spend(item, Math.round(price), carId); save.scrap =`],
   ['src/backup.js', `import { valid, SLOTS } from './own.js';`, `import { valid, SLOTS } from './own.js';\nimport { readSync, goodKey, newKey } from './sync.js';`],
   ['src/backup.js', `if (d) o.own[id] = d;`, `if (d) { d.key = goodKey(s.own[id].key) ? s.own[id].key : newKey(); o.own[id] = d; }`], // without its key an imported car's kilometres were not counted until the next start
   ['src/backup.js', `if (s.gar && typeof s.gar === 'object') o.gar = s.gar;`, `if (s.gar && typeof s.gar === 'object') o.gar = s.gar; o.sync = readSync(s.sync, Date.now()); if (s.was && typeof s.was === 'object') o.was = s.was;`], // sync: only for the account, the phone keeps its own

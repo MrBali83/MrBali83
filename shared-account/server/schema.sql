@@ -310,7 +310,7 @@ end $$;
 -- Nobody can check what happened before there was an account. So an old save counts once, within limits, and is written down as what it is.
 -- Per game the best device counts, not the sum: a save copied to five phones is still one save. For things each car keeps the better of both.
 create function games.api_link(s games.sessions, a jsonb) returns jsonb language plpgsql as $$
-declare p games.players; i games.imports; c jsonb := games.obj(a -> 'claim'); g games.games; it games.items; t games.things; k text; x jsonb; y jsonb; n bigint; had bigint; cap bigint; worth bigint := 0; whole bigint := 0; got bigint := 0; b uuid := (a ->> 'book')::uuid; l int; pl text;
+declare p games.players; i games.imports; c jsonb := games.obj(a -> 'claim'); g games.games; it games.items; t games.things; k text; x jsonb; y jsonb; n bigint; had bigint; cap bigint; worth bigint := 0; whole bigint := 0; got bigint := 0; more bigint; plus jsonb := '{}'; one uuid; b uuid := (a ->> 'book')::uuid; l int; pl text;
 begin
   select * into p from games.players where id = s.player for update; select * into g from games.games where key = s.game;
   if exists (select 1 from games.books where id = b) then return case when exists (select 1 from games.books where id = b and player = s.player and game = s.game) then games.state(s.player, s.game) else games.no(409, 'book_taken') end; end if; -- asked twice: the answer got lost
@@ -337,12 +337,12 @@ begin
       for k, l, n in select e ->> 0, greatest(1, games.int(e -> 1, 9))::int, count(*) from (select e from jsonb_array_elements(games.arr(x)) e where jsonb_typeof(e) = 'array' limit 80) q group by 1, 2 loop
         select * into it from games.items where key = k and per = 'car' and moves; if not found or l > jsonb_array_length(it.prices) then continue; end if; whole := whole + games.worth(it, l) * n;
         select n - count(*) into n from games.things where player = p.id and item = k and place = 'store' and lv = l; worth := worth + games.worth(it, l) * greatest(0, n);
-        for z in 1..n loop insert into games.things (player, item, lv, place, via, game) values (p.id, k, l, 'store', 'import', s.game); end loop;
+        for z in 1..n loop insert into games.things (player, item, lv, place, via, game) values (p.id, k, l, 'store', 'import', s.game) returning id into one; plus := plus || jsonb_build_object(one, games.worth(it, l)); end loop;
       end loop;
     else for k, y in select key, value from jsonb_each(games.obj(x)) limit 60 loop
         select * into it from games.items where key = k and per = case when pl = '*' then 'account' else 'car' end; l := least(games.int(y, 9), jsonb_array_length(it.prices)); if not found or l < 1 then continue; end if; whole := whole + games.worth(it, l);
-        select * into t from games.things where player = p.id and item = k and place = pl; worth := worth + games.worth(it, l) - case when t.id is null then 0 else games.worth(it, least(l, t.lv)) end;
-        if t.id is null then insert into games.things (player, item, lv, place, via, game) values (p.id, k, l, pl, 'import', s.game); elsif t.lv < l then update games.things set lv = l, via = 'import', changed_at = now() where id = t.id; end if;
+        select * into t from games.things where player = p.id and item = k and place = pl; one := t.id; had := games.worth(it, l) - case when t.id is null then 0 else games.worth(it, least(l, t.lv)) end; worth := worth + had;
+        if t.id is null then insert into games.things (player, item, lv, place, via, game) values (p.id, k, l, pl, 'import', s.game) returning id into one; elsif t.lv < l then update games.things set lv = l, via = 'import', changed_at = now() where id = t.id; end if; if had > 0 then plus := plus || jsonb_build_object(one, had); end if;
       end loop; end if;
   end loop;
   /* scrap, as much as the save's own numbers make possible */
@@ -350,8 +350,8 @@ begin
   n := games.int(c -> 'scrap', 1e6); had := n; n := least(n, greatest(0, cap - worth));
   if n < had then perform games.incident(p.id, s.game, 'import_high', jsonb_build_object('claimed', had, 'taken', n, 'things', worth, 'possible', cap)); end if;
   got := greatest(0, n - i.scrap); if a -> 'backup' = 'true' then got := greatest(0, least(got, n + whole - i.worth - worth)); end if; -- opened while signed in: mostly an older save of this same progress. What was spent since then does not come back
-  i.scrap := i.scrap + got; i.worth := greatest(i.worth, n + whole); update games.imports set scrap = i.scrap, worth = i.worth, stats = i.stats, km = i.km, at = now() where player = p.id and game = s.game;
-  if worth <= cap then update games.things x set paid = games.worth(z, x.lv) from games.items z where x.player = p.id and x.via = 'import' and z.key = x.item; end if; -- only what a real save could have paid for is worth anything when it is sold
+  more := n + whole - i.worth; i.scrap := i.scrap + got; i.worth := greatest(i.worth, n + whole); update games.imports set scrap = i.scrap, worth = i.worth, stats = i.stats, km = i.km, at = now() where player = p.id and game = s.game;
+  if worth <= cap and worth + got <= more then update games.things x set paid = x.paid + games.int(plus -> x.id::text) where x.player = p.id and plus ? x.id::text; end if; -- worth something when it is sold: only what a real save could have paid for, and all saves together never bring more than the best one is worth
   if got > 0 then perform games.book(p.id, s.game, 'import', 'import:' || b, 'progress from before the account', got, jsonb_build_object('claimed', had)); end if;
   update games.players set version = version + 1, seen_at = now() where id = p.id;
   return games.state(p.id, s.game) || jsonb_build_object('new', games.award(p.id), 'brought', jsonb_build_object('scrap', got, 'claimed', had, 'kept', i.scrap));

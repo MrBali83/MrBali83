@@ -6,12 +6,13 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 
 | Test | Result | |
 |---|---|---|
-| `test/server.test.mjs` | 31 of 31 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
+| `test/server.test.mjs` | 33 of 33 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
 | `test/sdk.test.mjs` | 23 of 23 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
 | `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.35.0 on two pretend phones |
 | `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.61.0 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap, and the rocket launcher that is still to come |
+| `test/showroom.test.mjs` | 6 of 6 | the same DriverLand with a car in the showroom that costs 3,000, as it comes in 5.36: ordered, taken back, delivered and scrapped on two phones |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
 | `test/live.mjs` | 14 of 14 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.56 s, and right after a pause about twice as long |
 | `test/live-games.mjs` | 8 of 8 steps **on the live server** | both real games on one phone and ZombieLand on a tablet with one test account, which is deleted again |

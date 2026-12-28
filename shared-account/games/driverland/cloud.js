@@ -4,7 +4,7 @@ import { Account } from './account.js';
 import { Sheet } from './sheet.js';
 import { SLOTS, valid } from './own.js';
 import { nameOf, goodKey, newKey } from './sync.js';
-import { KIND, PLACES, useDesk, inGarage, readGar } from './garage.js';
+import { KIND, PLACES, SHOW, useDesk, inGarage, readGar, cancel } from './garage.js';
 import { readPro } from './licence.js';
 import { readJobs, takeJobs } from './jobs.js';
 import { readChest, count } from './chest.js';
@@ -20,14 +20,15 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
     top: () => records(save),
     claim(s) { // kilometres driven in ZombieLand are its own to claim, and after a reset only those count that the player still has. A backup from before 5.34 still has its ride money in euros
       asking = true; const euros = takeJobs({ job: s.job }); asking = false; const c = { scrap: num(s.scrap) + euros, stats: { ...records(s), trips: Math.floor(num(s.job && s.job.done)) }, km: {}, things: {} }, y = { km: {}, seen: {}, ...s.sync }; each(s, (id, n) => { const all = num(s.km[id]); c.km[n] = metres(Math.min(all, Math.max(num(y.km[n]), all - num(y.seen[n])))); if (s.look && s.look[id] && s.look[id].x) c.things[n] = { nitro: 1 }; });
-      for (const id in s.gar && s.gar.paid) if (KIND[id]) c.stats['scrapped:' + id] = 1; return c;
+      const g = s.gar || {}; for (const id in g.paid) if (KIND[id]) c.stats['scrapped:' + id] = 1; if (g.places > PLACES) c.things['*'] = { garageslot: Math.floor(g.places) - PLACES }; for (const o of g.orders || []) if (o && o.show && SHOW[o.id] > 0) c.things[o.id] = { ...c.things[o.id], carorder: 1 }; return c;
     },
     totals({ km, own, stats }) { // the sums of all devices. What ZombieLand drove counts as the account knows it or as this phone knows it, whichever is more, so it never counts twice
       h.fetch(); h.raise(() => { const sum = {}; for (const n in km) sum[slot(n)] = (sum[slot(n)] || 0) + num(own[n]) / 1000 + Math.max((num(km[n]) - num(own[n])) / 1000, num(save.sync.seen[n])); for (const id of ids) if (sum[id] > save.km[id]) save.km[id] = Math.min(1e7, sum[id]); });
       for (const k in stats) { const [what, ...r] = k.split(':'), n = r.join(':'), v = num(stats[k]), id = idOf(n); if (what === 'scrapped' && KIND[n]) save.gar.paid[n] = 1; else if (what === 'top' && id && v > num(save.top[id])) save.top[id] = v; else if (what === 'sprint' && id && v && !(save.best[id] <= v / 100)) save.best[id] = v / 100; }
     },
-    apply(things, known) { // nitro is the only equipment so far that DriverLand shares
-      if (!known.includes('nitro')) return; let any = false; each(save, (id, n) => { const on = !!(things[n] && things[n].nitro), l = save.look[id]; if (on === !!(l && l.x)) return; save.look[id] = { ...l, x: on }; delete save.nos[id]; any = true; }); if (any) h.again();
+    apply(things, known) { // nitro is the only equipment so far that DriverLand shares. More places in the garage since 5.37
+      let any = false; const places = PLACES + num((things['*'] || {}).garageslot); if (known.includes('garageslot') && places !== (save.gar.places || PLACES)) { save.gar.places = places; any = true; }
+      if (known.includes('nitro')) each(save, (id, n) => { const on = !!(things[n] && things[n].nitro), l = save.look[id]; if (on === !!(l && l.x)) return; save.look[id] = { ...l, x: on }; delete save.nos[id]; any = true; }); if (any) h.again();
     },
     pack() { // damage, repairs, fuel and settings stay on the phone
       const o = { pro: save.pro, job: save.job, day: save.gar.day || undefined, chests: save.chests || undefined, chest: save.chest || undefined }, plain = l => { const q = { ...l }; delete q.x; return q; };
@@ -44,13 +45,24 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
         else if (what === 'look' && ids.includes(id)) { const x = !!(save.look[id] && save.look[id].x); if (v) save.look[id] = { ...v, x }; else if (x) save.look[id] = { x }; else delete save.look[id]; }
         else if (k === 'day') g.day = v || ''; else if (k === 'pro') save.pro = readPro(v, h.now()); else if (k === 'job') save.job = readJobs(v); else if (k === 'chests') save.chests = count(v); else if (k === 'chest') save.chest = readChest(v);
       }
-      while (g.cars.length <= PLACES && g.cars.length + g.orders.length > PLACES) g.orders.pop(); if (g.cars.length > PLACES) g.pick = 1; // more than five after two devices came together: the player chooses, as after 5.23
+      if (!g.places) { while (g.cars.length <= PLACES && g.cars.length + g.orders.length > PLACES) cancel(save, g.orders[g.orders.length - 1].id); if (g.cars.length > PLACES) g.pick = 1; } // more than five after two devices came together: the player chooses, as after 5.23. Since 5.37 everybody keeps all of them
       save.gar = readGar(g, save, h.now()) || g; h.again();
     },
+    back(ops) { for (const o of ops) if (o.do === 'buy' && o.item === 'carorder' && o.why !== 'owned') save.gar.orders = save.gar.orders.filter(q => nameOf(save, q.id) !== o.at); h.again(); }, // refused, because the scrap was spent on another device: that car does not come
     swap(s) { if (s) h.restore(s); else h.wipe(); }, changed() { if (!ready) return; const a = account.my; if (a && !save.nick) save.nick = a.name.slice(0, 14).trim(); sheet.refresh(); h.changed(); },
   };
   let ready = false; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (h.cars.find(c => c.id === id) || {}).name, closed: h.changed });
-  useDesk({ earn: (kind, n, id) => { if (n && !asking && !(kind === 'euros' && account.my)) account.earn(id ? `${kind}:${id}` : kind, n); }, spend: (item, price) => !price || account.spend(item, price) }); ready = true;
+  const bought = at => !!account.my && !!(account.things()[at] || {}).carorder, end = at => { if (bought(at)) account.sell('carorder', { at, price: 0 }); }; // a car from the showroom that is gone: it was paid, so nothing comes back
+  useDesk({
+    earn(kind, n, id) {
+      if (asking || kind === 'euros' && account.my) return; const at = id && nameOf(save, id); if (kind === 'ordercancel') { if (n) account.sell('carorder', { at, price: n }); return; } // the server knows what was paid for it and pays that back once
+      if (kind === 'scrapcar') end(at); if (n) account.earn(id ? `${kind}:${id}` : kind, n);
+    },
+    spend(item, price, id) {
+      if (!price) return true; if (item === 'garageslot') return account.buy(item, { lv: (account.my ? num((account.things()['*'] || {}).garageslot) : 0) + 1, price });
+      if (item === 'carorder') { const at = nameOf(save, id); end(at); return account.buy(item, { at, price }); } return account.spend(item, price);
+    },
+  }); ready = true;
   return { account, sheet, host,
     nitro(id, on) { const at = nameOf(save, id); if (at) on ? account.buy('nitro', { at, price: 0 }) : account.sell('nitro', { at, price: 0 }); }, // the workshop has put it in or taken it out
     label: () => sheet.label(),

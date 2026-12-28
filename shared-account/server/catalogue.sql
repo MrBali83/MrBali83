@@ -39,7 +39,7 @@ insert into games.rules (game, kind, how, stat, each, most, start, rate, burst, 
   ('zombieland', 'other', 'sum', null, null, 50, 20, 1, 200, 'anything this list does not know yet')
 on conflict (game, kind) do update set how = excluded.how, stat = excluded.stat, each = excluded.each, most = excluded.most, start = excluded.start, rate = excluded.rate, burst = excluded.burst, note = excluded.note;
 insert into games.rules (game, kind, how, stat, once, start, rate, burst, note) values
-  ('driverland', 'scrapcar', 'sum', 'scrapped', '{"nomad": [100, 10], "astra": [150, 15], "zafira": [200, 20], "leon": [350, 35], "mazda": [250, 25], "bmw": [250, 25], "scorpion": [300, 30], "atlas": [500, 50], "hauler": [800, 80], "hxcrane": [1000, 100], "hxcargo": [900, 90], "own1": [200, 20], "own2": [300, 30]}', 15, 0.2, 60, 'a car scrapped, by car: scrapcar:leon. The first time pays in full, then a tenth. A new one takes at least 5 minutes to arrive')
+  ('driverland', 'scrapcar', 'sum', 'scrapped', '{"nomad": [100, 10], "astra": [150, 15], "zafira": [200, 20], "leon": [350, 35], "mazda": [250, 25], "bmw": [250, 25], "scorpion": [300, 30], "atlas": [500, 50], "hauler": [800, 80], "hxcrane": [1000, 100], "hxcargo": [900, 90], "sprinter": [1000, 100], "own1": [200, 20], "own2": [300, 30]}', 15, 0.2, 60, 'a car scrapped, by car: scrapcar:leon. The first time pays in full, then a tenth. A new one takes at least 5 minutes to arrive')
 on conflict (game, kind) do update set how = excluded.how, stat = excluded.stat, once = excluded.once, start = excluded.start, rate = excluded.rate, burst = excluded.burst, note = excluded.note;
 
 -- prices: for every level the accepted ones, the current one first. For what is used up at once: the most it may cost
@@ -70,6 +70,8 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('rpg', 'zombieland', 'Rocket launcher', 'weapon', 'account', '[[500, 0]]', false), -- 0: found in a red crate
   ('rockets', 'zombieland', 'Three rockets', 'ammunition', 'once', '[[150]]', false),
   ('nitro', 'driverland', 'Nitro', 'upgrade', 'car', '[[0]]', false),
+  ('carorder', 'driverland', 'Bought in the showroom', 'special', 'car', '[[3000]]', false), -- the Sprinter. The account keeps it as long as the car is there, so an order that is taken back is paid back once
+  ('garageslot', 'driverland', 'One more place in the garage', 'upgrade', 'account', '[[10000], [10000], [10000], [10000], [10000]]', false), -- from 5 to 10
   ('fuel', 'driverland', 'Filling up', 'service', 'once', '[[35]]', false), -- 7 for a car, 14 for an SUV, 35 for a truck, in every game. Who has less pays what is there
   ('tow', 'driverland', 'Tow truck', 'service', 'once', '[[100]]', false)
 on conflict (key) do update set game = excluded.game, title = excluded.title, kind = excluded.kind, per = excluded.per, prices = excluded.prices, moves = excluded.moves;
