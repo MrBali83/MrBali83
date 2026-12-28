@@ -53,7 +53,7 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('front', 'zombieland', 'Front gatling', 'weapon', 'car', '[[300],[900],[2400]]', true),
   ('diamond', 'zombieland', 'Diamond tip bullets', 'upgrade', 'account', '[[2500]]', false),
   ('rap', 'zombieland', 'Armor-piercing rounds', 'upgrade', 'account', '[[2000]]', false),
-  ('rhe', 'zombieland', 'Explosive rounds', 'upgrade', 'account', '[[3000, 10000]]', false),
+  ('rhe', 'zombieland', 'Explosive rounds', 'upgrade', 'account', '[[10000]]', false),
   ('rfire', 'zombieland', 'Incendiary rounds', 'upgrade', 'account', '[[2500]]', false),
   ('smg', 'zombieland', 'Gas station machine guns', 'equipment', 'account', '[[150],[250],[400],[600]]', false),
   ('sgat', 'zombieland', 'Gas station gatlings', 'equipment', 'account', '[[500],[900],[1400],[2000]]', false),

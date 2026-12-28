@@ -10,8 +10,8 @@ As of 28 December 2026. Everything here ran on a copy of the server on one compu
 | `test/sdk.test.mjs` | 22 of 22 | `account.js` with small model games: two devices, lost answers, no internet, old and damaged copies of a save, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.27.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 17 of 17 | the real ZombieLand 0.57.0 on two pretend phones, also with its workshop crane, flags and door logos |
+| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.29.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 17 of 17 | the real ZombieLand 0.59.0 on two pretend phones, also with its workshop crane, flags and door logos |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
 | `test/live.mjs` | 14 of 14 steps | the check for the live server, so far against the test server |
 

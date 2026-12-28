@@ -1,4 +1,4 @@
-// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.57.0. apply.mjs makes them all, or none.
+// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.59.0. apply.mjs makes them all, or none.
 export const edits = [
   ['src/index.html', `<h3>Driving</h3><div class="seg" data-pick="h">`, `<h3>Account</h3><p id="acT" role="status"></p><button class="sec" id="acB"></button><h3>Driving</h3><div class="seg" data-pick="h">`],
   ['src/index.html', `<p id="tallyP"></p></div>`, `<p id="tallyP"></p><button class="sec" id="acL"></button></div>`],
