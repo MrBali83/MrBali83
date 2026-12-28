@@ -25,14 +25,21 @@ export function deadGeometry(kind) { // 0 thin, 1 broad
   for (const z of [-.04, .04]) l.push(tag(ball(.032, '#ffb02e', .128, 1.712, z, .8, 1, 1, 6), HEAD, EYE));
   return geo.merge(l);
 }
-export function giantGeometry() { // the fattest of them: a ball on two pillars, a bare belly under a torn vest, a small head sunk between the shoulders
+export function giantGeometry(v = 0) { // v 1: the XXL giant, with bone plates on its back and horns. v 2: the growing one, with a mouth across the belly and lumps all over
+  /* v 0 */ // the fattest of them: a ball on two pillars, a bare belly under a torn vest, a small head sunk between the shoulders
   const l = [], D = '#4a0d0a'; for (const p of [LEGL, LEGR]) { const z = SIDE[p] * .25; l.push(tag(limb([0, .98, z], [.02, .5, z * 1.05], .245, .185, W), p, PANTS), tag(ball(.185, W, .02, .5, z * 1.05), p, PANTS), tag(limb([.02, .5, z * 1.05], [0, .13, z * 1.05], .18, .135, W), p, SKIN), tag(ball(.15, W, .06, .07, z * 1.05, 1.5, .55, 1), p, SKIN)); }
   l.push(tag(trunk([[.60, .16, .22, .02], [.70, .42, .44, .05], [.86, .60, .58, .11], [1.02, .66, .61, .13], [1.16, .60, .59, .09], [1.27, .50, .53, .03]], W, 18), BODY, SKIN), tag(trunk([[1.10, .635, .62, .085], [1.24, .555, .57, .035], [1.38, .43, .50, -.02], [1.50, .30, .40, -.05], [1.60, .13, .19, -.02]], W, 18), BODY, SHIRT), tag(trunk([[.68, .44, .46, .045], [.80, .57, .57, .085], [.84, .575, .575, .09]], W, 18), BODY, PANTS));
   for (const [x, y, z, r] of [[.72, 1.0, .20, .075], [.755, .93, -.12, .055], [.55, 1.02, .44, .065], [-.50, 1.0, .20, .08], [-.44, 1.08, -.30, .07]]) l.push(tag(ball(r, D, x, y, z, .6, 1, 1), BODY, FIX), tag(ball(r * .6, '#ff8a2a', x + Math.sign(x) * r * .32, y, z, .7, 1, 1, 6), BODY, EYE)); // boils that glow, so that it can be told from far away
   l.push(tag(ball(.09, D, .775, 1.045, .01, .3, .5, 2.3), BODY, FIX)); // a gash across the belly
   for (const p of [ARML, ARMR]) { const z = SIDE[p] * .50, o = z * 1.22; l.push(tag(ball(.19, W, -.02, 1.43, z), p, SKIN), tag(limb([0, 1.43, z], [0, 1.15, o], .175, .135, W), p, SKIN), tag(ball(.135, W, 0, 1.15, o), p, SKIN), tag(limb([0, 1.15, o], [0, .84, o], .135, .10, W), p, SKIN), tag(ball(.115, W, .01, .76, o, .9, 1.25, .8), p, SKIN)); for (const q of [-.05, 0, .05]) l.push(tag(limb([.03, .70, o + q], [.09, .56, o + q * 1.3], .026, .016, W), p, SKIN)); }
   l.push(tag(ball(.20, W, .02, 1.58, 0, 1.0, .62, 1.15, 12), HEAD, SKIN), tag(ball(.145, W, .08, 1.70, 0, 1, 1, .95, 12), HEAD, SKIN), tag(ball(.125, W, .13, 1.62, 0, 1, .7, 1.15, 10), HEAD, SKIN), tag(ball(.06, '#1d0706', .235, 1.645, 0, .5, .8, 1.35), HEAD, FIX), tag(ball(.135, W, .035, 1.745, 0, .95, .9, .95, 10), HEAD, HAIR));
-  for (const z of [-.055, .055]) l.push(tag(ball(.036, '#ff4a1e', .205, 1.735, z, .8, 1, 1, 6), HEAD, EYE)); return geo.merge(l);
+  for (const z of [-.055, .055]) l.push(tag(ball(v === 1 ? .05 : .036, '#ff4a1e', .205, 1.735, z, .8, 1, 1, 6), HEAD, EYE));
+  if (v === 1) { const B = '#b9ad8c'; for (let i = 0; i < 7; i++) { const y = .78 + i * .13, x = -.50 + i * i * .009, h = .16 + .16 * Math.sin((i + 1) / 8 * 3.1); l.push(tag(limb([x, y, 0], [x - h * 1.3, y + h, 0], .075, .008, B), BODY, FIX)); if (i > 1) for (const s of [-1, 1]) l.push(tag(limb([x + .05, y, s * .24], [x - h * .7, y + h * .8, s * .34], .055, .006, B), BODY, FIX)); }
+    for (const p of [ARML, ARMR]) { const z = SIDE[p] * .50; for (const [a, h] of [[-.06, .30], [.06, .22]]) l.push(tag(limb([a, 1.54, z * 1.05], [a * 2, 1.54 + h, z * 1.38], .055, .006, B), p, FIX)); l.push(tag(geo.cyl(.155, .165, .10, '#3c4043', 0, .93, z * 1.22, 0, 0, 0, 12), p, FIX)); }
+    for (const s of [-1, 1]) l.push(tag(limb([.05, 1.80, s * .10], [.16, 1.99, s * .23], .045, .005, B), HEAD, FIX)); }
+  if (v === 2) { l.push(tag(ball(.30, '#2a0508', .62, 1.02, 0, .55, .62, 1.25, 12), BODY, FIX)); for (let i = 0; i < 9; i++) { const z = (i - 4) * .078, c = Math.cos(z * 2.6); for (const s of [-1, 1]) l.push(tag(limb([.745 * (.94 + .06 * c), 1.02 + s * .185 * c, z], [.80 * (.94 + .06 * c), 1.02 + s * .06 * c, z], .026, .004, '#d9cfa8'), BODY, FIX)); }
+    for (const [x, y, z, r] of [[-.42, 1.36, .22, .17], [-.50, 1.14, -.16, .20], [-.30, 1.50, -.24, .15], [.18, 1.42, .46, .14], [.05, .92, -.60, .16], [-.20, .86, .52, .15]]) l.push(tag(ball(r, W, x, y, z, 1, 1, 1, 9), BODY, SKIN), tag(ball(r * .42, '#9fe04a', x + Math.sign(x) * r * .75, y + r * .25, z * 1.12, 1, 1, 1, 6), BODY, EYE)); }
+  return geo.merge(l);
 }
 export function survivorGeometry(J = '#2f74a6', guest = false) { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
   const C = guest ? SHIRT : FIX, H = guest ? '#4a3325' : '#29402f', l = [], D = '#2b2a28', K = '#c99772';
