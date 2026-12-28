@@ -9,7 +9,7 @@ import { CARS } from 'driverbro/cars.js';
 const LOOK = { bg: '#0b1215', ink: '#f1ead9', dim: '#a9ae9f', hot: '#ff7b2e', on: '#1a0d04', plain: '#26343a', field: '#1b2529', line: '#3a4a50', round: '0px', cut: 'polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)', font: '600 18px/1.3 "Saira Condensed",sans-serif', head: '"Saira Stencil One",sans-serif' };
 const EACH = { ...EARN, helped: EARN.saved, level: 0, xxl: 0, eater: 0, spare: 100, wave: 10, won: 500 }; // scrap for one of each kind, the same as in the server's list; 0: it differs each time. A new amount here needs one there first, or the account pays the old one
 const ROOF = { lamp: 'blamp', bags: 'bbags', mg: 'smg', gat: 'sgat' }, ONCE = ['ak', 'belt', 'rbig', 'pumps', 'rockets'], ROCKETS = 12, TIPS = kinds.filter(special), SUMS = ['kills', 'saved', 'runs', 'won', 'best'], CAR = /^[a-z0-9]{2,20}$/;
-const num = v => Number.isFinite(+v) && v > 0 ? Math.floor(v) : 0, obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, higher = (a, b) => num(b && b.level) > num(a && a.level) ? b : a;
+const num = v => Number.isFinite(+v) && v > 0 ? Math.floor(v) : 0, obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, higher = (a, b) => { const x = num(a && a.level), y = num(b && b.level); return x === y ? undefined : y > x ? b : a; }; // undefined: neither is better, so the newer one counts
 
 export function connect(h) { // h: { save, persist(), busy(), playing(), other() DriverLand's save, again() draw the garage new, aside() leave a paused run, restore(s), wipe(), toast(t), changed() }
   const { save } = h;
@@ -47,6 +47,8 @@ export function connect(h) { // h: { save, persist(), busy(), playing(), other()
   };
   let ready = false, had = {}; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (CARS.find(c => c.id === id) || {}).name, closed: h.changed }); ready = true;
   return { account, sheet, host, label: () => sheet.label(),
+    sail(to, id) { return account.sail(to, id === 'van' ? 'sprinter' : id ? nameOf(id) : null); }, // home by ship with this car, or without one: call it before the other game opens. Its van is DriverLand's Sprinter. -> {ok, car, why}, within six seconds in any case
+    async landing() { const l = await account.landing(), id = l && l.car ? l.car.split(':')[0] : null; return l && { ...l, car: id && (id === l.car || nameOf(id) === l.car) ? id : null }; }, // did somebody come by ship? -> null, or once {from, car, load: {look}, why}. An imported car has to be known here as well
     earn(why, n) { account.earn(why || 'other', n, EACH[why] ? Math.max(1, Math.round(n / EACH[why])) : 1); }, // 'saved' with 40 scrap: two people
     pay(o, id, had) { // the workshop has sold something: o as in offers(), had: what the car had before
       const k = o.move || o.k, price = o.cost; if (o.move) return o.n ? account.move(k, { lv: o.n, from: 'store', at: id, price }) : account.move(k, { lv: had[k], from: id, at: 'store' });

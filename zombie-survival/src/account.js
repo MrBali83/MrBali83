@@ -45,13 +45,13 @@ export class Account {
        totals(o)   {km: {leon: 250000}, own: {leon: 180000}, stats: {kills: 812}}, the sums of all devices, km in all games and own in this one. The game raises its odometers and counters to them, never lowers them
        apply(things, known)  puts the account's things into the save. Only what is in "known" is the account's business
        pack()      the rest of the progress, in pieces: {'look:leon': {...}, level: 12}.  unpack(pieces) takes over the ones that are newer on another device; null means it is gone
-       best        for pieces where the better one counts and not the newer one: {level: Math.max}. Also by the word before the colon
+       best        for pieces where the better one counts and not the newer one: {level: Math.max}. Also by the word before the colon. It gives undefined when neither is better: then the newer one counts
        swap(save)  replaces the whole progress with another save, or with a fresh start when it is null
        busy()      true while a run or a drive is on: then only the scrap changes.  playing(): true while time counts
        other()     the save of another of our games on this phone, or null
        say(text)   a short message.  changed(): something to show has changed */
   constructor(host, { home = HOME, box = window.localStorage, web = (...a) => fetch(...a), now = Date.now } = {}) {
-    Object.assign(this, { host, home, web, now, token: '', lost: null, half: null, late: false, seen: false, busyNet: null, fails: 0, next: 0, told: 0, wake: 0, seconds: 0, error: '', code: '' }); if (host.save.acct) host.save.acct = clean(host.save.acct);
+    Object.assign(this, { host, home, web, now, token: '', lost: null, half: null, docking: null, guest: null, late: false, seen: false, busyNet: null, fails: 0, next: 0, told: 0, wake: 0, seconds: 0, error: '', code: '' }); if (host.save.acct) host.save.acct = clean(host.save.acct);
     this.box = { get: k => { try { return JSON.parse(box.getItem('mb.' + k)); } catch (e) { return null; } }, set: (k, v) => { try { if (v === null) box.removeItem('mb.' + k); else box.setItem('mb.' + k, JSON.stringify(v)); } catch (e) {} } }; // the key and the put-aside saves are kept apart from the save, so that no backup file holds them
     const k = this.box.get('key.' + host.game); if (k && k.token) { if (!this.my) this.lost = k; else if (k.id === this.my.id) this.token = k.token; } this.show();
   }
@@ -132,19 +132,26 @@ export class Account {
     const a = this.my, first = !Object.keys(a.t).length, o = obj(this.host.pack()), at = Math.round(this.now() + (a.skew || 0)); for (const k of new Set([...Object.keys(o), ...Object.keys(a.t)])) { const h = hash(o[k]), m = a.t[k]; if (!m || m[0] !== h) a.t[k] = [h, ours ? m ? m[1] : 0 : first ? 0 : at]; } return o;
   }
   async cloud(short) {
-    const a = this.my, { host } = this, c = a.cloud, now = this.now(); if (c && c.rev > (a.rev || 0)) {
-      if (host.busy()) return; const s = await this.call('GET', '/save'); if (this.my !== a || host.busy()) return; const news = this.merge(obj(s.data)); a.rev = s.rev; a.sent = ''; host.persist(); host.changed(); if (news && s.device && Math.abs(now - this.told) > MIN) { this.told = now; host.say(`Your progress from ${s.device} is here.`); }
+    const a = this.my, { host } = this, c = a.cloud, now = this.now(); let there = null; if (c && c.rev > (a.rev || 0)) {
+      if (host.busy()) return; const s = await this.call('GET', '/save'); if (this.my !== a || host.busy()) return; there = obj(s.data); const news = this.merge(there); a.rev = s.rev; a.sent = ''; host.persist(); host.changed(); if (news && s.device && Math.abs(now - this.told) > MIN) { this.told = now; host.say(`Your progress from ${s.device} is here.`); }
     }
-    const o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; const key = hash(data); if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
+    const o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; const key = hash(data); if (there && !this.more(data, there)) a.sent = key; if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
     try { const r = await this.call('PUT', '/save', { base: a.rev || 0, data }, { short }); if (this.my !== a) return; Object.assign(a, { rev: r.rev, sent: key, sentAt: now, cloud: null }); host.persist(); }
     catch (e) { if (e.code !== 'newer_save' || this.my !== a) throw e; a.cloud = e.info.save; if (!short && !host.busy()) return this.cloud(short); } // another device was faster: first take that in, then send both together
+  }
+  pick(k, at, a, bt, b) { // two versions of a piece, a from the time at and b from bt: which one counts. The better one, else the newer one. At the same time the fuller one, because an older version of the game drops what it does not know; and of two from before the account the one the account has already
+    const { best } = this.host, f = best && (best[k] || best[k.split(':')[0]]), x = f && a !== null && b !== null ? f(a, b) : undefined; if (x !== undefined) return x; if (at !== bt) return at > bt ? a : b; if (a === null || b === null || !at) return b === null ? a : b;
+    const p = canon(a), q = canon(b); return (p.length - q.length || (p > q ? 1 : -1)) > 0 ? a : b;
+  }
+  more(ours, there) { // does anything here count more than what the server has? If not, nothing is sent: two devices would answer each other for ever
+    const s = obj(there.d); return ours.era > whole(there.era) || Object.entries(ours.d).some(([k, [at, v]]) => { const q = Array.isArray(s[k]) ? s[k] : [-1, null], w = q[1] === undefined ? null : q[1]; return hash(v) !== hash(w) && hash(this.pick(k, at, v, q[0] < 0 ? -1 : whole(q[0]), w)) !== hash(w); });
   }
   merge(s) { // -> true when something was new
     const a = this.my, { host } = this, era = whole(s.era), limit = Math.round(this.now() + (a.skew || 0)); if (era < (a.era || 0)) return false; this.count(); // era counts how often the player started over: that is not undone by an older save
     if (era > (a.era || 0)) { host.swap(null); host.save.acct = a; a.era = era; a.t = {}; } const o = this.stamp(), out = {};
     for (const [k, q] of Object.entries(obj(s.d))) {
-      if (!Array.isArray(q)) continue; const at = Math.min(whole(q[0]), limit), v = q[1] === undefined ? null : q[1], h = hash(v), m = a.t[k], mine = o[k] === undefined ? null : o[k], f = host.best && (host.best[k] || host.best[k.split(':')[0]]); if (m && m[0] === h) { m[1] = Math.max(m[1], at); continue; }
-      let x; if (f && mine !== null && v !== null) x = f(mine, v); else if (!m || at > m[1] || at === m[1] && v !== null) x = v; else continue; if (m && hash(x) === m[0]) continue; out[k] = x; a.t[k] = [hash(x), hash(x) === h ? at : limit];
+      if (!Array.isArray(q)) continue; const at = Math.min(whole(q[0]), limit), v = q[1] === undefined ? null : q[1], h = hash(v), m = a.t[k], mine = o[k] === undefined ? null : o[k]; if (m && m[0] === h) { m[1] = Math.max(m[1], at); continue; }
+      const x = this.pick(k, m ? m[1] : -1, mine, at, v); if (m && hash(x) === m[0]) continue; out[k] = x; a.t[k] = [hash(x), hash(x) === h ? at : limit];
     }
     const news = Object.keys(out); if (news.length) { host.unpack(out); const now = obj(host.pack()); for (const k of news) a.t[k][0] = hash(now[k]); } this.rebase(); a.shown = ''; this.show(); return news.length > 0;
   }
@@ -154,6 +161,26 @@ export class Account {
     const a = this.my; if (this.mate() || a.pass && a.pass.until > this.now() + 3 * DAY) return; const r = await this.call('POST', '/sessions/ticket', {}); if (this.my !== a) return; a.pass = { t: r.ticket, until: Date.parse(r.expires) }; this.host.persist();
   }
   offer() { const o = obj(obj(this.host.other && this.host.other()).acct); return !this.on && o.pass && o.pass.until > this.now() && (!this.my || this.my.id === o.id) ? { name: o.name, avatar: o.avatar, id: o.id } : null; } // somebody is signed in over there
+
+  /* ---------- by ship to another of our games. The car stays in its garage in DriverLand: the ticket only says that it comes along ---------- */
+  async sail(to, car = null, load = {}) { // just before the other game opens -> {ok, car: what it is called over there or null, why}. It never throws and answers within some seconds, because the ship leaves in any case
+    const a = this.my, no = why => ({ ok: false, car: null, why }); if (a && a.trip) { a.trip = null; this.host.persist(); } if (!this.on) return no(a ? 'signed_out' : 'guest'); let t;
+    const go = async () => {
+      await this.sync({ short: 4000 }); const r = await this.call('POST', '/journeys', { to, car, load: JSON.stringify(load).length < 3900 ? load : {} }, { short: 4000 }); // first the garage as it is now, because the server looks into it
+      if (this.my === a) { a.trip = { t: r.ticket, from: this.host.game, to, until: Date.parse(r.until) }; this.host.persist(); } return { ok: true, car: r.car || null, why: r.why || '' }; // the other game finds the ticket in this save. Without its own sign-in to the same account it is worth nothing
+    };
+    try { return await Promise.race([go(), new Promise(f => { t = setTimeout(f, 6000, no('offline')); })]); } catch (e) { return no(e.code || 'server'); } finally { clearTimeout(t); }
+  }
+  arrive() { return this.docking = this.docking || this.dock().catch(() => {}).then(() => { this.docking = null; }); } // looks for somebody who came by ship. A ticket is short, so this happens as soon as the game is in front, also in the middle of a run. landing() tells the game
+  async dock() {
+    const { host, box } = this, k = 'trip.' + host.game, o = obj(obj(host.other && host.other()).acct), { t, from, to, until } = obj(o.trip); if (to !== host.game || typeof t !== 'string' || t === box.get(k)) return;
+    if (!this.on) { if (until > this.now() && this.hint !== t) { this.hint = t; this.guest = { from, car: null, load: {}, why: 'guest', at: this.now() }; } return; } // signed in only over there. The ticket waits
+    const a = this.my; let r; try { r = await this.call('POST', '/journeys/land', { ticket: t }, { short: 8000 }); } catch (e) { if (['offline', 'server', 'too_many', 'signed_out'].includes(e.code)) return; r = e.code === 'other_player' ? { why: e.code } : null; } // without internet it tries again the next time
+    box.set(k, t); if (!r || this.my !== a) return; a.land = { from, car: r.car || null, load: obj(r.load), why: r.why || '', at: this.now() }; host.persist();
+  }
+  async landing() { // when the game can take somebody in -> null, or once {from, car, load, why}. It may be asked often: without a new ticket nothing is sent
+    await this.arrive(); const a = this.my, l = a && a.land || this.guest; this.guest = null; if (a && a.land) { a.land = null; this.host.persist(); } return l && Math.abs(this.now() - l.at) < DAY ? l : null;
+  }
 
   /* ================= signing in and out ================= */
   who(b) { return { ...b, game: this.host.game, device: this.host.device || phoneName() }; }
@@ -204,7 +231,7 @@ export class Account {
       if (this.on && t >= this.next && (this.waiting || this.seconds > 120 || Math.abs(t - (this.my.at || 0)) > 12 * EVERY)) this.sync();
     };
     this.timer = setInterval(tick, 5000); window.addEventListener('online', () => { this.next = 0; this.soon(1000); });
-    D.addEventListener('visibilitychange', () => { if (!this.on) return; if (D.hidden) { if (this.waiting || this.seconds > 20) this.sync({ short: 8000 }); } else { this.show(); if (Math.abs(this.now() - (this.my.at || 0)) > MIN) this.soon(1500); } });
-    if (this.on) this.soon(2500); else tick();
+    D.addEventListener('visibilitychange', () => { if (!this.on) return; if (D.hidden) { if (this.waiting || this.seconds > 20) this.sync({ short: 8000 }); } else { this.show(); this.arrive(); if (Math.abs(this.now() - (this.my.at || 0)) > MIN) this.soon(1500); } });
+    if (this.on) { this.soon(2500); this.arrive(); } else tick();
   }
 }
