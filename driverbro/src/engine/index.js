@@ -18,7 +18,7 @@ export { LOCKS, lockArt, lockParts } from './locks.js';
 export { Save, parse } from './save.js';
 export { Room, Track, newCode, cleanCode, goodCode, LEN as CODE } from './net.js';
 export { DriveIn, TIMES } from './drivein.js';
-export { Lobby } from './lobby.js';
+export { Lobby, GAMES, commonLobby, joinLink, linkCode } from './lobby.js';
 export { Governor } from './governor.js';
 export { Timer } from './timer.js';
 export * as sound from './sound.js';

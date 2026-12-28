@@ -34,3 +34,15 @@ export class Lobby {
   }
   close() { if (this.ad) this.cast('gone', { code: this.ad.code }); this.ad = null; this.hang(); }
 }
+
+// The common list: open rooms of all three games on one topic, so that each game can show the rooms of the other two.
+export const GAMES = { driver: { name: 'DriverLand', link: 'driverland' }, zombie: { name: 'ZombieLand', link: 'zombieland' }, scrap: { name: 'ScrapLand', link: 'scrapland' } };
+export const joinLink = (g, code) => Object.hasOwn(GAMES, g) && goodCode(code) ? `${GAMES[g].link}://join/${code}` : '';
+// The code in a link that opened the game, or '' if it is not a good one for this game.
+export const linkCode = (g, url) => { const head = `${GAMES[g].link}://join/`, code = typeof url === 'string' && url.startsWith(head) ? url.slice(head.length) : ''; return goodCode(code) ? code : ''; };
+const words = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, n) : '';
+// o: { url, key, game: 'driver', mine: () => { v, code, n, max, name, at } of my own open room or null, want, changed }
+// Entries of the list: { game, v, code, n, max, name, place }. Rooms of my own game are left out: they stand in the game's own list.
+export const commonLobby = o => new Lobby({ url: o.url, key: o.key, topic: 'mrbali-open-1', want: o.want, changed: o.changed, max: 8,
+  mine: () => { const a = o.mine(); return a && { g: o.game, v: a.v, code: a.code, n: a.n, max: a.max, name: words(a.name, 40), at: words(a.at, 32) }; },
+  more: d => typeof d.g === 'string' && Object.hasOwn(GAMES, d.g) && d.g !== o.game && whole(d.v, 0, 9999) && whole(d.max, 1, 8) && d.n <= d.max ? { game: d.g, v: d.v, max: d.max, place: words(d.at, 32) } : null });
