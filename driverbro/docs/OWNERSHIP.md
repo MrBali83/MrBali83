@@ -74,3 +74,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.45 | The car travels along on the ship and comes back, right colours in the halls at night |
 | 5.47 | Traffic with real wheels, springs, junctions and different drivers, people who cross and react, navigation button |
 | 5.48 | Showroom as an exhibition hall in the style of the garage, ordering in the hall |
+| 5.49 | Tidy settings in groups, parked cars, industrial area, extras rest sooner |

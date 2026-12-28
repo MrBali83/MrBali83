@@ -71,7 +71,7 @@ const rise = (T, f) => { const c = Math.cos(f), s = Math.sin(f), w = T.W / 2; le
 
 export class Life {
   constructor(scene, world, say) {
-    this.world = world; this.say = say; this.cars = []; this.herd = []; this.cells = new Map(); this.max = 7; this.t = 0; this.wait = 0; const m = dentMat(), w = walkMat();
+    this.world = world; world.wake = (...a) => this.wake(...a); this.say = say; this.cars = []; this.herd = []; this.cells = new Map(); this.max = 7; this.t = 0; this.wait = 0; const m = dentMat(), w = walkMat();
     const I = (g, mat, n) => { const q = new THREE.InstancedMesh(g, mat, n); q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.count = 0; q.visible = false; scene.add(q); return q; };
     this.cm = CARSET.map(c => { const q = I(apart(c, g => fine(g, .55)), m, 10); for (const k of ['aG', 'aS']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(40), 4); a.usage = THREE.DynamicDrawUsage; q.geometry.setAttribute(k, q[k] = a); } q.hit = [0, 1, 2].map(i => { const a = new THREE.InstancedBufferAttribute(new Float32Array(40), 4); a.usage = THREE.DynamicDrawUsage; q.geometry.setAttribute('aH' + i, a); return a; }); return q; }); this.wm = {}; for (const k in KIND) { const q = this.wm[k] = I(k === 'camel' ? camel() : k === 'goat' ? goat() : person(k === 'robe'), w, KIND[k].cap); q.geometry.setAttribute('aStep', q.step = new THREE.InstancedBufferAttribute(new Float32Array(KIND[k].cap * 4), 4)); }
     this.help = new Rescue(this, scene); world.onRefill = () => { for (const c of this.cars) if (c.crane !== 2) world.cols.push(c.col); };
@@ -82,6 +82,9 @@ export class Life {
   addCar(x, dir, k = (R() * 3) | 0) {
     const T = CARSET[k], c = { k, dir, sx: x, v: 9, want: 10 + R() * 4, tint: TINT[(R() * TINT.length) | 0], off: 0, a: 0, vx: 0, vz: 0, w: 0, hit: 0, still: 0, bend: 0, roll: 0, rv: 0, lift: 0, hop: 0, vy: 0, dents: [], nd: 0, who: 1, tr: null };
     c.col = { car: c, x: 0, z: 0, hx: T.L / 2, hz: T.W / 2, pr: .8, ca: 1, sa: 0, r: Math.hypot(T.L, T.W) / 2, h: T.H, y: 0, m: T.m, vx: 0, vz: 0, kind: 'car', push: (jx, jz, px, pz, vn) => this.bump(c, jx, jz, px, pz, vn) }; this.place(c); this.cars.push(c); this.world.cols.push(c.col); return c;
+  }
+  wake(k, jx, jz, px, pz, vn) { // a parked car is hit: from now on it is a car like the others, knocked loose
+    if (vn < 2.2 && Math.hypot(jx, jz) / k.m < 1.2) return; const p = k.park, c = this.addCar(k.x, 1, p.k); c.hit = .01; c.v = c.vx = c.vz = 0; c.x = k.x; c.z = k.z; c.sx = k.x; c.a = p.a; c.tint = p.c; this.place(c); this.world.took(p.id); this.bump(c, jx, jz, px, pz, vn); return c;
   }
   place(c) { if (!c.hit) { const p = c.tr ? where(c) : onRoad(c.sx, (c.o ?? 2) * c.dir), q = (c.tr || c.dir > 0 ? p.a : p.a + Math.PI) + (c.ov ? Math.atan2(c.ov, Math.max(4, c.v)) : 0); c.x = p.x; c.z = p.z; c.a = q; if (c.tr) c.sx = p.x; c.vx = Math.cos(q) * c.v; c.vz = Math.sin(q) * c.v; } c.y = height(c.x, c.z); const o = c.col; o.x = c.x; o.z = c.z; o.y = c.y; o.ca = Math.cos(c.a); o.sa = Math.sin(c.a); o.vx = c.vx; o.vz = c.vz; if (c.roll) { const T = CARSET[c.k], s = Math.sin(c.roll); o.x -= o.sa * s * T.H / 2; o.z += o.ca * s * T.H / 2; const flat = Math.abs(s); o.hz = T.W / 2 * (1 - flat) + T.H / 2 * flat; o.h = T.H * (1 - flat) + T.W * flat; } }
   dent(c, px, pz, dx, dz, vn) { // world point and push direction; close hits deepen the same dent

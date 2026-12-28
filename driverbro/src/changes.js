@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.49.0', '28 Dec 2026', [
+    'Settings are tidy now: short groups to open, one for everything about graphics, and the credits at the very bottom',
+    'Show me the way has moved out of Settings. Use the navigation button at the top while driving',
+    'The extra graphics rest sooner when the picture gets slow, so there is no deep dip any more',
+    'Parked cars stand along the side road of every town. Hit one and it slides away, dented, like any other car',
+    'New industrial area beside the straight road: a factory with chimneys and silos, a warehouse with trailers at its gates, stacked containers under a big crane, and tanks. Choose Factory in the navigation to get there',
+    'Business trips also lead to and from the industrial area',
+  ]],
   ['5.48.0', '28 Dec 2026', [
     'The showroom is now an exhibition hall in the style of your garage: polished stone, glass walls, a lit stand for every car and a board with its name and price',
     'Open it from the main screen or drive in: touch a car, turn round it, see its data, price and delivery time, and order it right there',
