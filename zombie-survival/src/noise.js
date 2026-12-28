@@ -45,6 +45,8 @@ export function dead(dt, list, me) { if ((wait -= dt) > 0 || !list.length) retur
 export function zap(n) { // the coil lets go: a bang, then crackling
   if (!ready()) return; hiss('highpass', 5200, 1800, .55, .12); tone('sawtooth', 120, 48, .40, .55); tone('square', 1900, 90, .10, .16); hiss('lowpass', 1500, 120, .55, .35); for (let i = 0; i < 6 + Math.min(6, n); i++) hiss('bandpass', 2500 + Math.random() * 3500, 1800, .22, .03 + Math.random() * .04, 3, .05 + Math.random() * .5, Math.random() * 1.4 - .7);
 }
+export const sizzle = v => { if (ready()) { hiss('highpass', 4200, 2400, .22 * v, .3); hiss('bandpass', 900 + Math.random() * 500, 400, .25 * v, .24, 2); } };
+export const humming = v => { if (ready() && v > .03) { tone('sawtooth', 62, 128, .16 * v, 2.9); tone('square', 124, 250, .05 * v, 2.9); for (let i = 0; i < 16; i++) hiss('bandpass', 2600 + Math.random() * 3000, 1700, .16 * v, .04 + Math.random() * .05, 4, i * .18 + Math.random() * .1); } };
 export const charged = () => { if (ready()) { tone('sine', 520, 780, .12, .12); tone('sine', 780, 1040, .12, .16, .11); } };
 export const stab = () => { if (ready()) { hiss('lowpass', 1300, 260, .34, .12); hiss('bandpass', 3200, 1500, .14, .07, 4); } };
 export const tear = off => { if (!ready()) return; if (off) { hiss('bandpass', 2600, 500, .5, .35, 3); hiss('lowpass', 1500, 140, .6, .3); tone('sawtooth', 210, 60, .16, .4); hiss('bandpass', 1900, 900, .18, .5, 9, .22); } else { hiss('bandpass', 900 + Math.random() * 500, 1500, .13, .4, 11); tone('sawtooth', 70, 95, .05, .35); } }; // metal that gives way

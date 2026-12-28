@@ -5,7 +5,7 @@ export const DEEP = -9; // metres from the waterline: as far as the dead wade
 export const inland = (x, z) => 129 - Math.hypot(x, z) + 4 * S(x * .05 + 1) + 3.5 * S(z * .06); // metres to the waterline: an island
 const roadZ = x => 6 * S(x * .04), dunes = (x, z) => smooth(7, 26, Math.abs(z - roadZ(x))) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * (1.3 + .9 * S(x * .09 + 1.7 * S(z * .05)) + .5 * S(z * .13 + x * .04)); // flat along the road and at the shelter
 export const PEAK = { x: 0, z: -46, r: 6.8 }; // the volcano and how wide its lava is
-const trackX = z => 4 * S(z * .06), tracks = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 84), Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 82), Math.max(Math.abs(x - trackX(z)), -z, z - 84)); // a ring round the island, one track across and one to the south
+const trackX = z => 4 * S(z * .06), tracks = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 84), Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 82), Math.max(Math.abs(x - trackX(z)), -38 - z, z - 84)); // a ring round the island, one track across, one to the south and up to the edge of the crater
 const cone = r => 10 * (1 - smooth(6, 32, r)) - 3 * (1 - smooth(3.5, 7.5, r)), jungle = (x, z) => cone(Math.hypot(x - PEAK.x, z - PEAK.z)) + smooth(6, 20, tracks(x, z)) * smooth(17, 30, Math.hypot(x + 16, z - 22)) * (.9 + .8 * S(x * .07 + 2) * S(z * .08 + 1));
 export const LAKE = { x: 38, z: -36, r: 19 }; // frozen over
 const icy = (x, z) => Math.min(Math.max(Math.abs(z - roadZ(x)), Math.abs(x) - 88), Math.max(Math.abs(x - trackX(z)), -z, z - 88), Math.abs(Math.hypot(x - LAKE.x, z - LAKE.z) - 27), Math.max(Math.abs(x - 38), -9 - z, z - 6), Math.max(Math.abs(x + 40 - 5 * S(z * .05)), z, -84 - z)); // the road across, one to the south, a loop round the lake, one to the north
@@ -30,7 +30,7 @@ export const SHAPE = {
     vec2 tideL(vec2 p){ return vec2(.05*(p.x-p.y),.11*p.x+.09*p.y); }
     float roadL(float x){ return 6.*sin(x*.04); }
     float dunesL(vec2 p){ return smoothstep(7.,26.,abs(p.y-roadL(p.x)))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*(1.3+.9*sin(p.x*.09+1.7*sin(p.y*.05))+.5*sin(p.y*.13+p.x*.04)); }
-    float tracksL(vec2 p){ return min(min(abs(length(p)-84.),max(abs(p.y-roadL(p.x)),abs(p.x)-82.)),max(max(abs(p.x-4.*sin(p.y*.06)),-p.y),p.y-84.)); }
+    float tracksL(vec2 p){ return min(min(abs(length(p)-84.),max(abs(p.y-roadL(p.x)),abs(p.x)-82.)),max(max(abs(p.x-4.*sin(p.y*.06)),-38.-p.y),p.y-84.)); }
     float jungleL(vec2 p){ float r=length(p-vec2(0.,-46.)); return 10.*(1.-smoothstep(6.,32.,r))-3.*(1.-smoothstep(3.5,7.5,r))+smoothstep(6.,20.,tracksL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*(.9+.8*sin(p.x*.07+2.)*sin(p.y*.08+1.)); }
     float icyL(vec2 p){ return min(min(min(max(abs(p.y-roadL(p.x)),abs(p.x)-88.),max(max(abs(p.x-4.*sin(p.y*.06)),-p.y),p.y-88.)),abs(length(p-vec2(38.,-36.))-27.)),min(max(max(abs(p.x-38.),-9.-p.y),p.y-6.),max(max(abs(p.x+40.-5.*sin(p.y*.05)),p.y),-84.-p.y))); }
     float driftsL(vec2 p){ return smoothstep(6.,19.,icyL(p))*smoothstep(17.,30.,length(p-vec2(-16.,22.)))*smoothstep(18.,26.,length(p-vec2(38.,-36.)))*(1.7+1.5*sin(p.x*.06+1.)*sin(p.y*.07+2.)+.35*sin(p.x*.19+p.y*.11)); }

@@ -1,6 +1,6 @@
 // Walking around things: pushing round bodies out of walls, seeing past them, and the way to the survivor for a whole crowd at once.
-import { DEEP, inland } from './land.js';
-import { cols } from './town.js';
+import { DEEP, inland, map } from './land.js';
+import { cols, flow } from './town.js';
 import { canClimb } from './climb.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const CELL = 8, HALF = 144, W = HALF * 2 / CELL, bins = Array.from({ length: W * W }, () => []); // what stands near a place
@@ -8,7 +8,7 @@ export function index() { for (const b of bins) b.length = 0; walls.length = 0; 
 const near = (x, z) => bins[clamp((z + HALF) / CELL | 0, 0, W - 1) * W + clamp((x + HALF) / CELL | 0, 0, W - 1)];
 export const around = (x, z) => { const s = new Set(); for (const a of [-3, 0, 3]) for (const b of [-3, 0, 3]) for (const c of near(x + a, z + b)) s.add(c); return [...s]; }; // everything within a car's length
 const gap = (c, x, z) => { const dx = x - c.x, dz = z - c.z; if (!c.hx) return Math.hypot(dx, dz) - c.r; return Math.hypot(Math.max(0, Math.abs(dx * c.ca + dz * c.sa) - c.hx), Math.max(0, Math.abs(-dx * c.sa + dz * c.ca) - c.hz)); };
-export const free = (x, z, r, dry = 3, feet = false) => inland(x, z) > dry && near(x, z).every(c => feet && canClimb(c) || gap(c, x, z) > r); // feet: somebody who climbs over low things
+export const free = (x, z, r, dry = 3, feet = false) => inland(x, z) > dry && !(map === 2 && flow(x, z) < r + .5) && near(x, z).every(c => feet && canClimb(c) || gap(c, x, z) > r); // feet: somebody who climbs over low things
 export function face(c, x, z) { // where on a wall somebody at (x, z) stands, and which way that wall looks
   const X = x - c.x, Z = z - c.z; if (!c.hx) { const d = Math.hypot(X, Z) || 1; return [c.x + X / d * c.r, c.z + Z / d * c.r, X / d, Z / d]; } const u = X * c.ca + Z * c.sa, v = -X * c.sa + Z * c.ca, side = Math.abs(u) - c.hx > Math.abs(v) - c.hz, a = side ? Math.sign(u) * c.hx : clamp(u, -c.hx, c.hx), b = side ? clamp(v, -c.hz, c.hz) : Math.sign(v) * c.hz, n = side ? Math.sign(u) : 0, m = side ? 0 : Math.sign(v); return [c.x + a * c.ca - b * c.sa, c.z + a * c.sa + b * c.ca, n * c.ca - m * c.sa, n * c.sa + m * c.ca];
 }
@@ -33,7 +33,7 @@ const walls = []; export function sight(ax, az, bx, bz, low = false) { // a stra
 /* ---------- one map of steps towards the survivor, shared by all the dead ---------- */
 const S = 1.5, N = 188, O = -N * S / 2, STEPS = [-1, 1, -N, N], shut = new Uint8Array(N * N), toBase = new Uint16Array(N * N).fill(65535), queue = new Int32Array(N * N), FAR = 65535; let toCar = new Uint16Array(N * N);
 const cell = (x, z) => clamp((z - O) / S | 0, 0, N - 1) * N + clamp((x - O) / S | 0, 0, N - 1);
-const open_ = (x, z) => inland(x, z) > DEEP && near(x, z).every(c => canClimb(c) || gap(c, x, z) > (c.hx && Math.min(c.hx, c.hz) < .3 && Math.max(c.hx, c.hz) > 1 ? .70 : .42)); // a thin wall can lie just between two places, so it needs more room, or the way leads straight through it
+const open_ = (x, z) => inland(x, z) > DEEP && !(map === 2 && flow(x, z) < .5) && near(x, z).every(c => canClimb(c) || gap(c, x, z) > (c.hx && Math.min(c.hx, c.hz) < .3 && Math.max(c.hx, c.hz) > 1 ? .70 : .42)); // a thin wall can lie just between two places, so it needs more room, or the way leads straight through it
 export function mapWays() { stale = true; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) shut[j * N + i] = i && j && i < N - 1 && j < N - 1 && open_(O + (i + .5) * S, O + (j + .5) * S) ? 0 : 1; }
 export function opened(c) { index(); const q = Math.ceil((c.r + 2) / S), i0 = (c.x - O) / S | 0, j0 = (c.z - O) / S | 0; for (let j = Math.max(1, j0 - q); j <= Math.min(N - 2, j0 + q); j++) for (let i = Math.max(1, i0 - q); i <= Math.min(N - 2, i0 + q); i++) shut[j * N + i] = open_(O + (i + .5) * S, O + (j + .5) * S) ? 0 : 1; } // something was knocked down: there is a way through now
 let siege = null; export const besiege = o => { siege = o; }; // a shut house: { inside(x, z), l: places in front of it }. Every way to somebody inside ends there
