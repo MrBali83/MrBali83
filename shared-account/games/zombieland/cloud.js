@@ -20,25 +20,25 @@ export function connect(h) { // h: { save, persist(), busy(), playing(), other()
     claim(s) { // also from a save of long ago, which has none of the newer fields
       const c = { scrap: s.scrap >= 0 ? s.scrap : Math.min(300, num(s.kills) + num(s.saved) * EARN.saved), stats: {}, km: {}, things: {} }, all = {}, b = obj(s.base); for (const k of SUMS) if (num(s[k])) c.stats[k] = num(s[k]); for (const [n, km] of Object.entries(obj(obj(s.sync).km))) if (num(km * 1000)) c.km[n] = num(km * 1000);
       for (const id of Object.keys(obj(s.gear))) { const g = gearOf(s, id), l = Object.entries(g).filter(q => q[1] > 0); if (CAR.test(id) && l.length) c.things[id] = Object.fromEntries(l); }
-      if (s.diamond) all.diamond = 1; for (const k in cleanTips(s.tips, cleanRounds(s.rounds), s.load)) all['r' + k] = 1; for (const k in ROOF) if (num(+b[k])) all[ROOF[k]] = Math.min(k === 'mg' || k === 'gat' ? 4 : 1, num(+b[k])); if (Object.keys(all).length) c.things['*'] = all;
+      if (s.diamond) all.diamond = 1; if (num(s.magnet)) all.magnet = Math.min(2, num(s.magnet)); for (const k in cleanTips(s.tips, cleanRounds(s.rounds), s.load)) all['r' + k] = 1; for (const k in ROOF) if (num(+b[k])) all[ROOF[k]] = Math.min(k === 'mg' || k === 'gat' ? 4 : 1, num(+b[k])); if (Object.keys(all).length) c.things['*'] = all;
       const store = (Array.isArray(s.store) ? s.store : []).filter(o => o && o.k in EMPTY).map(o => [o.k, num(o.n) || 1]); if (store.length) c.things.store = store; return c;
     },
     totals({ stats }) { for (const k of SUMS) if (stats[k] > save[k]) save[k] = stats[k]; }, // the sums of all devices. Vehicles open with them. Kilometres are only shown, see km() below: DriverLand counts them on its own odometer
     apply(things, known) {
-      const mine = k => known.includes(k), was = JSON.stringify([save.gear, save.store, save.diamond, save.tips, save.base]), all = obj(things['*']), gear = {}, tips = {}, store = [], want = (things.store || []).map(q => [...q]), fuel = { ...save.fuel2 };
+      const mine = k => known.includes(k), now = () => JSON.stringify([save.gear, save.store, save.diamond, save.magnet, save.tips, save.base]), was = now(), all = obj(things['*']), gear = {}, tips = {}, store = [], want = (things.store || []).map(q => [...q]), fuel = { ...save.fuel2 };
       for (const id of new Set([...Object.keys(save.gear), ...Object.keys(things)])) { if (!CAR.test(id) || id === 'store') continue; const g = gearOf(save, id), t = obj(things[id]); let any = id in save.gear; for (const k in g) if (mine(k)) { const n = t[k] || 0; if (k === 'tank' && n && !g[k]) fuel[id] = 1; g[k] = n; if (n) any = true; } if (any) gear[id] = g; }
       for (const o of save.store) { const i = mine(o.k) ? want.findIndex(q => q[0] === o.k && q[1] === o.n) : -1; if (i >= 0) want.splice(i, 1); if (i >= 0 || !mine(o.k)) store.push(o); } for (const [k, n] of want) store.push({ k, n, f: k === 'tank' ? 1 : 0 }); // what lies there keeps its fuel
-      for (const k of TIPS) if (mine('r' + k) ? all['r' + k] : save.tips[k]) tips[k] = 1; if (mine('diamond')) save.diamond = !!all.diamond; const base = { ...save.base }; for (const k in ROOF) if (mine(ROOF[k])) base[k] = all[ROOF[k]] || 0;
-      Object.assign(save, { gear, store, tips, base, fuel2: fuel }); if (save.load && !tips[save.load]) save.load = ''; if (JSON.stringify([save.gear, save.store, save.diamond, save.tips, save.base]) !== was) h.again();
+      for (const k of TIPS) if (mine('r' + k) ? all['r' + k] : save.tips[k]) tips[k] = 1; if (mine('diamond')) save.diamond = !!all.diamond; if (mine('magnet')) save.magnet = all.magnet || 0; const base = { ...save.base }; for (const k in ROOF) if (mine(ROOF[k])) base[k] = all[ROOF[k]] || 0;
+      Object.assign(save, { gear, store, tips, base, fuel2: fuel }); if (save.load && !tips[save.load]) save.load = ''; if (now() !== was) h.again();
     },
     pack() { // settings, the chosen car and map, fuel and damage stay on the phone
-      const o = { maps: save.maps || undefined, run: save.run || undefined, runCo: save.runCo || undefined, peak: save.peak || undefined, load: save.load || undefined, rounds: save.rounds && Object.values(save.rounds).some(n => n > 0) ? save.rounds : undefined, mgOff: save.base.mgOff || undefined, gatOff: save.base.gatOff || undefined };
+      const o = { maps: save.maps || undefined, run: save.run || undefined, runCo: save.runCo || undefined, peak: save.peak || undefined, load: save.load || undefined, flag: save.flag || undefined, magOff: save.magOff || undefined, rounds: save.rounds && Object.values(save.rounds).some(n => n > 0) ? save.rounds : undefined, mgOff: save.base.mgOff || undefined, gatOff: save.base.gatOff || undefined };
       for (const k of ['rush', 'rushCo', 'first']) for (const i in save[k]) if (save[k][i]) o[`${k}:${i}`] = save[k][i]; return o;
     },
     best: { maps: Math.max, peak: higher, rush: Math.max, rushCo: Math.max },
     unpack(p) {
       for (const k in p) {
-        const [what, at] = k.split(':'), v = p[k]; if (what === 'maps') save.maps = num(v); else if (['run', 'runCo', 'peak', 'rounds'].includes(k)) save[k] = v; else if (k === 'load') save.load = v || ''; else if (k === 'mgOff' || k === 'gatOff') save.base = { ...save.base, [k]: !!v };
+        const [what, at] = k.split(':'), v = p[k]; if (what === 'maps') save.maps = num(v); else if (['run', 'runCo', 'peak', 'rounds'].includes(k)) save[k] = v; else if (k === 'load' || k === 'flag') save[k] = v || ''; else if (k === 'magOff') save.magOff = !!v; else if (k === 'mgOff' || k === 'gatOff') save.base = { ...save.base, [k]: !!v };
         else if (at && ['rush', 'rushCo', 'first'].includes(what)) { const o = { ...save[what] }; if (v) o[at] = v; else delete o[at]; save[what] = o; }
       }
       h.again(); // checks all of it, as after every start
@@ -50,7 +50,7 @@ export function connect(h) { // h: { save, persist(), busy(), playing(), other()
     earn(why, n) { account.earn(why || 'other', n, EACH[why] ? Math.max(1, Math.round(n / EACH[why])) : 1); }, // 'saved' with 40 scrap: two people
     pay(o, id, had) { // the workshop has sold something: o as in offers(), had: what the car had before
       const k = o.move || o.k, price = o.cost; if (o.move) return o.n ? account.move(k, { lv: o.n, from: 'store', at: id, price }) : account.move(k, { lv: had[k], from: id, at: 'store' });
-      if (k in EMPTY) return account.buy(k, { lv: had[k] + 1, at: id, price }); if (k === 'smg' || k === 'sgat') return account.buy(k, { lv: save.base[k.slice(1)] + 1, price }); if (ONCE.includes(k)) return account.spend(k, price); return !price || account.buy(k, { price });
+      if (k in EMPTY) return account.buy(k, { lv: had[k] + 1, at: id, price }); if (k === 'magnet') return account.buy(k, { lv: (save.magnet || 0) + 1, price }); if (k === 'smg' || k === 'sgat') return account.buy(k, { lv: save.base[k.slice(1)] + 1, price }); if (ONCE.includes(k)) return account.spend(k, price); return !price || account.buy(k, { price });
     },
     km(id, here) { const a = account.my, all = a ? obj(a.sum.km) : {}; let m = 0; for (const n in all) if (n.split(':')[0] === id) m += all[n]; return Math.max(here, m / 1000); }, // with those from the other devices, when DriverLand is not on this one
     has(id, k) { // something that is fitted in another game and works here too: nitro. Asked in every picture, so it only looks again after a change

@@ -59,6 +59,7 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('sgat', 'zombieland', 'Gas station gatlings', 'equipment', 'account', '[[500],[900],[1400],[2000]]', false),
   ('blamp', 'zombieland', 'Station search lights', 'equipment', 'account', '[[600]]', false),
   ('bbags', 'zombieland', 'Station sandbags', 'equipment', 'account', '[[400]]', false),
+  ('magnet', 'zombieland', 'Logo on the doors', 'special', 'account', '[[300],[500]]', false),
   ('ak', 'zombieland', 'AK-47 with bullets', 'ammunition', 'once', '[[250]]', false),
   ('belt', 'zombieland', 'Standard ammunition', 'ammunition', 'once', '[[100]]', false),
   ('rbig', 'zombieland', 'High-capacity pack', 'ammunition', 'once', '[[150]]', false),
