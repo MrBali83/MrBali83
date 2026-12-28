@@ -65,7 +65,7 @@ function server(ws) { // what the Realtime server does with one connection
       // four fit, the fifth is told so
       const C = await game('C', 0, true), D = await game('D', 0, true), E = await game('E', 0, true); await join(C, 'Cy', code); await until(C, () => DB.pals.all.size === 2); await join(D, 'Di', code); await until(D, () => DB.pals.all.size === 3); await until(A, () => DB.pals.all.size === 3); await join(E, 'Ed', code); await until(E, () => !DB.pals.on); assert(/full/.test(await E.textContent('#fMsg'))); assert.equal((await pals(A)).length, 3); const n0 = log.cast; await A.waitForTimeout(5000); console.log('server messages sent per second, 4 players, 2 without a direct link:', (log.cast - n0) / 5);
       // the monthly allowance
-      await C.evaluate(() => { localStorage['room-relay'] = JSON.stringify({ m: new Date().toISOString().slice(0, 7), n: 60000 }); }); await until(C, () => DB.pals.room.dry); 
+      await C.evaluate(() => { localStorage['room-relay'] = JSON.stringify({ m: new Date(Date.now() - 23 * 864e5).toISOString().slice(0, 7), n: 150000 }); }); await until(C, () => DB.pals.room.dry); 
       // solo again, nothing left behind, and nothing is sent
       for (const p of [A, C, D]) await p.evaluate(() => DB.pals.leave()); await until(B, () => DB.pals.all.size === 0); await B.evaluate(() => DB.pals.leave()); for (const p of [A, B, C, D]) await shut(p); await A.waitForTimeout(1500); assert(await B.evaluate(() => !DB.lobby.ws)); const n1 = log.cast; await A.waitForTimeout(1500); assert.equal(log.cast, n1); assert.equal(await B.evaluate(() => DB.heaven), null);
     }

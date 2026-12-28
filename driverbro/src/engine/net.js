@@ -1,7 +1,7 @@
 // A small private room for a few players. Phones talk straight to each other (WebRTC); a Supabase Realtime channel introduces them and
 // carries a thin stream for pairs that cannot connect directly. Nothing is stored on the server.
 //   const room = new Room({ url, key, prefix: 'mygame', max: 4, info: () => ({ name }), on: { state, join, info, leave, data, event } });
-//   room.enter(code);  room.fast([...numbers]);  room.send('kind', data);  room.leave();
+//   room.enter(code);  room.fast([...numbers]);  room.send('kind', data);  room.leave();      soon: ['kind'] for what cannot wait a third of a second
 // Everything that arrives comes from other people's phones: check it before use.
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0 or 1
 export const LEN = 6;
@@ -9,12 +9,12 @@ const pick = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), v => AB
 export const newCode = () => pick(LEN);
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LEN);
 export const goodCode = s => s.length === LEN && [...s].every(c => ABC.includes(c));
-const HELLO = 6000, GONE = 20000, GATHER = 1800, WAITS = [1000, 2000, 4000, 8000, 15000], BIG = 16000;
+const HELLO = 6000, GONE = 20000, GATHER = 1800, WAITS = [1000, 2000, 4000, 8000, 15000], BIG = 16000, BAG = 9000, QUICK = 200;
 
 export class Room {
   constructor(o) {
-    this.o = { max: 4, version: 1, relayHz: 3, relayMonth: 60000, rtc: true, ice: [{ urls: 'stun:stun.l.google.com:19302' }], ...o };
-    this.peers = new Map(); this.state = 'off'; this.id = ''; this.code = ''; this.tries = 0; this.lastRelay = 0;
+    this.o = { max: 4, version: 1, relayHz: 3, relayMonth: 150000, soon: [], rtc: true, ice: [{ urls: 'stun:stun.l.google.com:19302' }], ...o };
+    this.peers = new Map(); this.state = 'off'; this.id = ''; this.code = ''; this.tries = 0; this.lastRelay = 0; this.empty();
   }
   get on() { return this.state !== 'off'; }
   get live() { return this.state === 'on'; }
@@ -26,7 +26,7 @@ export class Room {
     this.beat = setInterval(() => this.tick(), 1000);
   }
   leave(why = '') {
-    if (this.state === 'off') return; this.cast('bye', {}); clearInterval(this.beat); clearTimeout(this.retry); for (const p of [...this.peers.values()]) this.drop(p); this.hang(); this.set('off', why);
+    if (this.state === 'off') return; this.flush(); this.cast('bye', {}); clearInterval(this.beat); clearTimeout(this.retry); for (const p of [...this.peers.values()]) this.drop(p); this.hang(); this.set('off', why);
   }
   /* ---------- the server channel ---------- */
   dial() {
@@ -44,7 +44,7 @@ export class Room {
   }
   push(event, payload, topic = this.topic) { const w = this.ws; if (w && w.readyState === 1) w.send(JSON.stringify({ topic, event, payload, ref: String(this.ref++), join_ref: '1' })); }
   cast(event, data, to) { if (this.joined) this.push('broadcast', { type: 'broadcast', event, payload: { ...data, id: this.id, to } }); }
-  hello(to) { this.said = Date.now(); this.cast('hi', { v: this.o.version, since: this.since, info: this.o.info() }, to); }
+  hello(to) { this.said = Date.now(); this.cast('hi', { v: this.o.version, since: this.since, info: this.o.info(), b: 1 }, to); } // b: this version can read a bag
   tick() {
     const now = Date.now(); if (this.ws && now - this.pulse > 20000) { this.pulse = now; this.push('heartbeat', {}, 'phoenix'); } if (this.ws && now - this.heard > 50000) this.lost(this.ws);
     if (this.joined && now - (this.said || 0) > HELLO) this.hello(); for (const p of [...this.peers.values()]) { if (now - p.seen > GONE) this.drop(p); else if (this.o.rtc && p.redial && now > p.redial) { p.redial = 0; this.link(p); } }
@@ -55,10 +55,13 @@ export class Room {
     if (event === 'full') { if (m.to && (!this.peers.size || Date.now() - this.since < 10000)) this.leave('full'); return; }
     if (event === 'hi') {
       if (m.v !== this.o.version) { if (!this.warned) { this.warned = true; this.say('event', 'version', m.v > this.o.version); } return; }
-      if (!p) { if (this.peers.size >= this.o.max - 1) { this.cast('full', {}, m.id); return; } p = { id: m.id, since: +m.since || 0, info: m.info || {}, seen: Date.now(), bad: 0, redial: 0, direct: false }; this.peers.set(m.id, p); this.hello(m.id); this.say('join', p); if (this.o.rtc && this.id < p.id) this.link(p); }
-      else { p.info = m.info || {}; this.say('info', p); } p.seen = Date.now(); return;
+      if (!p) { if (this.peers.size >= this.o.max - 1) { this.cast('full', {}, m.id); return; } p = { id: m.id, since: +m.since || 0, info: m.info || {}, seen: Date.now(), bad: 0, redial: 0, direct: false, bag: m.b === 1 }; this.peers.set(m.id, p); this.hello(m.id); this.say('join', p); if (this.o.rtc && this.id < p.id) this.link(p); }
+      else { p.info = m.info || {}; p.bag = m.b === 1; this.say('info', p); } p.seen = Date.now(); return;
     }
-    if (!p) return; p.seen = Date.now(); if (event === 'bye') this.drop(p); else if (event === 'sdp') this.answer(p, m); else if (event === 'f') this.data(p, 'fast', m.d, 'relay'); else if (event === 'r' && typeof m.k === 'string') this.data(p, m.k, m.d, 'relay');
+    if (!p) return; p.seen = Date.now(); if (event === 'bye') this.drop(p); else if (event === 'sdp') this.answer(p, m); else if (event === 'f' || event === 'b') { // what waited in the bag happened before the position that comes with it
+      for (const e of Array.isArray(m.r) ? m.r.slice(0, 400) : []) if (this.peers.get(p.id) === p && Array.isArray(e) && typeof e[1] === 'string' && (!e[0] || Array.isArray(e[0]) && e[0].includes(this.id))) this.data(p, e[1], e[2], 'relay');
+      if (event === 'f' && this.peers.get(p.id) === p) this.data(p, 'fast', m.d, 'relay');
+    } else if (event === 'r' && typeof m.k === 'string') this.data(p, m.k, m.d, 'relay');
   }
   data(p, kind, d, way) { p.seen = Date.now(); p.way = way; this.say('data', p, kind, d, way); }
   drop(p) { this.peers.delete(p.id); this.cut(p); this.say('leave', p); }
@@ -66,9 +69,10 @@ export class Room {
   cut(p) { p.direct = false; const c = p.pc; p.pc = p.f = p.r = null; if (c) { c.onconnectionstatechange = null; try { c.close(); } catch (e) {} } }
   pc(p) {
     this.cut(p); const c = p.pc = new RTCPeerConnection({ iceServers: this.o.ice }); p.f = c.createDataChannel('f', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }); p.r = c.createDataChannel('r', { negotiated: true, id: 1 });
-    const open = () => { if (p.pc === c && p.f.readyState === 'open' && p.r.readyState === 'open') { p.direct = true; p.bad = 0; this.say('event', 'direct', p); } }; p.f.onopen = p.r.onopen = open;
+    const open = () => { if (p.pc === c && p.f.readyState === 'open' && p.r.readyState === 'open') { this.flush(); p.direct = true; p.bad = 0; this.say('event', 'direct', p); } }; p.f.onopen = p.r.onopen = open;
     const read = f => e => { if (p.pc !== c || typeof e.data !== 'string' || e.data.length > BIG) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (f) this.data(p, 'fast', m, 'direct'); else if (m && typeof m.k === 'string') this.data(p, m.k, m.d, 'direct'); }; p.f.onmessage = read(true); p.r.onmessage = read(false);
-    const over = () => { if (p.pc !== c) return; this.cut(p); if (this.id < p.id && ++p.bad < 4) p.redial = Date.now() + 5000 * p.bad; }; c.onconnectionstatechange = () => { if (c.connectionState === 'failed' || c.connectionState === 'closed') over(); }; p.f.onclose = p.r.onclose = over; setTimeout(() => { if (p.pc === c && !p.direct) over(); }, 15000); return c;
+    const over = () => { if (p.pc !== c) return; this.cut(p); if (this.id < p.id) p.redial = Date.now() + (++p.bad < 4 ? 5000 * p.bad : 120000); }; // and every two minutes after that: somebody may have joined the same Wi-Fi
+    c.onconnectionstatechange = () => { if (c.connectionState === 'failed' || c.connectionState === 'closed') over(); }; p.f.onclose = p.r.onclose = over; setTimeout(() => { if (p.pc === c && !p.direct) over(); }, 15000); return c;
   }
   async sdp(p, c) { // wait for the addresses, then send everything in one message
     if (c.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, GATHER); c.addEventListener('icegatheringstatechange', () => { if (c.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); if (p.pc === c) this.cast('sdp', { t: c.localDescription.type, s: c.localDescription.sdp }, p.id);
@@ -81,15 +85,21 @@ export class Room {
     } catch (e) { this.cut(p); }
   }
   /* ---------- sending ---------- */
-  spend() { // the server's free messages are shared by every player, so one phone may only use so many a month
-    const k = 'room-relay', m = new Date().toISOString().slice(0, 7); let u; try { u = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (!u || u.m !== m) u = { m, n: 0 }; if (u.n >= this.o.relayMonth) { if (!this.dry) { this.dry = true; this.say('event', 'dry'); } return false; } u.n++; try { localStorage.setItem(k, JSON.stringify(u)); } catch (e) {} return true;
+  spend() { // the server's free messages are shared by every player, so one phone may only use so many a month. It counts one for the phone that sends and one for each that hears it, and its month begins on the 24th
+    const k = 'room-relay', m = new Date(Date.now() - 23 * 864e5).toISOString().slice(0, 7); let u; try { u = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (!u || u.m !== m) u = { m, n: 0 }; if (u.n >= this.o.relayMonth) { if (!this.dry) { this.dry = true; this.say('event', 'dry'); } return false; } u.n += 1 + this.peers.size; try { localStorage.setItem(k, JSON.stringify(u)); } catch (e) {} return true;
   }
-  fast(d, still) { // many times a second; a lost one does not matter. still: nothing moved, so the relay may rest
+  fast(d, still, m, near) { // many times a second; a lost one does not matter. still: nothing moved, so the relay may rest. m: metres to the nearest friend without a direct link. Up to `near` the relay gets as many as ever, then bit by bit fewer, down to one a second, so that nothing jumps
     let far = false, s = ''; for (const p of this.peers.values()) { if (p.direct && p.f.readyState === 'open') { if (p.f.bufferedAmount < 20000) p.f.send(s || (s = JSON.stringify(d))); } else far = true; }
-    const now = Date.now(); if (far && this.joined && now - this.lastRelay >= (still ? 3000 : 1000 / this.o.relayHz) - 15 && this.spend()) { this.lastRelay = now; this.cast('f', { d }); }
+    const often = 1000 / this.o.relayHz, wait = this.hurry ? QUICK : this.bag.length ? often : still ? 3000 : m > near ? Math.min(1000, often + (1000 - often) * (m / near - 1) / .8) : often; if (far && this.joined && Date.now() - this.lastRelay >= wait - 15) this.flush(d);
   }
   send(k, d, to) { // must arrive
-    for (const p of this.peers.values()) { if (to && p !== to) continue; if (p.direct && p.r.readyState === 'open') p.r.send(JSON.stringify({ k, d })); else if (this.spend()) this.cast('r', { k, d }, p.id); }
+    const l = []; for (const p of this.peers.values()) { if (to && p !== to) continue; if (p.direct && p.r.readyState === 'open') p.r.send(JSON.stringify({ k, d })); else if (p.bag) l.push(p.id); else if (this.spend()) this.cast('r', { k, d }, p.id); }
+    if (!l.length || !this.joined) return; const e = [l.length < this.peers.size ? l : 0, k, d], n = JSON.stringify(e).length; if (this.size + n > BAG) this.flush(); this.bag.push(e); this.size += n; if (this.o.soon.includes(k)) this.hurry = true; if (n > BAG) this.flush(); else if (!this.bell) this.bell = setTimeout(() => this.flush(), 400);
+  }
+  empty() { clearTimeout(this.bell); this.bell = 0; this.bag = []; this.size = 0; this.hurry = false; }
+  flush(d) { // the server counts messages and not their size, so everything for the friends without a direct link waits a moment and goes in one, together with the position
+    if (d && this.size && this.size + JSON.stringify(d).length > BIG - 1000) this.flush(); const r = this.bag; this.empty(); if (!d && !r.length || !this.joined || !this.spend()) return;
+    this.lastRelay = Date.now(); this.cast(d ? 'f' : 'b', { d, r: r.length ? r : undefined });
   }
 }
 
@@ -98,7 +108,7 @@ export class Track {
   constructor() { this.b = []; this.off = null; this.gap = 80; this.late = 0; }
   clear() { this.b.length = 0; this.off = null; }
   add(t, now, s) { // t: the sender's clock in ms, s: { p: [x, y, z], v: [x, y, z], q: [x, y, z, w], ... }
-    const l = this.b[this.b.length - 1]; if (l && t <= l.t) { if (l.t - t < 5000) return false; this.clear(); } if (l && this.b.length) this.gap += (Math.min(1000, t - l.t) - this.gap) * .15; const o = now - t; if (this.off === null || o < this.off || o - this.off > 3000) this.off = o; else this.off += Math.min(1, (o - this.off) * .01); this.late += (o - this.off - this.late) * .1;
+    const l = this.b[this.b.length - 1]; if (l && t <= l.t) { if (l.t - t < 5000) return false; this.clear(); } if (l && this.b.length) this.gap += Math.max(-20, (Math.min(1000, t - l.t) - this.gap) * .15); const o = now - t; if (this.off === null || o < this.off || o - this.off > 3000) this.off = o; else this.off += Math.min(1, (o - this.off) * .01); this.late += (o - this.off - this.late) * .1;
     this.b.push({ ...s, t }); if (this.b.length > 24) this.b.shift(); return true;
   }
   at(now, out) { // out: { p, v, q } arrays to fill. Returns the newest packet used, or null

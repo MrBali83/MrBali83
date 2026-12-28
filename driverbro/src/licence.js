@@ -1,6 +1,6 @@
 // The driver licence: a card with two sides that turns over. It shows only what the game has really saved.
 //   save.pro = { id: the licence number, since: day it was issued, face: which avatar, km / sec / hits / wrecks: driven, seconds at the wheel, hard hits and total losses since that day, clean / best: km without a hard hit, now and record }
-import { KIND, PLACES, total, unlocked } from './garage.js';
+import { KIND, PLACES, placesOf, total, unlocked } from './garage.js';
 import LOGO from './art/mrbali83.webp';
 const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', f0 = n => Math.floor(n).toLocaleString('en-US'), num = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi ? v : 0;
 export const FACES = 6, HARD_HIT = .3; // a hit from this strength on counts against the driver
@@ -40,7 +40,7 @@ export function front(save, game) {
 }
 export function back(save) {
   const p = save.pro, won = MEDALS.filter(m => m[1](save)).length, own = save.gar.cars.filter(id => KIND[id]).length;
-  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own} of ${PLACES}`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Scrap earned', f0(save.job.won))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(save.acct && save.acct.since || p.since))}</dl>`;
+  return `<div class="dlM"></div><dl>${row('Cars in the garage', `${own}, ${placesOf(save)} places`)}${row('Transfers done', f0(save.job.done))}${row('Passengers', f0(save.job.people))}${row('Scrap earned', f0(save.job.won))}${row('Time at the wheel', hours(p.sec))}${row('Hard hits, total losses', `${f0(p.hits)}, ${f0(p.wrecks)}`)}${row('Best run without a hit', f0(p.best) + ' km')}${row('Achievements', `${won} of ${MEDALS.length}`)}${row('Registered', day(save.acct && save.acct.since || p.since))}</dl>`;
 }
 export class Licence {
   constructor(h) { // h: { $, save, game, click(), changed(), pick: opens the phone's picker, or null }

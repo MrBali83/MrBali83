@@ -92,7 +92,7 @@ export class Friends {
   broke(ids) { if (!this.on || !ids) return; for (const i of ids) { this.gone.add(i); this.broken.push(i); } }
   send() {
     if (!this.on || !this.all.size) return; const now = performance.now(), c = this.g.car, m = this.g.me(), P = this.v; c.ref(P); const q = c.q, still = m.flags & F.away || Math.abs(c.vx) + Math.abs(c.vz) + Math.abs(c.v.y) < .05, v = still ? [0, 0, 0] : [r2(c.vx), r2(c.v.y), r2(c.vz)];
-    if (!still || now - (this.sentAt || 0) > 480) { this.sentAt = now; this.room.fast([Math.round(now), r2(P.x), r2(P.y), r2(P.z), ...v, r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(c.steer), m.flags, r2(c.rpm)], still); }
+    if (!still || now - (this.sentAt || 0) > 480) { this.sentAt = now; this.room.fast([Math.round(now), r2(P.x), r2(P.y), r2(P.z), ...v, r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(c.steer), m.flags, r2(c.rpm)], still, Math.min(...[...this.room.peers.values()].map(p => p.direct ? 1e9 : p.car && p.car.s ? Math.hypot(p.car.s.p[0] - P.x, p.car.s.p[2] - P.z) : 0)), 250); }
     if (now - (this.slowT || 0) < 700) return; this.slowT = now; const D = m.D, key = m.car + lookKey(m.car, m.look) + D.hits.length + ',' + D.off.length + ',' + (D.hits.length ? D.hits[D.hits.length - 1].p : ''); if (key !== this.told) { if (this.told) this.room.send('car', this.look()); this.told = key; }
     if (this.broken.length) { const l = this.broken.splice(0, 100); this.room.send('brk', l); } if (!this.boss && now - (this.skyT || 0) > 8000) { this.skyT = now; this.room.send('sky', this.g.share()); }
   }

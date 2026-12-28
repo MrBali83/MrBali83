@@ -1,5 +1,13 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.37.0', '28 Dec 2026', [
+    'Your garage can grow from 5 to 10 places. Each new place costs 10,000 scrap and is yours for good',
+    'Nobody has to scrap a car any more. If you have more cars than places, you keep all of them',
+    'Exchange a car: its scrap value goes toward the new one, which takes over its place. You see the price and confirm before anything happens',
+    'My garage now shows only your own cars, and the showroom only cars you can still get, with power, top speed and price',
+    'Pull the account screen down to close it',
+    'Friends without a direct link use fewer messages, so the free server lasts longer',
+  ]],
   ['5.36.0', '28 Dec 2026', [
     'New in the showroom: the Mercedes Sprinter, a high-roof 4x4 camper with a 190 hp diesel, for 3,000 scrap. Six passengers fit in',
     'Its roof rack, solar panels, awning, snorkel and spare wheel come off in the workshop',

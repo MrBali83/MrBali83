@@ -15,8 +15,9 @@ export function unlocked(save, id) {
   return total(save) >= AT[id]; // an unknown car stays locked
 }
 
-/* ---------- the garage: five places, orders, scrapping ----------
-   save.gar = { cars: [ids], orders: [{ id, from, to, show }], paid: { id: 1 }, day: the day of the last showroom order, pick: 1 while a player from before 5.23 still has to choose his five }
+/* ---------- the garage: five places and up to ten, orders, exchanging, scrapping ----------
+   save.gar = { cars: [ids], orders: [{ id, from, to, show }], paid: { id: 1 }, day: the day of the last showroom order, places: 5 to 10, slot: { id: the place it stands in, from 1 } }
+   Who has more cars than places keeps every one of them. He only cannot get new ones until there is room
    Pure functions on the progress file. `now` is always the time of clock.js, never the phone's clock. Everything that sets the pace stands in the next lines. */
 // Scrap Metal is one whole number, save.scrap. It changes only in these two functions, so that the account shared by the three games can follow every change. The caller writes the file once, after the whole step
 export const readScrap = v => typeof v === 'number' && v > 0 && v <= 1e9 ? Math.floor(v) : 0;
@@ -24,8 +25,8 @@ let desk = null; export const useDesk = d => { desk = d; }; // cloud.js: with it
 export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); if (desk) desk.earn(kind, n, carId); else save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }
 export function spend(save, item, price, carId = '') { if (readScrap(save.scrap) < price) return false; if (desk) return desk.spend(item, Math.round(price), carId); save.scrap = readScrap(save.scrap) - Math.round(price); return true; }
 const MIN = 60000;
-export const PLACES = 5;
-export const WAIT = [5 * MIN, 20 * MIN, 30 * MIN, 40 * MIN, 300 * MIN]; // delivery of the first, second ... fifth car
+export const PLACES = 5, MOST = 10, SLOT = 10000; // places at the start, places at the most, Scrap Metal for each one more
+export const WAIT = [5 * MIN, 20 * MIN, 30 * MIN, 40 * MIN, 300 * MIN]; // delivery of the first, second ... fifth car and every one after it
 export const SHOW_WAIT = 10 * MIN;                                      // delivery from the showroom, one order a day
 export const KIND = { nomad: ['Small car', 100], astra: ['Compact car', 150], zafira: ['Family car', 200], leon: ['Sports car', 350], mazda: ['Coupe', 250], bmw: ['Saloon', 250], scorpion: ['Dune buggy', 300], sprinter: ['Camper van', 1000], atlas: ['SUV', 500], hauler: ['6x6 truck', 800], hxcrane: ['8x8 truck', 1000], hxcargo: ['8x8 truck', 900], own1: ['Imported car', 200], own2: ['Imported car', 300] }; // what it is, and its Scrap Metal
 export const TOW = 100; // Scrap Metal for one trip of the tow truck
@@ -36,25 +37,38 @@ const own = id => id === 'own1' || id === 'own2', real = (save, id) => Object.ha
 export const inGarage = (save, id) => save.gar.cars.includes(id);
 export const loan = (save, id) => id === 'nomad' && !save.gar.cars.length; // an empty garage lends you the Yugo, so nobody ever stands there without a car
 export const ordered = (save, id) => save.gar.orders.find(o => o.id === id);
-export const free = save => PLACES - save.gar.cars.length - save.gar.orders.length;
+export const placesOf = save => Math.min(MOST, Math.max(PLACES, Math.floor(+save.gar.places) || PLACES));
+export const taken = save => save.gar.cars.length + save.gar.orders.length;
+export const free = save => Math.max(0, placesOf(save) - taken(save));
+export function slots(save) { // every car and every order has its own place and stays in it. Returns [id by place], place 1 first
+  const g = save.gar, ids = [...g.cars, ...g.orders.map(o => o.id)], at = {}, used = new Set(); for (const id of ids) { const n = g.slot && g.slot[id]; if (Number.isInteger(n) && n > 0 && n <= Math.max(MOST, ids.length) && !used.has(n)) { at[id] = n; used.add(n); } }
+  let n = 1; for (const id of ids) if (!at[id]) { while (used.has(n)) n++; at[id] = n; used.add(n); } g.slot = at; const l = Array(Math.max(placesOf(save), ...used)).fill(''); for (const id in at) l[at[id] - 1] = id; return l;
+}
+export function buySlot(save) { const n = placesOf(save); if (n >= MOST || !spend(save, 'garageslot', SLOT)) return false; save.gar.places = n + 1; return true; }
 export const dayOf = now => { const d = new Date(now); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-export function offer(save, id, now) { // can this car be ordered now? -> { ok, why, wait, price }
-  const show = Object.hasOwn(SHOW, id), wait = show ? SHOW_WAIT : WAIT[Math.min(PLACES - 1, save.gar.cars.length + save.gar.orders.length)], price = show ? SHOW[id] : 0, no = why => ({ ok: false, why, wait, price });
-  if (!real(save, id) || !unlocked(save, id)) return no('locked'); if (inGarage(save, id)) return no('here'); if (ordered(save, id)) return no('ordered'); if (save.gar.pick || free(save) < 1) return no('full'); if (show && save.gar.day === dayOf(now)) return no('day'); if (price > save.scrap) return no('price');
+export function offer(save, id, now, room = free(save) > 0) { // can this car be ordered now? room: false when no place is free -> { ok, why, wait, price }
+  const show = Object.hasOwn(SHOW, id), wait = show ? SHOW_WAIT : WAIT[Math.min(PLACES - 1, taken(save))], price = show ? SHOW[id] : 0, no = why => ({ ok: false, why, wait, price });
+  if (!real(save, id) || !unlocked(save, id)) return no('locked'); if (inGarage(save, id)) return no('here'); if (ordered(save, id)) return no('ordered'); if (!room) return no('full'); if (show && save.gar.day === dayOf(now)) return no('day'); if (price > save.scrap) return no('price');
   return { ok: true, why: '', wait, price };
 }
-export function order(save, id, now) { const o = offer(save, id, now); if (!o.ok) return false; const show = Object.hasOwn(SHOW, id); if (!spend(save, 'carorder', o.price, id)) return false; save.gar.orders.push({ id, from: now, to: now + o.wait, show: show ? 1 : 0 }); if (show) save.gar.day = dayOf(now); return true; }
-export function cancel(save, id) { const i = save.gar.orders.findIndex(o => o.id === id); if (i < 0) return false; if (save.gar.orders[i].show) earn(save, 'ordercancel', SHOW[id] || 0, id); save.gar.orders.splice(i, 1); return true; }
-export function arrive(save, now) { const l = save.gar.orders.filter(o => o.to <= now); if (l.length) { save.gar.orders = save.gar.orders.filter(o => o.to > now); for (const o of l) if (!inGarage(save, o.id)) save.gar.cars.push(o.id); } return l.map(o => o.id); }
+export function order(save, id, now, room) { const o = offer(save, id, now, room); if (!o.ok) return false; const show = Object.hasOwn(SHOW, id); if (!spend(save, 'carorder', o.price, id)) return false; save.gar.orders.push({ id, from: now, to: now + o.wait, show: show ? 1 : 0 }); if (show) save.gar.day = dayOf(now); slots(save); return true; }
+export function cancel(save, id) { const i = save.gar.orders.findIndex(o => o.id === id); if (i < 0) return false; if (save.gar.orders[i].show) earn(save, 'ordercancel', SHOW[id] || 0, id); save.gar.orders.splice(i, 1); slots(save); return true; }
+export function arrive(save, now) { const l = save.gar.orders.filter(o => o.to <= now); if (l.length) { save.gar.orders = save.gar.orders.filter(o => o.to > now); for (const o of l) if (!inGarage(save, o.id)) save.gar.cars.push(o.id); slots(save); } return l.map(o => o.id); }
 export const worth = (save, id) => Math.round(KIND[id][1] * (save.gar.paid[id] ? AGAIN : 1));
 export function scrap(save, id) { // takes the car out and pays once. Kilometres, unlocks, paint and parts stay in the file for the day it is ordered again
-  const i = save.gar.cars.indexOf(id); if (i < 0) return 0; const n = worth(save, id); save.gar.cars.splice(i, 1); earn(save, 'scrapcar', n, id); save.gar.paid[id] = 1; return n;
+  const i = save.gar.cars.indexOf(id); if (i < 0) return 0; const n = worth(save, id); save.gar.cars.splice(i, 1); earn(save, 'scrapcar', n, id); save.gar.paid[id] = 1; slots(save); return n;
+}
+export function trade(save, old, id, now) { // what an exchange would be: old is worth its Scrap Metal, the new car takes its place. -> { ok, why, wait, price, value }. Changes nothing
+  const value = inGarage(save, old) ? worth(save, old) : 0, o = offer({ ...save, scrap: readScrap(save.scrap) + value, gar: { ...save.gar, cars: save.gar.cars.filter(c => c !== old) } }, id, now, true); /* one for one also works with more cars than places */ return { ...o, value, ok: o.ok && inGarage(save, old) && old !== id };
+}
+export function exchange(save, old, id, now) { // all or nothing: everything is checked before the old car goes
+  const t = trade(save, old, id, now); if (!t.ok) return null; slots(save); const place = save.gar.slot[old]; scrap(save, old); if (!order(save, id, now, true)) return null; const at = save.gar.slot, other = Object.keys(at).find(c => at[c] === place && c !== id); if (other) at[other] = at[id]; at[id] = place; return t;
 }
 export function newGar(save, old) { // old: a player from before 5.23, who keeps every car he had
-  const g = { cars: [], orders: [], paid: {}, day: '' }; if (old) { g.cars = Object.keys(KIND).filter(id => real(save, id) && (id === 'scorpion' ? total(save) >= 500 : !Object.hasOwn(SHOW, id) && unlocked(save, id))); if (g.cars.length > PLACES) g.pick = 1; } return g;
+  const g = { cars: [], orders: [], paid: {}, day: '', places: PLACES, slot: {} }; if (old) { g.cars = Object.keys(KIND).filter(id => real(save, id) && (id === 'scorpion' ? total(save) >= 500 : !Object.hasOwn(SHOW, id) && unlocked(save, id))); } return g;
 }
 export function readGar(s, save, now) { // from a file, so nothing in it is trusted
-  if (!s || typeof s !== 'object' || !Array.isArray(s.cars) || !Array.isArray(s.orders)) return null; const g = newGar(save, false), n = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi; g.cars = [...new Set(s.cars)].filter(id => typeof id === 'string' && real(save, id)); if (s.pick && g.cars.length > PLACES) g.pick = 1; else g.cars.length = Math.min(g.cars.length, PLACES);
-  for (const o of s.orders) if (o && typeof o.id === 'string' && real(save, o.id) && !g.cars.includes(o.id) && !g.orders.some(q => q.id === o.id) && n(o.from, 1e14) && n(o.to, 1e14) && (g.pick || g.cars.length + g.orders.length < PLACES)) { const len = Math.min(WAIT[PLACES - 1], Math.max(0, o.to - o.from)), to = Math.min(o.to, now + len); g.orders.push({ id: o.id, from: to - len, to, show: o.show ? 1 : 0 }); }
-  for (const id in KIND) if (s.paid && s.paid[id]) g.paid[id] = 1; if (typeof s.day === 'string' && /^\d{4}-\d\d?-\d\d?$/.test(s.day)) g.day = s.day; return g;
+  if (!s || typeof s !== 'object' || !Array.isArray(s.cars) || !Array.isArray(s.orders)) return null; const g = newGar(save, false), n = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi; g.cars = [...new Set(s.cars)].filter(id => typeof id === 'string' && real(save, id)); if (Number.isInteger(s.places)) g.places = Math.min(MOST, Math.max(PLACES, s.places));
+  for (const o of s.orders) if (o && typeof o.id === 'string' && real(save, o.id) && !g.cars.includes(o.id) && !g.orders.some(q => q.id === o.id) && n(o.from, 1e14) && n(o.to, 1e14)) { const len = Math.min(WAIT[PLACES - 1], Math.max(0, o.to - o.from)), to = Math.min(o.to, now + len); g.orders.push({ id: o.id, from: to - len, to, show: o.show ? 1 : 0 }); }
+  for (const id in KIND) if (s.paid && s.paid[id]) g.paid[id] = 1; if (typeof s.day === 'string' && /^\d{4}-\d\d?-\d\d?$/.test(s.day)) g.day = s.day; g.slot = s.slot && typeof s.slot === 'object' ? { ...s.slot } : {}; slots({ gar: g }); return g;
 }
