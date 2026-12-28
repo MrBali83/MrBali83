@@ -1,6 +1,6 @@
 // 4.11: kilometres and fuel in step with the zombie game. Nothing counts twice, the newer fuel level wins, bad data does nothing
 const assert = require('assert'), esbuild = require('esbuild'), T = require('./shots.js');
-const M = { exports: {} }; new Function('module', 'exports', 'require', esbuild.buildSync({ entryPoints: [require('path').resolve(__dirname, '../src/sync.js')], bundle: true, format: 'cjs', platform: 'node', loader: { '.ogg': 'binary' }, write: false }).outputFiles[0].text)(M, M.exports, require);
+const M = { exports: {} }; new Function('module', 'exports', 'require', esbuild.buildSync({ entryPoints: [require('path').resolve(__dirname, '../src/sync.js')], bundle: true, format: 'cjs', platform: 'node', loader: { '.ogg': 'binary', '.webp': 'dataurl' }, write: false }).outputFiles[0].text)(M, M.exports, require);
 const { merge, stamp, readSync, drove } = M.exports, near = (a, b, m) => assert(Math.abs(a - b) < 1e-6, `${m}: ${a} ${b}`);
 { const s = { km: { nomad: 100, bmw: 5, own1: 0 }, fuel: { nomad: 1, bmw: .4, own1: 1 }, own: { own1: { key: 'aaaaaaaa' } }, sync: readSync() }, z = { sync: { km: { nomad: 12.5, 'own1:aaaaaaaa': 3, 'own1:bbbbbbbb': 99, tank: 50 }, fuel: { nomad: [.3, 1000], bmw: [.9, 500] } } };
   stamp(s, 2000); assert.deepEqual(s.sync.fuel, { bmw: [.4, 2000] }, 'a tank never touched has no time'); let r = merge(s, z, 3000); near(s.km.nomad, 112.5, 'added'); near(s.km.own1, 3, 'own car by its key'); near(r.km, 15.5, 'sum'); assert.equal(s.fuel.nomad, .3); assert.equal(s.fuel.bmw, .4, 'my newer level stays');

@@ -1,6 +1,6 @@
 // Imported cars: another car in the same place brings its own engine sound, every measured car in the list has a sensible shape, and indicators can be seen from the front
 const T = require('./shots.js'), assert = require('assert'), path = require('path'), esbuild = require('esbuild');
-const code = esbuild.buildSync({ stdin: { contents: "export { Engine } from './src/engine/motor.js'; export { ENG } from './src/setup.js'; export { setOwn, complete } from './src/own.js'; export { CARS, measured } from './src/catalog.js';", resolveDir: path.join(__dirname, '..') }, bundle: true, format: 'iife', globalName: 'M', write: false, loader: { '.ogg': 'dataurl' } }).outputFiles[0].text;
+const code = esbuild.buildSync({ stdin: { contents: "export { Engine } from './src/engine/motor.js'; export { ENG } from './src/setup.js'; export { setOwn, complete } from './src/own.js'; export { CARS, measured } from './src/catalog.js';", resolveDir: path.join(__dirname, '..') }, bundle: true, format: 'iife', globalName: 'M', write: false, loader: { '.ogg': 'dataurl', '.webp': 'dataurl' } }).outputFiles[0].text;
 T(async ({ p }) => {
   await p.evaluate(code + ';window.M=M');
   const s = await p.evaluate(() => {

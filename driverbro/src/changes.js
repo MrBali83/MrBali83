@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.30.0', '28 Dec 2026', [
+    'The round MrBali83 logo for both front doors, small or big. In the workshop under Logo on the doors',
+    'It follows the shape of the door, opens with it, and friends see it too',
+    'Richer crash sounds for metal, wood and stone, small and big',
+  ]],
   ['5.29.0', '28 Dec 2026', [
     'Every town has a new quarter along its side road: hotel, car dealer, clinic, office tower, flats and a park with a fountain',
     'People walk on the pavements there, and at night the windows, signs and street lamps light up',
