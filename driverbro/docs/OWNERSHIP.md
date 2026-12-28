@@ -64,3 +64,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.35 | Trips come on a small flip phone on the right side |
 | 5.36 | Mercedes Sprinter in the showroom, one account for the games, smaller phone |
 | 5.37 | Garage with 5 to 10 places, exchange of cars, showroom and garage apart |
+| 5.38 | The garage as an aircraft hangar at the airport with all own cars in it |

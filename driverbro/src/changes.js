@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.38.0', '28 Dec 2026', [
+    'Your garage is now an aircraft hangar beside the runway. All your own cars stand in it, each in its own place, with your paint, parts and damage',
+    'Touch a car to walk up to it, drag to look around, two fingers to zoom. Choose it, exchange it or buy the next place right there',
+    'The hangar also stands at every airport: drive in and stop, and you are in your garage',
+    'With friends: a car whose paint or parts did not arrive now corrects itself',
+  ]],
   ['5.37.0', '28 Dec 2026', [
     'Your garage can grow from 5 to 10 places. Each new place costs 10,000 scrap and is yours for good',
     'Nobody has to scrap a car any more. If you have more cars than places, you keep all of them',

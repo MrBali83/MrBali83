@@ -1,9 +1,10 @@
 # Releases
 
-93 signed releases. The full record, with commits, is in releases.json. What changed in each one is in src/changes.js.
+94 signed releases. The full record, with commits, is in releases.json. What changed in each one is in src/changes.js.
 
 | Version | Build | Date | SHA-256 of the APK |
 |---|---|---|---|
+| 5.38.0 | DL-94-1632f83ab06d | 2026-12-28 | `51328dfe88004eba073ac4732e87056e5eee1c5e9fbafae03e4f9467973e8a79` |
 | 5.37.0 | DL-93-1dc56689f878 | 2026-12-28 | `cb8df24c58972bb379bab436753b9b9255fd29fba36d3e41e008cb998cf47fc1` |
 | 5.36.0 | DL-92-ab9ff39d12b1 | 2026-12-28 | `b605f78a3323bb20f2352b2af26a2295ffba3d4484751507ab835f3264005b1f` |
 | 5.35.0 | DL-91-f1e50b2277be | 2026-12-28 | `f89985494a9a2c460a6f49bd35575138276b4d17563fb0c378e334eb8725f651` |

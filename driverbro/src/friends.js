@@ -42,11 +42,12 @@ class Beams {
 export class Friends {
   // g: { scene, world, dust, env, car, me() -> { name, car, D, flags }, spot(x, z), toast, share() -> sky, follow(sky or null), changed() }
   constructor(g, net) {
-    this.g = g; this.all = new Map(); this.spare = {}; this.cols = []; this.bodies = []; this.broken = []; this.told = ''; this.placed = false; this.T = 0;
+    this.g = g; this.all = new Map(); this.spare = {}; this.cols = []; this.bodies = []; this.broken = []; this.told = ''; this.mark = 1; this.placed = false; this.T = 0;
     this.blob = null; this.box = document.getElementById('tags'); this.v = new THREE.Vector3(); this.q = new THREE.Quaternion();
-    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own, open: this.public }; }, on: {
+    this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own, n: this.mark, open: this.public }; }, on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.placed = this.public = false; if (s === 'again' && this.was === 'on') g.toast('Connection lost. Trying again', 1800); this.was = s; this.lead(); g.changed(); },
-      join: p => { this.add(p); this.heed(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { this.heed(p); const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); },
+      join: p => { this.add(p); this.heed(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { this.heed(p); const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); const now = performance.now(); if (p.info.n > 0 && p.info.n !== f.mark && now - f.born > 2500 && now - (f.asked || -1e4) > 5000) { f.asked = now; this.room.send('look', 1, p); } }, // n counts the states of his car. Whoever missed one, because a message was lost or the phone slept, asks for it
+     
       leave: p => { if (!p.car) return; if (this.room.on) g.toast(p.car.name + ' left', 1800); this.remove(p); }, data: (p, k, d, way) => this.data(p, k, d, way), event: (k, x) => { if (k === 'dry') g.toast('Backup connection used up for this month', 3000); if (k === 'version') this.why = x ? 'Your friend has a newer version. Update yours first.' : 'Your friend has an older version and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 66);
   }
@@ -66,7 +67,7 @@ export class Friends {
   /* ---------- cars of the others ---------- */
   add(p) {
     const tag = document.createElement('div'), n = document.createElement('b'), d = document.createElement('i'); tag.append(n, d); this.box.append(tag);
-    const f = p.car = { peer: p, name: nice(p.info.name), tag, id: '', model: null, D: fresh(), track: new Track(), out: { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1] }, s: null, dv: [0, 0], acc: 0, body: { x: 0, z: 0, vx: 0, vz: 0, sp: 0, fx: 1, fz: 0, hx: 2, mx: 0, hw: .9, r: .9 } }; n.textContent = f.name;
+    const f = p.car = { born: performance.now(), peer: p, name: nice(p.info.name), tag, id: '', model: null, D: fresh(), track: new Track(), out: { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1] }, s: null, dv: [0, 0], acc: 0, body: { x: 0, z: 0, vx: 0, vz: 0, sp: 0, fx: 1, fz: 0, hx: 2, mx: 0, hw: .9, r: .9 } }; n.textContent = f.name;
     f.col = { car: f, x: 0, z: 0, hx: 2, hz: .9, pr: .7, ca: 1, sa: 0, r: 2.3, h: 1.4, y: 0, m: 1, vx: 0, vz: 0, kind: 'car', push: (jx, jz) => { const m = f.col.m; f.dv[0] += jx / m; f.dv[1] += jz / m; f.col.vx += jx / m; f.col.vz += jz / m; } }; // felt here at once, the news from the other phone follows
     this.all.set(p.id, f); this.wear(f, known(p.info.car, p.info.own) || 'nomad', null); this.room.send('car', this.look(), p); const gone = [...this.gone].slice(-400); for (let i = 0; i < gone.length; i += 100) this.room.send('brk', gone.slice(i, i + 100), p); this.skyT = 0; this.lead(); this.g.changed();
   }
@@ -78,13 +79,14 @@ export class Friends {
       const g = f.model.geo, c = f.col, b = f.body; c.hx = b.hx = (g.x1 - g.x0) / 2; b.mx = (g.x1 + g.x0) / 2; c.hz = b.hw = b.r = g.hw; c.r = Math.hypot(c.hx, c.hz); c.h = f.spec.phys.h; c.m = f.spec.phys.m; f.D = fresh(); f.model.rebuild([]); dress(f.model, f.D); this.g.changed(); }
     if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); }
   }
-  look() { const m = this.g.me(), D = m.D; return { car: m.car, own: m.own, look: m.look, hits: D.hits, off: D.off, z: D.z }; }
+  look() { const m = this.g.me(), D = m.D; return { n: this.mark, car: m.car, own: m.own, look: m.look, hits: D.hits, off: D.off, z: D.z }; }
   /* ---------- what arrives ---------- */
   data(p, k, d, way) {
     const f = p.car; if (!f) return; f.way = way;
     if (k === 'fast') { if (!Array.isArray(d) || d.length !== 14) return; const a = d.map(v => num(v, -1e13, 1e13)); if (a.includes(null) || Math.abs(a[1]) > 1e7 || Math.abs(a[3]) > 1e7 || Math.abs(a[2]) > 500) return; const q = a.slice(7, 11), l = Math.hypot(...q); if (l < .5) return; const v = a.slice(4, 7).map(x => Math.min(90, Math.max(-90, x)));
       const s = { p: a.slice(1, 4), v, q: q.map(x => x / l), steer: Math.min(1, Math.max(-1, a[11])), flags: a[12] & 524287, rpm: Math.min(1, Math.max(0, a[13])) }; if (f.track.add(a[0], performance.now(), s)) { f.s = s; if (this.boss === p && !this.placed && this.g.idle()) { this.placed = true; this.g.spot(s.p[0], s.p[2], f); } } }
-    else if (k === 'car') { const id = d && known(d.car, d.own); if (id) { const had = f.id === id && f.knew ? f.D.off : null, D = damage(d); if (had && f.model && f.now !== false) { const l = D.off.filter(n => !had.includes(n) && !n.startsWith('win')); if (l.length) this.g.lost(f, l); } f.knew = 1; this.wear(f, id, D, d.look); } }
+    else if (k === 'car') { const id = d && known(d.car, d.own); if (id) { const had = f.id === id && f.knew ? f.D.off : null, D = damage(d); if (had && f.model && f.now !== false) { const l = D.off.filter(n => !had.includes(n) && !n.startsWith('win')); if (l.length) this.g.lost(f, l); } f.knew = 1; f.mark = d.n; this.wear(f, id, D, d.look); } }
+    else if (k === 'look') { if (performance.now() - (f.sent || -1e4) > 2000) { f.sent = performance.now(); this.room.send('car', this.look(), p); } }
     else if (k === 'brk') { if (Array.isArray(d)) { const l = d.slice(0, 100).filter(i => typeof i === 'string' && /^[\w:,.|/-]{1,48}$/.test(i)); if (this.gone.size > 4000) this.gone.clear(); for (const i of l) this.gone.add(i); this.g.world.gone(l); } }
     else if (k === 'sky' && this.boss === p && Array.isArray(d) && d.length === 8) { const a = d.map(v => num(v, 0, 1)); if (!a.includes(null)) this.g.follow({ clock: a[0] % 1, w: a.slice(1) }); }
   }
@@ -93,7 +95,7 @@ export class Friends {
   send() {
     if (!this.on || !this.all.size) return; const now = performance.now(), c = this.g.car, m = this.g.me(), P = this.v; c.ref(P); const q = c.q, still = m.flags & F.away || Math.abs(c.vx) + Math.abs(c.vz) + Math.abs(c.v.y) < .05, v = still ? [0, 0, 0] : [r2(c.vx), r2(c.v.y), r2(c.vz)];
     if (!still || now - (this.sentAt || 0) > 480) { this.sentAt = now; this.room.fast([Math.round(now), r2(P.x), r2(P.y), r2(P.z), ...v, r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(c.steer), m.flags, r2(c.rpm)], still, Math.min(...[...this.room.peers.values()].map(p => p.direct ? 1e9 : p.car && p.car.s ? Math.hypot(p.car.s.p[0] - P.x, p.car.s.p[2] - P.z) : 0)), 250); }
-    if (now - (this.slowT || 0) < 700) return; this.slowT = now; const D = m.D, key = m.car + lookKey(m.car, m.look) + D.hits.length + ',' + D.off.length + ',' + (D.hits.length ? D.hits[D.hits.length - 1].p : ''); if (key !== this.told) { if (this.told) this.room.send('car', this.look()); this.told = key; }
+    if (now - (this.slowT || 0) < 700) return; this.slowT = now; const D = m.D, key = m.car + lookKey(m.car, m.look) + D.hits.length + ',' + D.off.length + ',' + (D.hits.length ? D.hits[D.hits.length - 1].p : ''); if (key !== this.told) { this.mark++; if (this.told) this.room.send('car', this.look()); this.told = key; }
     if (this.broken.length) { const l = this.broken.splice(0, 100); this.room.send('brk', l); } if (!this.boss && now - (this.skyT || 0) > 8000) { this.skyT = now; this.room.send('sky', this.g.share()); }
   }
   /* ---------- every frame ---------- */
