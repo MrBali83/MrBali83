@@ -70,3 +70,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.41 | Low and high beam, emergency vehicles, smoother crashes |
 | 5.42 | Way to any place, train station, business and rental trips, difficulty |
 | 5.43 | Used cars with a price, car showroom in every town, parking places that stay |
+| 5.44 | International harbour with two car ferries: drive on board and sail to ZombieLand |

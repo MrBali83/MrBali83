@@ -5,7 +5,7 @@ import { U, height, shore, slope, townX, townK, RD, HW, LINK } from './terrain.j
 // The coast road's furniture and the small desert towns on it. Pure white parts take the tint of each copy; glowing parts light up at night.
 const W = '#ffffff', glow = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, r, gr, b); return g; };
 export const lit = g => glow(g, 3, 2.1, 1.05), white = g => glow(g, 3, 2.85, 2.3), red = g => glow(g, 3, .2, .15);
-export function glowMat(o = {}, wall = false) {
+export function glowMat(o = {}, wall = false, dust = .4) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = sh => { for (const k of ['uNight', 'uSkyT', 'uSkyH']) sh.uniforms[k] = U[k];
     if (wall) for (const k of ['vertexShader', 'fragmentShader']) sh[k] = sh[k].replace('#include <common>', '#include <common>\nvarying float vWall;');
@@ -20,7 +20,7 @@ export function glowMat(o = {}, wall = false) {
         if(pane){ vec3 V=normalize(vViewPosition), r=inverseTransformDirection(reflect(-V,normal),viewMatrix); float f=1.-clamp(dot(normal,V),0.,1.); f=.16+.70*f*f*f; float up=r.y-.05-.03*sin(r.x*7.+r.z*5.); outgoingLight=mix(outgoingLight,mix(uSkyH*vec3(.40,.31,.21),mix(uSkyH*1.05,uSkyT,smoothstep(0.,.7,up)),smoothstep(-.02,.02,up)),f*(1.-.6*uNight)); } }
       #include <opaque_fragment>`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if(vColor.r>1.5){ vec3 e=vColor.rgb/3.; diffuseColor.rgb=e.g>.85?vec3(.8):e.g<.3?vec3(.35,.03,.03):vec3(.07,.10,.12); totalEmissiveRadiance+=e*smoothstep(.12,.6,uNight)*1.05; }`); };
-  return weathered(m, { dust: .4, grain: .62, wall });
+  return weathered(m, { dust, grain: .62, wall });
 }
 const SHUT = ['#3c7f86', '#5d7f4a', '#8a5a34', '#2f5f8f']; // louvred shutters, folded back against the wall
 const shutters = (x, y, z, w, h, s) => { const c = SHUT[Math.abs(Math.round(x * 3 + y * 5)) % 4], b = w * .44, l = []; for (const k of [-1, 1]) { const u = x + k * (w / 2 + .11 + b / 2); l.push(box(b, h + .1, .05, c, u, y, z + s * .02)); for (let i = 0; i < 6; i++) l.push(box(b - .09, .035, .03, '#2a3436', u, y - h / 2 + .12 + i * (h - .2) / 5, z + s * .05)); } return l; };

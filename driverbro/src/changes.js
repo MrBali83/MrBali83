@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.44.0', '28 Dec 2026', [
+    'The international harbour: two big car ferries lie at the quay, one for ZombieLand and one for ScrapLand. You find it on the coast road between the towns, or with Show me the way',
+    'Drive up the ramp and stop in the yellow box on the deck. Touch Sail to ZombieLand: the ramp closes, the horn sounds, the ship leaves, and after five seconds ZombieLand opens',
+    'The ship to ScrapLand is already there. It leaves as soon as that game is ready',
+    'Cranes move containers, and at night the ships and the terminal are lit',
+  ]],
   ['5.43.0', '28 Dec 2026', [
     'A car showroom in every town, at the end of the street with the hotel and the train station. Roll up, the doors open, and the cars you do not own stand inside. Stop next to one to see its price, touch the button to buy it',
     'The main screen shows only your own cars. All others are used cars in the showroom, for 300 to 2,000 scrap. The Yugo is free, and cancelling an order pays everything back',

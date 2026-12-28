@@ -1,4 +1,4 @@
-import { Vector4 } from 'three';
+import { Vector2, Vector4 } from 'three';
 import { U } from './engine/uniforms.js';
 import { noiseAt, swell } from './engine/ground.js';
 // Shared world maths. JS works in doubles; shaders work in coordinates local to a floating origin,
@@ -10,7 +10,13 @@ export const K = [
 const S = Math.sin;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ph = (i, x, z) => K[i][0] * x + K[i][1] * z + K[i][2];
-export const shore = x => 14 * S(ph(0, x, 0)) + 6 * S(ph(1, x, 0)) + 2 * S(ph(2, x, 0));
+const wave = x => 14 * S(ph(0, x, 0)) + 6 * S(ph(1, x, 0)) + 2 * S(ph(2, x, 0));
+// The harbour: in every second gap between the towns, where no airfield is. The coast runs straight there, so that ships can lie at the quay.
+// W: half as long as the quay is, D: how far its concrete reaches inland, N and F: from where to where the straight coast turns into the natural one, S: how far the two berths are from the middle
+export const HARB = { W: 112, D: 66, N: 126, F: 250, S: 48 }; const harbAt = new Map();
+export const harbK = x => { const k = townK(x); return k & 1 ? k - 1 : k; }, harbX = k => { let v = harbAt.get(k); if (v === undefined) { if (harbAt.size > 200) harbAt.clear(); harbAt.set(k, v = (townX(k) + townX(k + 1)) / 2); } return v; }, harbNear = x => harbX(harbK(x)), harbZ = k => wave(harbX(k)); // harbZ: the edge of the quay
+export const shore = x => { const v = wave(x), h = harbNear(x), u = Math.abs(x - h); return u < HARB.F ? v + (wave(h) - v) * (1 - ss(HARB.N, HARB.F, u)) : v; };
+export const onQuay = (x, z, m = 0) => { const d = inland(x, z); return d > -m && d < HARB.D + m && Math.abs(x - harbNear(x)) < HARB.W + m; };
 export const inland = (x, z) => z - shore(x), FLOOR = -5; // the bottom of the sea, 50 m out
 // How high the water stands here, waves included, as the shader draws it. Only meant for places in the sea
 export const seaTop = (x, z) => -.02 + swell(x, z, U.uTime.value) * ss(2, 20, -inland(x, z));
@@ -33,10 +39,10 @@ export const onDrive = (x, z, m = 0) => { if (onYard(x, z, m)) return true; cons
 export const onPort = (x, z, m = 0) => { if (onDrive(x, z, m)) return true; const q = z - HW; if (q < -PORT.W - m || q > PORT.Z + m) return false; const u = Math.abs(x - portNear(x)); return u < PORT.L + m && q < PORT.W + m || u < PORT.A + m; }; // runway or apron
 export const straight = (x, z, m = 0) => onPort(x, z, m) || Math.abs(z - HW) < 6.1 + m || linkD(x, z) < 3.2 + m;
 export const inDist = (x, z, m = 0) => z < DIST.Z + m && inland(x, z) > RD + DIST.A - m && Math.abs(x - townNear(x) - LINK) < DIST.W + m;
-export const slope = x => .154 * Math.cos(ph(0, x, 0)) + .186 * Math.cos(ph(1, x, 0)) + .166 * Math.cos(ph(2, x, 0));
+export const slope = x => { const s = .154 * Math.cos(ph(0, x, 0)) + .186 * Math.cos(ph(1, x, 0)) + .166 * Math.cos(ph(2, x, 0)), h = harbNear(x), u = Math.abs(x - h); if (u >= HARB.F) return s; const t = Math.max(0, (u - HARB.N) / (HARB.F - HARB.N)); return s * ss(HARB.N, HARB.F, u) - (wave(h) - wave(x)) * 6 * t * (1 - t) / (HARB.F - HARB.N) * Math.sign(x - h); };
 export const roadD = (x, z) => { const s = slope(x); return (inland(x, z) - RD) / Math.sqrt(1 + s * s); }; // signed distance from the centre line, positive inland
 export const inTown = (x, z, m = 0) => Math.abs(x - townNear(x)) < 78 + m && Math.abs(inland(x, z) - RD) < 44 + m;
-export function paved(x, z) { if (straight(x, z)) return true; const r = Math.abs(roadD(x, z)); if (r < 4.2) return true; if (r > 39) return false; const t = Math.abs(x - townNear(x)); return t < 76 && r < 9 || Math.abs(t - 36) < 3.2; }
+export function paved(x, z) { if (straight(x, z) || onQuay(x, z)) return true; const r = Math.abs(roadD(x, z)); if (r < 4.2) return true; if (r > 39) return false; const t = Math.abs(x - townNear(x)); return t < 76 && r < 9 || Math.abs(t - 36) < 3.2; }
 export const gravel = (x, z) => { const r = Math.abs(roadD(x, z)); return r >= 4.2 && r < 6.1 && Math.abs(x - townNear(x)) > 77; }; // the strip of small stones beside the coast road
 export const muddy = (x, z) => noiseAt(x, z, 256, 3) * .55 + noiseAt(x, z, 32, 0) * .45 > .57; // the hollows where the shader draws puddles once it has rained
 // A flat place for a building: the ground is level inside the box and meets the desert 9 m further out. The shader does the same (padG).
@@ -47,7 +53,7 @@ export function raw(x, z) { // the desert alone
   const d = inland(x, z), h = wild(x, z, d), q = Math.abs(d - RD), hq = Math.abs(z - HW), cq = linkD(x, z); let f = 0;
   if (z > HW - 70 && z < HW + 160) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 108), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); const w = Math.max(0, Math.abs(x - townNear(x) - LINK) - YARD.W), g = Math.sqrt(w * w + v * v); if (g < 40) f = Math.max(f, 1 - ss(0, 40, g)); }
   if (q <= 92) { const w = 6 + 38 * (1 - ss(82, 112, Math.abs(x - townNear(x)))); f = Math.max(f, 1 - ss(w, w + (d > RD ? 46 : 28), q)); }
-  if (hq < 57) f = Math.max(f, 1 - ss(7, 57, hq)); if (cq < 76) { const w = 4 + 38 * (1 - ss(HW - 42, HW - 12, z)); f = Math.max(f, 1 - ss(w, w + 34, cq)); } return h + (RH - h) * f;
+  if (hq < 57) f = Math.max(f, 1 - ss(7, 57, hq)); if (cq < 76) { const w = 4 + 38 * (1 - ss(HW - 42, HW - 12, z)); f = Math.max(f, 1 - ss(w, w + 34, cq)); } const o = h + (RH - h) * f; if (d > -14 && d < RD) { const u = Math.abs(x - harbNear(x)); if (u < HARB.W + 14) { const e = d > 0 ? RH : Math.max(FLOOR, RH + d * 7); return o + (e - o) * (1 - ss(HARB.W, HARB.W + 14, u)); } } else if (d <= -14 && d > -55) { const u = Math.abs(x - harbNear(x)); if (u < HARB.W + 14) return o + (FLOOR - o) * (1 - ss(HARB.W, HARB.W + 14, u)); } return o; // the harbour: a level quay with deep water right in front of it
 }
 function wild(x, z, d) {
   if (d < 0) return d > -20 ? d * .07 : Math.max(-1.4 + (d + 20) * .12, FLOOR);
@@ -61,8 +67,8 @@ function wild(x, z, d) {
 const TERRAIN_GLSL = `
 uniform vec4 uPad,uPadR; uniform float uPadH;
 float padG(vec2 p,float h){ if(uPad.w<.5) return h; vec2 r=p-uPad.xy, q=vec2(dot(r,uPadR.xy),dot(r,vec2(-uPadR.y,uPadR.x))), e=vec2(max(max(uPadR.z-q.x,q.x-uPadR.w),0.),max(abs(q.y)-uPadH,0.)); return mix(h,uPad.z,1.-smoothstep(0.,9.,length(e))); }
-uniform float uP[9]; uniform float uOz; uniform float uTown; uniform float uPort;
-float shoreL(float x){ return 14.*sin(.011*x+uP[0])+6.*sin(.031*x+uP[1])+2.*sin(.083*x+uP[2]); }
+uniform float uP[9]; uniform float uOz; uniform float uTown; uniform float uPort; uniform vec2 uHarb;
+float shoreL(float x){ float v=14.*sin(.011*x+uP[0])+6.*sin(.031*x+uP[1])+2.*sin(.083*x+uP[2]); return mix(uHarb.y,v,smoothstep(126.,250.,abs(x-uHarb.x))); }
 vec2 tideL(vec2 p){ return vec2(.05*p.x+uP[1],.13*p.x+uP[2]); }
 float inlandL(vec2 p){ return p.y+uOz-shoreL(p.x); }
 float wildL(vec2 p,float d){
@@ -77,19 +83,19 @@ float wildL(vec2 p,float d){
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.), zz=p.y+uOz, f=1.-smoothstep(7.,57.,abs(zz-340.));
   { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-448.))); f=max(f,1.-smoothstep(0.,50.,length(e))); e.x=max(0.,abs(p.x-uTown-36.)-24.); f=max(f,1.-smoothstep(0.,40.,length(e))); }
   if(q<92.){ float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); f=max(f,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }
-  if(d>74.&&zz<340.){ float w=4.+38.*(1.-smoothstep(298.,328.,zz)); f=max(f,1.-smoothstep(w,w+34.,abs(p.x-uTown-36.))); } return padG(p,mix(h,1.62,f)); }`;
-Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uOz: { value: 0 }, uPad: { value: new Vector4() }, uPadR: { value: new Vector4(1, 0, 0, 0) }, uPadH: { value: 0 } });
+  if(d>74.&&zz<340.){ float w=4.+38.*(1.-smoothstep(298.,328.,zz)); f=max(f,1.-smoothstep(w,w+34.,abs(p.x-uTown-36.))); } float o=mix(h,1.62,f), hu=abs(p.x-uHarb.x); if(hu<126.&&d>-55.&&d<74.) o=mix(d>0.?1.62:max(-5.,1.62+d*7.),o,smoothstep(112.,126.,hu)); return padG(p,o); }`;
+Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uHarb: { value: new Vector2(1e5, 0) }, uOz: { value: 0 }, uPad: { value: new Vector4() }, uPadR: { value: new Vector4(1, 0, 0, 0) }, uPadH: { value: 0 } });
 export { U };
 export function setOrigin(ox, oz) {
   U.uPad.value.set(PAD.x - ox, PAD.z - oz, PAD.y, PAD.on ? 1 : 0); U.uPadR.value.set(PAD.c, PAD.s, PAD.x0, PAD.x1); U.uPadH.value = PAD.hz;
   const T = Math.PI * 2;
   K.forEach((k, i) => { U.uP.value[i] = (((k[0] * ox + k[1] * oz + k[2]) % T) + T) % T; });
-  U.uOz.value = oz; U.uTown.value = townNear(ox) - ox; U.uPort.value = portNear(ox) - ox;
+  U.uOz.value = oz; U.uTown.value = townNear(ox) - ox; U.uPort.value = portNear(ox) - ox; U.uHarb.value.set(harbNear(ox) - ox, harbZ(harbK(ox)));
   U.uOff.value.set(((ox % 512) + 512) % 512, ((oz % 512) + 512) % 512);
 }
 // What the engine needs to know about this desert.
 export const SHAPE = {
-  glsl: TERRAIN_GLSL, uniforms: { uPad: U.uPad, uPadR: U.uPadR, uPadH: U.uPadH, uP: U.uP, uTown: U.uTown, uPort: U.uPort, uOz: U.uOz },
+  glsl: TERRAIN_GLSL, uniforms: { uPad: U.uPad, uPadR: U.uPadR, uPadH: U.uPadH, uP: U.uP, uTown: U.uTown, uPort: U.uPort, uHarb: U.uHarb, uOz: U.uOz },
   land: `
       sand=mix(vec3(.72,.48,.25),vec3(.94,.74,.475),smoothstep(.28,.74,n1.r*.6+n1.a*.4));
       sand=mix(sand,vec3(.60,.36,.17),.55*smoothstep(.1,1.6,-vCv)); sand=mix(sand,vec3(.97,.80,.56),.65*smoothstep(.15,1.7,vCv));
@@ -106,7 +112,11 @@ export const SHAPE = {
   mirror: 'max(1.-smoothstep(4.,4.6,abs(d-74.)),1.-smoothstep(5.8,6.4,abs(g.y+uOz-340.)-7.*step(abs(g.x-uPort),250.)))', // the coast road, the straight one and the runway
   over: `
       // coast road, town streets and pavements, with sand blown over them
-      if(abs(d-74.)<52.){ float sl=.154*cos(.011*vL.x+uP[0])+.186*cos(.031*vL.x+uP[1])+.166*cos(.083*vL.x+uP[2]), rd=(d-74.)/sqrt(1.+sl*sl), ar=abs(rd), tx=abs(vL.x-uTown), rag=.45*(n2.r-.5)+.3*(gr.r-.5);
+      float hx=vL.x-uHarb.x; if(abs(hx)<113.&&d>-.9&&d<69.6&&(d<66.||abs(hx)<17.)){ // the quay: concrete slabs, two lanes that lead to the ships, a yellow line along the edge
+        vec2 sl2=abs(fract(vec2(hx,d)/5.)-.5); float cr=smoothstep(.030,.0,abs(n1.g+.35*n2.g-.70)); vec3 as=vec3(.36,.345,.315)*(.80+.26*gr.b+.24*(n2.g-.5)+.2*(n3.g-.5))*(1.-.38*smoothstep(.484,.494,max(sl2.x,sl2.y))*uDetail)*(1.-.35*cr*uDetail)*(1.-.35*uWet); as*=1.-.25*smoothstep(.52,.72,n2.r*.6+n1.g*.4); // slabs with joints, cracks and old oil
+        float s=abs(abs(hx)-48.), mk=0., yl=0.; mk=lineAt(s-5.,.10)*step(11.,d)*step(d,44.); mk=max(mk,lineAt(s,.08)*step(fract(d/4.),.5)*step(20.,d)*step(d,44.)); { float q=fract((d-14.)/9.)*9.; mk=max(mk,step(14.,d)*step(d,41.)*max(step(s,.20)*step(1.8,q)*step(q,4.2),step(s,(q-.2)*.55)*step(q,1.8))); } mk=max(mk,lineAt(d-44.,.08)*step(abs(hx),53.)); mk=max(mk,lineAt(hx,.08)*step(fract(d/4.),.5)*step(44.,d)); mk=max(mk,lineAt(abs(hx)-9.,.08)*step(46.,d)); // arrows towards the ships
+        yl=lineAt(d-3.2,.12)*step(5.4,s); yl=max(yl,step(.5,fract((hx+d)*.5))*step(s,5.)*step(10.6,d)*step(d,12.2)); as=mix(as,vec3(.84,.82,.76),mk*(.60+.3*gr.g)); as=mix(as,vec3(.86,.60,.10),yl*(.7+.25*gr.g)); sand=as; gRoad=1.; }
+      else if(abs(d-74.)<52.){ float sl=.154*cos(.011*vL.x+uP[0])+.186*cos(.031*vL.x+uP[1])+.166*cos(.083*vL.x+uP[2]); if(abs(vL.x-uHarb.x)<250.) sl=shoreL(vL.x+.5)-shoreL(vL.x-.5); float rd=(d-74.)/sqrt(1.+sl*sl), ar=abs(rd), tx=abs(vL.x-uTown), rag=.45*(n2.r-.5)+.3*(gr.r-.5);
         float inT=1.-smoothstep(74.,77.,tx+rag), jx=abs(tx-36.), side=(1.-smoothstep(3.1,3.4,jx+rag*.5))*(rd>0.&&vL.x>uTown?1.:1.-smoothstep(38.,41.,ar+rag)), mainR=1.-smoothstep(4.1,4.45,ar+rag*(1.-inT)); gRoad=max(mainR,side);
         float walk=max(inT*(1.-gRoad)*(1.-smoothstep(8.8,9.1,ar)),(1.-gRoad)*step(9.,rd)*step(uTown,vL.x)*(1.-smoothstep(6.1,6.4,jx))); vec2 tl=abs(fract(vec2(w.x,rd)*.8)-.5); vec3 pav=vec3(.50,.43,.34)*(.88+.2*gr.b)*(1.-.28*smoothstep(.46,.49,max(tl.x,tl.y))*uDetail); sand=mix(sand,pav*(1.-.35*uWet),walk); sand*=1.-.30*walk*smoothstep(4.75,4.45,ar);
         vec3 as=vec3(.142,.134,.127)*(.78+.46*gr.b+.25*(n3.g-.5)); { vec2 pc=vec2(w.x/16.,rd/4.4+.5), pi=floor(pc), pf=abs(fract(pc)-.5); float ph=fract(sin(dot(pi,vec2(12.98,78.23)))*43758.5), pe=max(pf.x/(.14+.26*fract(ph*7.)),pf.y/(.26+.16*fract(ph*13.)))+.10*(gr.r-.5); as*=1.-step(.62,ph)*mainR*uDetail*(.22*(1.-smoothstep(.97,1.,pe))+.30*(1.-smoothstep(.0,.05,abs(pe-1.)))); } /* mended squares with a tar edge */ as*=1.-.22*exp(-((ar-1.95)*(ar-1.95)*1.21))*mainR; as*=1.-.4*smoothstep(.035,.0,abs(n1.g+.35*n2.g-.70))*uDetail; as*=1.-.4*uWet;

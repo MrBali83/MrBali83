@@ -159,3 +159,6 @@ export class ShopNoise {
 export function rollIn(len) { if (!C) return; burst('lowpass', 330, 150, .26, len, .5); burst('bandpass', 720, 480, .05, len * .9, .7); burst('bandpass', 1450, 1240, .035, .16, 9, len - .2); }
 // A roller door: slats rattle over the drum, then it hits the stop
 export function shutter(len) { if (!C) return; for (let t = 0; t < len; t += .045) burst('bandpass', 900 + Math.random() * 700, 420, .075, .05, 1.6, t); burst('lowpass', 260, 90, .30, .16, .9, len); }
+/* ---------- a big ship ---------- */
+export function shipHorn(v = 1) { if (!C) return; const n = C.currentTime, len = 1.9, f = C.createBiquadFilter(), g = C.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(260, n); f.frequency.linearRampToValueAtTime(720, n + .25); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.17 * v, n + .16); g.gain.setValueAtTime(.17 * v, n + len - .3); g.gain.linearRampToValueAtTime(0, n + len); for (const [h, d] of [[82, 0], [82.6, 0], [110, 4], [164, -5]]) { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = h; o.detune.value = d; o.connect(f); o.start(n); o.stop(n + len + .05); } f.connect(g).connect(master); }
+export function shipEngine(len = 6) { if (!C) return; for (let t = 0; t < len; t += .22) burst('lowpass', 95 + t * 8, 60, .30, .05 + .012 * t, 1.1, t); } // the deep beat of its engine
