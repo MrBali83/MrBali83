@@ -71,6 +71,9 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('rockets', 'zombieland', 'Three rockets', 'ammunition', 'once', '[[150]]', false),
   ('nitro', 'driverland', 'Nitro', 'upgrade', 'car', '[[0]]', false),
   ('carorder', 'driverland', 'Bought in the showroom', 'special', 'car', '[[3000]]', false), -- the Sprinter. The account keeps it as long as the car is there, so an order that is taken back is paid back once
+  -- a used car from there, one thing for each, so that every car has its own price: twice what it is worth as scrap, so buying and scrapping never pays
+  ('usedastra', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[300]]', false), ('usedzafira', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[400]]', false), ('usedleon', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[700]]', false), ('usedmazda', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[500]]', false),
+  ('usedbmw', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[500]]', false), ('usedatlas', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[1000]]', false), ('usedhauler', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[1600]]', false), ('usedhxcrane', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[2000]]', false), ('usedhxcargo', 'driverland', 'Bought used in the showroom', 'special', 'car', '[[1800]]', false),
   ('garageslot', 'driverland', 'One more place in the garage', 'upgrade', 'account', '[[10000], [10000], [10000], [10000], [10000]]', false), -- from 5 to 10
   ('fuel', 'driverland', 'Filling up', 'service', 'once', '[[35]]', false), -- 7 for a car, 14 for an SUV, 35 for a truck, in every game. Who has less pays what is there
   ('tow', 'driverland', 'Tow truck', 'service', 'once', '[[100]]', false)

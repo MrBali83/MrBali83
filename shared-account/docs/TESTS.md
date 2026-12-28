@@ -6,7 +6,7 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 
 | Test | Result | |
 |---|---|---|
-| `test/server.test.mjs` | 33 of 33 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
+| `test/server.test.mjs` | 34 of 34 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
 | `test/sdk.test.mjs` | 25 of 25 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 6 of 6 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
