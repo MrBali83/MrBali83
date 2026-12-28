@@ -19,7 +19,7 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
     km() { const o = {}; each(save, (id, n) => { o[n] = metres(save.sync.km[n]); }); return o; },
     top: () => records(save),
     claim(s) { // kilometres driven in ZombieLand are its own to claim, and after a reset only those count that the player still has
-      const c = { scrap: s.scrap, stats: records(s), km: {}, things: {} }, y = { km: {}, seen: {}, ...s.sync }; each(s, (id, n) => { const all = num(s.km[id]); c.km[n] = metres(Math.min(all, Math.max(num(y.km[n]), all - num(y.seen[n])))); if (s.look && s.look[id] && s.look[id].x) c.things[n] = { nitro: 1 }; });
+      const c = { scrap: s.scrap, stats: { ...records(s), trips: Math.floor(num(s.job && s.job.done)) }, km: {}, things: {} }, y = { km: {}, seen: {}, ...s.sync }; each(s, (id, n) => { const all = num(s.km[id]); c.km[n] = metres(Math.min(all, Math.max(num(y.km[n]), all - num(y.seen[n])))); if (s.look && s.look[id] && s.look[id].x) c.things[n] = { nitro: 1 }; });
       for (const id in s.gar && s.gar.paid) if (KIND[id]) c.stats['scrapped:' + id] = 1; return c;
     },
     totals({ km, own, stats }) { // the sums of all devices. What ZombieLand drove counts as the account knows it or as this phone knows it, whichever is more, so it never counts twice

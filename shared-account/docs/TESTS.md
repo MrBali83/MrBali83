@@ -6,12 +6,12 @@ As of 28 December 2026. Everything here ran on a copy of the server on one compu
 
 | Test | Result | |
 |---|---|---|
-| `test/server.test.mjs` | 30 of 30 | the server alone: accounts, limits, duplicates, cheating, hostile requests |
+| `test/server.test.mjs` | 31 of 31 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
 | `test/sdk.test.mjs` | 22 of 22 | `account.js` with small model games: two devices, lost answers, no internet, old and damaged copies of a save, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.29.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 17 of 17 | the real ZombieLand 0.59.0 on two pretend phones, also with its workshop crane, flags and door logos |
+| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.32.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 17 of 17 | the real ZombieLand 0.60.0 on two pretend phones, also with its workshop crane, flags and door logos |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
 | `test/live.mjs` | 14 of 14 steps | the check for the live server, so far against the test server |
 
@@ -35,7 +35,7 @@ Both apps were packed separately from these versions, each with its own package 
 
 ## Open
 
-1. **The live server** waits for the owner's decision where it runs. Then: permissions, the real internet address behind the limits, and speed are checked there first.
+1. **The live server** will run next to the owner's app store and is not started yet. Then: permissions, the real internet address behind the limits, and speed are checked there first.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
 3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.

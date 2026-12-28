@@ -68,7 +68,7 @@ In the game:
 const account = connect(save, game);
 account.earn('example', 5);                                       // instead of save.scrap += 5
 if (!account.buy('sample', { lv: 1, at: 'leon', price: 100 })) return; // instead of save.scrap -= 100. false: not enough scrap
-account.spend('fuel', 20);                                        // something that is used up at once
+account.spend('fuel', 7);                                         // something that is used up at once
 account.move('sample', { lv: 1, from: 'leon', at: 'store' });     // taken off. Also between cars
 account.replace(() => load(backup), backup);                      // the player opens a backup
 account.replace(() => startOver());                               // the player starts from the beginning
@@ -98,8 +98,9 @@ For a game made with another tool the API is enough. These rules keep it safe; `
 1. Set ScrapLand's status to `live` and its Android package in the first lines of `server/catalogue.sql`, and run that file on the live database. It can be run again at any time.
 2. Run all tests: `node --test test/`. Add one like `test/zombieland.test.mjs` for the real game.
 3. Check by hand: a guest without internet, one tap after signing in to another game, two devices, a purchase on both without internet, a backup, starting over, signing out.
-4. Raise `purse_start` only if players have scrap from before the account.
+4. Raise `purse_start` only if players have scrap from before the account. A game pays at most 150 scrap a minute and 60,000 a day until its `pay` in the same lines says something else.
+5. A fill-up is known to the server already: `account.spend('fuel', 7)`, up to 35 scrap.
 
 ## What the person has decided for ScrapLand so far
 
-Same account, same scrap, own app, own progress. Nitro works in all three games, two seconds a shot, and is fitted only in DriverLand's workshop. Everything else about its gameplay is open.
+Same account, same scrap, own app, own progress. A fill-up costs 7 scrap for a car, 14 for an SUV and 35 for a truck, as in the other two games. Nitro works in all three games, two seconds a shot, and is fitted only in DriverLand's workshop. Everything else about its gameplay is open.

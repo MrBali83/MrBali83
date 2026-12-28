@@ -21,6 +21,7 @@ create table games.games (
   package text,                                                   -- the Android package
   status text not null check (status in ('live', 'planned')),     -- nobody can sign in from a planned game
   purse_start int not null default 0, purse_per jsonb not null default '{}', -- how much scrap an old save may bring along: a start, and so much per kill, per rescue and so on
+  pay jsonb not null default '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', -- how much scrap a very good player can earn here: at once, more per minute, after a long time offline, and in a day
   sort int not null default 0
 );
 
@@ -368,9 +369,9 @@ end $$;
 create function games.settle(s games.sessions, book uuid, version bigint, totals jsonb) returns jsonb language plpgsql as $$
 declare
   me uuid := s.player; total text; said jsonb; rule games.rules; old games.counts; settled jsonb := '{}'; earned jsonb := '{}'; held bigint := 0; paid_all bigint := 0; changed boolean := false;
-  now_n bigint; now_paid bigint; fresh bigint; fresh_paid bigint; take bigint; take_paid bigint; pay bigint; budget text; subject text; first int; purse double precision; since timestamptz := (select min(b.created_at) from games.books b where b.player = s.player and b.game = s.game);
+  now_n bigint; now_paid bigint; fresh bigint; fresh_paid bigint; take bigint; take_paid bigint; pay bigint; budget text; subject text; first int; purse double precision; since timestamptz := (select min(b.created_at) from games.books b where b.player = s.player and b.game = s.game); can jsonb := (select g.pay from games.games g where g.key = s.game); day real := (can ->> 'day')::real;
 begin
-  purse := least(games.room(me, 'pay', since, 2000, 60000, 150), games.room(me, 'day', since, 60000, 60000, 42)); -- scrap: what a very good player can earn at once, and in a day
+  purse := least(games.room(me, 'pay:' || s.game, since, (can ->> 'start')::real, (can ->> 'burst')::real, (can ->> 'rate')::real), games.room(me, 'day:' || s.game, since, day, day, (day / 1440)::real)); -- scrap: no more than this game makes possible
   for total, said in select key, value from jsonb_each(games.obj(totals)) limit 300 loop
     if total !~ '^[a-z][a-z0-9]{0,19}(:[a-z0-9]{1,20}(:[a-z0-9]{1,12})?)?$' then continue; end if;
     now_n := games.int(said -> 0); now_paid := games.int(said -> 1, 1e12);
@@ -399,7 +400,7 @@ begin
     end if;
     settled := settled || jsonb_build_object(total, jsonb_build_array(old.n, old.paid)); -- more than the game itself knows: its save is an old copy, and it starts a new book
   end loop;
-  if paid_all > 0 then update games.budgets b set room = b.room - paid_all where b.player = me and b.key in ('pay', 'day'); perform games.book(me, s.game, 'earn', 'earn:' || settle.book || ':' || version, null, paid_all, earned); end if;
+  if paid_all > 0 then update games.budgets b set room = b.room - paid_all where b.player = me and b.key in ('pay:' || s.game, 'day:' || s.game); perform games.book(me, s.game, 'earn', 'earn:' || settle.book || ':' || version, null, paid_all, earned); end if;
   return jsonb_build_object('n', settled, 'held', held, 'changed', changed);
 end $$;
 

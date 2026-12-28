@@ -136,6 +136,15 @@ test('a scrapped car: the full price once per player, then a tenth, and never mo
   const b = id(); await call('POST', '/link', { book: b, claim: null }, p.token); r = await call('POST', '/sync', { book: b, n: { 'scrapcar:leon': [1, 350] } }, p.token); assert.equal(r.scrap, 675, 'on another device it is not the first one either'); r = await p.sync({ 'scrapcar:hxcrane': [500, 50900] }); assert.ok(r.scrap < 675 + 1000 + 100 * 12, String(r.scrap)); assert.ok(r.held > 0); assert.equal(r.cars.leon, 5000); sums();
 });
 
+test('rides in DriverLand pay by the way and the stars, fuel and the tow truck cost, and each game has its own limit', async () => {
+  const p = await player('driverland', { scrap: 90000, stats: { trips: 12 } }), use = (item, price, at) => ({ id: id(), do: 'spend', item, price, at }); assert.equal(p.link.scrap, 70000, 'an old save: 10,000, and 5,000 for each of its twelve rides'); assert.equal(p.link.stats.trips, 12);
+  let r = await p.sync({ 'trip:air': [2, 2700], 'trip:multi': [1, 3640] }, [use('fuel', 7, 'leon'), use('fuel', 14, 'atlas'), use('fuel', 35, 'hxcrane'), use('tow', 100, 'leon')]); assert.equal(r.scrap, 70000 + 6340 - 156); assert.deepEqual([r.held, r.no, r.stats.trips], [0, [], 15]);
+  assert.deepEqual((await p.sync({}, [use('fuel', 36), use('tow', 101)])).no.map(o => [o.why, o.price]), [['price', 35], ['price', 100]]);
+  clock(p, 60); let was = r.scrap; r = await p.sync({ 'trip:vip': [1, 1e6] }); assert.equal(r.scrap, was + 5000, 'no ride pays more than that'); was = r.scrap; r = await p.sync({ 'trip:taxi': [500, 450000] }); assert.ok(r.scrap - was <= 40 * 900 && r.held > 0, 'five hundred rides in an hour: ' + (r.scrap - was));
+  const z = await call('POST', '/sessions', { name: p.name, password: p.password, game: 'zombieland' }, null, own()), book = id(); await call('POST', '/link', { book, claim: {} }, z.token); was = purse(p); r = await call('POST', '/sync', { book, n: { walker: [1500, 1500] } }, z.token); assert.deepEqual([r.scrap - was, r.held], [1500, 0], 'what DriverLand has used up does not hold back ZombieLand');
+  const h = await player('driverland'); clock(h, 60 * 8); r = await h.sync({ 'trip:air': [100, 150000], 'km:leon': [900000, 0] }); assert.deepEqual([r.scrap, r.held], [150000, 0], 'a long day of driving without internet'); sums();
+});
+
 test('after a start a game can ask for everything the server has in its book', async () => {
   const p = await player(); await p.sync({ walker: [5, 5], 'km:leon': [900, 0], best: [1, 1] }, [], { best: 7 }); const r = await call('POST', '/sync', { book: p.book, n: {}, all: true }, p.token); assert.deepEqual(r.n.walker, [5, 5]); assert.deepEqual(r.n['km:leon'], [900, 0]); assert.equal(r.stats.kills, 5); assert.equal(r.stats.best, 7); assert.equal(r.cars.leon, 900); assert.deepEqual((await call('POST', '/sync', { book: p.book, n: {} }, p.token)).n, {}); assert.equal((await call('POST', '/sync', { book: p.book, n: {}, all: 'yes' }, p.token)).status, 200);
 });
@@ -175,7 +184,7 @@ test('deleting an account removes the person and keeps the sums right', async ()
 });
 
 test('what the games can look up', async () => {
-  const c = await call('GET', '/catalog/zombieland'); assert.equal(c.items.gatling.prices.join(), '300,900,2400'); assert.deepEqual(c.items.gatling.games, ['zombieland']); assert.equal(c.rules.walker.each, 1); const d = await call('GET', '/catalog/driverland'); assert.deepEqual([Object.keys(d.items), d.items.nitro.games], [['nitro'], ['driverland', 'zombieland']], 'nitro is all that DriverLand can use so far, and nobody pretends more'); assert.equal((await call('GET', '/catalog/chess')).status, 404); const p = await player('driverland'); assert.equal((await p.sync({}, [{ id: id(), do: 'buy', item: 'gatling', lv: 1, at: 'atlas', price: 300 }])).no[0].why, 'not_here');
+  const c = await call('GET', '/catalog/zombieland'); assert.equal(c.items.gatling.prices.join(), '300,900,2400'); assert.deepEqual(c.items.gatling.games, ['zombieland']); assert.equal(c.rules.walker.each, 1); const d = await call('GET', '/catalog/driverland'); assert.deepEqual([Object.keys(d.items).filter(k => d.items[k].per !== 'once'), d.items.nitro.games, d.items.fuel.prices, d.items.tow.prices], [['nitro'], ['driverland', 'zombieland'], [35], [100]], 'nitro is the only equipment that DriverLand can use so far, and nobody pretends more'); assert.equal((await call('GET', '/catalog/chess')).status, 404); const p = await player('driverland'); assert.equal((await p.sync({}, [{ id: id(), do: 'buy', item: 'gatling', lv: 1, at: 'atlas', price: 300 }])).no[0].why, 'not_here');
   const r = JSON.parse(S.sql('select games.report()')); assert.equal(r.does_not_add_up, 0); assert.ok(r.players > 20); S.sql('select public.games_api(\'health\', \'{}\')');
 });
 

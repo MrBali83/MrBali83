@@ -83,7 +83,7 @@ erDiagram
 
 Shared: scrap, kilometres, statistics, achievements and things. Weapons, armour and equipment keep their level and stay on the car they are on. A game sees only things that have a line in `item_games`. Today **nitro** works in both games; DriverLand has no weapons and no armour, so ZombieLand's stay in ZombieLand until DriverLand supports them. One line per thing switches them on.
 
-Not shared: levels, runs, records, colours, garages, settings, euros. Every game keeps its own save. A copy of it goes along in small pieces with the time each piece last changed, so a new paint on the phone and a new level on the tablet both survive.
+Not shared: levels, runs, records, colours, garages, settings. Every game keeps its own save. A copy of it goes along in small pieces with the time each piece last changed, so a new paint on the phone and a new level on the tablet both survive.
 
 ## Without internet
 
@@ -93,7 +93,7 @@ Everything goes on as always and is written down on the phone first. Later it is
 
 | Danger | What stands against it |
 |---|---|
-| Invented scrap | Fixed prices per event, a limit per minute and per long absence for every kind. What is too much waits, and is noted |
+| Invented scrap | Fixed prices per event, a limit per minute and per long absence for every kind, and one for everything a game pays together: 600 a minute and 200,000 a day in DriverLand, 150 and 60,000 in ZombieLand. What is too much waits, and is noted |
 | The same reward twice | Running totals and UUIDs. Unique keys in the history |
 | A changed save | The number on the phone is never sent as a balance, only shown |
 | Invented kilometres | At most what a car can drive in the time that passed |
