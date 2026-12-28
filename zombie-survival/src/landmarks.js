@@ -19,6 +19,13 @@ export function landmarks({ put, shine, block, post, rnd, pick, span, barrel, cr
     { const u = 11.6, v = -4; l.push(box(6, 2.6, 5, '#6d5236', u, 1.1, v), skin(SHINGLE, prism([[-3.1, 0], [3.1, 0], [0, 2.1]], 6.4, snow ? '#d3dce4' : '#54352b', 0).rotateY(Math.PI / 2).translate(u, 2.4, v)), box(.12, 1.7, 1.6, '#1c1510', u - 3.02, .8, v)); stop(u, v, 3, 2.5, 3.6); } // the stable
     post(...to(0, Z + 11), 6, 0, { flat: 1 }); post(...to(2.5, -Z - 7), 6, 0, { flat: 1 }); /* no tree in the way */ put(l, x, z, ry); shine(g, x, z, ry); well(...to(6, 5)); barrel(...to(-2.2, 9.6), true); barrel(...to(9.6, 1.6), true); crate(...to(-12.4, 5), ry, 1); crate(...to(-12.2, 6.6), ry + .4, .8); for (let i = 0; i < 9; i++) rock(...to(span(-4, 9), -Z + span(-3.5, 3.5)), span(.8, 1.8), false);
   }
+  function portals(x, z, ry, portal) { // the doors that shut a castle: oak with iron bands in the gatehouse, sharpened logs across the gap at the back
+    const cs = Math.cos(ry), sn = Math.sin(ry), to = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs], OAK = ['#6a4727', '#5b3c20', '#75502e', '#644325'], IRON = '#2c2a28', l = [];
+    for (let i = 0; i < 10; i++) l.push(box(.88, 6.2, .24, OAK[i % 4], -4.05 + i * .9, 2.6, 0)); for (const s of [-1, 1]) { l.push(box(4.3, .34, .14, '#4a3018', s * 2.2, 3.1, -.2, 0, 0, s * .78), box(.14, 5.6, .16, '#3b2a18', s * .1, 2.8, .16)); for (const y of [1.1, 3.1, 5.0]) { l.push(box(4.3, .3, .1, IRON, s * 2.25, y, .17), box(4.3, .3, .16, '#4a3018', s * 2.25, y, -.2)); for (let i = 0; i < 5; i++) l.push(box(.12, .12, .1, '#6b6761', s * (.5 + i * .88), y, .25)); } l.push(at(cyl(.26, .26, .06, IRON, 0, 0, 0, 0, 0, 0, 10), s * .75, 2.3, .22, Math.PI / 2, 0, 0)); }
+    portal(l, ...to(0, 15.2), ry, 4.5); const b = [];
+    for (let i = 0; i < 16; i++) { const u = -5.8 + i * .775, h = 3.5 + (i * 7 % 5) * .13; b.push(cyl(.33, .37, h + 1, OAK[i % 4], u, h / 2 - .5, 0, 0, 0, 0, 8), cyl(.02, .33, .7, '#a07a4c', u, h + .35, 0, 0, 0, 0, 8)); } for (const y of [1.0, 2.6]) for (const s of [-1, 1]) b.push(box(6.0, .26, .2, '#4a3018', s * 3, y, .42)); for (const s of [-3.6, 0, 3.6]) b.push(rod([s, .1, 2.1], [s, 2.7, .4], .14, '#5b3c20', 6)); // propped up from inside
+    portal(b, ...to(2.5, -15), ry, 6.1);
+  }
   function greatWall() { // from shore to shore over the ridge: two gates, two places where it fell in, a watchtower between them, and the beach at both ends
     const GATES = [-33, 35], BROKEN = [-74, 78], TOWERS = [-96, -54, -11, 14, 57, 97], pt = u => [u, wallZ(u)]; let x0 = -90, x1 = 90; while (inland(...pt(x0)) > 13) x0--; while (inland(...pt(x1)) > 13) x1++;
     const piece = (a, b, more = 0) => { const [X0, Z0] = pt(a), [X1, Z1] = pt(b), L = Math.hypot(X1 - X0, Z1 - Z0) + more, x = (X0 + X1) / 2, z = (Z0 + Z1) / 2, ry = -Math.atan2(Z1 - Z0, X1 - X0); return { L, x, z, ry }; };
@@ -33,5 +40,5 @@ export function landmarks({ put, shine, block, post, rnd, pick, span, barrel, cr
     for (const t of GATES) { const [x, z] = pt(t), ry = piece(t - 3, t + 3).ry, l = [], g = [], c = Math.cos(ry), s = Math.sin(ry); for (const a of [-1, 1]) { l.push(stone(box(2.6, 11.4, 5.4, pick(C), a * 5.2, 3.1, 0)), box(3, .35, 5.8, DARK, a * 5.2, 8.7, 0)); block(x + a * 5.2 * c, z - a * 5.2 * s, 1.3, 2.7, ry, 9, { kind: 'wall', big: '#8f8a7e' }); teeth(l, a * 5.2 - 1.4, a * 5.2 + 1.4, 2.6, 8.8, C[1]); teeth(l, a * 5.2 - 1.4, a * 5.2 + 1.4, -2.6, 8.8, C[1]); g.push(box(.4, .5, .1, '#ffb45a', a * 5.2, 4.4, 2.76)); }
       l.push(stone(box(8, 1.6, 4.4, pick(C), 0, 7.6, 0)), box(8, .3, 4.8, DARK, 0, 8.5, 0)); for (const a of [-1, 1]) { teeth(l, -4, 4, a * 2.2, 8.6, C[0]); l.push(prism([[0, 0], [1.6, 0], [0, 1.5]], 4.2, C[2], 0).scale(-a, -1, 1).translate(a * 3.9, 6.85, 0)); } put(l, x, z, ry); shine(g, x, z, ry); barrel(x + 7.6, z + 5.4, true); for (const a of [-9, 9]) post(x, z + a, 5, 0, { flat: 1 }); }
   }
-  return { castle, greatWall };
+  return { castle, portals, greatWall };
 }

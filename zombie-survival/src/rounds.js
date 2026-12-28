@@ -4,7 +4,7 @@ export const ROUNDS = {
   ap: { name: 'Armor-piercing rounds', short: 'Piercing', cost: 2000, text: 'For big ones, giants and rows of zombies: it goes through the first and hits the next one behind. Little use against a single small one.' },
   he: { name: 'Explosive rounds', short: 'Explosive', cost: 10000, text: 'For groups: every hit explodes and hurts everything within three metres.' },
   fire: { name: 'Incendiary rounds', short: 'Fire', cost: 2500, text: 'For steady damage: what it hits burns on by itself.' },
-  big: { name: 'High-capacity pack', n: 5000, cost: 150, text: 'More bullets, not more damage. An empty gun fills itself from it once, anywhere on the map.' },
+  big: { name: 'High-capacity pack', n: 5000, cost: 150, text: 'Rides along in the car. As soon as a gun is half empty it fills up from the pack while you drive, gatlings with their special bullets too. More bullets, not more damage.' },
 };
 export const BELT = { cost: 100, name: 'Standard ammunition' }; // fills everything on the car at once. A part of it costs a part
 export const MOST = 50000, AP = { next: .6, big: 1.25 }, HE = { reach: 3, share: .5 }, BURN = { time: 3, every: .5, share: .4 }; // shares of the damage of the bullet
