@@ -1,4 +1,4 @@
-// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.60.0. apply.mjs makes them all, or none.
+// The edits that put the account into ZombieLand, [file, the text that stands there now, the new text]. Made against 0.61.0. apply.mjs makes them all, or none.
 export const edits = [
   ['src/index.html', `<h3>Driving</h3><div class="seg" data-pick="h">`, `<h3>Account</h3><p id="acT" role="status"></p><button class="sec" id="acB"></button><h3>Driving</h3><div class="seg" data-pick="h">`],
   ['src/index.html', `<p id="tallyP"></p></div>`, `<p id="tallyP"></p><button class="sec" id="acL"></button></div>`],
@@ -15,6 +15,7 @@ export const edits = [
   ['src/main.js', `save.runs++; engine(true); if (st) join(st);`, `save.runs++; cloud.earn('runs', 0); engine(true); if (st) join(st);`],
   ['src/main.js', `function buy(o) { const g = bought(); if (`, `function buy(o) { const g = bought(), had = { ...g }; if (`],
   ['src/main.js', `return; save.scrap -= o.cost; if (o.move) {`, `return; cloud.pay(o, ride.id, had); if (o.move) {`],
+  ['src/main.js', `function charge(name, price) { save.scrap -= price; } // what is used up at once. The shared account of the three games replaces the inside of this`, `function charge(name, price) { cloud.charge(name, price); } // what is used up at once`], // fuel
   ['src/main.js', `\${Math.round(kmOf(ride.id)).toLocaleString('en')} km\``, `\${Math.round(cloud ? cloud.km(ride.id, kmOf(ride.id)) : kmOf(ride.id)).toLocaleString('en')} km\``],
   ['src/main.js', `scrapped: null, auto: false }); adopt(save,`, `scrapped: null, auto: false, was: null }); adopt(save,`],
   ['src/main.js', `scrapped: null, auto: false }); redo(); } };`, `scrapped: null, auto: false, was: null }); redo(); } };`],

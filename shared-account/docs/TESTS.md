@@ -1,19 +1,20 @@
 # What was tested, and what is still open
 
-As of 28 December 2026. Everything here ran on a copy of the server on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser. **The live server is not running yet, and nothing was tried on a real phone.**
+As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. **Nothing was tried on a real phone yet**: the games get the account with their next releases.
 
 ## Results
 
 | Test | Result | |
 |---|---|---|
 | `test/server.test.mjs` | 31 of 31 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
-| `test/sdk.test.mjs` | 22 of 22 | `account.js` with small model games: two devices, lost answers, no internet, old and damaged copies of a save, and 200 random events over a terrible connection |
+| `test/sdk.test.mjs` | 23 of 23 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.32.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 17 of 17 | the real ZombieLand 0.60.0 on two pretend phones, also with its workshop crane, flags and door logos |
+| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.35.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.61.0 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap, and the rocket launcher that is still to come |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
-| `test/live.mjs` | 14 of 14 steps | the check for the live server, so far against the test server |
+| `test/live.mjs` | 14 of 14 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.56 s, and right after a pause about twice as long |
+| `test/live-games.mjs` | 8 of 8 steps **on the live server** | both real games on one phone and ZombieLand on a tablet with one test account, which is deleted again |
 
 ZombieLand's own tests on the version with the account: on 0.57.0 flags, hoist, keep, garage and moves, before that on 0.55.0 also unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. DriverLand's own tests on the version with the account are still to be run by its thread, with the release that has it.
 
@@ -35,11 +36,12 @@ Both apps were packed separately from these versions, each with its own package 
 
 ## Open
 
-1. **The live server** will run next to the owner's app store and is not started yet. Then: permissions, the real internet address behind the limits, and speed are checked there first.
+1. **A real phone.** The account was tried in a browser that pretends to be one. The first release of each game with it shows the rest.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
 3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.
-5. **No copy of the database outside of it**, because the free plan makes none.
+5. **No copy of the database outside of it**, because the free plan makes none. Every account keeps its own state of the last two weeks inside.
+6. **The free plan's limits**: 500,000 calls and 2 million messages for playing with friends a month, and a pause after a week in which nobody plays. If it is ever closed, the games go on and send everything later.
 
 ## Known and accepted
 

@@ -6,20 +6,20 @@ import { SLOTS, valid } from './own.js';
 import { nameOf, goodKey, newKey } from './sync.js';
 import { KIND, PLACES, useDesk, inGarage, readGar } from './garage.js';
 import { readPro } from './licence.js';
-import { readJobs } from './jobs.js';
+import { readJobs, takeJobs } from './jobs.js';
 import { readChest, count } from './chest.js';
 const LOOK = { bg: '#1c140d', ink: '#fff6e3', dim: '#d9c4a0', hot: '#d8432a', on: '#fff6e3', plain: '#33271b', field: '#33271b', line: '#6b563d', round: '14px', font: '600 18px/1.3 "Saira Condensed",sans-serif' };
 const num = v => Number.isFinite(v) && v > 0 ? v : 0, metres = v => Math.floor(num(v) * 1000), slot = name => name.split(':')[0], dayNo = d => String(d).split('-').reduce((a, b) => a * 100 + (+b || 0), 0), further = k => (a, b) => num(b && b[k]) > num(a && a[k]) ? b : a;
 
 export function connect(h) { // h: { save, cars, persist(), now(), busy(), driving(), fetch() take in the other game's kilometres, other() its save, raise(run) for changes that may unlock cars, own(id) an import came or went, again() draw the garage new, restore(s), wipe(), toast(t), changed() }
-  const { save } = h, ids = h.cars.map(c => c.id), each = (s, f) => { for (const id of ids) { const n = nameOf({ own: {}, ...s }, id); if (n) f(id, n); } }, idOf = name => ids.find(id => nameOf(save, id) === name);
+  const { save } = h, ids = h.cars.map(c => c.id), each = (s, f) => { for (const id of ids) { const n = nameOf({ own: {}, ...s }, id); if (n) f(id, n); } }, idOf = name => ids.find(id => nameOf(save, id) === name); let asking = false; // claim() only wants to know what the old ride money is worth
   const records = s => { const o = {}; each(s, (id, n) => { if (s.top && s.top[id] >= 1) o['top:' + n] = Math.floor(s.top[id]); if (s.best && s.best[id] > 0) o['sprint:' + n] = Math.round(s.best[id] * 100); }); return o; };
   const host = {
     game: 'driverland', save, persist: h.persist, busy: h.busy, playing: h.driving, other: h.other, say: t => h.toast(t),
     km() { const o = {}; each(save, (id, n) => { o[n] = metres(save.sync.km[n]); }); return o; },
     top: () => records(save),
-    claim(s) { // kilometres driven in ZombieLand are its own to claim, and after a reset only those count that the player still has
-      const c = { scrap: s.scrap, stats: { ...records(s), trips: Math.floor(num(s.job && s.job.done)) }, km: {}, things: {} }, y = { km: {}, seen: {}, ...s.sync }; each(s, (id, n) => { const all = num(s.km[id]); c.km[n] = metres(Math.min(all, Math.max(num(y.km[n]), all - num(y.seen[n])))); if (s.look && s.look[id] && s.look[id].x) c.things[n] = { nitro: 1 }; });
+    claim(s) { // kilometres driven in ZombieLand are its own to claim, and after a reset only those count that the player still has. A backup from before 5.34 still has its ride money in euros
+      asking = true; const euros = takeJobs({ job: s.job }); asking = false; const c = { scrap: num(s.scrap) + euros, stats: { ...records(s), trips: Math.floor(num(s.job && s.job.done)) }, km: {}, things: {} }, y = { km: {}, seen: {}, ...s.sync }; each(s, (id, n) => { const all = num(s.km[id]); c.km[n] = metres(Math.min(all, Math.max(num(y.km[n]), all - num(y.seen[n])))); if (s.look && s.look[id] && s.look[id].x) c.things[n] = { nitro: 1 }; });
       for (const id in s.gar && s.gar.paid) if (KIND[id]) c.stats['scrapped:' + id] = 1; return c;
     },
     totals({ km, own, stats }) { // the sums of all devices. What ZombieLand drove counts as the account knows it or as this phone knows it, whichever is more, so it never counts twice
@@ -50,7 +50,7 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
     swap(s) { if (s) h.restore(s); else h.wipe(); }, changed() { if (!ready) return; const a = account.my; if (a && !save.nick) save.nick = a.name.slice(0, 14).trim(); sheet.refresh(); h.changed(); },
   };
   let ready = false; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (h.cars.find(c => c.id === id) || {}).name, closed: h.changed });
-  useDesk({ earn: (kind, n, id) => { if (n) account.earn(id ? `${kind}:${id}` : kind, n); }, spend: (item, price) => !price || account.spend(item, price) }); ready = true;
+  useDesk({ earn: (kind, n, id) => { if (n && !asking && !(kind === 'euros' && account.my)) account.earn(id ? `${kind}:${id}` : kind, n); }, spend: (item, price) => !price || account.spend(item, price) }); ready = true;
   return { account, sheet, host,
     nitro(id, on) { const at = nameOf(save, id); if (at) on ? account.buy('nitro', { at, price: 0 }) : account.sell('nitro', { at, price: 0 }); }, // the workshop has put it in or taken it out
     label: () => sheet.label(),

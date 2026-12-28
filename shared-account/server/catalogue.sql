@@ -3,7 +3,7 @@
 
 -- purse_start, purse_per: what an old save may bring along. pay: how much scrap can be earned at once, more per minute, after a long time offline, and in a day. What is above that waits.
 insert into games.games (key, title, package, status, purse_start, purse_per, pay, sort) values
-  ('driverland', 'DriverLand', 'eu.mrbali83.driverbro', 'live', 10000, '{"trips": 5000}', '{"start": 10000, "rate": 600, "burst": 200000, "day": 200000}', 1),
+  ('driverland', 'DriverLand', 'eu.mrbali83.driverbro', 'live', 10000, '{"trips": 5000}', '{"start": 10000, "rate": 1000, "burst": 200000, "day": 200000}', 1),
   ('zombieland', 'ZombieLand', 'eu.mrbali83.zombiedrive', 'live', 5000, '{"kills": 8, "saved": 40, "runs": 400, "won": 1000, "best": 500}', '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', 2),
   ('scrapland', 'ScrapLand', null, 'planned', 0, '{}', default, 3)
 on conflict (key) do update set title = excluded.title, package = excluded.package, status = excluded.status, purse_start = excluded.purse_start, purse_per = excluded.purse_per, pay = excluded.pay, sort = excluded.sort;
@@ -15,7 +15,7 @@ insert into games.rules (game, kind, how, stat, each, most, start, rate, burst, 
   ('driverland', 'play', 'sum', 'play', 0, 0, 600, 62, 260000, 'seconds played'),
   ('driverland', 'top', 'max', null, null, 400, 0, 0, 0, 'top speed in km/h, by car: top:leon'),
   ('driverland', 'sprint', 'min', null, null, 50, 0, 0, 0, 'best time from 0 to 100 km/h in hundredths of a second, by car: sprint:leon'),
-  ('driverland', 'trip', 'sum', 'trips', null, 5000, 10, 0.5, 300, 'a ride for somebody, by kind: trip:air. It pays by the way and the stars'),
+  ('driverland', 'trip', 'sum', 'trips', null, 5000, 10, 1, 300, 'a ride for somebody, by kind: trip:air. It pays by the way and the stars'),
   ('driverland', 'other', 'sum', null, null, 50, 20, 1, 200, 'anything this list does not know yet'),
   ('zombieland', 'km', 'sum', null, 0, 0, 500000, 50000, 30000000, 'metres on the odometer, by car: km:atlas'),
   ('zombieland', 'play', 'sum', 'play', 0, 0, 600, 62, 260000, 'seconds played'),
@@ -67,8 +67,10 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('rbig', 'zombieland', 'High-capacity pack', 'ammunition', 'once', '[[150]]', false),
   ('pumps', 'zombieland', 'New pumps, doors and wall', 'service', 'once', '[[300]]', false),
   ('move', 'zombieland', 'Mounting on another car', 'service', 'once', '[[50]]', false),
+  ('rpg', 'zombieland', 'Rocket launcher', 'weapon', 'account', '[[500, 0]]', false), -- 0: found in a red crate
+  ('rockets', 'zombieland', 'Three rockets', 'ammunition', 'once', '[[150]]', false),
   ('nitro', 'driverland', 'Nitro', 'upgrade', 'car', '[[0]]', false),
-  ('fuel', 'driverland', 'Filling up', 'service', 'once', '[[35]]', false), -- 7 for a car, 14 for an SUV, 35 for a truck
+  ('fuel', 'driverland', 'Filling up', 'service', 'once', '[[35]]', false), -- 7 for a car, 14 for an SUV, 35 for a truck, in every game. Who has less pays what is there
   ('tow', 'driverland', 'Tow truck', 'service', 'once', '[[100]]', false)
 on conflict (key) do update set game = excluded.game, title = excluded.title, kind = excluded.kind, per = excluded.per, prices = excluded.prices, moves = excluded.moves;
 

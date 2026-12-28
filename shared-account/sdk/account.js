@@ -96,7 +96,8 @@ export class Account {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), short || 15000), text = body === undefined ? undefined : JSON.stringify(body); let r, a = null;
     try { r = await this.web(this.home + path, { method, signal: stop.signal, keepalive: typeof document !== 'undefined' && document.hidden && (text || '').length < 6e4, headers: { ...text === undefined ? {} : { 'Content-Type': 'application/json' }, ...free ? {} : { Authorization: 'Bearer ' + this.token } }, body: text }); a = await r.json(); }
     catch (e) { const x = new Error('No connection to the server.'); x.code = 'offline'; throw x; } finally { clearTimeout(t); }
-    if (r.ok && a) return a; const x = new Error(a && a.message || 'The server has a problem. Nothing is lost, try again later.'); x.code = a && a.error || 'server'; x.info = a || {}; if (x.code === 'signed_out' && !free) this.dropped(); throw x;
+    if (r.ok && a) return a; if (r.status === 402 || !a || !a.error) a = null; // not from our server: the place where it runs has closed for a while, for example because its free month is used up
+    const x = new Error(a && a.message || 'The server has a problem. Nothing is lost, try again later.'); x.code = a ? a.error : 'server'; x.info = a || {}; if (x.code === 'signed_out' && !free) this.dropped(); throw x;
   }
   dropped() { this.token = ''; this.box.set('key.' + this.host.game, null); this.host.changed(); } // the account stays in the save, with everything that is still waiting
   later(ms, f) { clearTimeout(this.wake); this.wake = setTimeout(f, ms); if (this.wake && this.wake.unref) this.wake.unref(); }

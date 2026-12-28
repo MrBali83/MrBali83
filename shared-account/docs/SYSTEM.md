@@ -93,7 +93,7 @@ Everything goes on as always and is written down on the phone first. Later it is
 
 | Danger | What stands against it |
 |---|---|
-| Invented scrap | Fixed prices per event, a limit per minute and per long absence for every kind, and one for everything a game pays together: 600 a minute and 200,000 a day in DriverLand, 150 and 60,000 in ZombieLand. What is too much waits, and is noted |
+| Invented scrap | Fixed prices per event, a limit per minute and per long absence for every kind, and one for everything a game pays together: 1,000 a minute and 200,000 a day in DriverLand, 150 and 60,000 in ZombieLand. What is too much waits, and is noted |
 | The same reward twice | Running totals and UUIDs. Unique keys in the history |
 | A changed save | The number on the phone is never sent as a balance, only shown |
 | Invented kilometres | At most what a car can drive in the time that passed |
@@ -123,7 +123,9 @@ Backup files from any version still open. One that belongs to an account brings 
 
 ## Running it
 
-**Put live**: run `server/schema.sql`, then `server/catalogue.sql`, then publish the function `games` with "verify JWT" off, because players have our own tokens. All in one transaction, next to other tables, touching none of them.
+**Put live**: run `server/schema.sql`, then `server/catalogue.sql`, then publish the function `games` with "verify JWT" off, because players have our own tokens. All in one transaction, next to other tables, touching none of them. Done on 28 December 2026, with a comparison of the live database and the tested one.
+
+**Check the live server** after a change: `node test/live.mjs`, and `node test/live-games.mjs` with both built games. Each makes one account and deletes it again.
 
 **A new thing, price or reward in a game**: one line in `server/catalogue.sql`, run it again, before the game's release. What players bought before the line existed is given to them then.
 
