@@ -21,7 +21,7 @@ export function pushOut(p, r, list = near(p.x, p.z), dry = 2, feet = false) { //
     const dx = p.x - c.x, dz = p.z - c.z; if (!c.hx) { const d = Math.hypot(dx, dz) || .01, o = c.r + r - d; if (o > 0) { p.x += dx / d * o; p.z += dz / d * o; hit = true; } continue; }
     const u = dx * c.ca + dz * c.sa, v = -dx * c.sa + dz * c.ca, qu = clamp(u, -c.hx, c.hx), qv = clamp(v, -c.hz, c.hz); let eu = u - qu, ev = v - qv, d = Math.hypot(eu, ev), o; if (d >= r) continue;
     if (d < 1e-4) { if (c.hx - Math.abs(u) < c.hz - Math.abs(v)) { eu = Math.sign(u) || 1; ev = 0; o = c.hx - Math.abs(u) + r; } else { eu = 0; ev = Math.sign(v) || 1; o = c.hz - Math.abs(v) + r; } } else { eu /= d; ev /= d; o = r - d; } p.x += (eu * c.ca - ev * c.sa) * o; p.z += (eu * c.sa + ev * c.ca) * o; hit = true; }
-  const d = inland(p.x, p.z); if (d < dry) { const R = Math.hypot(p.x, p.z), k = 1 - (dry - d) / R; p.x *= k; p.z *= k; } return hit;
+  const d = inland(p.x, p.z); if (d < dry) { let gx = inland(p.x + .5, p.z) - inland(p.x - .5, p.z), gz = inland(p.x, p.z + .5) - inland(p.x, p.z - .5), g = Math.hypot(gx, gz); if (g < .2) { gx = -p.x; gz = -p.z; g = Math.hypot(gx, gz) || 1; } p.x += gx / g * (dry - d); p.z += gz / g * (dry - d); } return hit;
 }
 const walls = []; export function sight(ax, az, bx, bz, low = false) { // a straight line without a wall in it. low: things you can shoot over count too
   if (!walls.length) for (const c of cols) if (!c.thin) walls.push(c); const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;

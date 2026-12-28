@@ -2,7 +2,7 @@
 // A shape gets its kind with skin(kind, shape). Everything is counted in the shape's own space, so a wall that breaks off keeps its bricks.
 import * as THREE from 'three';
 import { U } from 'engine';
-export const BOARD = 1, SHINGLE = 2, BRICK = 3, PANEL = 4, IRON = 5, LOG = 6, BAMBOO = 7, STRAW = 8, LEAF = 9, REDBRICK = 10;
+export const BOARD = 1, SHINGLE = 2, BRICK = 3, PANEL = 4, IRON = 5, LOG = 6, BAMBOO = 7, STRAW = 8, LEAF = 9, REDBRICK = 10, ASHLAR = 11;
 export const skin = (k, g) => { g.skin = k; return g; };
 export function skinned(merged, list) { // the kinds of the shapes that went into it, corner by corner
   const a = new Float32Array(merged.attributes.position.count); let n = 0; for (const g of list) { const m = g.index ? g.index.count : g.attributes.position.count; if (g.skin) a.fill(g.skin, n, n + m); n += m; } merged.setAttribute('skin', new THREE.BufferAttribute(a, 1)); return merged;
@@ -22,6 +22,7 @@ const BODY = `gSk=vec3(0.); if(vSk>.5&&(uSkin>.5||vSk>9.5)){ vec3 n=normalize(vS
   else if(k==9){ /* small leaves lying over each other: light tips, dark between them */ vec2 u=q*5.2; vec2 i=floor(u); float hi=0., sh=.5; vec2 dir=vec2(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=i+vec2(float(x),float(y)); float r=sRnd(g), a=r*6.283; vec2 o=g+.5+.38*vec2(cos(a*3.),sin(a*5.))-u, e=vec2(cos(a),sin(a)), m=vec2(dot(o,e),dot(o,vec2(-e.y,e.x))*2.1); float v=1.-length(m)*1.15; if(v>0.&&r>hi){ hi=r; sh=.70+.55*r*(.5+.5*v); dir=e*(r-.5); } } float f=1.-smoothstep(.10,.34,max(w.x,w.y)); c*=mix(1.,sh,f); d=dir*.8*f; }
   else if(k==10){ /* a real brick wall: every brick has its own red, some are burnt dark or brown, light mortar lies deeper between them */ if(flat_<.5){ vec4 e=sTile(q,vec2(.34,.125),.5); vec2 id=floor(vec2((q.x/.34)+.5*mod(floor(q.y/.125),2.),q.y/.125)); float u=sRnd(id*1.7+4.3), f=1.-smoothstep(.030,.10,w.y), jx=smoothstep(.018,.045+w.x*2.,min(e.x,1.-e.x)), jy=smoothstep(.05,.11+w.y*5.,min(e.y,1.-e.y)), g=jx*jy, stain=sRnd(floor(q*vec2(1.3,.9)))*.10;
     vec3 r=mix(vec3(.80,.74,.72),vec3(1.22,1.10,1.02),e.z); r=mix(r,vec3(.50,.47,.50),step(.88,u)); r=mix(r,vec3(.92,1.12,1.04),step(.72,u)*step(u,.88)); r*=.93+.14*sRnd(floor(q*90.)); vec3 base=max(diffuseColor.rgb,vec3(.02)); vec3 joint=vec3(.40,.37,.33)/base; c=mix(vec3(1.),mix(joint,r,g),f)*(1.-stain); d=vec2((e.x-.5)*(1.-jx),(e.y-.5)*(1.-jy))*1.2*f; } }
+  else if(k==11){ /* blocks of stone in rows of different width, worn at the edges, moss low down */ if(flat_<.5){ float row=floor(q.y/.46), rw=sRnd(vec2(row,7.)); vec4 e=sTile(q+vec2(rw*3.,0.),vec2(.72+.42*rw,.46),.5); float f=1.-smoothstep(.10,.34,w.y), jx=smoothstep(.0,.05+w.x*1.5,min(e.x,1.-e.x)), jy=smoothstep(.0,.09+w.y*2.5,min(e.y,1.-e.y)), g=jx*jy, u=sRnd(floor(q*vec2(9.,11.))); vec3 r=mix(vec3(.72,.71,.70),vec3(1.20,1.15,1.05),e.z)*(.93+.14*u); c=mix(vec3(.98),mix(vec3(.50,.47,.43),r,g),f); c*=mix(1.,.80,smoothstep(.55,.9,sRnd(floor(q*vec2(.31,.23)+3.)))); d=vec2((e.x-.5)*(1.-jx),(e.y-.5)*(1.-jy))*1.3*f; } }
   else { float f=1.-smoothstep(.04,.16,max(w.x,w.y)), a=sRnd(vec2(floor(q.x*26.),floor(q.y*2.2+sRnd(vec2(floor(q.x*26.),3.))))), r=fract(q.y/.55+.12*sin(q.x*3.)); c*=mix(1.,(.70+.6*a)*(.66+.34*smoothstep(0.,.25,r)),f); d.y=-.25*f; }
   diffuseColor.rgb*=c; gSk=t*d.x+b*d.y; }`;
 export function wears(m) { // after weathered(): dirt and snow lie on top of it
