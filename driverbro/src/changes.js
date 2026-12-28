@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.35.0', '28 Dec 2026', [
+    'Trips now call you on a small old flip phone on the right side. Green key takes the trip, red key says no',
+    'What to do next, and your stars and scrap at the end, come on the phone too, so the road stays free',
+  ]],
   ['5.34.0', '28 Dec 2026', [
     'Trips pay Scrap Metal instead of euros: more than 1,000 for an airport transfer. Your euros were changed into scrap, 20 for each',
     'A fill-up costs scrap: 7 for cars, 14 for the SUV, 35 for trucks',
