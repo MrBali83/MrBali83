@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { geo } from 'engine';
 import { gunGeometry } from '../src/people.js';
+import { launcherGeometry, loadedGeometry, rocketGeometry } from '../src/rocket.js';
 import { mg, gatBase, gatHead, gatBarrels } from '../src/gear.js';
 const { box, cyl, merge } = geo, W = 144, H = 108, G = window.GAME, Q = Math.PI / 2;
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25, side: THREE.DoubleSide }), R = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); R.setSize(W * 2, H * 2); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.5;
@@ -30,6 +31,7 @@ for (const [k, o, d, light] of [
   ['rap', () => three('#5f6b78', '#1e2a33'), [.25, .25, 1.5]], ['rhe', () => three('#d8321f', '#ffb648'), [.25, .25, 1.5]], ['rfire', () => three('#ff8a1f', '#a8321a'), [.25, .25, 1.5]], ['rbig', () => crate(9), [.5, .5, 1.5]], ['belt', () => mesh(merge([-.6, -.36, -.12, .12, .36, .6].map(x => round(x, '#b87333')))), [.25, .25, 1.5]],
   ...['nomad', 'astra', 'leon', 'bmw', 'mazda', 'zafira', 'atlas', 'van', 'hauler', 'hxcrane', 'hxcargo'].map(id => ['v_' + id, () => whole(id), [1.5, .55, 1.4]]),
   ['ak', () => mesh(gunGeometry.rifle()), [.1, .15, 1.5], 5],
+  ['rpg', () => group(mesh(launcherGeometry()), mesh(loadedGeometry())), [.35, .25, 1.5], 3], ['rockets', () => group(...[-.12, .12, .36].map((y, i) => mesh(rocketGeometry(), i * .05, y, 0))), [.35, .3, 1.5], 3],
   ['blamp', () => { const o = new THREE.Group(), L = G.base.lamps[0].o; L.updateMatrixWorld(true); const b = L.matrixWorld.clone().invert(); L.traverse(m => { if (m.isMesh && m.geometry.attributes.color && !m.material.transparent) { const c = new THREE.Mesh(m.geometry, mat); c.applyMatrix4(b.clone().multiply(m.matrixWorld)); o.add(c); } }); return o; }, [1, .3, 1.5]],
   ['bbags', () => mesh(merge([0, 1, 2].flatMap(r => Array.from({ length: 4 - r % 2 }, (_, i) => geo.paint(new THREE.CapsuleGeometry(.12, .26, 4, 10).rotateZ(Q).scale(1, .72, 1).translate(i * .46 + r % 2 * .23, r * .16, 0), i % 2 ? '#a8935f' : '#8f7c4e'))))), [.6, .5, 1.5]],
   ['pumps', () => { const c = new THREE.Mesh(G.depot.pumps[0][0].geometry, mat); return group(c); }, [.9, .35, 1.5]],

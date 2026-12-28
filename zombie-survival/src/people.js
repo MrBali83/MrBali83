@@ -41,11 +41,11 @@ export function giantGeometry(v = 0) { // v 1: the XXL giant, with bone plates o
     for (const [x, y, z, r] of [[-.42, 1.36, .22, .17], [-.50, 1.14, -.16, .20], [-.30, 1.50, -.24, .15], [.18, 1.42, .46, .14], [.05, .92, -.60, .16], [-.20, .86, .52, .15]]) l.push(tag(ball(r, W, x, y, z, 1, 1, 1, 9), BODY, SKIN), tag(ball(r * .42, '#9fe04a', x + Math.sign(x) * r * .75, y + r * .25, z * 1.12, 1, 1, 1, 6), BODY, EYE)); }
   return geo.merge(l);
 }
-export function survivorGeometry(J = '#2f74a6', guest = false) { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
+export function survivorGeometry(J = '#2f74a6', guest = false, tube = false) { // from the hips up: whoever sits in the car or leans out of its window. The weapon is a separate shape
   const C = guest ? SHIRT : FIX, H = guest ? '#4a3325' : '#29402f', l = [], D = '#2b2a28', K = '#c99772';
   l.push(tag(trunk([[.86, .13, .175], [.99, .14, .18], [1.13, .125, .17], [1.33, .15, .215], [1.45, .13, .21], [1.52, .075, .10]], J), BODY, C), tag(geo.cyl(.146, .146, .05, D, 0, .985, 0, 0, 0, 0, 10), BODY, FIX));
   const arm = (z, e, h) => { const s = [0, 1.43, z]; l.push(tag(ball(.082, J, ...s), BODY, C), tag(limb(s, e, .07, .056, J), BODY, C), tag(ball(.056, J, ...e), BODY, C), tag(limb(e, h, .054, .042, J), BODY, C), tag(ball(.05, D, ...h), BODY, FIX)); };
-  arm(.215, [.10, 1.17, .27], [.36, 1.25, .10]); arm(-.215, [.27, 1.18, -.22], [.60, 1.27, .055]);
+  if (tube) { arm(.215, [.13, 1.20, .33], [.21, 1.43, .22]); arm(-.215, [.27, 1.24, -.10], [.45, 1.44, .20]); } /* a launcher lies on the right shoulder, a hand on each grip */ else { arm(.215, [.10, 1.17, .27], [.36, 1.25, .10]); arm(-.215, [.27, 1.18, -.22], [.60, 1.27, .055]); }
   if (!guest) l.push(tag(geo.box(.12, .018, .17, H, .16, 1.735, 0, 0, 0, -.12), HEAD, FIX));
   l.push(tag(limb([0, 1.49, 0], [.02, 1.6, 0], .052, .05, K), HEAD, FIX), tag(ball(.108, K, .03, 1.69, 0, 1, 1.16, .9, 10), HEAD, FIX), tag(ball(.075, '#4a3325', .075, 1.63, 0, .9, .8, .95), HEAD, FIX), tag(ball(.119, H, .015, 1.735, 0, 1.03, .85, .98, 10), HEAD, FIX));
   return geo.merge(l);

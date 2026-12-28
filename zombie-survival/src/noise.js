@@ -25,6 +25,12 @@ export function gatling(id, speed, firing, turning = 0) { // every frame. speed 
   const n = C.currentTime, set = (p, v, k) => { p.cancelScheduledValues(n); p.setTargetAtTime(v, n, k); }, hush = g => g.gain.setTargetAtTime(0, n + .25, .06); /* if the game stops, so does the gun */ set(G.a.gain, firing ? VOL.gat : 0, firing ? .012 : .035); hush(G.a); set(G.b.gain, VOL.whine * wind, .03); hush(G.b); G.s[1].playbackRate.setTargetAtTime(.25 + .75 * Math.max(firing ? speed : speed * ends, turning * .35), n, .03); G.s[0].playbackRate.setTargetAtTime(.88 + .12 * speed, n, .03);
   if (G.was && !firing) shot('mg', .5); G.was = firing; // the last echo
 }
+export const boom = near => { // a rocket goes off: the crack, the body of it, and the roll that follows
+  if (!ready() || near < .02) return; const v = near; hiss('highpass', 3600, 900, .5 * v, .10); hiss('lowpass', 2400, 90, 1.5 * v, .75, .6); hiss('lowpass', 420, 60, 1.3 * v, 1.9, .7, .04); tone('sine', 96, 26, 1.1 * v, .9); tone('triangle', 58, 22, .7 * v, 1.4, .03); for (let i = 0; i < 7; i++) hiss('bandpass', 500 + Math.random() * 1600, 240, .28 * v * (1 - i * .1), .10 + Math.random() * .12, 2, .25 + i * .09 + Math.random() * .08, Math.random() * 1.2 - .6);
+};
+export const launch = v => { if (ready()) { hiss('lowpass', 1700, 160, .9 * v, .28); tone('sine', 130, 44, .7 * v, .22); hiss('bandpass', 1300, 2900, .5 * v, 1.1, .8, .05); } }; // the thump of the tube, then the hiss
+export const raise = () => { if (ready()) { hiss('bandpass', 1500, 900, .16, .07, 4); hiss('bandpass', 2300, 3000, .20, .04, 6, .32); tone('square', 900, 700, .03, .03, .34); } };
+export const crate = () => { if (ready()) { play(crashBuf('wood', 2), .7, 1.1); hiss('bandpass', 2400, 1200, .22, .08, 5); [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .11, .22, .45 + i * .08)); } };
 export const dry = () => ready() && hiss('bandpass', 2600, 2000, .10, .03, 5);
 export const thump = v => { if (ready()) { hiss('lowpass', 900, 160, .30 * v, .10); tone('sine', 150, 60, .25 * v, .09); } };
 export const hurt = () => { if (ready()) { hiss('lowpass', 700, 120, .5, .16); tone('sawtooth', 190, 95, .10, .2); } };

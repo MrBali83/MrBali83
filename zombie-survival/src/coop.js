@@ -16,7 +16,7 @@ import { fitCab } from './benches.js';
 
 // A number out of a text, 53 bits (cyrb53, public domain)
 const mix53 = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
-export const VERSION = 28; // of what the phones tell each other: only the same number plays together
+export const VERSION = 29; // of what the phones tell each other: only the same number plays together
 const SICK = 20; // an infected animal: this and its place in FOLK
 const KINDS = ['walker', 'runner', 'brute', 'giant', 'giant', 'giant'] /* 4 the XXL giant, 5 the growing one */, FOLK = ['man', 'robe', 'camel', 'deer', 'boar', 'reindeer', 'fox', 'dog', 'horse', 'bear', 'zebra', 'tiger', 'elephant'], F = { play: 1, menu: 2, down: 4, away: 8, lights: 16, high: 32, brake: 64, hazard: 128, back: 256, left: 512, right: 1024, horn: 2048, zap: 4096, aux: 524288, remote: 1048576, gate: 2097152, work: 4194304 }, OPEN = ['hood', 'boot', 'doorL', 'doorR', 'doorBL', 'doorBR']; // what stands open follows the flags
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), goodId = i => typeof i === 'string' && /^[A-Z2-9]{3}[0-9a-z]{1,8}$/.test(i);
@@ -116,6 +116,7 @@ export class Coop {
     else if (k === 'p') { if (goodId(d.id)) this.wanted(d, f); }
     else if (k === 'x') { if (d.m === g.map()) for (const e of list(d.l, 40)) if (Array.isArray(e)) this.smash(e, f); }
     else if (k === 't') { if (same && this.boss && (d.a === 1 || d.a === 2)) g.coilAsked(f, d.a); } /* somebody asks for the coil: only the leader answers, so it can't be given away twice */
+    else if (k === 'q' || k === 'Q') { if (d.m !== g.map()) return; const v = list(d.v, 5), n = v.slice(0, k === 'q' ? 5 : 4).map(x => num(x, -400, 400)); if (n.length < (k === 'q' ? 5 : 4) || n.includes(null)) return; g.rocketHeard(k, k === 'q' ? n : [...n, list(v[4], 40).filter(goodId)]); } /* a rocket starts, a rocket goes off */
     else if (k === 'c') { if (d.m === g.map()) for (const e of list(d.l, 20)) this.shove(e); }
   }
   get touching() { return performance.now() - (this.touchAt || -1e4) < 300; }
@@ -126,11 +127,12 @@ export class Coop {
     const far = Math.hypot(v[2], v[3]), k = far > car.x1 ? car.x1 / far : 1; car.hitAt(this.V.set(v[2] * k, 0, v[3] * k), new THREE.Vector3(nx, 0, nz), j, Math.max(0, v[4]) * j / l0, 1, 'car', 0);
   }
   /* what lies on the ground. Whoever drives over it says so and waits a moment: did two want the same thing, the lower room number has it */
-  tell(o) { return [o.id, o.kind === 'can' ? 1 : 0, o.crate ? 1 : 0, r1(o.x), r1(o.z), r1(o.t)]; }
+  tell(o) { return [o.id, o.kind === 'can' ? 1 : o.kind === 'rpg' ? 2 : 0, o.crate ? 1 : 0, r1(o.x), r1(o.z), r1(o.t)]; }
   dropped(o) { if (this.live) this.room.send('d', { m: this.g.map(), l: [this.tell(o)] }); }
+  rocket(k, v) { if (this.live) this.room.send(k, { m: this.g.map(), v }); }
   askCoil(a) { const w = this.world(); if (w) this.room.send('t', { a }, w.from.peer); }
   shed(id) { if (id && this.live) { this.had.set(id, ''); this.room.send('p', { id, w: 1 }); } }
-  lie(l) { for (const e of list(l, 16)) { if (!Array.isArray(e) || !goodId(e[0]) || this.had.has(e[0]) || this.wants.has(e[0])) continue; const v = e.slice(1, 6).map(x => num(x, -300, 300)); if (v.length === 5 && !v.includes(null)) this.g.shared(v[0] ? 'can' : 'ak', !!v[1], v[2], v[3], e[0], Math.max(0, v[4])); } }
+  lie(l) { for (const e of list(l, 16)) { if (!Array.isArray(e) || !goodId(e[0]) || this.had.has(e[0]) || this.wants.has(e[0])) continue; const v = e.slice(1, 6).map(x => num(x, -300, 300)); if (v.length === 5 && !v.includes(null)) this.g.shared(v[0] === 1 ? 'can' : v[0] === 2 ? 'rpg' : 'ak', !!v[1], v[2], v[3], e[0], Math.max(0, v[4])); } }
   claim(id, get) { if (!id || !this.live) { get(); return; } if (this.had.has(id) || this.wants.has(id)) return; this.wants.set(id, { at: performance.now(), get }); this.room.send('p', { id }); }
   wanted(d, f) { const { id } = d, w = this.wants.get(id); if (w && d.w !== 1 && this.room.id < f.peer.id || this.had.get(id) === 'me') { this.room.send('p', { id, w: 1 }, f.peer); return; } this.wants.delete(id); this.had.set(id, f.peer.id); this.g.lostThing(id, w ? f.name : ''); }
   settle() { for (const [id, w] of this.wants) if (performance.now() - w.at > 350) { this.wants.delete(id); this.had.set(id, 'me'); w.get(); } }
