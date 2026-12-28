@@ -54,7 +54,7 @@ export function connect(save, game, options) { // options: only for tests, { hom
     totals({ km, own, stats }) { save.total = km; save.examples = Math.max(save.examples, stats.examples || 0); }, // the sums of all devices: raise, never lower
     apply(things, known) { save.fitted = things; }, // { leon: { sample: 1 }, '*': {}, store: [] }: what the account owns and what works in this game
     pack: () => ({ stage: save.stage, ...Object.fromEntries(Object.entries(save.paint).map(([car, c]) => ['paint:' + car, c])) }), // the rest of the progress, in pieces
-    best: { stage: Math.max },             // where the better one counts and not the newer one
+    best: { stage: Math.max },             // where the better one counts and not the newer one. A function of your own gives undefined when neither is better: then the newer one counts
     unpack(p) { for (const k in p) { const [what, car] = k.split(':'); if (what === 'stage') save.stage = p[k] || 1; else if (p[k]) save.paint[car] = p[k]; else delete save.paint[car]; } }, // null: it is gone
     swap(s) { Object.assign(save, game.fresh(), s || {}); }, // another whole save, or a fresh start
   };

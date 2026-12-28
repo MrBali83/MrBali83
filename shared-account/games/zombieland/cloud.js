@@ -9,7 +9,7 @@ import { CARS } from 'driverbro/cars.js';
 const LOOK = { bg: '#0b1215', ink: '#f1ead9', dim: '#a9ae9f', hot: '#ff7b2e', on: '#1a0d04', plain: '#26343a', field: '#1b2529', line: '#3a4a50', round: '0px', cut: 'polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)', font: '600 18px/1.3 "Saira Condensed",sans-serif', head: '"Saira Stencil One",sans-serif' };
 const EACH = { ...EARN, helped: EARN.saved, level: 0, xxl: 0, eater: 0, spare: 100, wave: 10, won: 500 }; // scrap for one of each kind, the same as in the server's list; 0: it differs each time. A new amount here needs one there first, or the account pays the old one
 const ROOF = { lamp: 'blamp', bags: 'bbags', mg: 'smg', gat: 'sgat' }, ONCE = ['ak', 'belt', 'rbig', 'pumps', 'rockets'], ROCKETS = 12, TIPS = kinds.filter(special), SUMS = ['kills', 'saved', 'runs', 'won', 'best'], CAR = /^[a-z0-9]{2,20}$/;
-const num = v => Number.isFinite(+v) && v > 0 ? Math.floor(v) : 0, obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, higher = (a, b) => num(b && b.level) > num(a && a.level) ? b : a;
+const num = v => Number.isFinite(+v) && v > 0 ? Math.floor(v) : 0, obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, higher = (a, b) => { const x = num(a && a.level), y = num(b && b.level); return x === y ? undefined : y > x ? b : a; }; // undefined: neither is better, so the newer one counts
 
 export function connect(h) { // h: { save, persist(), busy(), playing(), other() DriverLand's save, again() draw the garage new, aside() leave a paused run, restore(s), wipe(), toast(t), changed() }
   const { save } = h;

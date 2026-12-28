@@ -1,4 +1,4 @@
-// The edits that put the account into DriverLand, [file, the text that stands there now, the new text]. Made against 5.38.0. apply.mjs makes them all, or none.
+// The edits that put the account into DriverLand, [file, the text that stands there now, the new text]. Made against 5.41.0. apply.mjs makes them all, or none.
 export const edits = [
   ['src/garage.js', `export function earn(save, kind, amount, carId = '') { const n = readScrap(amount); save.scrap = Math.min(1e9, readScrap(save.scrap) + n); return n; }`,
     `let desk = null; export const useDesk = d => { desk = d; }; // cloud.js: with it every change is also noted for the account
