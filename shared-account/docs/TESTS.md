@@ -10,7 +10,7 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 | `test/sdk.test.mjs` | 31 of 31 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, the cars of DriverLand on a device without it, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 6 of 6 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.45.0 on two pretend phones |
+| `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.47.0 on two pretend phones |
 | `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.67.1 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
 | `test/showroom.test.mjs` | 6 of 6 | the same DriverLand and its Sprinter for 3,000 scrap: ordered, taken back, delivered and scrapped on two phones |
 | `test/garage.test.mjs` | 8 of 8 | its garage places for 10,000 scrap each and one car exchanged for another, with two phones, also without internet; the open hangar follows the other phone; the look of a car comes along whole, also fields this version does not know |
@@ -42,7 +42,7 @@ Both apps were packed separately from these versions, each with its own package 
 
 ## Open
 
-1. **More real devices.** The tests use a browser that pretends to be a phone. So far two real players use it on four devices, and all of their first 13 journeys by ship arrived.
+1. **More real devices.** The tests use a browser that pretends to be a phone. So far two real players use it on four devices, and all of their first 18 journeys by ship arrived.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
 3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.
