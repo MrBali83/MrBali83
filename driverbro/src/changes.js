@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.48.0', '28 Dec 2026', [
+    'The showroom is now an exhibition hall in the style of your garage: polished stone, glass walls, a lit stand for every car and a board with its name and price',
+    'Open it from the main screen or drive in: touch a car, turn round it, see its data, price and delivery time, and order it right there',
+    'Every order asks first. An ordered car stays in the showroom and shows how long it still takes. Then it stands in your garage',
+    'If your garage is full, the showroom offers an exchange',
+  ]],
   ['5.47.0', '28 Dec 2026', [
     'New navigation button at the top, left of R: it opens all places in big, with the distance. Touch one, the list closes and the small sign at the top leads you there',
     'The ML 550 is now called Mercedes ML550',

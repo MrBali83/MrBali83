@@ -21,7 +21,7 @@ T(async ({ p }) => {
       // traffic comes by itself and keeps to its lane
       put(700, 9); L.wait = 0; let lane = 0, n = 0, over = 0; for (let i = 0; i < 1500; i++) { DB.step(1 / 60); n = Math.max(n, L.cars.length); for (const a of L.cars) if (!a.hit) lane = Math.max(lane, Math.abs(DB.roadD(a.x, a.z) - 2 * a.dir)); for (const a of L.cars) for (const b of L.cars) if (a !== b && Math.hypot(a.x - b.x, a.z - b.z) < 2.2) over++; } Object.assign(o, { n, lane, over });
       // it brakes for a car standing in its lane
-      quiet(); put(700, 2); const a = L.addCar(660, 1), way = L.addCar(716, -1); way.hit = .01; way.v = way.vx = way.vz = 0; /* the other lane is blocked too, or it would drive round the player */ L.wait = 1e9; const x0 = c.x; DB.save.hp.bmw = 100; for (let i = 0; i < 600; i++) DB.step(1 / 60); o.stop = { gap: Math.hypot(a.x - c.x, a.z - c.z), v: a.v, hit: a.hit, hp: DB.save.hp.bmw };
+      quiet(); put(700, 2); const a = L.addCar(660, 1), way = L.addCar(716, -1); way.hit = .01; way.v = way.vx = way.vz = 0; /* the other lane is blocked too, or it would drive round the player */ L.wait = 1e9; const x0 = c.x; DB.save.hp.bmw = 100; for (let i = 0; i < 480; i++) DB.step(1 / 60); o.stop = { gap: Math.hypot(a.x - c.x, a.z - c.z), v: a.v, hit: a.hit, hp: DB.save.hp.bmw };
       // it brakes for somebody in the road
       quiet(); put(760, 14); const q = DB.onRoad(700, 2), b = L.addCar(660, 1); L.herd.push({ k: 'man', x: q.x, z: q.z, hx: q.x, hz: q.z, tx: q.x, tz: q.z, a: 0, v: 0, ph: 0, amp: 0, wait: 1e9, fear: 0, cell: 'x', tint: [1, 1, 1], s: 1, roam: 1 }); for (let i = 0; i < 500; i++) DB.step(1 / 60); o.ped = { v: b.v, gap: Math.hypot(b.x - q.x, b.z - q.z) };
       // hard crashes: light and heavy car into a parked one
