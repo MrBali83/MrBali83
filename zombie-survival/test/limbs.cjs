@@ -1,0 +1,24 @@
+// Limbs that come off: which, when, and what the dead can still do without them. node test/limbs.cjs
+const T = require('./page.cjs'); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); }, J = JSON.stringify;
+T(async ({ p, shot, errors }) => {
+  const E = (f, a) => p.evaluate(f, a);
+  await E(() => { const G = GAME; G.save.time = 'day'; G.save.weather = 'clear'; G.save.map = 0; G.choose('atlas'); G.save.ride = 'atlas'; G.save.gear.atlas = {};
+    window.go = () => { G.title(); G.start(); G.place(0, 0, 0); G.dead.length = G.folk.length = 0; }; window.tick = (s, f = () => {}) => { for (let i = 0; i < s * 60; i++) { G.run.toCome = 0; G.run.raidT = 1e9; G.run.folkT = 99; G.me.life = Math.max(G.me.life, 50); G.me.load = 9; f(i); G.step(1 / 60); } }; go(); });
+  const stat = await E(() => { const G = GAME, many = (kind, hurt, how, die) => { const o = { off: 0, head: 0, headAlive: 0, kinds: 0 }; let seen = 0; for (let i = 0; i < 400; i++) { const z = G.spawn(kind, 40, 40); if (die) z.life = 1; G.by(how, () => G.hit(z, hurt, 1, 0, 1)); if (z.lost) o.off++; if (z.lost & 1) { o.head++; if (z.life > 0) o.headAlive++; } seen |= z.lost | 0; G.dead.length = 0; } for (let b = 1; b < 8192; b <<= 1) if (seen & b) o.kinds++; return o; };
+    return { light: many('walker', 3, '', false), kill: many('walker', 20, '', true), car: many('walker', 1e6, 'car', true), blast: many('walker', 500, 'blast', true), burn: many('walker', 1e6, 'burn', true), giant: many('giant', 2000, '', false), hard: many('walker', 25, '', false) }; });
+  const f = k => stat[k].off / 400;
+  ok('not every shot takes a limb, and a harder hit takes more', f('light') > .02 && f('light') < .2 && f('hard') > f('light') * 2 && f('kill') > .2 && f('kill') < .7 && f('blast') > .7 && f('car') > .2 && f('car') < .5, J(stat));
+  ok('every one of the 13 pieces comes off, the head only when it dies', stat.blast.kinds === 13 && Object.values(stat).every(o => !o.headAlive) && stat.kill.head > 10);
+  ok('giants keep theirs, and the annihilator tears nothing off', !stat.giant.off && !stat.burn.off);
+  const weak = await E(() => { const G = GAME, o = {}; go(); const run = b => { go(); const z = G.spawn('walker', 26, 0); z.dir = Math.PI; z.v = 2; z.life = 1e6; for (const q of b) G.tearOff(z, q, 1, 0, 1); const x = Math.hypot(z.x, z.z); tick(4); return [+(x - Math.hypot(z.x, z.z)).toFixed(1), !!z.crawl, z.weak]; }; o.whole = run([]); o.foot = run([2048]); o.leg = run([128]); o.arms = run([2, 4]); 
+    go(); const z = G.spawn('walker', 2.5, 1.9); G.tearOff(z, 128, 1, 0, 1); tick(5); o.climbs = !!z.slot; return o; });
+  ok('without a foot it limps, without a leg it crawls and never climbs on the car, without arms it is weak', weak.whole[0] > weak.foot[0] && weak.foot[0] > weak.leg[0] && weak.leg[0] > .3 && weak.leg[1] && !weak.foot[1] && weak.arms[2] === .25 && !weak.climbs, J(weak));
+  const twice = await E(() => { const G = GAME; go(); const z = G.spawn('walker', 9, 0); return [G.tearOff(z, 2, 1, 0, 1), G.tearOff(z, 2, 1, 0, 1), G.tearOff(z, 8, 1, 0, 1), G.tearOff(z, 32, 1, 0, 1), G.tearOff(z, 512, 1, 0, 1), G.tearOff(z, 128, 1, 0, 1), z.lost, G.limbs.l.length]; });
+  ok('a piece comes off once, and nothing below a stump', twice.join() === 'true,false,false,false,true,true,642,3', J(twice));
+  const pool = await E(() => { const G = GAME; go(); let most = 0; for (let i = 0; i < 90; i++) { const z = G.spawn('walker', 9 + i % 6, i % 9 - 4); z.life = 1; G.by('blast', () => G.hit(z, 500, 1, 0, 3)); most = Math.max(most, G.limbs.l.length); } tick(3); G.draw(); const y = G.limbs.l.map(o => o.y - G.height(o.x, o.z)), bad = G.limbs.l.filter(o => ![o.x, o.y, o.z, o.on.x, o.on.w].every(Number.isFinite)).length; tick(8); return { most, low: Math.min(...y), high: Math.max(...y), bad, left: G.limbs.l.length }; });
+  ok('at most 28 pieces lie about, on the ground, and all are gone after 10 seconds', pool.most <= 28 && pool.low > -.05 && pool.high < .5 && !pool.bad && pool.left === 0, J(pool));
+  const kept = await E(() => { const G = GAME; go(); const z = G.spawn('walker', 9, 0), k = G.run.kills; z.life = 1; G.by('blast', () => G.hit(z, 500, 1, 0, 3)); const n = G.run.kills - k; tick(1); G.title(); return [n, G.limbs.l.length]; }); await E(() => go());
+  ok('one kill for one of them, and a new run starts clean', kept[0] === 1 && await E(() => GAME.limbs.l.length) === 0, J(kept));
+  await E(() => { const G = GAME; go(); for (let i = 0; i < 9; i++) { const z = G.spawn(i % 4 ? 'walker' : 'brute', 9 + i % 3 * 2, -5 + i * 1.3); z.dir = Math.PI; z.life = i % 3 ? 1e5 : 1; z.v = .5; G.tearOff(z, [2, 128, 1, 8, 512, 1, 4, 256, 32][i], .8, .1, 4); if (!(i % 3)) G.hit(z, 9, 1, 0, 3); } tick(1.1); G.draw(); }); await shot('limbs');
+  ok('no errors', !errors.length, errors.slice(0, 3).join(' | ')); if (bad) process.exitCode = 1;
+}, { w: 832, h: 384 }).catch(e => { console.error(e); process.exit(1); });

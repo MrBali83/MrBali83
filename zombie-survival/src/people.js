@@ -7,7 +7,8 @@ export const [FIX, SHIRT, PANTS, SKIN, HAIR, EYE] = [0, 1, 2, 3, 4, 5]; // what 
 const BODY = 0, LEGL = 1, LEGR = 2, ARML = 3, ARMR = 4, HEAD = 5, SIDE = [0, -1, 1, -1, 1, 0];
 const V = (x, y, z) => new THREE.Vector3(x, y, z); let rough = false; // true while the plain shapes for far away are being made: the same body from a third of the triangles
 const plainly = make => { rough = true; try { return make(); } finally { rough = false; } };
-const tag = (g, part, mat) => { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = part; a[i * 2 + 1] = mat; } g.setAttribute('aJ', new THREE.BufferAttribute(a, 2)); return g; };
+let armAt = .215; // how far from the middle the arms of this body hang
+const tag = (g, part, mat) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), z = SIDE[part] * (part === ARML || part === ARMR ? armAt * 1.05 : .105); for (let i = 0; i < n; i++) { a[i * 3] = part; a[i * 3 + 1] = mat; a[i * 3 + 2] = z; } g.setAttribute('aJ', new THREE.BufferAttribute(a, 3)); return g; }; // which part, what colours it, where its axis is
 const ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1, d = 8) => { const g = rough ? new THREE.SphereGeometry(r, d > 8 ? 6 : 4, d > 8 ? 4 : 3) : new THREE.SphereGeometry(r, d, Math.max(5, d - 2)); g.scale(sx, sy, sz); return geo.paint(g.translate(x, y, z), c); };
 const limb = (a, b, r1, r2, c) => { const A = V(...a), B = V(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r2, r1, d.length(), rough ? 4 : 7, rough ? 1 : 2, rough); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); const m = A.add(B).multiplyScalar(.5); return geo.paint(g.translate(m.x, m.y, m.z), c); };
 // a body from rings [y, half depth, half width, x shift]
@@ -16,7 +17,7 @@ const W = '#ffffff';
 const legs = (l, shoe, bare) => { for (const p of [LEGL, LEGR]) { const z = SIDE[p] * .105; l.push(tag(limb([0, .96, z], [.01, .5, z], .105, .078, W), p, PANTS), tag(ball(.078, W, .01, .5, z), p, PANTS), tag(limb([.01, .5, z], [-.01, .12, z], .076, .056, W), p, bare && p === LEGL ? SKIN : PANTS), tag(ball(.075, shoe, .045, .055, z, 1.75, .8, .95), p, FIX)); } };
 
 export function deadGeometry(kind) { // 0 thin, 1 broad
-  const l = [], k = kind ? 1.28 : 1, sw = .215 * k; legs(l, '#1c1916', !kind);
+  const l = [], k = kind ? 1.28 : 1, sw = armAt = .215 * k; legs(l, '#1c1916', !kind);
   l.push(tag(trunk([[.86, .13, .17], [.98, .135 * k, .175 * k], [1.12, .115 * k, .155 * k], [1.32, .14 * k, .20 * k], [1.44, .125 * k, .205 * k], [1.51, .07, .10]], W), BODY, SHIRT));
   if (!rough) l.push(tag(ball(.052, '#3a0a08', .105 * k, 1.16, .07, .45, 1.7, .8), BODY, FIX), tag(ball(.036, '#430c0a', .118 * k, 1.37, -.09, .45, .7, 1.9), BODY, FIX)); // wounds
   if (kind) l.push(tag(ball(.17, W, -.05, 1.42, 0, 1.1, .8, 1.35), BODY, SHIRT)); // a hunched back
@@ -64,11 +65,18 @@ export const gunGeometry = {
   shotgun: () => geo.merge([geo.cyl(.021, .021, .66, '#2a2c30', .42, .06, -.02, 0, 0, Math.PI / 2, 8), geo.cyl(.019, .019, .52, '#2a2c30', .36, .02, -.02, 0, 0, Math.PI / 2, 8), geo.box(.18, .055, .055, '#7a4b28', .30, .015, -.02), geo.box(.20, .07, .045, '#1f2023', .02, .04, -.01), geo.box(.26, .085, .04, '#7a4b28', -.2, .0, .0, 0, 0, .14)]),
   rifle: () => geo.merge([geo.cyl(.014, .014, .34, '#222428', .62, .055, -.03, 0, 0, Math.PI / 2, 8), geo.box(.30, .065, .05, '#3c4032', .34, .05, -.03), geo.box(.28, .085, .05, '#1e2023', .06, .045, -.02), geo.box(.06, .20, .035, '#17181a', .12, -.08, -.02, 0, 0, .22), geo.box(.24, .075, .04, '#1e2023', -.20, .03, .0), geo.box(.14, .045, .03, '#111214', .06, .115, -.02)]),
 };
-const POSE = `attribute vec2 aJ; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec4 aX; attribute vec3 aShirt,aPants,aSkin;
+const POSE = `attribute vec3 aJ; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec4 aX; attribute vec3 aShirt,aPants; attribute vec4 aSkin;
   ${GLSL}
   void turn(inout vec3 p,inout vec3 n,vec2 o,float a){ p.xy=o+rot2(p.xy-o,a); n.xy=rot2(n.xy,a); }
+  // aSkin.w: what is torn off, see limbs.js. Everything beyond the cut is pressed flat onto it, which closes the stump. 8192: the other way round, only that piece is left
+  float gStump=0.; bool gLoose=false;
+  void cutOff(inout vec3 p,inout vec3 n){ int m=int(aSkin.w+.5); if(m==0) return; int k=int(aJ.x+.5), s=k==2||k==4?1:0; float at=-1., r=.05; gLoose=(m&8192)!=0;
+    if(k==5){ if((m&1)!=0) at=1.545; } else if(k==3||k==4){ if((m&(2<<s))!=0){ at=1.37; r=.062; } else if((m&(8<<s))!=0){ at=1.08; r=.05; } else if((m&(32<<s))!=0){ at=.885; r=.036; } } else if(k==1||k==2){ if((m&(128<<s))!=0){ at=.82; r=.094; } else if((m&(512<<s))!=0){ at=.46; r=.072; } else if((m&(2048<<s))!=0){ at=.14; r=.052; } }
+    bool gone=at>0.&&(k==5?p.y>at:p.y<at), flat_=gone;
+    if(gLoose){ if(at<0.){ p=vec3(0.,1.,0.); return; } flat_=!gone; if(k!=5&&!gone&&p.y>at+.9) flat_=true; }
+    if(flat_){ vec2 c=vec2(k==5?.02:0.,aJ.z), d=p.xz-c; float l=length(d); p.xz=c+d*min(1.,r/max(l,.001)); p.y=at+(gLoose?-1.:1.)*(k==5?1.:-1.)*.02*(1.-min(1.,l/r)); n=vec3(0.,(k==5)!=gLoose?1.:-1.,0.); gStump=1.; } }
   // aA: step phase, stride, arms raised, fallen 0..1    aB: lean, sway, elbow, which way it falls    aW: head tilt, flash, glow of the eyes, limp    aX: which arm hangs, running, hunched, a twitch of the head
-  void pose(inout vec3 p,inout vec3 n){ int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., st=aA.y, S=st*.42, R=max(0.,aX.y), C=max(0.,-aX.y), lp=max(0.,aW.w), go=min(1.,st*2.5), alive=aW.w<0.?0.:1., y0=p.y;
+  void pose(inout vec3 p,inout vec3 n){ cutOff(p,n); if(gLoose) return; int k=int(aJ.x+.5); float side=k==2||k==4?1.:-1., st=aA.y, S=st*.42, R=max(0.,aX.y), C=max(0.,-aX.y), lp=max(0.,aW.w), go=min(1.,st*2.5), alive=aW.w<0.?0.:1., y0=p.y;
     float ph=aA.x+.60*lp*sin(aA.x)*(1.-R), on=cos(ph-1.95), h=.94, dead=1.-aA.w; // the bad leg (+) is slow and drags, the good one hurries; "on": the weight is on the bad leg
     float drop=alive*(h-sqrt(max(h*h-S*S*.7,.2)))*(1.-R*.5)+.09*C*dead+alive*dead*(.022+.045*lp*max(0.,on)*go), rock=alive*go*(1.-.65*R)*(.055+.06*lp)*on;
     if(k==1||k==2){ vec3 f=footAt(ph+(side>0.?0.:3.14159),S,R,mix(.11,.30,R)*go+.30*C*go+.0001); float bad=side>0.?lp*go*(1.-R)*(1.-C):0.; f.x=mix(f.x,f.x*.62-.17,bad); f.y*=1.-.92*bad; f.z=mix(f.z,-.30,bad);
@@ -85,7 +93,7 @@ export function bodyMaterial(inside) { // inside: under the lamp of a living box
   const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
     sh.uniforms.uRim = RIM; sh.uniforms.uBn = U.uNoise; sh.uniforms.uBd = U.uDetail; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE + ' varying vec2 vGl; varying float vSick; varying vec4 vBp; varying float vBs;')
       .replace('#include <color_vertex>', `#include <color_vertex>
-        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin:m==4?aSkin*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; vBp=vec4(position,float(m)); vBs=dot(aShirt,vec3(3.1,7.3,5.7))+dot(aPants,vec3(9.1,2.3,4.9)); }`)
+        { int m=int(aJ.y+.5); vec3 c=m==1?aShirt:m==2?aPants:m==3?aSkin.rgb:m==4?aSkin.rgb*vec3(.20,.16,.14):vColor.rgb; float dirt=.72+.28*smoothstep(.0,1.2,position.y); vColor.rgb=c*(m==0||aW.w<0.?1.:dirt*(.86+.28*fract(sin(dot(floor(position*17.),vec3(12.98,78.23,37.7)))*4375.5))); vGl=vec2(m==5?aW.z:0.,aW.y); vSick=aW.w<0.?-1.:m==3?1.:0.; vBp=vec4(position,float(m)); { vec3 q=position, u=normal; cutOff(q,u); if(gStump>.5){ vColor.rgb=vec3(.20,.012,.010); vBp.w=0.; vGl.x=0.; vSick=0.; } } vBs=dot(aShirt,vec3(3.1,7.3,5.7))+dot(aPants,vec3(9.1,2.3,4.9)); }`)
       .replace('#include <beginnormal_vertex>', 'vec3 pP=position; vec3 objectNormal=normal; pose(pP,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=pP;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGl; varying float vSick; varying vec4 vBp; varying float vBs; uniform vec3 uRim; uniform sampler2D uBn; uniform float uBd; vec3 gBn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -109,14 +117,14 @@ export class Crowd { // begin(), put(body) for each, end()
   constructor(scene, geometry, cap, mat, plain) { // plain: makes the shape for far away
     if (plain) this.far = new Crowd(scene, plainly(plain), cap, mat);
     const g = geometry; this.cap = cap; this.n = 0; const attr = (name, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
-    this.a = attr('aA', 4); this.b = attr('aB', 4); this.w = attr('aW', 4); this.x = attr('aX', 4); this.c = ['aShirt', 'aPants', 'aSkin'].map(k => attr(k, 3));
+    this.a = attr('aA', 4); this.b = attr('aB', 4); this.w = attr('aW', 4); this.x = attr('aX', 4); this.c = ['aShirt', 'aPants', 'aSkin'].map(k => attr(k, k === 'aSkin' ? 4 : 3));
     const o = this.o = new THREE.InstancedMesh(g, mat, cap); o.customDepthMaterial = depthMaterial(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o);
   }
   begin() { this.n = 0; if (this.far) this.far.n = 0; }
   put(b) { // b: x y z dir size | phase stride arms fall lean sway elbow back tilt flash glow limp hang run hunch yaw | shirt pants skin. on: a quaternion, for whoever sits in something that leans; dir then counts from its nose
     if (!b.on && !seen(b.x, b.y, b.z, 3 + b.size * 1.5)) return; if (this.far) { const x = b.x - EYE_.x, y = b.y - EYE_.y, z = b.z - EYE_.z; if (x * x + y * y + z * z > far2 * b.size * b.size * (b.on ? .4 : 1)) return this.far.put(b); }
     if (this.n >= this.cap) return; const i = this.n++; this.o.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), b.on ? Q2.copy(b.on).multiply(Q.setFromAxisAngle(UP, -b.dir)) : Q.setFromAxisAngle(UP, -b.dir), SC.setScalar(b.size)));
-    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, (b.run || 0) - (b.clim || 0) * (1 + (b.run || 0)) /* below nothing: climbing */, b.hunch || 0, b.yaw || 0); let k = b.shirt; this.c[0].setXYZ(i, k[0], k[1], k[2]); k = b.pants; this.c[1].setXYZ(i, k[0], k[1], k[2]); k = b.skin; this.c[2].setXYZ(i, k[0], k[1], k[2]);
+    this.a.setXYZW(i, b.phase, b.stride, b.arms, b.fall); this.b.setXYZW(i, b.lean, b.sway, b.elbow, b.back); this.w.setXYZW(i, b.tilt, b.flash, b.glow, b.limp); this.x.setXYZW(i, b.hang || 0, (b.run || 0) - (b.clim || 0) * (1 + (b.run || 0)) /* below nothing: climbing */, b.hunch || 0, b.yaw || 0); let k = b.shirt; this.c[0].setXYZ(i, k[0], k[1], k[2]); k = b.pants; this.c[1].setXYZ(i, k[0], k[1], k[2]); k = b.skin; this.c[2].setXYZW(i, k[0], k[1], k[2], b.lost || 0);
   }
   end() { const o = this.o; o.count = this.n; o.visible = this.n > 0; if (this.n) for (const a of this.all ||= [o.instanceMatrix, this.a, this.b, this.w, this.x, ...this.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } if (this.far) this.far.end(); } // only what is used goes to the graphics chip
 }

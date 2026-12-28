@@ -35,7 +35,7 @@ export class Coop {
   // g: what the game offers: { scene, car, me, run, dead, folk, shots, env, height, ... } and the calls used below
   constructor(g, net) {
     this.g = g; this.all = new Map(); this.killed = new Map(); this.hurts = new Map(); this.deaths = []; this.broken = []; this.gone = new Set(); this.had = new Map(); this.wants = new Map(); this.base = 0; this.mine = 0; this.total = 0; this.no = 0; this.j = 0; this.n = 0; this.told = ''; this.why = ''; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.handT = 0; this.spare = {}; this.lim = 0; this.prefix = net.prefix;
-    this.room = new Room({ max: 4, version: VERSION, ...net, info: () => ({ name: g.name(), open: this.public, rush: this.rush, max: this.room.o.max, lim: this.lim, top: g.top() }), on: {
+    this.room = new Room({ max: 4, version: VERSION, soon: ['h', 'r'], ...net, info: () => ({ c: this.badge(), name: g.name(), open: this.public, rush: this.rush, max: this.room.o.max, lim: this.lim, top: g.top() }), on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.public = false; if (s === 'again' && this.was === 'on') g.say('', 'Connection lost. Trying again', 2); this.was = s; g.changed(); },
       join: p => { this.heed(p); this.add(p); g.say('', `${p.pal.name} is here`, 2); }, info: p => { this.heed(p); if (!p.pal) return; if (p.info.top !== p.pal.top) { p.pal.top = p.info.top; g.changed(); } const n = nice(p.info.name); if (n !== p.pal.name) { p.pal.name = n; g.changed(); } },
       leave: p => { if (!p.pal) return; if (this.room.on) g.say('', `${p.pal.name} left`, 2); this.remove(p); }, data: (p, k, d) => { if (p.pal) this.data(p.pal, k, d); },
@@ -87,7 +87,7 @@ export class Coop {
   /* ---------- the others ---------- */
   add(p) { const f = p.pal = { peer: p, name: nice(p.info.name), id: '', model: null, gear: null, D: undamaged(), in: [], flags: 0, play: false, j: 0, st: null, sum: 0, tot: 0, last: 0, life: 100, track: new Track(), out: { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1] }, x: 0, y: 0, z: 0, a: 0, sp: 0, spin: 0, steer: 0, dv: [0, 0], felt: [0, 0], bump: null, pins: [], leans: [] };
     f.col = { x: 0, z: 0, hx: 2, hz: .9, pr: .7, ca: 1, sa: 0, r: 2.3, h: 1.4, y: 0, m: 1, vx: 0, vz: 0, kind: 'car', push: (jx, jz, px, pz, vn) => { const m = f.col.m, b = (this.touchAt = performance.now(), f.bump) || (f.bump = [0, 0, 0, 0, 0]); b[0] += jx; b[1] += jz; if (vn >= b[4]) { b[2] = px - f.x; b[3] = pz - f.z; b[4] = vn; } f.felt[0] -= jx; f.felt[1] -= jz; f.dv[0] += jx / m; f.dv[1] += jz / m; f.col.vx += jx / m; f.col.vz += jz / m; } }; // felt here at once, the news from the other phone follows
-    this.all.set(p.id, f); this.wear(f, 'nomad'); this.room.send('car', this.look(), p); this.g.changed(); }
+    this.all.set(p.id, f); { const c = p.info.c; this.wear(f, Array.isArray(c) && known(c[0]) || 'nomad'); } this.room.send('car', this.look(), p); this.g.changed(); }
   remove(p) { const f = p.pal; p.pal = null; this.base += f.st && f.st.l === this.level ? f.sum || 0 : 0; this.all.delete(p.id); this.g.honk(null, f, 0); this.park(f); if (f.pool) this.g.scene.remove(f.pool); this.orphans(f.peer.id); this.g.changed(); }
   park(f) { if (!f.model) return; this.g.scene.remove(f.model.root); (this.spare[f.model.look] || (this.spare[f.model.look] = [])).push(f.model); f.model = null; }
   wear(f, id, look, gear, D) {
@@ -95,14 +95,19 @@ export class Coop {
     if (!f.model || f.model.look !== L) { this.park(f); f.id = id; f.spec = CARS.find(c => c.id === id) || guestOf(id); const M = f.model = (this.spare[L] || []).pop() || buildCar(id, this.g.env, f.look); if (!M.slots) { M.slots = slotsOf(M, id); M.glassMat.transparent = true; M.glassMat.depthWrite = false; if (M.cab) fitCab(M, id); } M.root.visible = false; this.g.scene.add(M.root); f.worn = ''; const q = M.geo, c = f.col; c.hx = (q.x1 - q.x0) / 2; f.mx = (q.x1 + q.x0) / 2; c.hz = q.hw; c.r = Math.hypot(c.hx, c.hz); c.h = f.spec.phys.h; c.m = f.spec.phys.m; f.D = undamaged(); M.rebuild([]); dress(M, f.D); }
     if (f.worn !== g) { f.worn = g; f.gear = dressGear(f.model, gear || EMPTY, this.g.env); } if (D) { f.D = D; f.model.rebuild(D.hits); dress(f.model, D); } if (f.mag) decal(f.model, ...f.mag); this.g.layer(f.model.root);
   }
-  look() { const m = this.g.mine(), D = m.D; return { car: m.car, own: m.own, look: m.look, gear: m.gear, mag: m.mag, base: m.base, host: this.creator ? 1 : 0, in: this.g.me.in.map(c => this.g.cloth(c)), hits: D.hits.slice(-20), off: D.off }; }
+  /* Each state of this car has a number, and every hello says the newest one. Whoever knows an older one asks for it: a phone that was asleep forgets the others, and they do not notice */
+  mark() { const m = this.g.mine(), key = JSON.stringify([m.car, lookKey(m.car, m.look), m.gear, m.mag, m.base, this.g.me.in, m.D.hits.length, m.D.off]); if (key !== this.seen) { this.seen = key; this.rev = Math.max((this.rev || 0) + 1, Math.floor(Date.now() / 1000)); } return this.rev; }
+  badge() { try { return [this.g.mine().car, this.mark()]; } catch (e) { return null; } } // before the first car is there
+  missing(now) { for (const f of this.all.values()) { const c = f.peer.info && f.peer.info.c; if (!Array.isArray(c) || !(num(c[1], 0, 1e12) > (f.mark || 0))) f.askT = 0; else if (!f.askT) f.askT = now + 1200; else if (now > f.askT) { f.askT = now + 2500; this.room.send('look', 1, f.peer); } } }
+  look() { const m = this.g.mine(), D = m.D; return { c: this.mark(), car: m.car, own: m.own, look: m.look, gear: m.gear, mag: m.mag, base: m.base, host: this.creator ? 1 : 0, in: this.g.me.in.map(c => this.g.cloth(c)), hits: D.hits.slice(-20), off: D.off }; }
 
   /* ---------- what arrives ---------- */
   data(f, k, d) {
     const g = this.g, same = g.run.on && f.play && f.st && f.st.no === this.no;
     if (k === 'fast') { this.fast(f, d); return; }
+    if (k === 'look') { const now = performance.now(); if (now - (f.gaveT || -9e9) > 1000) { f.gaveT = now; this.room.send('car', this.look(), f.peer); } return; }
     if (k === 'end') { if (f.host) g.closed(f.name); return; }
-    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0, lamp: num(b.lamp, 0, 1) | 0, bags: num(b.bags, 0, 1) | 0, flag: isFlag(b.flag) ? b.flag : '' }; f.mag = Array.isArray(d.mag) ? [num(d.mag[0], 0, 2) | 0, isFlag(d.mag[1]) ? d.mag[1] : ''] : [0, '']; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
+    if (k === 'car') { const id = d && typeof d === 'object' && known(d.car, d.own); if (!id) return; const D = undamaged(), v3 = (a, m) => list(a, 3).map(v => num(v, -m, m)); for (const h of list(d.hits, 20)) { const p = v3(h && h.p, 8), q = v3(h && h.d, 1.5), s = num(h && h.s, 0, .5); if (p.length === 3 && q.length === 3 && !p.includes(null) && !q.includes(null) && s !== null) D.hits.push({ p, d: q, s }); } for (const n of list(d.off, 40)) if (typeof n === 'string' && g.isPart(n)) D.off.push(n); f.in = list(d.in, 16).map(i => num(i, 0, 99) | 0); { const b = d.base && typeof d.base === 'object' ? d.base : {}; f.mark = num(d.c, 0, 1e12) || 0; f.base = { mg: num(b.mg, 0, 4) | 0, gat: num(b.gat, 0, 4) | 0, lamp: num(b.lamp, 0, 1) | 0, bags: num(b.bags, 0, 1) | 0, flag: isFlag(b.flag) ? b.flag : '' }; f.mag = Array.isArray(d.mag) ? [num(d.mag[0], 0, 2) | 0, isFlag(d.mag[1]) ? d.mag[1] : ''] : [0, '']; f.host = d.host === 1 && !this.creator; } this.wear(f, id, d.look, gearOf({ gear: { x: d.gear } }, 'x'), D); g.changed(); return; }
     if (k === 'ask') { if (g.run.on) this.room.send('world', { no: this.no, m: g.map(), x: [...this.gone].slice(0, 400), c: g.wrecks().map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]), t: g.things().filter(o => o.id).map(o => this.tell(o)) }, f.peer); return; }
     if (!d || typeof d !== 'object') return;
     if (k === 'world') { if (g.run.on && d.no === this.no && d.m === g.map()) { for (const i of list(d.x, 400)) this.smash([i, 0, 0, 0, 0], f, true); for (const c of list(d.c, 60)) this.shove(c, true); this.lie(d.t); } return; }
@@ -116,6 +121,7 @@ export class Coop {
     else if (k === 'p') { if (goodId(d.id)) this.wanted(d, f); }
     else if (k === 'x') { if (d.m === g.map()) for (const e of list(d.l, 40)) if (Array.isArray(e)) this.smash(e, f); }
     else if (k === 't') { if (same && this.boss && (d.a === 1 || d.a === 2)) g.coilAsked(f, d.a); } /* somebody asks for the coil: only the leader answers, so it can't be given away twice */
+    else if (k === 'l') { const v = list(d && d.v, 4), o = d && d.m === g.map() && goodId(v[0]) && this.find(v[0]), n = num(v[1], 1, 8191); if (o && !o.k && n !== null) g.tornHeard(o, n | 0, num(v[2], -1, 1) || 0, num(v[3], -1, 1) || 0); }
     else if (k === 'q' || k === 'Q') { if (d.m !== g.map()) return; const v = list(d.v, 5), n = v.slice(0, k === 'q' ? 5 : 4).map(x => num(x, -400, 400)); if (n.length < (k === 'q' ? 5 : 4) || n.includes(null)) return; g.rocketHeard(k, k === 'q' ? n : [...n, list(v[4], 40).filter(goodId)]); } /* a rocket starts, a rocket goes off */
     else if (k === 'c') { if (d.m === g.map()) for (const e of list(d.l, 20)) this.shove(e); }
   }
@@ -129,6 +135,7 @@ export class Coop {
   /* what lies on the ground. Whoever drives over it says so and waits a moment: did two want the same thing, the lower room number has it */
   tell(o) { return [o.id, o.kind === 'can' ? 1 : o.kind === 'rpg' ? 2 : 0, o.crate ? 1 : 0, r1(o.x), r1(o.z), r1(o.t)]; }
   dropped(o) { if (this.live) this.room.send('d', { m: this.g.map(), l: [this.tell(o)] }); }
+  torn(id, m, dx, dz) { if (this.live && this.on) this.room.send('l', { m: this.g.map(), v: [id, m, r2(dx), r2(dz)] }); } // limbs that came off
   rocket(k, v) { if (this.live) this.room.send(k, { m: this.g.map(), v }); }
   askCoil(a) { const w = this.world(); if (w) this.room.send('t', { a }, w.from.peer); }
   shed(id) { if (id && this.live) { this.had.set(id, ''); this.room.send('p', { id, w: 1 }); } }
@@ -193,11 +200,11 @@ export class Coop {
     if (!this.on || !this.all.size) return; const g = this.g, now = performance.now(), { car, run, me } = g; if (this.away && !now0 && now - (this.sentAt || 0) < 900) return; this.sentAt = now; const P = car.ref(this.V), q = car.q, on = run.on;
     const s = [this.no, this.j, run.rush ? 1 : run.level || 1, run.extra || 0, r1(Math.max(0, run.clock || 0)), run.goal || 1, g.map(), this.mine, this.total, on ? this.got() : 0, run.kills || 0, ...g.base(), ...(h => [h.mg, h.gat, h.lamp || 0, h.bags || 0])(this.station), ...g.worn(), run.rush || 0, r1(run.rush ? Math.max(0, run.time) : 0), ...g.coil()], out = { c: [Math.round(now), r2(P.x), r2(P.y), r2(P.z), r2(car.vx), r2(car.v.y), r2(car.vz), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(car.steer), this.flags(), Math.round(me.life)], s };
     const with0 = this.live; if (with0) { out.z = []; for (const o of g.dead) if (!o.far && o.life > 0 && o.id) out.z.push(this.entry(o)); for (const p of g.folk) if (!p.far && p.life > 0 && p.id) out.z.push(this.entry(p)); const b = []; for (const h of g.shots) if (!h.far0 && !h.told) { h.told = 1; if (b.length < 10) b.push([r1(h.x), r1(h.y), r1(h.z), r2(h.a), r1(h.far), r2(h.s || 0), h.w | 0]); } if (b.length) out.b = b; const w = g.leans(); if (w.length) out.w = w; const pins = g.dead.filter(z => z.stuck && z.id).slice(0, 9); if (pins.length) out.p = pins.map(z => [z.id, r2(z.stuck.x), r2(z.stuck.z), r2(z.stuck.a), r2(z.stuck.lean), r2(z.stuck.arms)]); }
-    this.room.fast(out, !on || !with0);
+    this.room.fast(out, !on || !with0, Math.min(...this.playing.map(f => f.peer.direct ? 1e9 : Math.hypot(f.x - me.x, f.z - me.z))), 110);
     if (with0) for (const f of this.playing) if (f.bump) { const b = f.bump; f.bump = null; if (Math.hypot(b[0], b[1]) > .01) this.room.send('r', b.map(r3), f.peer); }
     if (with0) { if (this.hurts.size) { const by = new Map(); for (const h of this.hurts.values()) { if (!by.has(h[5])) by.set(h[5], []); by.get(h[5]).push([h[0], r1(h[1]), h[2], h[3], h[4]]); } this.hurts.clear(); for (const [id, l] of by) { const f = this.all.get(id); if (f) this.room.send('h', l, f.peer); } } if (this.deaths.length) this.room.send('k', this.deaths.splice(0, 60)); if (this.broken.length) this.room.send('x', { m: g.map(), l: this.broken.splice(0, 40) }); const w = g.pushed(); if (w.length) this.room.send('c', { m: g.map(), l: w.map(([i, c]) => [i, r2(c.x), r2(c.z), r2(c.a)]) }); }
     else { this.hurts.clear(); this.deaths.length = this.broken.length = 0; }
-    if (now - (this.slowT || 0) < 700) return; this.slowT = now; const m = g.mine(), key = JSON.stringify([m.car, lookKey(m.car, m.look), m.gear, m.mag, m.base, me.in, m.D.hits.length, m.D.off]); if (key !== this.told) { this.told = key; this.room.send('car', this.look()); } for (const [i, at] of this.killed) if (now - at > 30000) this.killed.delete(i);
+    if (now - (this.slowT || 0) < 700) return; this.slowT = now; { const key = this.mark(); if (key !== this.told) { this.told = key; this.room.send('car', this.look()); } } this.missing(now); for (const [i, at] of this.killed) if (now - at > 30000) this.killed.delete(i);
   }
 
   /* ---------- every frame ---------- */

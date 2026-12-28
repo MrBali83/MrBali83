@@ -1,7 +1,7 @@
 // Turns the choices of quality.js into what the engine draws. Everything that is off costs nothing.
 import * as THREE from 'three';
 import { U, Mirror, softShadows } from 'engine';
-import { valueOf, NEEDS, OPTIONS } from './quality.js';
+import { valueOf, capped, NEEDS, OPTIONS } from './quality.js';
 const SHADOW = [0, 512, 1024, 2048, 4096], MIST = [0, 6, 4, 3], REACH = [0, 70, 95, 120], SOFT = [0, 0, .018, .032], GLASS = [0, .22, .32, .42], SEEN = [0, .6, .8, 1], SHARE = [0, .35, .65, 1], GRASS = [0, .3, .65, 1], BLADES = [0, .35, .65, 1], CLEAR = [0, 1, 4, 8], GRADE = [0, .55, 1], FINE = [0, .4, .7, 1];
 // What gets less when the game is slow, one step at a time: what costs much and is seen little goes first. Shadows never go completely: that would build all shaders anew in the middle of a run
 const REST = [['aa', 1], ['soft', 1], ['sh', 2], ['mirror', 2], ['part', 2], ['fog', 1], ['mirror', 1], ['wild', 1], ['fine', 0], ['sh', 1], ['soft', 0], ['mirror', 0], ['veg', 2], ['ao', 0], ['wild', 0], ['fog', 0], ['part', 1], ['veg', 1]], NAME = Object.fromEntries(OPTIONS.map(o => [o[0], o[1]]));
@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), LIGHT = new THREE.Color(
 export class Extras {
   constructor(R, G) { this.G = G; this.mirror = new Mirror(R); this.fog = { thick: 0, high: 8, patchy: .7, far: 120, sun: G.sun, light: LIGHT, dark: DARK }; }
   tired = 0; // how many steps of REST are taken
-  v(k, full = false) { const G = this.G; let v = valueOf(G.save.gx, G.level(), k); if (!full) for (let i = 0; i < this.tired; i++) if (REST[i][0] === k) v = Math.min(v, REST[i][1]); return v; }
+  v(k, full = false) { const G = this.G; let v = valueOf(G.save.gx, G.level(), k); if (G.save.q === 'auto') v = capped(G.save.gx, G.level(), k, v); if (!full) for (let i = 0; i < this.tired; i++) if (REST[i][0] === k) v = Math.min(v, REST[i][1]); return v; }
   tire() { while (this.tired < REST.length) { const k = REST[this.tired][0], was = this.v(k), on = this.on(k); this.tired++; if (on && this.v(k) < was) return true; } return false; }
   wake() { while (this.tired > 0) { const k = REST[this.tired - 1][0], was = this.v(k); this.tired--; if (this.v(k) > was && this.on(k)) return true; } return false; }
   on(k) { if (this.v(k) < 1) return false; const n = NEEDS[k]; return !n || (n[0] === 'post' ? this.G.post.on >= n[1] : this.v(n[0]) >= n[1]); }

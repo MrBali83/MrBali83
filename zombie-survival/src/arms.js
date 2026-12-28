@@ -83,7 +83,7 @@ export class Arms { // G: the game's side, see main.js
   near(x, z, r = 0) { const { car } = this.G, g = car.geo, ex = x - car.x, ez = z - car.z, u = ex * car.F.x + ez * car.F.z - (g.x0 + g.x1) / 2, w = -ex * car.F.z + ez * car.F.x; return Math.hypot(Math.max(0, Math.abs(u) - (g.x1 - g.x0) / 2 - r), Math.max(0, Math.abs(w) - g.hw - r)) <= this.reach + .2; } // within reach of the bodywork
   shock() { // everything dead within reach of the bodywork dies, also what hangs on it
     if (!this.gear || !this.gear.wires || this.charge < 1) { noise.dry(); return false; } if (this.zap > 0) return false; /* the last one is still flashing: a double tap costs only one */ if (--this.zaps < 1) this.charge = 0; this.zap = .55; const { car, dead, hit } = this.G, l = [];
-    for (const z of [...dead]) { if (z.life <= 0) continue; const ex = z.x - car.x, ez = z.z - car.z; if (!z.slot && !this.near(z.x, z.z)) continue; l.push(z); const n = Math.hypot(ex, ez) || 1, giant = z.kind === 'giant'; if (giant) this.G.daze(z); /* too fat to die of it: it lets go and stands still for a moment */ hit(z, giant ? 1100 * (this.gear.want.shock || 1) : 1e6, ex / n, ez / n, 3); z.fry = 1.1; }
+    for (const z of [...dead]) { if (z.life <= 0) continue; const ex = z.x - car.x, ez = z.z - car.z; if (!z.slot && !this.near(z.x, z.z)) continue; l.push(z); const n = Math.hypot(ex, ez) || 1, giant = z.kind === 'giant'; if (giant) this.G.daze(z); /* too fat to die of it: it lets go and stands still for a moment */ this.G.by('burn', () => hit(z, giant ? 1100 * (this.gear.want.shock || 1) : 1e6, ex / n, ez / n, 3)); z.fry = 1.1; }
     this.struck = l; noise.zap(l.length); return true;
   }
   look() { // who could be shot at, nearest first

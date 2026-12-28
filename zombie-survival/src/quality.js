@@ -42,6 +42,7 @@ export function fromOld(s) { // the choices of versions up to 0.48.0, so that th
   const f = FRESH(), g = obj(s.gfx) ? s.gfx : {}; for (const k of ['fog', 'soft', 'caus', 'fine', 'wild', 'mirror', 'sky', 'film', 'aa']) f.set[k] = g[k] === true ? top(k) : k === 'aa' ? 1 : 0;
   if ([1, 2, 3].includes(g.sh)) f.set.sh = g.sh + 1; if (g.noao === true) f.set.ao = 0; if (s.fx === false) f.set.post = 0; if (s.mb === true) f.set.mb = 1; f.res = g.res === 1 ? 65 : g.res === 2 ? 80 : 100; f.dyn = f.adapt = s.q === 'auto' || !s.q; return f;
 }
+export const capped = (c, level, k, v) => level === 'perf' && c.adapt ? Math.min(v, PROFILES.perf.set[k]) : v; // where the game has sunk to the fastest profile by itself, no single choice from before keeps it slow
 export const valueOf = (c, level, k) => c.none ? low(k) : c.set[k] ?? PROFILES[level].set[k];
 export function choose(c, level, k, v) { // one tap. What it needs comes along, so that no switch is on and does nothing
   c.none = false; c.set[k] = v; const n = NEEDS[k]; if (n && v > 0 && valueOf(c, level, n[0]) < n[1]) c.set[n[0]] = n[1];
@@ -67,6 +68,7 @@ export class Frames { constructor(n = 600) { this.l = []; this.n = n; this.late 
 // Keeps the game smooth by itself: tick() twice a second. First a slightly smaller picture, then single effects, then a much smaller picture, then a lower profile.
 // It comes back the same way, but slowly, and after every step down it waits longer, because a warm phone stays slow. Nothing changes more often than every two seconds.
 // on: { dyn(), adapt(), resize(), rest() one effect less, false when none is left; wake() one more; lower() a lower profile, false at the lowest }
+export const CRAWL = 24; // below this many pictures a second small steps take far too long
 export class Adapt {
   constructor(on) { this.on = on; this.reset(); this.wait = 24; }
   reset() { this.scale = 1; this.done = []; this.bad = this.good = 0; this.bound = false; this.first = 0; this.vain = 0; this.soft = true; this.mark = 0; this.stuck = false; this.since = 99; }
@@ -80,7 +82,7 @@ export class Adapt {
   cool() { return this.smaller(.7) || this.effect() || this.smaller(.5); } // less heat, however fast it runs
   up() { const d = this.done.pop(); if (d === 'r') { this.scale = Math.min(1, Math.round((this.scale + .1) * 100) / 100); this.on.resize(); } else if (d === 'e') this.on.wake(); this.since = 0; }
   tick(fps, late = 0, warm = false) { // late: share of pictures that came too late. warm: the phone is hot, so nothing is added
-    this.fps = fps; this.since += .5; const near = this.soft && fps >= 52 && fps < 56, slow = fps < 52, jerky = !slow && late > .12; if (slow) { this.bad++; this.good = 0; } else if (near || jerky) { this.bad += .5; this.good = 0; } else { this.bad = Math.max(0, this.bad - 1); this.good++; this.stuck = false; }
+    this.fps = fps; this.since += .5; this.crawl = fps < CRAWL ? (this.crawl || 0) + 1 : 0; if (this.crawl > 5) { this.crawl = 0; if (this.on.floor && this.on.adapt() && this.on.floor()) { const w = this.wait; this.reset(); this.wait = Math.min(600, w * 2); return; } } const near = this.soft && fps >= 52 && fps < 56, slow = fps < 52, jerky = !slow && late > .12; if (slow) { this.bad++; this.good = 0; } else if (near || jerky) { this.bad += .5; this.good = 0; } else { this.bad = Math.max(0, this.bad - 1); this.good++; this.stuck = false; }
     if (near && this.bad > 3 && this.mark && fps < this.mark + 1 && ++this.vain > 1) { this.soft = false; this.bad = 0; return; } // two steps did not help: the screen itself is a little under 60
     if (this.bad > 3) { this.mark = near ? fps : 0; this.bad = 0; this.down(); } else if (this.good > this.wait && fps > 56 && !warm && this.done.length) { this.good = 0; this.up(); }
   }
