@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.45.0', '28 Dec 2026', [
+    'Your car travels with you: sail to ZombieLand and drive the same car there, if that game has a place for it. You need to be signed in to your account',
+    'It also stays safe in your garage. No car gets lost and none is doubled',
+    'Come back by ship and you stand on the quay again, in the car you brought',
+    'Garage, showroom and workshop: the colours are right at night too when you drive out, and the sun no longer shines through the roof onto the floor',
+  ]],
   ['5.44.0', '28 Dec 2026', [
     'The international harbour: two big car ferries lie at the quay, one for ZombieLand and one for ScrapLand. You find it on the coast road between the towns, or with Show me the way',
     'Drive up the ramp and stop in the yellow box on the deck. Touch Sail to ZombieLand: the ramp closes, the horn sounds, the ship leaves, and after five seconds ZombieLand opens',

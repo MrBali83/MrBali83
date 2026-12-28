@@ -9,8 +9,8 @@ const DECK = 1.3, STERN = -3, RAMP = 13.2, HALF = 5, IN = 9.6, END = -86, ROOF =
 export const PARK = { z0: -28, z1: -46, w: 3.1 }; // the marked place on the car deck
 // pkg: which app the ship leads to. ScrapLand has none yet, so its ship cannot leave
 export const SHIPS = [
-  { id: 'zombie', name: 'ZombieLand', side: -1, open: true, hull: '#2f5e49', band: '#7fbf3a', deck: '#39463f', ink: '#a8f05a', back: '#16221d' },
-  { id: 'scrap', name: 'ScrapLand', side: 1, open: false, hull: '#a8502a', band: '#e8c23a', deck: '#5b5048', ink: '#ffd257', back: '#3a2016' },
+  { id: 'zombie', game: 'zombieland', name: 'ZombieLand', side: -1, open: true, hull: '#2f5e49', band: '#7fbf3a', deck: '#39463f', ink: '#a8f05a', back: '#16221d' },
+  { id: 'scrap', game: 'scrapland', name: 'ScrapLand', side: 1, open: false, hull: '#a8502a', band: '#e8c23a', deck: '#5b5048', ink: '#ffd257', back: '#3a2016' },
 ];
 
 // Ships are seen from further away than anything else here: the haze takes them later. shine: how much a room below deck glows by itself, because its many lamps are only painted on
