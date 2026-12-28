@@ -80,6 +80,14 @@ account.start();                                                  // once, when 
 
 The account's screen: `const sheet = new Sheet(account, { theme: { bg: '#101418', hot: '#e0b020' }, cars: id => nameOf(id) })`, then `sheet.open()` from the game's own button, the player closes it with its cross or by pulling it down, `sheet.label()` for the words on it, `sheet.back()` for the phone's back button and `sheet.refresh()` from `changed`.
 
+Which cars the player owns, how they look, and the imported ones: they all stand in DriverLand.
+
+```js
+account.garage; // { 'gar:leon': [time, 1], 'order:bmw': [time, { from, to }], 'look:leon': [time, { ... }], own1: [time, { ... }] }, null for what is gone. null as a whole: a guest, or a player without DriverLand
+```
+
+It comes by itself with the next sync after a change and stays for the time without internet. When DriverLand is on the same device its own save can be newer: `garage()` in `games/zombieland/cloud.js` shows how to put both together.
+
 When a ship from DriverLand brings somebody, and when they go home:
 
 ```js

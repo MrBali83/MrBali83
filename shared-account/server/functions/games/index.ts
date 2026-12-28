@@ -65,6 +65,7 @@ const WAYS: Record<string, (c: Call) => Promise<unknown>> = {
   'POST sync': mine('sync', c => only(c.body, 'book', 'n', 'all', 'top', 'ops')),
   'GET save': mine('save_get', c => c.q.has('rev') ? { rev: Number(c.q.get('rev')) || 0 } : {}),
   'PUT save': mine('save_put', c => only(c.body, 'base', 'data', 'note')),
+  'GET garage': mine('garage'), // which cars the player has in DriverLand and how they look, for the other games
 };
 
 async function door(req: Request): Promise<Response> {

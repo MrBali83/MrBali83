@@ -6,8 +6,8 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 
 | Test | Result | |
 |---|---|---|
-| `test/server.test.mjs` | 38 of 38 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests, and cars that travel by ship |
-| `test/sdk.test.mjs` | 30 of 30 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, and 200 random events over a terrible connection |
+| `test/server.test.mjs` | 39 of 39 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests, cars that travel by ship, and which cars the other games may see |
+| `test/sdk.test.mjs` | 31 of 31 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, the cars of DriverLand on a device without it, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 6 of 6 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
 | `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.45.0 on two pretend phones |
@@ -16,10 +16,11 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 | `test/garage.test.mjs` | 8 of 8 | its garage places for 10,000 scrap each and one car exchanged for another, with two phones, also without internet; the open hangar follows the other phone; the look of a car comes along whole, also fields this version does not know |
 | `test/used.test.mjs` | 7 of 7 | used cars of the showroom on two phones: ordered, cancelled, scrapped, bought again, also without internet, with an older version and as a guest. Run with DriverLand 5.43.0, the first that sells them |
 | `test/ship.test.mjs` | 10 of 10 | both games on one phone, with the buttons a player taps: a car goes to ZombieLand by ship and home again, in the middle of a run, without internet, with 4.5 and 9 seconds for every answer, as a guest, with an imported car, with one that has no place there and with one that is scrapped on the way |
+| `test/cars.test.mjs` | 7 of 7 | both games on a phone and ZombieLand alone on a tablet: ordered, delivered, painted and scrapped cars are known there, also after a restart without internet, with another player in DriverLand and with half a save |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
 | `test/rich.test.mjs` | 3 of 3 | two full saves from before the account come together: the scrap of both games is added up and every part is kept, whichever game signs in first |
-| `test/live.mjs` | 15 of 15 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.56 s, and right after a pause about twice as long |
-| `test/live-games.mjs` | 10 of 10 steps **on the live server** | both real games on one phone and ZombieLand on a tablet, with a used car and a journey by ship as a player makes it, with one test account, which is deleted again |
+| `test/live.mjs` | 16 of 16 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, the ship, the cars, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.63 s, and right after a pause about twice as long |
+| `test/live-games.mjs` | 11 of 11 steps **on the live server** | both real games on one phone and ZombieLand on a tablet, with a used car and a journey by ship as a player makes it, with one test account, which is deleted again |
 
 ZombieLand's own tests on the version with the account: on 0.57.0 flags, hoist, keep, garage and moves, before that on 0.55.0 also unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. ZombieLand's own full test run was made again on the released 0.62.1. DriverLand's own tests belong to its releases and were not repeated here.
 

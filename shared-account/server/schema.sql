@@ -120,7 +120,7 @@ create function games.keep() returns trigger language plpgsql as $$ begin raise 
 create trigger keep before update or delete on games.ledger for each row execute function games.keep();
 create trigger keep_all before truncate on games.ledger for each statement execute function games.keep();
 
-create table games.saves (                                        -- each game's own progress, a copy in the cloud. Only that game reads it
+create table games.saves (                                        -- each game's own progress, a copy in the cloud. Only that game reads it, and of DriverLand's the cars go to every game
   player uuid not null references games.players on delete cascade, game text not null references games.games, rev int not null, data jsonb not null, note jsonb,
   device text not null default '', at timestamptz not null default now(), primary key (player, game, rev)
 );
@@ -172,7 +172,8 @@ create function games.km_of(p uuid) returns jsonb language sql stable as $$ -- m
 create function games.state(p uuid, g text) returns jsonb language sql stable as $$ -- what a game needs after every exchange
   select jsonb_build_object('id', code, 'name', name, 'avatar', avatar, 'v', version, 'scrap', scrap, 'things', games.things_of(p, g), 'known', (select coalesce(jsonb_agg(c.item order by c.item), '[]') from games.item_games c join games.items i on i.key = c.item where c.game = g and i.per <> 'once'), 'since', created_at, 'now', floor(extract(epoch from clock_timestamp()) * 1000),
     'km', games.km_of(p), 'cars', (select coalesce(jsonb_object_agg(car, m), '{}') from (select car, sum(m) m from games.km where player = p group by car) q), 'own', (select coalesce(jsonb_object_agg(car, m), '{}') from games.km where player = p and game = g), 'stats', (select coalesce(jsonb_object_agg(key, v), '{}') from games.stats where player = p and game = g), 'goals', (select count(*) from games.reached where player = p),
-    'save', (select jsonb_build_object('rev', rev, 'at', at, 'device', device, 'note', note) from games.saves where player = p and game = g order by rev desc limit 1)) from games.players where id = p $$;
+    'save', (select jsonb_build_object('rev', rev, 'at', at, 'device', device, 'note', note) from games.saves where player = p and game = g order by rev desc limit 1),
+    'garage', case when g <> 'driverland' then (select max(rev) from games.saves where player = p and game = 'driverland') end) from games.players where id = p $$; -- garage: there is news from it when this number is higher than before
 
 create function games.total(p uuid, g text, s text) returns bigint language sql stable as $$ -- one number of a player, for the achievements
   select case when s = 'km' then (select coalesce(sum(m), 0) / 1000 from games.km where player = p and (g is null or game = g))
@@ -489,6 +490,9 @@ begin
   return jsonb_build_object('rev', c.rev, 'at', c.at, 'device', c.device, 'note', c.note, 'data', c.data, 'older', (select coalesce(jsonb_agg(jsonb_build_object('rev', rev, 'at', at, 'device', device, 'note', note) order by rev desc), '[]') from games.saves where player = s.player and game = s.game and rev < c.rev));
 end $$;
 
+create function games.api_garage(s games.sessions, a jsonb) returns jsonb language sql stable as $$ -- the player's cars as DriverLand last saved them, for all other games: which ones, what is ordered, how they look, and the imported ones whole. Each with the time it last changed
+  select coalesce((select jsonb_build_object('rev', c.rev, 'at', c.at, 'd', (select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each(case when jsonb_typeof(c.data -> 'd') = 'object' then c.data -> 'd' else '{}' end) e where e.key ~ '^((gar|order|look):|own[0-9]$)')) from games.saves c where c.player = s.player and c.game = 'driverland' order by c.rev desc limit 1), '{"rev": 0, "d": {}}') $$;
+
 /* ================= from game to game by ship ================= */
 -- A car never leaves its garage in DriverLand, and nothing is written into the other game. The ticket only says which of the player's cars comes along: so there is nothing to double, and nothing is lost when the other game does not open.
 create function games.berth(p uuid, car text, goal text) returns jsonb language plpgsql stable as $$ -- may this car go there? {"car": its name over there} or {"why": ...}
@@ -586,7 +590,7 @@ begin
   select * into s from games.sessions where token = decode(args ->> 'token', 'hex') and ended_at is null and expires_at > now(); if not found then return games.no(401, 'signed_out'); end if;
   if not games.pass('all:' || s.player, 150, 60) then return games.no(429, 'too_many', '{"wait": 30}'); end if;
   if s.seen_at < now() - interval '10 minutes' then update games.sessions set seen_at = now(), expires_at = now() + interval '180 days' where id = s.id; if random() < .02 then perform games.sweep(); end if; end if;
-  return case action when 'sync' then games.api_sync(s, args) when 'link' then games.api_link(s, args) when 'me' then games.api_me(s, args) when 'history' then games.api_history(s, args) when 'save_put' then games.api_save_put(s, args) when 'save_get' then games.api_save_get(s, args)
+  return case action when 'sync' then games.api_sync(s, args) when 'link' then games.api_link(s, args) when 'me' then games.api_me(s, args) when 'history' then games.api_history(s, args) when 'save_put' then games.api_save_put(s, args) when 'save_get' then games.api_save_get(s, args) when 'garage' then games.api_garage(s, args)
     when 'ticket' then games.api_ticket(s, args) when 'sail' then games.api_sail(s, args) when 'land' then games.api_land(s, args) when 'logout' then games.api_logout(s, args) when 'sessions' then games.api_sessions(s, args) when 'password' then games.api_password(s, args) when 'recovery' then games.api_recovery(s, args) when 'profile' then games.api_profile(s, args) when 'delete' then games.api_delete(s, args) else games.no(404, 'no_such_action') end;
 end $$;
 

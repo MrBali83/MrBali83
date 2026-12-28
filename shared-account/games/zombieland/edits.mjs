@@ -31,6 +31,7 @@ function acctText() {
 cloud = connect({ save, persist, busy: () => run.on || hoist.on, playing: () => mode === 'play', other: () => { try { return JSON.parse(window.PhoneApp.garage()); } catch (e) { return null; } }, again: acctGear, aside: () => { if (run.on) title(); }, restore: s => forSheet.restore(s), wipe: () => forSheet.reset(), toast: s => mode === 'play' ? say('', s, 3) : cloud.sheet.say(s), changed: () => acctText() });
 acctText(); $('acB').onclick = $('acL').onclick = () => cloud.sheet.open(); cloud.account.start();
 window.GAME = {`],
+  ['src/main.js', `text = app.garage() || ''; g = readGarage(`, `text = cloud ? cloud.garage() : app.garage() || ''; g = readGarage(`, /cloud\.garage\(\)/], // the cars of the account, also when DriverLand is not on this device
   ['src/main.js', `window.GAME = {`, `window.GAME = { cloud,`, /window\.GAME = \{[^\n]*\bcloud\b/],
   ['src/main.js', `window.__back = () => { if (!$('co').hidden)`, `window.__back = () => { if (cloud.sheet.back()) return true; if (!$('co').hidden)`, /window\.__back = [^\n]*\bcloud\.sheet\.back\(\)/],
 ];

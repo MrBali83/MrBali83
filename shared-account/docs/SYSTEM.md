@@ -77,7 +77,7 @@ erDiagram
 | `km`, `stats`, `reached` | metres by game and car, statistics by game, achievements |
 | `things` | one row is one thing in exactly one place: a car, the store, or the whole account |
 | `ledger` | every change of scrap: when, which game, why, how much, the balance after it. Changing or deleting is refused |
-| `saves` | each game's own progress: the last three, and the last of each day for a week |
+| `saves` | each game's own progress: the last three, and the last of each day for a week. Only that game reads it. From DriverLand's the cars go to every game |
 | `snapshots` | the account before the first change of a day, two weeks back |
 | `incidents`, `gates` | what looked wrong, for 90 days, and how often something may be tried |
 

@@ -44,6 +44,14 @@ One address for all games: `https://<project>.supabase.co/functions/v1/games/v1`
 
 Names have 3 to 16 letters or numbers; capitals, spaces and dots make no difference when somebody signs in. There is no email behind an account: the recovery code is the only way back after a lost password, and it is shown once.
 
+## The cars
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /garage` | | `rev`, `at` and `d`: the cars that DriverLand saved last, for every other game |
+
+All cars of a player stand in DriverLand's garage. `d` has them in pieces, each as `[when it last changed, what it is now]`, with `null` for what is gone: `"gar:leon": [1798432363135, 1]` stands in the garage, `"order:bmw"` is ordered (`from`, `to`), `"look:leon"` is its paint, wheels and tuning, and `"own1"` an imported car with everything about it. The state below says with `garage` which `rev` is the newest, so a game asks only when that number has grown. Without a garage the answer is `{ "rev": 0, "d": {} }`.
+
 ## By ship to another game
 
 | Call | Body | Answer |
@@ -67,11 +75,11 @@ Register, sign in, link and sync all answer with the same state:
   "stats": { "best": 10, "play": 310, "kills": 828, "saved": 43 },
   "things": { "atlas": { "guns": 1, "armour": 2 }, "*": { "diamond": 1 }, "store": [["shock", 1]] },
   "known": ["armour", "guns", "nitro", "..."],
-  "goals": 2,
+  "goals": 2, "garage": 12,
   "save": { "rev": 4, "at": "2026-12-28T04:30:00Z", "device": "Galaxy S24+" } }
 ```
 
-`v` grows with every change: an answer with a smaller `v` is an old one. Kilometres are metres: `cars` in all games, `own` in this one. `things` only holds what works in the game that asks, by car, with `*` for the whole account and `store` for what is taken off. `known` lists the things the server looks after; everything else is the game's own business. `goals` is how many achievements are reached, `now` the server's clock.
+`v` grows with every change: an answer with a smaller `v` is an old one. Kilometres are metres: `cars` in all games, `own` in this one. `things` only holds what works in the game that asks, by car, with `*` for the whole account and `store` for what is taken off. `known` lists the things the server looks after; everything else is the game's own business. `goals` is how many achievements are reached, `garage` the number of DriverLand's newest save (see "The cars"; DriverLand itself gets `null`), `now` the server's clock.
 
 ## Link: once for every installed game
 

@@ -45,10 +45,21 @@ export function connect(h) { // h: { save, persist(), busy(), playing(), other()
     },
     swap(s) { h.aside(); if (s) h.restore(s); else h.wipe(); }, changed() { if (!ready) return; const a = account.my; if (a && !save.nick) save.nick = a.name.slice(0, 14).trim(); sheet.refresh(); h.changed(); },
   };
-  let ready = false, had = {}; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (CARS.find(c => c.id === id) || {}).name, closed: h.changed }); ready = true;
+  let ready = false, had = {}, seen = {}; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (CARS.find(c => c.id === id) || {}).name, closed: h.changed }); ready = true;
   return { account, sheet, host, label: () => sheet.label(),
     sail(to, id) { return account.sail(to, id === 'van' ? 'sprinter' : id ? nameOf(id) : null); }, // home by ship with this car, or without one: call it before the other game opens. Its van is DriverLand's Sprinter. -> {ok, car, why}, within six seconds in any case
     async landing() { const l = await account.landing(), id = l && l.car ? l.car.split(':')[0] : null; return l && { ...l, car: id && (id === l.car || nameOf(id) === l.car) ? id : null }; }, // did somebody come by ship? -> null, or once {from, car, load: {look}, why}. An imported car has to be known here as well
+    garage() { // what window.PhoneApp.garage() says, DriverLand's save as text, with everything in it that the account knows better: cars, orders, their looks and the imported ones. So they are also here when DriverLand is not on this device, or was not opened on it since. A guest gets the phone's text as it is
+      let text = ''; try { text = window.PhoneApp.garage() || ''; } catch (e) {} const d = account.garage; if (!d) return text; if (seen.text === text && seen.d === d) return seen.out;
+      let s = null; try { s = JSON.parse(text); } catch (e) { if (text) return text; /* DriverLand is saving just now */ } const who = obj(obj(s).acct), theirs = !!who.id && who.id !== account.my.id, t = theirs ? {} : obj(who.t); if (!obj(s).km || theirs) s = { km: {} }; // the cars of another player are not these
+      const g = obj(s.gar), o = { ...s, look: { ...s.look }, own: { ...s.own }, gar: { ...g, cars: [...g.cars || []], orders: [...g.orders || []] } }, is = { gar: id => o.gar.cars.includes(id), order: id => o.gar.orders.some(q => q.id === id), look: id => id in o.look };
+      for (const [k, q] of Object.entries(d)) { // for each piece the newer one counts, by the server's clock
+        const [what, id] = k.split(':'), [at, v] = Array.isArray(q) ? q : []; if (!(at > (t[k] ? t[k][1] : (is[what] ? is[what](id) : k in o.own) ? 0 : -1))) continue;
+        if (what === 'gar') { o.gar.cars = o.gar.cars.filter(c => c !== id); if (v) o.gar.cars.push(id); } else if (what === 'order') { o.gar.orders = o.gar.orders.filter(c => c.id !== id); if (v) o.gar.orders.push({ ...v, id }); }
+        else if (what === 'look') { const x = obj(o.look[id]).x; o.look[id] = { ...v, ...x ? { x } : {} }; } else if (v) o.own[k] = v; else delete o.own[k];
+      }
+      seen = { text, d, out: JSON.stringify(o) }; return seen.out;
+    },
     earn(why, n) { account.earn(why || 'other', n, EACH[why] ? Math.max(1, Math.round(n / EACH[why])) : 1); }, // 'saved' with 40 scrap: two people
     pay(o, id, had) { // the workshop has sold something: o as in offers(), had: what the car had before
       const k = o.move || o.k, price = o.cost; if (o.move) return o.n ? account.move(k, { lv: o.n, from: 'store', at: id, price }) : account.move(k, { lv: had[k], from: id, at: 'store' });
