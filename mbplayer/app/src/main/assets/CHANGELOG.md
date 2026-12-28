@@ -1,6 +1,9 @@
 # MBplayer changelog
 <!-- Newest first. The build publishes the top section to the MBS APK store description. -->
 
+## 17.1
+- Settings → Display & buttons → "📺 Play on TV button" switch: hide or show the TV button under the video (on by default).
+
 ## 17.0
 - 📺 Play on TV (button next to Share in the player): Chromecast / Google TV / Android TV, smart TVs on your Wi-Fi (Samsung, LG, Sony, Philips… via DLNA), or screen mirroring (Smart View / Cast screen) in full quality. The phone pauses while the TV plays; the same button stops it.
 - Smoother tabs: Home and Subs show their last list instantly and refresh quietly in the background instead of showing a spinner and an empty screen. Each tab keeps its scroll position when you switch back.

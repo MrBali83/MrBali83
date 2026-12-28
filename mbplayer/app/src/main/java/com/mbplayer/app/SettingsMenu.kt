@@ -106,6 +106,7 @@ class SettingsMenu(
             Sheet.Row.Toggle("👍 Like button", Prefs.LIKE, "Shows likes; tap saves to your Liked videos"),
             Sheet.Row.Toggle("👎 Dislike button", Prefs.DISLIKE, "Shows dislikes; tap hides the video from suggestions"),
             Sheet.Row.Toggle("↗ Share button", Prefs.SHARE),
+            Sheet.Row.Toggle("📺 Play on TV button", Prefs.TV),
             Sheet.Row.Toggle("⊘ Don't show content like this", Prefs.NOPE, "Button on previews and under the video"),
             Sheet.Row.Toggle("Open vertical videos as Reels", Prefs.REELS_AUTO,
                 "Upright videos play full screen in Reels; normal videos play normally"),
