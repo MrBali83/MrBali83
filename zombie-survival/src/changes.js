@@ -1,5 +1,6 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['0.52.0', '28 Dec 2026', ['Faster: zombies far away are drawn with a simpler shape, and whatever is outside the picture is not drawn at all', 'Far fewer short stops: the game leaves much less rubbish in the memory, and long calculations are spread over several pictures', 'Less memory: only two maps are kept at a time', 'Zombies far away think less often, close by nothing changes']],
   ['0.51.1', '26 Dec 2026', ['Time attack runs on without a break: the screen to choose an upgrade is gone there, alone and with friends']],
   ['0.51.0', '26 Dec 2026', ['Time attack with up to 4 friends: choose it when you create a game. The same waves for everybody, and the run ends when all of you are caught', 'The team has its own best time on every map', 'Everybody needs this version to play together']],
   ['0.50.0', '26 Dec 2026', ['With friends the red button for the next wave is there too, for the player who leads the run. At most three waves at once for the whole group', 'The others see who started the wave. When the lead changes, the button goes with it']],

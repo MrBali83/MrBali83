@@ -315,10 +315,13 @@ function beach(n) { // between the last houses and the water
   if (n < 3 || n === 5) for (let i = 0; i < 26; i++) { const a = i / 26 * S * 2 + span(-.1, .1), [x, z] = at0(a, span(15, 21)); if (ok(x, z, 2.5) && street(x, z) > 9) palm(x, z); }
 }
 const maps = [], fill = (to, from) => { to.length = 0; to.push(...from); };
+const used = []; function forget(scene, n) { // only this map and the last one stay in memory: a weak phone has little of it. It is built again, just the same, when somebody comes back
+  const m = maps[n]; if (!m) return; maps[n] = null; scene.remove(m.group); m.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
+}
 export function useMap(scene, n) { // builds a map the first time it is needed and puts it on the stage
   setMap(n); for (const m of maps) if (m) m.group.visible = false; let m = maps[n];
   if (!m) { wrecks.length = things.length = cols.length = lamps.length = fires.length = 0; seed = 77 + n * 1000; const group = new THREE.Group(); [townStreets, desert, rainforest, arctic, harbour, bigCity, savanna][n](); if (n === 2) fires.push([PEAK.x, PEAK.z]); beach(n); m = maps[n] = { group, ...build(group, n), cols: [...cols], lamps: [...lamps], fires: [...fires] }; scene.add(group); }
-  standing(m); m.group.visible = true; return m;
+  used.splice(0, used.length, n, ...used.filter(k => k !== n)); while (used.length > 2) forget(scene, used.pop()); standing(m); m.group.visible = true; return m;
 }
 const FLAT = new THREE.Matrix4().makeScale(0, 0, 0), HOLD = new THREE.Matrix4(); let mown = null;
 export function mow(m, inside) { // no grass where inside(x, z) says so; without it all of it is back

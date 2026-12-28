@@ -21,7 +21,7 @@ export function footing(x, z) { // metres above the ground
     else { const e = Math.hypot(Math.max(0, u - o.u), Math.max(0, v - o.v)); if (e > .3) continue; h = (o.lean ? clamp(o.lean[2] - o.lean[0] * dx - o.lean[1] * dz, 0, 2.2) /* a slab that lies askew is a ramp */ : o.top) * (1 - e / .3); } y = Math.max(y, h); }
   return y;
 }
-export const solid = (x, z) => l.filter(o => o.kind !== 'heap' && o.top > STEP && Math.hypot(x - o.x, z - o.z) < o.r + 1).map(o => ({ x: o.x, z: o.z, ca: o.ca, sa: o.sa, hx: o.u, hz: o.v, r: o.r })); // too big to climb: round it
+const NONE = []; export const solid = (x, z) => !l.length ? NONE : l.filter(o => o.kind !== 'heap' && o.top > STEP && Math.hypot(x - o.x, z - o.z) < o.r + 1).map(o => ({ x: o.x, z: o.z, ca: o.ca, sa: o.sa, hx: o.u, hz: o.v, r: o.r })); // too big to climb: round it
 export function climb(b, dt, v) { // b.rise: how high the feet are. b.clim 0..1: how hard it is just now
   if (!l.length && !b.rise && !b.clim) return; const f = footing(b.x, b.z), a = v > .1 ? footing(b.x + Math.cos(b.dir) * .45, b.z + Math.sin(b.dir) * .45) : f, r = b.rise || 0; b.rise = r + clamp((f - r) * Math.min(1, dt * 8), -dt * 5, dt * 4); if (b.rise < .004 && !f) b.rise = 0;
   const want = v > .1 ? clamp(Math.max(a - b.rise, Math.abs(a - f)) * 2.4 + (f > .15 ? .30 : 0), 0, 1) : 0; b.clim = (b.clim || 0) + (want - (b.clim || 0)) * Math.min(1, dt * 7); if (b.clim < .01 && !want) b.clim = 0;
