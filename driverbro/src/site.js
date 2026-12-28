@@ -26,6 +26,7 @@ export function findSite(car, half, seen, eye) {
   return best;
 }
 export const setPad = S => { PAD.on = !!S; if (S) Object.assign(PAD, { x: S.x, z: S.z, y: S.y, c: Math.cos(S.a), s: Math.sin(S.a), x0: -HX - 6, x1: HX + 1.5, hz: HZ + 1.5 }); };
-// the wall a car bumps into, for everything that asks the world
-export const wallOf = S => ({ x: S.x, z: S.z, hx: HX + .35, hz: HZ + .45, pr: .3, ca: Math.cos(S.a), sa: Math.sin(S.a), r: Math.hypot(HX, HZ) + .5, h: 7 });
+// the walls a car bumps into, for everything that asks the world. A house in the desert is one shut box; the one at the airfield can be driven into: walls with a gate between them, and the cars and tools that stand inside
+export const wallsOf = S => { const b = (u, v, hx, hz, h = 7, t = 0) => { const [x, z] = toWorld(S, u, v), a = S.a + t; return { x, z, hx, hz, pr: Math.min(.5, Math.min(hx, hz) * .9), ca: Math.cos(a), sa: Math.sin(a), r: Math.hypot(hx, hz) + .1, h }; }; if (S.port === undefined) return [{ ...b(0, 0, HX + .35, HZ + .45), pr: .3 }];
+  const w = (HZ + .4 - GATE) / 2; return [...[-1, 1].flatMap(k => [b(-HX - .1, k * (GATE + w), .35, w), b(0, k * (HZ - .1), HX, .5)]), b(HX - .1, 0, .5, HZ), b(-HX + 2.9, -HZ + 2.6, 2.3, 1.1, 4, .5), b(-HX + 3.2, HZ - 1.9, 2.3, 1, 2, -.25), b(HX - 3, -HZ + 2.3, 2.3, 1, 2, -.35)]; }, GATE = 3.2;
 export { height, padAt };

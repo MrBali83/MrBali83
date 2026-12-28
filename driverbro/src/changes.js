@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.40.0', '28 Dec 2026', [
+    'Your garage is part of the world: roll up to it and the doors open by themselves. Your own cars stand inside, and you drive straight in',
+    'The workshop stands beside the garage at every airport, with the same door. Drive in and stop, and tuning opens',
+    'A road with lines and arrows leads to both, by day and by night',
+    'Inside the garage, tap Open my garage to choose another car. You then drive out through the doors',
+  ]],
   ['5.39.0', '28 Dec 2026', [
     'Many more logos for your doors: the flags of the countries, yin and yang, peace, dragon, flames, crown, planets and more. Choose Small or Big under Logo on the doors, then tap Change',
     'Type a name to find a logo. You see it on the car right away, and friends see it too',

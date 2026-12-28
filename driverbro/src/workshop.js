@@ -35,6 +35,8 @@ export const WALLS = [
     l.push(cyl(.30, .30, 1.2, RED, -4.7, .55, .7, 0, 0, Math.PI / 2, 14), box(.5, .32, .36, DARK, -4.7, 1.0, .7), cyl(.16, .16, .14, STEEL, -4.35, 1.02, .7, 0, 0, Math.PI / 2, 12), box(1.0, .12, .34, RED, 4.7, .14, 1.0), cyl(.09, .09, .10, STEEL, 5.12, .24, 1.0), rod([4.3, .16, 1.0], [3.7, .95, 1.0], .025, STEEL, 6), lathe(.24, .035, '#d06a1e', 4.3, 1.7, .10), lathe(.20, .035, '#d06a1e', 4.3, 1.7, .16)); return l; },
 ];
 export function sign(t, w, h, ink, back = '#101114') { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = back; g.fillRect(0, 0, 512, c.height); g.strokeStyle = ink; g.lineWidth = 6; g.strokeRect(9, 9, 494, c.height - 18); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = c.height * .62; do { g.font = `700 ${s}px "Saira Condensed",sans-serif`; s -= 4; } while (g.measureText(t).width > 450); g.shadowColor = ink; g.shadowBlur = 14; g.fillText(t, 256, c.height * .53); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: x, toneMapped: false, fog: false })); }
+// How much brighter things have to be so that they look lit by lamps, whatever the light outside is: for a room that is drawn in the game's own scene
+export function lamplight(hemi, bright = 1.7) { const n = MID.copy(hemi.color).lerp(hemi.groundColor, .4), g = (n.r + n.g + n.b) / 3, t = LAMP, i = .8 * bright / Math.max(.05, hemi.intensity), k = (a, b) => Math.min(9, Math.max(1, i * a / Math.max(.05, (b + g) / 2))); /* not all of the colour of the night is taken out: too much of it would glow like neon */ return OUT.setRGB(k(t.r, n.r), k(t.g, n.g), k(t.b, n.b)); } const LAMP = new THREE.Color('#e8eefc'), OUT = new THREE.Color(), MID = new THREE.Color();
 const GW = 6.4, GH = 4.9, TOP = 8.2; // the size of the gate, the height of the house. The tallest truck is 4.0 m high and 3.4 m wide with its mirrors
 export class Workshop {
   constructor(env, slim) { this.env = env; this.slim = slim; this.scene = null; this.guests = []; this.noise = new ShopNoise(); this.ride = new DriveIn(); this.flash = 0; }
@@ -77,11 +79,15 @@ export class Workshop {
     { const g = this.spots[1]; this.arc.position.set(1.5, 1.15, 0).applyAxisAngle(UP, g.rotation.y).add(g.position); }
   }
   // the house as it stands in the desert while nobody goes in: gate shut, nothing drawn of what is inside. home: the game's scene, ox, oz: its origin
-  stand(home, ox, oz, cam) {
-    const S = this.site; if (!this.scene || !this.hall) return; if (!S) { this.hall.removeFromParent(); return; } const h = this.hall; if (h.parent !== home) home.add(h); this.put(ox, oz); this.hush(true); this.roof.visible = this.yard.visible = true; this.door.scale.y = 1; this.out.visible = this.arc.visible = false;
+  stand(home, ox, oz, cam, o) { // o: { x, z, dt, hemi } the car that may drive in, at the airfield. Returns 1 when the gate starts to open, -1 when it starts to shut
+    const S = this.site; if (!this.scene || !this.hall) return 0; if (!S) { this.hall.removeFromParent(); return 0; } const h = this.hall; if (h.parent !== home) home.add(h); this.put(ox, oz); this.hush(true); this.roof.visible = this.yard.visible = true; this.door.scale.y = 1; this.out.visible = this.arc.visible = false;
     D.copy(cam.position); h.worldToLocal(D); h.visible = Math.abs(D.x) > this.hx + 1.2 || Math.abs(D.z) > this.hz + 1.2 || D.y > TOP + 1; // a camera inside the walls looks through them
-    this.trim(true);
+    this.trim(true); if (S.port === undefined || !o) { this.open = 0; return 0; }
+    const u = o.z - S.z, v = Math.abs(o.x - S.x), want = u < 0 ? u > -this.hx - 32 && v < 15 : u < this.hx && v < this.hz, was = this.open || 0; this.open = Math.min(1, Math.max(0, was + (want ? o.dt : -o.dt) / 1.8)); if (this.open > 0) {
+      h.visible = true; this.hush(false); this.apart.visible = false; this.lift.g.visible = false; this.door.scale.y = Math.max(.05, 1 - this.open); this.dim(); const c = lamplight(o.hemi, 2.6); this.lit.color.copy(c); for (const g of this.guests) g.m.mats.forEach(m => m.color.copy(c)); this.warm = true; }
+    return want && was === 0 ? 1 : !want && was === 1 ? -1 : 0;
   }
+  dim() { if (this.lit) return; this.lit = this.solid.clone(); for (const g of [this.floor, this.bay, this.lift.g, ...this.walls, ...this.spots]) g.traverse(m => { if (m.material === this.solid) m.material = this.lit; }); } // its own light: what is inside is not as dark as the night outside
   put(ox, oz) { const S = this.site, h = this.hall; h.position.set(S.x - ox, S.y + .03, S.z - oz); h.rotation.set(0, -S.a, 0); h.visible = true; h.updateMatrixWorld(true); }
   hush(q) { this.apart.visible = !q; this.walls.forEach((w, i) => { w.visible = !q || !i; }); this.floor.visible = this.bay.visible = !q; for (const g of this.spots) g.visible = !q; if (q) this.lift.g.visible = false; }
   trim(out) { const [, a, b, c] = this.walls; a.plain.scale.x = b.plain.scale.x = out ? this.hx / 22 : 1; a.plain.position.x = out ? -1.9 : 0; for (const w of [this.walls[0], c]) w.plain.scale.x = out ? this.hz / 22 : 1; } // from outside the walls end at the corners of the house
@@ -106,7 +112,7 @@ export class Workshop {
     this.walls.forEach((w, i) => { w.visible = [D.x > -this.hx + (ride.on ? -.1 : 3.2) || out, D.z > -this.hz + 3.4, D.z < this.hz - 3.4, D.x < this.hx - 3.2][i]; }); for (const g of this.spots) g.visible = out ? u > 0 : (g.position.x * D.x + g.position.z * D.z) < .3 * Math.hypot(D.x, D.z) * Math.hypot(g.position.x, g.position.z);
     this.out.visible = u > 0 && !out; this.day.color.setScalar(1 - .88 * o.night); this.arc.visible = this.flash > 0; this.arc.scale.setScalar(.5 + this.flash * .8); this.arc.material.opacity = Math.min(1, this.flash); this.arc.quaternion.copy(cam.quaternion).premultiply(h.quaternion.clone().invert());
     this.lift.pose(ride.on || out ? null : o.fit); if (this.lift.stage !== this.staged) { this.staged = this.lift.stage; if (this.was) this.noise.crane(this.staged); }
-    if (!this.lit) { this.lit = this.solid.clone(); for (const g of [this.floor, this.bay, this.lift.g, ...this.walls, ...this.spots]) g.traverse(m => { if (m.material === this.solid) m.material = this.lit; }); }
+    this.dim(); if (this.warm) { this.warm = false; for (const g of this.guests) g.m.mats.forEach(m => m.color.setScalar(1)); }
     { const c = this.lit.color, t = C.set('#e8eefc'), n = hemi.color, i = 1.7 / Math.max(.05, hemi.intensity); if (out) c.setRGB(...['r', 'g', 'b'].map(q => Math.min(14, Math.max(1, .8 * i * t[q] / Math.max(.05, n[q]))))); else c.setRGB(1, 1, 1); } // seen from outside its lamps are on, also at night
     const cut = [], fresh = this.fresh; if (fresh) { for (const g of [h, root]) g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; cut.push(o); } }); for (const w of [...this.walls, ...this.spots, this.arc, this.out, this.yard, this.roof]) w.visible = true; if (this.lift.part) this.lift.g.visible = true; } // the first picture, which nobody sees, draws all of it, so that turning round later builds nothing
     sun.target.position.lerpVectors(root.position, s[3], k); sun.position.copy(sun.target.position).addScaledVector(L, 18.7 + 101.3 * k);

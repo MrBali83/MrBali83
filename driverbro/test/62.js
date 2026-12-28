@@ -1,5 +1,5 @@
 // transfers: calls, the way along the roads, getting in and out, stars and pay, damaged files, every car, switched off, given up, wrecked
-const assert = require('assert'), T = require('./shots.js'), { buildSync } = require('esbuild'); const load = f => { const m = { exports: {} }; new Function('module', 'exports', buildSync({ stdin: { contents: f, resolveDir: require('path').join(__dirname, '../src'), loader: 'js' }, bundle: true, write: false, format: 'cjs' }).outputFiles[0].text)(m, m.exports); return m.exports; };
+const assert = require('assert'), T = require('./shots.js'), { buildSync } = require('esbuild'); const load = f => { const m = { exports: {} }; new Function('module', 'exports', buildSync({ stdin: { contents: f, resolveDir: require('path').join(__dirname, '../src'), loader: 'js' }, bundle: true, write: false, format: 'cjs', loader: { '.ogg': 'dataurl', '.webp': 'dataurl' } }).outputFiles[0].text)(m, m.exports); return m.exports; };
 const base = { q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, weather: 'clear', time: 'day', hands: 2, km: { nomad: 1000, leon: 60, scorpion: 500, atlas: 500 } }, only = process.argv[2];
 const G = {
   rules() {

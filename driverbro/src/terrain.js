@@ -24,9 +24,11 @@ export const HW = 340, LINK = 36;
 export const DIST = { A: 50, Z: 300, W: 42 }; // the quarter along the side road: from A metres past the coast road to Z, W: half as wide as it is level
 export const linkD = (x, z) => z < HW && inland(x, z) > RD ? Math.abs(x - townNear(x) - LINK) : 1e3; // distance from the middle of a side road
 // The airfield: in every second gap between the towns the straight road widens to a runway. L, W: half its length and width; A, Z: half the width of the apron and how far it reaches inland
-export const PORT = { L: 250, W: 13, A: 46, Z: 56 }; const portAt = new Map();
+// G: the player's hangar, S: his workshop: how far west of the middle, half the width of the road that leads there. Y: how far inland their doors stand, C: where the forecourt in front of them begins
+export const PORT = { L: 250, W: 13, A: 46, Z: 56, G: [-54, 5.2], S: [-93, 3.8], Y: 42, C: 27 }; const portAt = new Map();
 export const portK = x => { const k = townK(x); return k & 1 ? k : k - 1; }, portX = k => { let v = portAt.get(k); if (v === undefined) { if (portAt.size > 200) portAt.clear(); portAt.set(k, v = (townX(k) + townX(k + 1)) / 2); } return v; }, portNear = x => portX(portK(x));
-export const onPort = (x, z, m = 0) => { const q = z - HW; if (q < -PORT.W - m || q > PORT.Z + m) return false; const u = Math.abs(x - portNear(x)); return u < PORT.L + m && q < PORT.W + m || u < PORT.A + m; }; // runway or apron
+export const onDrive = (x, z, m = 0) => { const u = x - portNear(x), q = z - HW; return q > 5 && q < PORT.Y + 1 && (q > PORT.C - m && u > -104 - m && u < -36 + m || [PORT.G, PORT.S].some(r => Math.abs(u - r[0]) < r[1] + m)); }; // the roads to the hangar and the workshop, and the forecourt
+export const onPort = (x, z, m = 0) => { if (onDrive(x, z, m)) return true; const q = z - HW; if (q < -PORT.W - m || q > PORT.Z + m) return false; const u = Math.abs(x - portNear(x)); return u < PORT.L + m && q < PORT.W + m || u < PORT.A + m; }; // runway or apron
 export const straight = (x, z, m = 0) => onPort(x, z, m) || Math.abs(z - HW) < 6.1 + m || linkD(x, z) < 3.2 + m;
 export const inDist = (x, z, m = 0) => z < DIST.Z + m && inland(x, z) > RD + DIST.A - m && Math.abs(x - townNear(x) - LINK) < DIST.W + m;
 export const slope = x => .154 * Math.cos(ph(0, x, 0)) + .186 * Math.cos(ph(1, x, 0)) + .166 * Math.cos(ph(2, x, 0));
@@ -41,7 +43,7 @@ export function padAt(x, z) { if (!PAD.on) return 0; const dx = x - PAD.x, dz = 
 export function height(x, z) { const h = raw(x, z), k = padAt(x, z); return k ? h + (PAD.y - h) * k : h; }
 export function raw(x, z) { // the desert alone
   const d = inland(x, z), h = wild(x, z, d), q = Math.abs(d - RD), hq = Math.abs(z - HW), cq = linkD(x, z); let f = 0;
-  if (z > HW - 70 && z < HW + 130) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 78), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); }
+  if (z > HW - 70 && z < HW + 160) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 108), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); }
   if (q <= 92) { const w = 6 + 38 * (1 - ss(82, 112, Math.abs(x - townNear(x)))); f = Math.max(f, 1 - ss(w, w + (d > RD ? 46 : 28), q)); }
   if (hq < 57) f = Math.max(f, 1 - ss(7, 57, hq)); if (cq < 76) { const w = 4 + 38 * (1 - ss(HW - 42, HW - 12, z)); f = Math.max(f, 1 - ss(w, w + 34, cq)); } return h + (RH - h) * f;
 }
@@ -71,7 +73,7 @@ float wildL(vec2 p,float d){
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
 }
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.), zz=p.y+uOz, f=1.-smoothstep(7.,57.,abs(zz-340.));
-  { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-418.))); f=max(f,1.-smoothstep(0.,50.,length(e))); }
+  { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-448.))); f=max(f,1.-smoothstep(0.,50.,length(e))); }
   if(q<92.){ float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); f=max(f,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }
   if(d>74.&&zz<340.){ float w=4.+38.*(1.-smoothstep(298.,328.,zz)); f=max(f,1.-smoothstep(w,w+34.,abs(p.x-uTown-36.))); } return padG(p,mix(h,1.62,f)); }`;
 Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uOz: { value: 0 }, uPad: { value: new Vector4() }, uPadR: { value: new Vector4(1, 0, 0, 0) }, uPadH: { value: 0 } });
@@ -109,7 +111,14 @@ export const SHAPE = {
         float cross=inT*step(abs(tx-29.),1.5)*mainR, dash=step(fract(w.x/8.),.46), open=1.-side; float mk=max(max(lineAt(ar-3.72,.07),lineAt(rd,.07)*dash)*open*(1.-cross),cross*smoothstep(.0,.06,.25-abs(fract(rd*.9)-.5))); as=mix(as,vec3(.80,.77,.68),mk*mainR*(.62+.3*gr.g));
         float drift=smoothstep(.56,.80,n2.a*.7+n1.r*.4)*.55*(1.-uWet*.6)+.35*smoothstep(3.,4.3,ar)*mainR*(1.-inT); float shoulder=(1.-inT)*smoothstep(4.0,4.4,ar)*(1.-smoothstep(5.7,6.5,ar+rag)); vec2 gq=floor(w*13.); float st=mix(fract(sin(dot(gq,vec2(41.3,289.1)))*9631.7),.45,smoothstep(.02,.07,fp)); sand=mix(sand,mix(vec3(.40,.34,.27),vec3(.62,.54,.44),st)*(.85+.3*gr.b)*(1.-.35*uWet),shoulder*(.5+.4*smoothstep(.1,.4,st))); sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),gRoad); gRoad=max(gRoad*(1.-drift*.6),walk); }
       else { float zz=vL.y+uOz, hr=abs(zz-340.), cx=abs(vL.x-uTown-36.), px=vL.x-uPort, pa=abs(px), pz=zz-340.;
-      if((pa<252.&&hr<14.)||(pa<47.5&&pz>0.&&pz<57.5)){ // runway and apron
+      if(px>-112.&&px<-34.&&pz>5.&&pz<43.&&!(px>-46.&&pz<27.)&&!(hr<12.4)){ // the roads to the player's hangar and workshop, and the forecourt they lead to
+        float rag=.30*(n2.r-.5)+.2*(gr.r-.5); vec2 q1=abs(vec2(px+54.,pz-20.))-vec2(5.2,16.), q2=abs(vec2(px+93.,pz-20.))-vec2(3.8,16.), q3=abs(vec2(px+70.,pz-35.))-vec2(34.,8.);
+        float r1=max(q1.x,q1.y), r2=max(q2.x,q2.y), r3=max(q3.x,q3.y), r4=pz-12.6, dv=min(r1,r2); { float h1=max(5.-abs(dv-r3),0.)/5.; dv=min(dv,r3)-h1*h1*1.25; float h2=max(5.-abs(dv-r4),0.)/5.; dv=min(dv,r4)-h2*h2*1.25; }
+        float on=1.-smoothstep(-.12,.16,dv+rag*.5); vec3 as=vec3(.105,.102,.101)*(.82+.40*gr.b+.22*(n3.g-.5)); as*=1.-.4*uWet; float c1=abs(px+54.), c2=abs(px+93.), up=step(14.,pz)*step(pz,26.);
+        float mk=lineAt(dv+.34,.07)*step(13.4,pz)*step(pz,41.6); mk=max(mk,lineAt(min(c1,c2),.07)*step(fract(pz/3.),.5)*up); as=mix(as,vec3(.84,.82,.76),mk*(.62+.3*gr.g));
+        float cc=min(c1,c2), ar=max(step(cc,.16)*step(30.,pz)*step(pz,34.),step(cc,(37.-pz)*.45)*step(34.,pz)*step(pz,37.)); float hz=step(.5,fract((px+pz)*.6))*step(39.6,pz)*step(pz,41.4)*max(step(c1,13.),step(c2,3.6)); as=mix(as,vec3(.86,.58,.10),max(ar,hz)*(.7+.25*gr.g)); // where to: an arrow, and a striped threshold before each door
+        float drift=smoothstep(.66,.90,n2.a*.7+n1.r*.4)*.30*(1.-uWet*.6); gRoad=on; sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),on); gRoad*=1.-drift*.6; }
+      else if((pa<252.&&hr<14.)||(pa<47.5&&pz>0.&&pz<57.5)){ // runway and apron
         float rag=.45*(n2.r-.5)+.3*(gr.r-.5), rw=(1.-smoothstep(12.6,13.,hr+rag*.5))*(1.-smoothstep(249.,250.5,pa+rag)); rw=max(rw,1.-smoothstep(5.85,6.2,hr+rag*.5)); float ap=(1.-smoothstep(45.6,46.2,pa+rag*.6))*(1.-smoothstep(55.5,56.1,pz+rag*.6))*step(0.,pz)*(1.-rw); gRoad=max(rw,ap);
         vec3 as=vec3(.128,.124,.122)*(.80+.42*gr.b+.25*(n3.g-.5)); as*=1.-.34*exp(-hr*hr*.05)*smoothstep(.35,.7,n2.r*.6+n1.g*.4)*smoothstep(235.,200.,pa); as*=1.-.4*uWet; // dark rubber where the wheels touch down
         vec2 sl2=abs(fract(vec2(px,pz)/6.)-.5); vec3 con=vec3(.40,.38,.345)*(.84+.26*gr.b+.2*(n2.g-.5))*(1.-.35*smoothstep(.485,.494,max(sl2.x,sl2.y))*uDetail)*(1.-.35*uWet); as=mix(as,con,ap);
