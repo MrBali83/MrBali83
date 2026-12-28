@@ -14,6 +14,7 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 | `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.64.1 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
 | `test/showroom.test.mjs` | 6 of 6 | the same DriverLand and its Sprinter for 3,000 scrap: ordered, taken back, delivered and scrapped on two phones |
 | `test/garage.test.mjs` | 8 of 8 | its garage places for 10,000 scrap each and one car exchanged for another, with two phones, also without internet; the open hangar follows the other phone; the look of a car comes along whole, also fields this version does not know |
+| `test/used.test.mjs` | 7 of 7 | used cars of the showroom on two phones: ordered, cancelled, scrapped, bought again, also without internet, with an older version and as a guest. Run with a trial copy of the game: DriverLand 5.41.0 does not sell them yet, and there these steps are skipped |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
 | `test/rich.test.mjs` | 3 of 3 | two full saves from before the account come together: the scrap of both games is added up and every part is kept, whichever game signs in first |
 | `test/live.mjs` | 14 of 14 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.56 s, and right after a pause about twice as long |
