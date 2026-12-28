@@ -14,7 +14,7 @@ export class Ship {
   back() { if (!this.on) return false; if (this.card) this.close(); return true; } // the phone's back button closes the card. On the way it does nothing
 }
 
-// what the card says. l: from cloud.landing(); car: {name, here, left} of the car that came, left = zombies missing until it opens
+// what the card says. l: from cloud.landing(); car: {name, here} of the car that came
 export function greeting(l, car) {
   const from = NAMES[l.from] || 'the other game', title = 'Welcome to ZombieLand';
   if (l.why === 'guest') return [title, `You came from ${from}, but you are not signed in here yet. Sign in with the same account and your car comes along.`, 'Sign in'];
@@ -22,6 +22,5 @@ export function greeting(l, car) {
   if (l.why === 'not_yours') return [title, `That car is no longer in your garage in ${from}.`, 'OK'];
   if (!l.car) return [title, l.why ? `Your car stayed in ${from}: there is no place for it here.` : 'Take one of your cars and drive.', 'OK'];
   if (!car || !car.here) return [title, `Your car stayed in ${from} this time.`, 'OK'];
-  if (car.left > 0) return [title, `Your ${car.name} is not open here yet: ${car.left.toLocaleString('en')} more ${car.left === 1 ? 'zombie' : 'zombies'} to go. It stays safe in ${from}.`, 'OK'];
   return [title, `Your ${car.name} is off the ship and ready to drive.`, 'Let\'s go'];
 }
