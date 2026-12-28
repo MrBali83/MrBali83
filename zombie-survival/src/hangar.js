@@ -92,7 +92,7 @@ function name() { const c = document.createElement('canvas'); c.width = 1024; c.
 const NIGHT = '#0b1114', step = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 export class Hangar {
   constructor() {
-    this.noise = new ShopNoise(); this.busy = false;
+    this.noise = new ShopNoise(); this.busy = false; this.film = this.wide = 0; this.base = null;
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog('#0b1114', 60, 140); s.background = new THREE.Color('#080c0e'); this.cam = new THREE.PerspectiveCamera(FOV, 1, .5, 120); this.P = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.side = new THREE.Vector3(0, 0, 1); this.built = false; this.view = { yaw: .55, pitch: .2, zoom: 1 }; this.ride = new DriveIn(); this.at = 0; this.iq = new THREE.Quaternion(); this.hq = new THREE.Quaternion(); this.site = null; this.way = null; this.eq = new THREE.Quaternion(); this.ep = new THREE.Vector3(); this.ev = new THREE.Vector3(); this.warm = false;
     // as many lights of each kind as the island has, so the car needs no other shaders in here
     const key = this.key = new THREE.DirectionalLight('#ffe6c4', 2.6); key.position.set(5, 13, 9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 }); key.shadow.bias = -.0008; key.shadow.normalBias = .05;
@@ -110,6 +110,7 @@ export class Hangar {
     this.slab = add(slab(), false, solid); this.slab.castShadow = true; this.ramp = add([box(1, 1, 1, '#77766e', 0, 0, 0)], false, solid); this.ramp.frustumCulled = false;
     this.under = add([box(150, .1, 150, '#11181b', 0, -.4, 0)], false, solid, this.scene); this.plain = new THREE.Mesh(new THREE.PlaneGeometry(260, 260).rotateX(-PI / 2), new THREE.MeshLambertMaterial()); this.plain.position.set(-W - APRON - 130, -.3, 0); this.air = new THREE.Mesh(new THREE.SphereGeometry(100, 16, 10).scale(-1, 1, 1), new THREE.MeshBasicMaterial({ fog: false })); this.scene.add(this.plain, this.air); // the island, seen through the gate from inside
     const out = this.out = new THREE.Group(), g = new THREE.Mesh(merge(yard()), solid); g.castShadow = g.receiveShadow = true; out.add(g); this.scene.add(out);
+    if (this.hoist) this.hoist.build();
   }
   // where it stands on the island, or null. S: from findSite()
   settle(S) { this.site = S || null; if (!S || !this.built) return; this.ramped = null; }
@@ -121,7 +122,7 @@ export class Hangar {
   // the hangar as it stands on the island while the car is parked: doors shut
   stand(home) { if (!this.built) this.build(); if (!this.site) { if (this.hall.parent === home) this.take(); return; } this.put(home); this.rooms(false); this.face.visible = this.slab.visible = this.ramp.visible = true; this.leaves.forEach((o, i) => { o.visible = true; o.position.set(-W - .22, 0, (i ? 1 : -1) * GATE.hw * .5); }); }
   leaveIsland() { if (this.built && this.hall.parent !== this.scene) this.take(); }
-  shut() { this.noise.stop(); this.busy = false; this.ride.skip(); }
+  shut() { this.film = this.wide = 0; this.noise.stop(); this.busy = false; this.ride.skip(); }
   open(model, eye) { this.busy = true; this.fresh = true; Object.assign(this.view, { yaw: .55, pitch: .2, zoom: 1 }); this.go(model, eye, false); } // the car rolls off from where the garage's camera (eye) sees it, the doors open, it drives in
   leave(model, eye) { this.go(model, eye, true); } // the same film backwards
   // the middle of the car on the island, for site.js
@@ -129,6 +130,7 @@ export class Hangar {
   go(model, eye, out) { const g = model.geo, half = (g.x1 - g.x0) / 2, r = model.root; this.at = performance.now(); const c = Hangar.middle(model); this.way = this.site ? way(this.site, c, c.half) : null; if (this.way) this.ride.start(W, half, out, 9, this.way); else this.ride.start(W, half, out, this.from(g, r.position, r.quaternion, eye, 0).x + 1 - half - 3.2); }
   // the garage's camera, as if the car stood in here
   from(g, P, Q, eye, low) { const q = this.iq.copy(Q).invert(); this.eq.copy(eye.quaternion).premultiply(q); return this.ep.copy(eye.position).sub(P).applyQuaternion(q).add(this.ev.set(-(g.x0 + g.x1) / 2, .01 - low, 0)); }
+  look(on) { this.film = on; } // 1: a little further away, so the crane is in the picture
   turn(dx, dy) { const v = this.view; v.yaw -= dx * .0095; v.pitch = Math.min(1.2, Math.max(.04, v.pitch + dy * .006)); }
   zoom(k) { const v = this.view; v.zoom = Math.min(1.5, Math.max(.4, v.zoom * k)); }
   prepare(...a) { if (!this.warm) { this.fresh = true; this.draw(...a); } } // while nobody waits for it
@@ -150,10 +152,10 @@ export class Hangar {
     const t = ride.on ? ride.t : 99, x = ride.x, away = ride.outside, real = ride.on && !!this.way && !!S, early = ride.on && ride.swapped === ride.out, dive = t < TIMES.go[1] || ride.out ? 0 : -.010 * Math.exp(-(t - TIMES.go[1]) * 5) * Math.cos((t - TIMES.go[1]) * 13); this.leaves.forEach((o, i) => o.position.set(-W - .22, 0, (i ? 1 : -1) * GATE.hw * (.5 + ride.door * .97)));
     // the car
     let low = 0; model.wheels.forEach((m, i) => { low = Math.min(low, m.steer.position.y - g.wheels[i % g.wheels.length][3]); }); const spun = model.wheels.map(m => m.spin ? m.spin.rotation.z : 0), turned = model.wheels.map(m => m.steer.rotation.y); let go = null;
-    if (real) go = this.pose(model, P, Q, .01 - low); else { r.position.set(x - (g.x0 + g.x1) / 2, .01 - low, 0); r.quaternion.identity(); } if (dive) r.quaternion.multiply(this.iq.setFromAxisAngle(this.side, -dive));
+    if (real) go = this.pose(model, P, Q, .01 - low); else { r.position.set(x - (g.x0 + g.x1) / 2, .01 - low, 0); r.quaternion.identity(); } if (!ride.on) (this.base ??= new THREE.Vector3()).copy(r.position); if (dive) r.quaternion.multiply(this.iq.setFromAxisAngle(this.side, -dive));
     model.wheels.forEach((m, i) => { const R = g.wheels[i % g.wheels.length][3]; if (m.spin) m.spin.rotation.z += go ? go.roll(R) : -x / R; if (go) m.steer.rotation.y = -Math.atan(go.k * go.base) * (m.turn ?? 0); });
     // the camera
-    const long = g.x1 - g.x0 + 1.3, tan = Math.tan(FOV * PI / 360), a = w / h, d = (Math.max(long / (2 * tan * a * (rows ? .94 : .50)), (g.hw * 2 + 3.4) / (2 * tan * (rows ? .42 : .8))) + 1) * view.zoom, c = Math.cos(view.pitch) * d; cam.aspect = a; cam.position.set(Math.sin(view.yaw) * c, .9 + Math.sin(view.pitch) * d, Math.cos(view.yaw) * c); cam.lookAt(0, long > 8 ? 1.5 : .9, 0); const own = ride.on ? step(4.5, TIMES.end, t) : 1, old = ride.on ? 1 - step(.2, 1.9, t) : 0;
+    const long = g.x1 - g.x0 + 1.3, tan = Math.tan(FOV * PI / 360), a = w / h, d0 = (Math.max(long / (2 * tan * a * (rows ? .94 : .50)), (g.hw * 2 + 3.4) / (2 * tan * (rows ? .42 : .8))) + 1) * view.zoom, d = Math.min(d0 * (1 + .2 * (this.wide += (this.film - this.wide) * Math.min(1, dt * 2.6))), Math.max(d0, (W - .8) / Math.max(.01, Math.abs(Math.sin(view.yaw)) * Math.cos(view.pitch)))) /* not through the wall */, c = Math.cos(view.pitch) * d; cam.aspect = a; cam.position.set(Math.sin(view.yaw) * c, .9 + Math.sin(view.pitch) * d, Math.cos(view.yaw) * c); cam.lookAt(0, (long > 8 ? 1.5 : .9) + this.wide * .8, this.wide * .8); const own = ride.on ? step(4.5, TIMES.end, t) : 1, old = ride.on ? 1 - step(.2, 1.9, t) : 0;
     if (early && real) { this.hq.setFromAxisAngle(UP, -S.a); this.iq.copy(this.hq).invert(); cam.position.copy(eye.position).sub(FW.set(S.x, S.y, S.z)).applyQuaternion(this.iq); cam.quaternion.copy(eye.quaternion).premultiply(this.iq); } else if (early) { cam.position.copy(this.from(g, P, Q, eye, low)); cam.quaternion.copy(this.eq); } ride.view(cam.position, cam.quaternion, rows);
     const e = eye.view && eye.view.enabled ? eye.view : null, sx = (rows ? 0 : w * .235 * own) + (e ? e.offsetX / e.fullWidth * w * old : 0), sy = (rows ? h * .17 * own : 0) + (e ? e.offsetY / e.fullHeight * h * old : 0); cam.fov = FOV + (eye.fov - FOV) * old; const p = cam.position, outdoors = real && p.x < -W + .05; cam.near = outdoors ? 1 : .5; cam.far = outdoors ? eye.far : 400; cam.setViewOffset(w, h, sx, sy, w, h); // the car stands in the part of the picture that is free
     // what can be seen

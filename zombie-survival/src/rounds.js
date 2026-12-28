@@ -1,10 +1,10 @@
 // Special bullets for the gatlings: opened by kills, bought once, and from then on the gas station loads them (the person's wish of 26 December 2026).
 // The standard ones and the spare pack are for every gun mounted on a car. The diamond tips and the guns themselves stay as they are.
 export const ROUNDS = {
-  ap: { name: 'Armor-piercing rounds', short: 'Piercing', cost: 2000, text: 'Goes through a zombie and hits the next one behind it. 25% stronger against big ones and giants.' },
-  he: { name: 'Explosive rounds', short: 'Explosive', cost: 3000, text: 'Every hit also hurts the zombies within 2 metres.' },
-  fire: { name: 'Incendiary rounds', short: 'Fire', cost: 2500, text: 'What it hits burns for 3 seconds.' },
-  big: { name: 'High-capacity pack', n: 5000, cost: 150, text: 'Spare standard bullets. An empty gun fills itself from it once, anywhere on the map.' },
+  ap: { name: 'Armor-piercing rounds', short: 'Piercing', cost: 2000, text: 'For big ones, giants and rows of zombies: it goes through the first and hits the next one behind. Little use against a single small one.' },
+  he: { name: 'Explosive rounds', short: 'Explosive', cost: 3000, text: 'For groups: every hit explodes and also hurts the others around it.' },
+  fire: { name: 'Incendiary rounds', short: 'Fire', cost: 2500, text: 'For steady damage: what it hits burns on by itself.' },
+  big: { name: 'High-capacity pack', n: 5000, cost: 150, text: 'More bullets, not more damage. An empty gun fills itself from it once, anywhere on the map.' },
 };
 export const BELT = { cost: 100, name: 'Standard ammunition' }; // fills everything on the car at once. A part of it costs a part
 export const MOST = 50000, AP = { next: .6, big: 1.25 }, HE = { reach: 2, share: .35 }, BURN = { time: 3, every: .5, share: .4 }; // shares of the damage of the bullet
