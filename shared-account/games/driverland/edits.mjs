@@ -30,5 +30,5 @@ cloud = connect({ save, cars: CARS, persist, now: () => time.now(), busy: () => 
 acctText(); $('acB').onclick = $('acL').onclick = () => { A.initAudio(); A.click(); cloud.sheet.open(); }; cloud.account.start();
 fetchOther(); // and twice when we come back`],
   ['src/main.js', `window.__back = () => { if (testing) return true;`, `window.__back = () => { if (testing || cloud.sheet.back()) return true;`],
-  ['src/main.js', `window.DB = {`, `window.DB = { cloud,`],
+  ['src/main.js', `window.DB = {`, `window.DB = { cloud,`, /window\.DB = \{[^\n]*\bcloud\b/],
 ];
