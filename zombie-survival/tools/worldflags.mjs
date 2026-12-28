@@ -1,4 +1,4 @@
-// node tools/worldflags.mjs <folder of the npm package country-flag-icons>   writes src/worldflags.js: the flags of the countries as small drawings
+// node tools/worldflags.mjs <folder of the npm package country-flag-icons>   writes src/worldflags.js, which since 0.64.0 lives in DriverLand's src and is only imported here: the flags of the countries as small drawings
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const from = process.argv[2], here = path.dirname(fileURLToPath(import.meta.url)), say = new Intl.DisplayNames(['en'], { type: 'region' });
 const HERE = ['DE', 'HU', 'RS'], OWN = { PS: 'Palestine', 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland', TR: 'Turkey', CZ: 'Czechia', EU: 'European Union', MM: 'Myanmar', CD: 'Congo (Kinshasa)', CG: 'Congo (Brazzaville)', CI: 'Ivory Coast', HK: 'Hong Kong', XK: 'Kosovo' };

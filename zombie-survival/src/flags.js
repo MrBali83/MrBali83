@@ -2,9 +2,9 @@
 // Every flag is drawn here, except the player's two pictures. The car makes only have their colours and a plain car on them, never their emblems.
 // decal() needs nothing from this game but a model with parts, so DriverLand can use it as it is.
 import * as THREE from 'three';
-import LOGO from './art/logo.webp';
-import N83 from './art/83.webp';
-import { WORLD } from './worldflags.js';
+import LOGO from 'driverbro/art/mrbali83.webp';
+import N83 from 'driverbro/art/83.webp';
+import { WORLD } from 'driverbro/worldflags.js';
 const W = 512, H = 288, C = W / 2, D = H / 2, TAU = Math.PI * 2;
 export const MAGNET = [0, 300, 500], SIZES = [0, .21, .34]; // scrap for each step, and the radius in metres it would like to have
 

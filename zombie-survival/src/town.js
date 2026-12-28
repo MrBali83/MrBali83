@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { geo, weathered, U, thin, cloth } from 'engine';
 import { height, street, inland, setMap, yard, PEAK, LAKE, POOL, GAS, COAST, CASTLE } from './land.js'; import { landmarks } from './landmarks.js';
 import { KINDS, ranges } from './breaks.js';
+import { wilds, Crops } from './wilds.js';
 import { skin, skinned, wears, BOARD, SHINGLE, BRICK, REDBRICK, PANEL, IRON, LOG, BAMBOO as CANE, STRAW } from './skin.js';
 import { crown, frond, tips } from './leaves3d.js';
 const { box, cyl, prism, rod, at, merge } = geo;
@@ -324,13 +325,15 @@ function beach(n) { // between the last houses and the water
   for (let i = 0; i < 7; i++) { const [x, z] = at0(i * .9 + .35 + span(-.1, .1), span(4, 7)); if (ok(x, z, 3)) boat(x, z, rnd() * 6, pick(['#2f6470', '#a4372b', '#d8d2c2', '#5d6a3a'])); } if (n < 3 || n === 5) for (const a of [1.35, 3.9, 5.4]) { const [x, z] = at0(a, 13); if (ok(x, z, 3)) tower2(x, z, S / 2 - a); }
   if (n < 3 || n === 5) for (let i = 0; i < 26; i++) { const a = i / 26 * S * 2 + span(-.1, .1), [x, z] = at0(a, span(15, 21)); if (ok(x, z, 2.5) && street(x, z) > 9) palm(x, z); }
 }
+const barn = (x, z, ry) => { const old = [WALL, ROOF]; [WALL, ROOF] = [['#7d2b1f'], ['#3d4246']]; house(x, z, ry, 11, 8.5); [WALL, ROOF] = old; }, pile = loose('fence', (x, z, ry) => { const l = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 4 - j; i++) l.push(skin(LOG, cyl(.24, .24, 3.2, '#6a5136', 0, .25 + j * .42, (i - (3 - j) / 2) * .5, 0, 0, Math.PI / 2, 8))); put(l, x, z, ry); block(x, z, 1.6, 1, ry, 1.3, { low: 1 }); }); // firewood
+const WITH = { put, shine, block, post, loose, rnd, span, pick, cols, fires, solid, way, fence, wreck, barn, pile, flow: (...q) => flow(...q), crate: (...q) => crate(...q), trees: { pine, palm: (...q) => palm(...q), acacia: (...q) => acacia(...q), jungle: (...q) => jungle(...q), fir: (...q) => fir(...q), umbrella: (...q) => umbrella(...q) } };
 const maps = [], fill = (to, from) => { to.length = 0; to.push(...from); };
 const used = []; function forget(scene, n) { // only this map and the last one stay in memory: a weak phone has little of it. It is built again, just the same, when somebody comes back
   const m = maps[n]; if (!m) return; maps[n] = null; scene.remove(m.group); m.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
 }
 export function useMap(scene, n) { // builds a map the first time it is needed and puts it on the stage
   setMap(n); for (const m of maps) if (m) m.group.visible = false; let m = maps[n];
-  if (!m) { wrecks.length = things.length = cols.length = lamps.length = fires.length = 0; seed = 77 + n * 1000; stones.fill(0); const group = new THREE.Group(); [townStreets, desert, rainforest, arctic, harbour, bigCity, savanna][n](); if (CASTLE[n]) marks.portals(...CASTLE[n], (...q) => portal(...q)); /* last, so that the numbers of all other things stay the same for older versions */ if (n === 2) fires.push([PEAK.x, PEAK.z]); beach(n); shores(n); m = maps[n] = { group, ...build(group, n), cols: cols.filter(c => !c.flat), flat: cols.filter(c => c.flat), lamps: [...lamps], fires: [...fires] }; scene.add(group); }
+  if (!m) { wrecks.length = things.length = cols.length = lamps.length = fires.length = 0; seed = 77 + n * 1000; stones.fill(0); const group = new THREE.Group(); [townStreets, desert, rainforest, arctic, harbour, bigCity, savanna][n](); if (CASTLE[n]) marks.portals(...CASTLE[n], (...q) => portal(...q)); /* last, so that the numbers of all other things stay the same for older versions */ if (n === 2) fires.push([PEAK.x, PEAK.z]); beach(n); shores(n); const wild = wilds(n, WITH); m = maps[n] = { group, wild, crops: new Crops(group, wild.fields), ...build(group, n), cols: cols.filter(c => !c.flat), flat: cols.filter(c => c.flat), lamps: [...lamps], fires: [...fires] }; scene.add(group); }
   used.splice(0, used.length, n, ...used.filter(k => k !== n)); while (used.length > 2) forget(scene, used.pop()); standing(m); m.group.visible = true; return m;
 }
 const FLAT = new THREE.Matrix4().makeScale(0, 0, 0), HOLD = new THREE.Matrix4(); let mown = null;
