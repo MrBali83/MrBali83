@@ -6,7 +6,7 @@ import { geo } from 'engine';
 import { seeThrough } from './town.js';
 const { box, cyl, merge } = geo, R01 = Math.random;
 export const READY = 0, CHARGING = 1, STRIKING = 2, RESTING = 3, REST = 60, FILL = 3, STRIKE = 1.4; // seconds
-export const PLACE = [-12.6, 2.2], PARK = [-18.6, -1], ROOF = 3.55, NEAR = 14, ZAP = 34, HURT = 1500, FOOT = .45, RIBS = 5, TOP = FOOT + .96 + RIBS * .92, ROD = 70; // from the middle of the station: the coil and the ring on the ground; how high the roof of the shop is, how close a car has to be, how far it strikes, what a giant loses, how high the block is, how high the ring hangs, how far around it the lightning is caught
+export const PLACE = [-12.6, 2.2], PARK = [-19.1, .5], LOT = [4.1, 4.7], ROOF = 3.55, NEAR = 14, ZAP = 34, HURT = 1500, FOOT = .45, RIBS = 5, TOP = FOOT + .96 + RIBS * .92, ROD = 70; // from the middle of the station: the coil and the parking place beside the shop, with half its width and length; how high the roof of the shop is, how close a car has to be, how far it strikes, what a giant loses, how high the block is, how high the ring hangs, how far around it the lightning is caught
 const COLOR = ['#e9f3ea', '#8fd4ff', '#ffffff', '#ff9d2e'], GLOW = ['#7dea8c', '#8fd4ff', '#ffffff', '#ffb04a'], MOST = 520, FLIP = .28;
 
 export class Coil { // on: { full(by), strike(by), lost(by), begin(by) }: what happens at the moment the state changes
@@ -20,16 +20,18 @@ export class Coil { // on: { full(by), strike(by), lost(by), begin(by) }: what h
     /* the clock: a metal box around the column, with number plates that fall over, the same on all four sides */
     const c = this.canvas = document.createElement('canvas'); c.width = 320; c.height = 144; this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; const W = 2.9, L = .29, H = .58, D = W / 2 + L + .05, y = F + 3.5, b0 = [new THREE.CylinderGeometry((D - L * 1.15) * Math.SQRT2, (D + L * 1.15) * Math.SQRT2, H * 2.3, 4).rotateY(Math.PI / 4).translate(0, y, 0)].map(q => geo.paint(q, '#4a5256')); b0.push(box((D - L) * 2 + .1, .12, (D - L) * 2 + .1, '#7b8388', 0, y + H * 1.15 + .03, 0), box((D + L) * 2 + .24, .12, (D + L) * 2 + .24, '#7b8388', 0, y - H * 1.15 - .03, 0)); /* the sides lean back: the camera looks down on them */ const box4 = new THREE.Mesh(merge(b0), m.material); box4.castShadow = true; g.add(box4);
     const pos = [], uv = [], ix = []; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, C = Math.cos(a), S = Math.sin(a), n = k * 4; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const d = D - v * L + .025; pos.push(S * d + C * u * W / 2, y + v * H, C * d - S * u * W / 2); uv.push((u + 1) / 2, (v + 1) / 2); } ix.push(n, n + 1, n + 2, n, n + 2, n + 3); } const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); f.setIndex(ix); g.add(new THREE.Mesh(f, new THREE.MeshBasicMaterial({ map: this.tex, fog: false, toneMapped: false }))); this.told = ''; this.plates = null; this.flip = 0;
-    /* the ring on the ground: here the car has to stand */
-    this.spotMat = new THREE.MeshBasicMaterial({ color: '#7dea8c', transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }); this.spot = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.35, 56).rotateX(-Math.PI / 2), this.spotMat); scene.add(this.spot);
+    /* the parking place: worn concrete with painted lines and a lightning mark. The paint shines in the colour of the coil */
+    const lay = mat => { const q = new THREE.Mesh(new THREE.PlaneGeometry(LOT[0] * 2, LOT[1] * 2, 10, 12).rotateX(-Math.PI / 2), mat); q.receiveShadow = !!mat.isMeshLambertMaterial; scene.add(q); return q; }, over = { transparent: true, depthWrite: false, polygonOffset: true };
+    this.slab = lay(new THREE.MeshLambertMaterial({ map: paintLot(false), ...over, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.spotMat = new THREE.MeshBasicMaterial({ map: paintLot(true), color: '#7dea8c', opacity: .35, ...over, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.spot = lay(this.spotMat); this.spot.renderOrder = 1;
     /* lightning: flat strips that look at the camera, made anew twenty times a second */
     const b = this.bolts = new THREE.BufferGeometry(); this.p = new Float32Array(MOST * 18); b.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); this.mesh = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: new THREE.Color(.75, 1.25, 3.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.mesh.frustumCulled = false; this.mesh.visible = false; scene.add(this.mesh); this.n = 0; this.sky = null;
     this.A = new THREE.Vector3(); this.B = new THREE.Vector3(); this.C = new THREE.Vector3(); this.D = new THREE.Vector3();
   }
-  place(height) { this.y = height(this.x, this.z) + ROOF; this.g.position.y = this.y; this.spot.position.set(this.px, height(this.px, this.pz) + .16, this.pz); }
+  place(height) { this.y = height(this.x, this.z) + ROOF; this.g.position.y = this.y; for (const [m, up] of [[this.slab, .05], [this.spot, .07]]) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(this.px + p.getX(i), this.pz + p.getZ(i)) + up); p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.position.set(this.px, 0, this.pz); } }
+  lot(x, z, more = 0) { return Math.abs(x - this.px) < LOT[0] + more && Math.abs(z - this.pz) < LOT[1] + more; }
   reset() { this.state = READY; this.left = this.by = 0; this.sky = null; }
   get busy() { return this.state !== READY; }
-  near(x, z) { return Math.hypot(x - this.x, z - this.z) < NEAR; }
+  near(x, z) { return Math.hypot(x - this.x, z - this.z) < NEAR || this.lot(x, z); }
   prey(dead) { return dead.filter(z => z.kind === 'giant' && z.life > 0 && Math.hypot(z.x - this.x, z.z - this.z) < ZAP); }
   begin(what, by) { if (this.busy) return false; this.turn(what, what === CHARGING ? FILL : STRIKE, by); return true; } // only the phone that leads calls this
   turn(state, left, by, quiet) {
@@ -40,10 +42,10 @@ export class Coil { // on: { full(by), strike(by), lost(by), begin(by) }: what h
   update(dt, lead, stays) { // stays(by): the car that is being filled is still there
     this.t += dt; if (this.busy) { this.left = Math.max(0, this.left - dt); if (lead) { if (this.state === CHARGING && !stays(this.by)) this.turn(READY, 0, 0); else if (this.left <= 0) { if (this.state === RESTING) this.turn(READY, 0, 0); else this.turn(RESTING, REST, this.by); } } }
   }
-  show(dt, cam, on, near) { // near: the player's car is close, so the ring on the ground lights up
+  show(dt, cam, on, near) { // near: the player's car is close, so the lines on the ground light up
     const s = this.state, text = s === READY ? clock() : s === RESTING ? String(Math.ceil(this.left)).padStart(2, '0') : String(REST), key = (s === READY ? '0' : s) + text; if (key !== this.told) { const l = s === READY ? [...text] : [' ', ...text, ' ']; this.old = this.plates && this.plates.length === l.length ? this.plates : l; this.plates = l; this.told = key; this.flip = FLIP; this.drawn = 9; this.spotMat.color.set(GLOW[s]); }
     if (this.flip > 0 || this.drawn) { this.flip = Math.max(0, this.flip - dt); const v = Math.ceil(this.flip / FLIP * 5); if (v !== this.drawn) { this.drawn = v; this.write(v / 5, COLOR[s], s === READY); } }
-    this.spotMat.opacity = near && s !== RESTING ? .55 : .22; if (this.sky && (this.sky.t -= dt) <= 0) this.sky = null;
+    this.spotMat.opacity = near && s !== RESTING ? .95 : .5; if (this.sky && (this.sky.t -= dt) <= 0) this.sky = null;
     if ((this.next -= dt) > 0) return; this.next = s === CHARGING || s === STRIKING || this.sky ? .05 : .07; this.n = 0; if (on) { if (this.sky) { const { x, y, z, a } = this.sky; for (const w of [.34, .12]) this.bolt(cam, [x + Math.cos(a) * 16, y + 62, z + Math.sin(a) * 16], [x, y, z], w, 24, 6); for (let i = 0; i < 7; i++) { const b = R01() * 6.28, r = 1.5 + R01() * 3; this.bolt(cam, [x, y, z], [x + Math.cos(b) * r, y - R01() * (this.sky.rod ? 6 : .6) + .2, z + Math.sin(b) * r], .075, 9, 2); } }
       const from = (x, z) => { const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz) || 1; return [this.x + dx / d * 2, this.y + TOP - .2, this.z + dz / d * 2]; };
       if (s === CHARGING || s === STRIKING) for (const m of this.marks) for (let i = 0; i < (s === STRIKING ? 3 : 2); i++) this.bolt(cam, from(m[0], m[2]), [m[0] + (R01() - .5) * m[3], m[1] + R01() * m[4], m[2] + (R01() - .5) * m[3]], .1, 16, 5);
@@ -64,5 +66,11 @@ export class Coil { // on: { full(by), strike(by), lost(by), begin(by) }: what h
     for (let i = 0; i < l.length; i++) { if (l[i] === ' ') continue; if (l[i] === ':') { c.fillStyle = color; c.fillRect(154, 48, 12, 12); c.fillRect(154, 84, 12, 12); continue; } const x = X(i), a = o[i] === ' ' ? l[i] : o[i], b = l[i], turn = v > 0 && a !== b; half(b, x, false, 1); half(turn ? a : b, x, true, 1); if (turn) { if (v > .5) half(a, x, false, (v - .5) * 2, true); else half(b, x, true, 1 - v * 2, true); } c.fillStyle = '#8b9296'; c.fillRect(x - 3, y + h / 2 - 6, 5, 12); c.fillRect(x + w - 2, y + h / 2 - 6, 5, 12); }
     this.tex.needsUpdate = true;
   }
+}
+function paintLot(lines) { // 82 by 94 decimetres, 5 dots each: the concrete, or the paint on it
+  const c = document.createElement('canvas'), W = c.width = 410, H = c.height = 470, g = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  if (!lines) { g.fillStyle = '#7d7c76'; g.fillRect(4, 4, W - 8, H - 8); for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? 'rgba(40,38,34,.13)' : 'rgba(205,202,190,.11)'; const q = 1 + r() * 5; g.fillRect(4 + r() * (W - 14), 4 + r() * (H - 14), q, q); } for (let i = 0; i < 9; i++) { const x = r() * W, y = r() * H, q = 20 + r() * 50, k = g.createRadialGradient(x, y, 0, x, y, q); k.addColorStop(0, 'rgba(25,22,18,.34)'); k.addColorStop(1, 'rgba(25,22,18,0)'); g.fillStyle = k; g.fillRect(4, 4, W - 8, H - 8); } g.strokeStyle = 'rgba(30,28,25,.55)'; g.lineWidth = 2; g.strokeRect(W / 2, 4, 0, H - 8); g.strokeRect(4, H / 2, W - 8, 0); }
+  else { g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 13; g.strokeRect(20, 20, W - 40, H - 40); g.beginPath(); for (const [x, y] of [[222, 150], [150, 252], [196, 252], [182, 322], [260, 214], [212, 214]]) g.lineTo(x, y); g.fill(); g.lineWidth = 7; g.beginPath(); g.arc(205, 236, 112, 0, 7); g.stroke(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 700; i++) { g.globalAlpha = .5; const q = 1 + r() * 4; g.fillRect(r() * W, r() * H, q, q); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const clock = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
