@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.26.0', '28 Dec 2026', [
+    'Traffic lights in every town, where the side road meets the coast road. The other cars stop at red',
+    'The line on the road glows in the colour of the light, so you can read it from above',
+    'With passengers in the car, driving through red costs half a star. Without passengers nothing happens',
+    'Passengers allow a little more time for the ride',
+  ]],
   ['5.25.0', '28 Dec 2026', [
     'Passenger transfers: while you drive, people call. Airport, night, VIP and long-distance transfers, and city taxi rides',
     'Accept, follow the turquoise arrows on the road and stop beside the people. They walk to your car, a door opens and they get in',

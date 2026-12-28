@@ -20,7 +20,7 @@ export const stopSpot = k => { const p = lonePlan(k); return p && { x: p.X - 9.5
 export function offer(x, seats, night, rnd = Math.random) { // a call for somebody who is at x
   const k = townK(x), a = townSpot(k, rnd), p = portSpot(portK(x)), q = rnd(); let kind = 'air', from, to;
   if (q < .30) [from, to] = [a, p]; else if (q < .55) [from, to] = [p, a]; else if (q < .72) { kind = 'taxi'; [from, to] = [a, rnd() < .4 && stopSpot(k & 1 ? k - 1 : k) || townSpot(k + (rnd() < .5 ? -1 : 1), rnd)]; } else if (q < .86) { kind = 'vip'; [from, to] = rnd() < .5 ? [a, p] : [p, a]; } else { kind = 'far'; [from, to] = [a, portSpot(portK(x) + (rnd() < .5 ? -2 : 2))]; }
-  if (night && kind === 'air') kind = 'night'; const n = kind === 'vip' ? 1 + int(rnd() * Math.min(2, seats)) : 1 + int(rnd() * seats), m = length(route(from.x, from.z, to)), km = m * KM; return { kind, from, to, n, m, km, time: Math.round(45 + m / 10), euro: Math.round((8 + km * 4) * (1 + .2 * (n - 1)) * KINDS[kind][1]) };
+  if (night && kind === 'air') kind = 'night'; const n = kind === 'vip' ? 1 + int(rnd() * Math.min(2, seats)) : 1 + int(rnd() * seats), m = length(route(from.x, from.z, to)), km = m * KM; return { kind, from, to, n, m, km, time: Math.round(55 + m / 10), euro: Math.round((8 + km * 4) * (1 + .2 * (n - 1)) * KINDS[kind][1]) };
 }
 
 /* ---------- the way along the roads ---------- */
@@ -40,12 +40,12 @@ export function nextTurn(P) { // { d: metres to it, side: 'left' or 'right' }
 }
 
 /* ---------- how good the ride was ---------- */
-export const newRide = () => ({ t: 0, hits: 0, brakes: 0, fast: 0, v: 0, hard: 0, over: 0, rest: 0 });
+export const newRide = () => ({ t: 0, hits: 0, brakes: 0, fast: 0, reds: 0, v: 0, hard: 0, over: 0, rest: 0 });
 export function feel(r, dt, v, kmh, town) { // v: m/s along the ground
   r.t += dt; r.rest -= dt; const a = (r.v - v) / Math.max(dt, 1e-3); r.v = v; r.hard = a > 9 ? r.hard + dt : 0; if (r.hard > .8 && r.rest <= 0) { r.brakes++; r.rest = 3; r.hard = 0; return 'brake'; }
   r.over = kmh > (town ? 80 : 150) ? r.over + dt : Math.max(0, r.over - dt); if (r.over > 4) { r.over = 0; r.fast++; return 'fast'; } return '';
 }
-export const starsOf = (r, time) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0)) * 2) / 2, 1, 5);
+export const starsOf = (r, time) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.reds || 0) * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0)) * 2) / 2, 1, 5);
 export const payOf = (o, stars) => Math.round(o.euro * (.4 + .12 * stars)), xpOf = (o, stars) => Math.max(1, Math.round(o.km * stars * .4));
 
 /* ---------- what is drawn ---------- */
@@ -72,6 +72,7 @@ export class Jobs {
   }
   stop(why) { if (this.st) this.wait = Math.max(this.wait, 45); if (this.st === 'call') this.h.call(null); if (this.on && why) this.h.say(why); if (this.gate) this.h.door(this.gate, 0); this.gate = ''; for (const m of this.men) m.cell = 'gone'; this.h.life.herd = this.h.life.herd.filter(q => q.cell !== 'gone' && q.cell !== 'left'); this.men = []; this.st = ''; this.o = null; this.P = null; this.hide(); }
   hit() { if (this.st === 'ride') { this.r.hits++; this.h.say('Your passengers felt that. One star less'); } }
+  red() { if (this.st === 'ride') { this.r.reds++; this.h.say('That was red! Half a star less'); } }
   hide() { this.ar.visible = this.b.g.visible = false; this.ar.count = 0; }
   gateOf(m) { // the door on the side where the person stands: its name, and the place in front of it
     const c = this.h.car(), md = this.h.model(), l = Math.hypot(c.F.x, c.F.z) || 1, fx = c.F.x / l, fz = c.F.z / l, side = (m.x - c.x) * -fz + (m.z - c.z) * fx < 0 ? -1 : 1, s = side < 0 ? 'L' : 'R', n = ['doorB' + s, 'door' + s].find(q => md.parts[q] && !(q === 'doorBR' && md.cab) && !(q === 'doorBL' && md.aft)) || '', u = n ? md.parts[n].pv[0] - .55 : 0, v = side * (c.geo.hw + 1.050);

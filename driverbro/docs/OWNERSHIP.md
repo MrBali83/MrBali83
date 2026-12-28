@@ -52,3 +52,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.23 | garage of five, showroom, scrapping |
 | 5.24 | driver licence, build numbers, this file |
 | 5.25 | airport transfers |
+| 5.26 | traffic lights |
