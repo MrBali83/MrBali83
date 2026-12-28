@@ -54,3 +54,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.25 | airport transfers |
 | 5.26 | traffic lights |
 | 5.27 | passengers in the car, hotel transfers, shared rides |
+| 5.28 | car deliveries with the crane truck, view distance |

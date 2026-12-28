@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.28.0', '28 Dec 2026', [
+    'Car deliveries for the HX2 with the crane: load a broken-down car, bring it to the gas station or the airport and set it down there',
+    'The arrows lead to the car and then to the goal. Drive gently, a knock costs a star here too',
+    'New in Settings: How far you see. Near is faster, Far shows more',
+  ]],
   ['5.27.0', '28 Dec 2026', [
     'Your passengers sit in the car: you see them through the windows',
     'They take their seats one after the other, and the seats empty again when they get out',
