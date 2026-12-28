@@ -67,5 +67,7 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
   return { account, sheet, host,
     nitro(id, on) { const at = nameOf(save, id); if (at) on ? account.buy('nitro', { at, price: 0 }) : account.sell('nitro', { at, price: 0 }); }, // the workshop has put it in or taken it out
     label: () => sheet.label(),
+    sail(to, id) { return account.sail(to, id ? nameOf(save, id) : null, { look: save.look[id] }); }, // a ship leaves with this car on board, or without one: call it before the other game opens. -> {ok, car, why}, within six seconds in any case
+    async landing() { const l = await account.landing(), id = l && l.car ? idOf(l.car) : null; return l && { ...l, car: id || null }; }, // did somebody come home by ship? -> null, or once {from, car, why}
   };
 }

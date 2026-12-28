@@ -22,7 +22,8 @@ create table games.games (
   status text not null check (status in ('live', 'planned')),     -- nobody can sign in from a planned game
   purse_start int not null default 0, purse_per jsonb not null default '{}', -- how much scrap an old save may bring along: a start, and so much per kill, per rescue and so on
   pay jsonb not null default '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', -- how much scrap a very good player can earn here: at once, more per minute, after a long time offline, and in a day
-  sort int not null default 0
+  sort int not null default 0,
+  cars jsonb                                                      -- which cars may come here by ship, by their name in the account, and what they are called here: {"leon": "leon", "sprinter": "van"}. own: the shapes of imported cars that have a place here, or true for all
 );
 
 create table games.rules (                                        -- what a game may report, and what it pays
@@ -76,6 +77,13 @@ create table games.tickets (                                      -- lets the ot
   expires_at timestamptz not null default now() + interval '7 days', used_at timestamptz
 );
 create index on games.tickets (session);
+
+create table games.journeys (                                     -- a car on its way from one game to another. One for a player: a new one takes the place of the old one, so no car is on two ships
+  player uuid primary key references games.players on delete cascade, session uuid not null references games.sessions on delete cascade, token bytea not null unique, -- who sent it, and SHA-256 of the ticket
+  origin text not null references games.games, goal text not null references games.games, car text, load jsonb not null default '{}', -- the car by its name in the account, and what the game says about it: paint, rims
+  at timestamptz not null default now(), until timestamptz not null default now() + interval '30 minutes', landed uuid -- the session that has opened it
+);
+create index on games.journeys (session);
 
 /* ================= what they did ================= */
 create table games.books (                                        -- one book of running totals per installed game
@@ -481,6 +489,38 @@ begin
   return jsonb_build_object('rev', c.rev, 'at', c.at, 'device', c.device, 'note', c.note, 'data', c.data, 'older', (select coalesce(jsonb_agg(jsonb_build_object('rev', rev, 'at', at, 'device', device, 'note', note) order by rev desc), '[]') from games.saves where player = s.player and game = s.game and rev < c.rev));
 end $$;
 
+/* ================= from game to game by ship ================= */
+-- A car never leaves its garage in DriverLand, and nothing is written into the other game. The ticket only says which of the player's cars comes along: so there is nothing to double, and nothing is lost when the other game does not open.
+create function games.berth(p uuid, car text, goal text) returns jsonb language plpgsql stable as $$ -- may this car go there? {"car": its name over there} or {"why": ...}
+declare id text := split_part(car, ':', 1); mine jsonb; there jsonb;
+begin
+  select data -> 'd' into mine from games.saves where player = p and game = 'driverland' order by rev desc limit 1; -- the garage as DriverLand last saved it
+  if id <> 'nomad' and (mine #>> array['gar:' || id, '1'] is distinct from '1' or car like '%:%' and mine #>> array[id, '1', 'key'] is distinct from split_part(car, ':', 2)) then return '{"why": "not_yours"}'; end if; -- the first car is lent to everybody
+  select case when car like '%:%' then cars -> 'own' else cars -> id end into there from games.games where key = goal; -- an imported car goes by its shape
+  if there is null or jsonb_typeof(there) = 'array' and not coalesce(there ? (mine #>> array[id, '1', 'b']), false) then return '{"why": "no_place"}'; end if;
+  return jsonb_build_object('car', case jsonb_typeof(there) when 'string' then there #>> '{}' else car end);
+end $$;
+create function games.api_sail(s games.sessions, a jsonb) returns jsonb language plpgsql as $$ -- the ship casts off
+declare g games.games; pl text := a ->> 'car'; l jsonb := games.obj(a -> 'load'); b jsonb := '{}'; j games.journeys;
+begin
+  select * into g from games.games where key = a ->> 'to' and key <> s.game; if not found then return games.no(404, 'no_such_game'); elsif g.status <> 'live' then return games.no(403, 'game_not_open'); end if;
+  if pl is not null and (not games.good_place(pl) or pl in ('*', 'store')) or length(l::text) > 4000 then return games.no(400, 'bad_request'); end if;
+  if not games.pass('sail:' || s.player, 10, 2) then return games.no(429, 'too_many', '{"wait": 30}'); end if;
+  if pl is not null then b := games.berth(s.player, pl, g.key); end if;
+  insert into games.journeys (player, session, token, origin, goal, car, load) values (s.player, s.id, decode(a ->> 'ticket', 'hex'), s.game, g.key, case when b ? 'car' then pl end, l)
+    on conflict (player) do update set session = excluded.session, token = excluded.token, origin = excluded.origin, goal = excluded.goal, car = excluded.car, load = excluded.load, at = excluded.at, until = excluded.until, landed = null returning * into j;
+  return b || jsonb_build_object('until', j.until);
+end $$;
+create function games.api_land(s games.sessions, a jsonb) returns jsonb language plpgsql as $$ -- and arrives. A ticket is good for one device, which may ask again: an answer can get lost
+declare j games.journeys; b jsonb := '{}';
+begin
+  select * into j from games.journeys where token = decode(a ->> 'ticket', 'hex') for update;
+  if not found or not exists (select 1 from games.sessions where id = j.session and ended_at is null and expires_at > now()) then return games.no(404, 'no_journey'); -- there never was one, a newer one took its place, or its player has signed out over there
+  elsif j.player <> s.player then return games.no(403, 'other_player'); elsif j.goal <> s.game then return games.no(409, 'other_game'); elsif j.landed <> s.id then return games.no(410, 'landed'); elsif j.landed is null and j.until < now() then return games.no(410, 'too_late'); end if;
+  update games.journeys set landed = s.id where player = j.player; if j.car is not null then b := games.berth(j.player, j.car, j.goal); end if; -- it may have been scrapped since
+  return b || jsonb_build_object('from', j.origin, 'load', j.load);
+end $$;
+
 /* ================= looking things up ================= */
 create function games.api_me(s games.sessions, a jsonb) returns jsonb language sql stable as $$
   select games.state(p.id, null) - 'save' - 'known' || jsonb_build_object('since', p.created_at,
@@ -547,7 +587,7 @@ begin
   if not games.pass('all:' || s.player, 150, 60) then return games.no(429, 'too_many', '{"wait": 30}'); end if;
   if s.seen_at < now() - interval '10 minutes' then update games.sessions set seen_at = now(), expires_at = now() + interval '180 days' where id = s.id; if random() < .02 then perform games.sweep(); end if; end if;
   return case action when 'sync' then games.api_sync(s, args) when 'link' then games.api_link(s, args) when 'me' then games.api_me(s, args) when 'history' then games.api_history(s, args) when 'save_put' then games.api_save_put(s, args) when 'save_get' then games.api_save_get(s, args)
-    when 'ticket' then games.api_ticket(s, args) when 'logout' then games.api_logout(s, args) when 'sessions' then games.api_sessions(s, args) when 'password' then games.api_password(s, args) when 'recovery' then games.api_recovery(s, args) when 'profile' then games.api_profile(s, args) when 'delete' then games.api_delete(s, args) else games.no(404, 'no_such_action') end;
+    when 'ticket' then games.api_ticket(s, args) when 'sail' then games.api_sail(s, args) when 'land' then games.api_land(s, args) when 'logout' then games.api_logout(s, args) when 'sessions' then games.api_sessions(s, args) when 'password' then games.api_password(s, args) when 'recovery' then games.api_recovery(s, args) when 'profile' then games.api_profile(s, args) when 'delete' then games.api_delete(s, args) else games.no(404, 'no_such_action') end;
 end $$;
 
 do $$ declare f record; begin -- no function trusts names it was not told in full, and nobody but the Edge Function gets in

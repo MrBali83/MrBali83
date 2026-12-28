@@ -58,6 +58,7 @@ erDiagram
   players ||--o{ reached : achievements
   players ||--o{ saves : "progress by game"
   players ||--o{ snapshots : "one a day"
+  players ||--o| journeys : "one at a time"
   players ||--o{ imports : "what old saves brought"
   items ||--o{ things : is
   items ||--o{ item_games : "works in"
@@ -70,6 +71,7 @@ erDiagram
 | `games`, `rules`, `items`, `item_games`, `goals` | the catalogue: games, what a report pays and how much is possible, things with their prices, where each thing works, achievements |
 | `players` | player ID (`MB-XXXX-XXXX`), name, picture, bcrypt of the password, SHA-256 of the recovery code, scrap, version |
 | `sessions`, `tickets` | SHA-256 of each token, device, last use. One-time tickets for the other game on the same phone |
+| `journeys` | the car that is on its way to another game: SHA-256 of the ticket, from where, to where, which car, until when. One for a player |
 | `books`, `counts`, `budgets` | running totals that are settled, and how much more is believed right now |
 | `imports` | the most that old saves have brought so far, so that a second one adds nothing |
 | `km`, `stats`, `reached` | metres by game and car, statistics by game, achievements |
@@ -84,6 +86,14 @@ erDiagram
 Shared: scrap, kilometres, statistics, achievements and things. Weapons, armour and equipment keep their level and stay on the car they are on. A game sees only things that have a line in `item_games`. Today **nitro** works in both games; DriverLand has no weapons and no armour, so ZombieLand's stay in ZombieLand until DriverLand supports them. One line per thing switches them on.
 
 Not shared: levels, runs, records, colours, garages, settings. Every game keeps its own save. A copy of it goes along in small pieces with the time each piece last changed, so a new paint on the phone and a new level on the tablet both survive.
+
+## By ship from game to game
+
+DriverLand's harbour gets a ship to each of the other games. When it leaves, the game asks the server for a ticket and puts it into its own save. The other game opens, finds the ticket there, and asks the server with its own sign-in who came and with which car. Android only lets our own apps read each other's save, and a ticket is worth nothing without a sign-in to the same account.
+
+A car never leaves its garage in DriverLand, so it can neither be doubled nor get lost. The server knows three things apart: which cars stand in the garage DriverLand saved last, which of them the other game has room for (`cars` in the table `games`), and what they are called there. DriverLand's Sprinter is ZombieLand's van, open cars stay at home, and an imported car goes by its shape. A car that only ZombieLand has opened does not become one of DriverLand's on the way back.
+
+Paint and rims travel in the ticket, equipment and kilometres are in the account anyway. Without internet the ship leaves too, only without a car. The ship to ScrapLand gets the answer `game_not_open` until that game exists.
 
 ## Without internet
 
@@ -100,6 +110,7 @@ Everything goes on as always and is written down on the phone first. Later it is
 | Doubled things | One row, one place. Moving needs the thing to be there |
 | Requests recorded and sent again | They settle to zero |
 | Two devices at the same moment | One lock per player |
+| A car taken along that is not one's own, or a ticket used twice | The server looks into the garage, at the start and on arrival. A ticket is good for one player, one game, one device and 30 minutes, and writes nothing into any garage |
 | Guessing passwords | bcrypt, ten tries for a name, then one a minute. 30 sign-ins for an internet address, then 3 a minute |
 | Stolen token | Kept apart from the save and out of every backup file. Ends after 180 days without use, or at once from another device |
 | Reading other accounts | Every call finds the player by the token alone. No call takes a player ID |

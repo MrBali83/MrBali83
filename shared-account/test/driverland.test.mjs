@@ -24,7 +24,7 @@ test('the account screen and the licence show it', async () => {
 });
 test('scrap from the garage is checked and booked once', async () => {
   await p.evaluate(() => { DB.time.sync = async () => true; const D = DB.deals; D.act('ask', 'leon'); D.asked = 0; D.act('scrap', 'leon'); }); assert.equal((await S_(p)).scrap, 2925); assert.deepEqual(await sync(p), [true, '']); assert.equal(me('Bali').scrap, 2925); await sync(p); await sync(p); assert.equal(me('Bali').scrap, 2925);
-  await p.evaluate(() => { DB.time.set(DB.time.now()); DB.deals.order('leon'); DB.time.set(DB.time.now() + 21 * 60000); DB.delivery(); DB.deals.act('ask', 'leon'); DB.deals.asked = 0; DB.deals.act('scrap', 'leon'); }); await sync(p); assert.deepEqual([(await S_(p)).scrap, me('Bali').scrap], [2960, 2960], 'the second time a tenth');
+  await p.evaluate(() => { DB.time.set(DB.time.now()); const had = DB.save.scrap; DB.deals.order('leon'); DB.cloud.account.earn('trip:air', had - DB.save.scrap); /* since 5.43 it has a price: a ride pays for it */ DB.time.set(DB.time.now() + 21 * 60000); DB.delivery(); DB.deals.act('ask', 'leon'); DB.deals.asked = 0; DB.deals.act('scrap', 'leon'); }); await sync(p); assert.deepEqual([(await S_(p)).scrap, me('Bali').scrap], [2960, 2960], 'the second time a tenth');
 });
 test('a second phone signs in and has the whole garage', async () => {
   await p.evaluate(() => { DB.save.gar.cars.push('zafira'); DB.save.look.nomad = { c: '#1f5a35' }; }); await drive(p, 'nomad', 10); await sync(p);

@@ -10,7 +10,7 @@ class No extends Error { constructor(public status: number, public code: string,
 const SAY: Record<string, string> = {
   bad_request: 'Something in this request is not right.', bad_name: 'A name has 3 to 16 letters or numbers.', weak_password: 'The password needs at least 8 characters and must not be easy to guess.', name_taken: 'Somebody already has this name.',
   wrong_login: 'The name or the password is not right.', wrong_password: 'The password is not right.', wrong_code: 'The name or the recovery code is not right.', ticket_used: 'This can only be used once. Sign in with your password.', signed_out: 'Please sign in again.', too_many: 'Too many tries. Wait a little.',
-  game_not_open: 'This game is not connected yet.', unknown_book: 'This game has to be linked first.', newer_save: 'There is newer progress in the cloud.', no_save: 'Nothing is saved in the cloud yet.', bad_save: 'This save cannot be stored.', not_found: 'There is nothing at this address.', server: 'The server has a problem. Nothing is lost, try again later.',
+  game_not_open: 'This game is not connected yet.', unknown_book: 'This game has to be linked first.', newer_save: 'There is newer progress in the cloud.', no_save: 'Nothing is saved in the cloud yet.', bad_save: 'This save cannot be stored.', no_such_game: 'There is no such game.', no_journey: 'There is no such journey.', other_player: 'Another player is signed in over there.', other_game: 'This ship goes to another game.', landed: 'This ship has arrived already.', too_late: 'This ship left too long ago.', not_found: 'There is nothing at this address.', server: 'The server has a problem. Nothing is lost, try again later.',
 };
 const reply = (status: number, body: unknown, more: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...more } });
 
@@ -51,6 +51,8 @@ const WAYS: Record<string, (c: Call) => Promise<unknown>> = {
   'POST sessions/recover': async c => { const pass = await passOf(c.body.password, String(c.body.name ?? '')), code = newCode(), f = await fresh(c), a = await db('recover', { ...f.set, name_key: keyOf(c.body.name), code: await sha(cleanCode(c.body.code)), pass, recovery: await sha(code) }); return { ...a, token: f.token, recovery: shown(code) }; },
   'POST sessions/redeem': async c => { const f = await fresh(c), a = await db('redeem', { ...f.set, ticket: await sha(String(c.body.ticket ?? '')) }); return { ...a, token: f.token }; },
   'POST sessions/ticket': async c => { const who = await c.who(), t = secret(), a = await db('ticket', { ...who, ticket: await sha(t) }); return { ...a, ticket: t }; },
+  'POST journeys': async c => { const who = await c.who(), t = secret(), a = await db('sail', { ...only(c.body, 'to', 'car', 'load'), ...who, ticket: await sha(t) }); return { ...a, ticket: t }; }, // a car goes to another of our games by ship
+  'POST journeys/land': mine('land', async c => ({ ticket: await sha(String(c.body.ticket ?? '')) })),
   'GET sessions': mine('sessions'),
   'DELETE sessions/*': mine('logout', c => ({ which: c.id })), // this, all, or the id of one
   'GET me': mine('me'),

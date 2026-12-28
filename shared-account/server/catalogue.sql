@@ -2,11 +2,14 @@
 -- A new thing in a game needs a line here. Without it the game still works, but the thing stays in that game and pays little.
 
 -- purse_start, purse_per: what an old save may bring along. pay: how much scrap can be earned at once, more per minute, after a long time offline, and in a day. What is above that waits.
-insert into games.games (key, title, package, status, purse_start, purse_per, pay, sort) values
-  ('driverland', 'DriverLand', 'eu.mrbali83.driverbro', 'live', 10000, '{"trips": 5000}', '{"start": 10000, "rate": 1000, "burst": 200000, "day": 200000}', 1),
-  ('zombieland', 'ZombieLand', 'eu.mrbali83.zombiedrive', 'live', 5000, '{"kills": 15, "saved": 40, "runs": 400, "won": 1000, "best": 500}', '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', 2),
-  ('scrapland', 'ScrapLand', null, 'planned', 0, '{}', default, 3)
-on conflict (key) do update set title = excluded.title, package = excluded.package, status = excluded.status, purse_start = excluded.purse_start, purse_per = excluded.purse_per, pay = excluded.pay, sort = excluded.sort;
+-- cars: which cars may come here by ship, by their name in the account, and what they are called here. own: the shapes of imported cars that have a place. ZombieLand has no open cars, and its van is DriverLand's Sprinter.
+insert into games.games (key, title, package, status, purse_start, purse_per, pay, sort, cars) values
+  ('driverland', 'DriverLand', 'eu.mrbali83.driverbro', 'live', 10000, '{"trips": 5000}', '{"start": 10000, "rate": 1000, "burst": 200000, "day": 200000}', 1,
+    '{"nomad": "nomad", "astra": "astra", "zafira": "zafira", "leon": "leon", "mazda": "mazda", "bmw": "bmw", "scorpion": "scorpion", "sprinter": "sprinter", "atlas": "atlas", "hauler": "hauler", "hxcrane": "hxcrane", "hxcargo": "hxcargo", "own": true}'),
+  ('zombieland', 'ZombieLand', 'eu.mrbali83.zombiedrive', 'live', 5000, '{"kills": 15, "saved": 40, "runs": 400, "won": 1000, "best": 500}', '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', 2,
+    '{"nomad": "nomad", "astra": "astra", "zafira": "zafira", "leon": "leon", "mazda": "mazda", "bmw": "bmw", "sprinter": "van", "atlas": "atlas", "hauler": "hauler", "hxcrane": "hxcrane", "hxcargo": "hxcargo", "own": ["hatch", "saloon", "estate", "coupe", "super", "suv", "mpv", "pickup", "van", "bus"]}'),
+  ('scrapland', 'ScrapLand', null, 'planned', 0, '{}', default, 3, null)
+on conflict (key) do update set title = excluded.title, package = excluded.package, status = excluded.status, purse_start = excluded.purse_start, purse_per = excluded.purse_per, pay = excluded.pay, sort = excluded.sort, cars = excluded.cars;
 
 -- how: sum = a running total, max or min = a record. each: scrap for one, null = the game says how much, up to most. once: for things that pay more the first time, by car.
 -- start, rate, burst: how many are believed at once, more for every minute, and at most after a long time offline.

@@ -47,6 +47,8 @@ export function connect(h) { // h: { save, persist(), busy(), playing(), other()
   };
   let ready = false, had = {}; const account = new Account(host), sheet = new Sheet(account, { theme: LOOK, cars: id => (CARS.find(c => c.id === id) || {}).name, closed: h.changed }); ready = true;
   return { account, sheet, host, label: () => sheet.label(),
+    sail(to, id) { return account.sail(to, id === 'van' ? 'sprinter' : id ? nameOf(id) : null); }, // home by ship with this car, or without one: call it before the other game opens. Its van is DriverLand's Sprinter. -> {ok, car, why}, within six seconds in any case
+    async landing() { const l = await account.landing(), id = l && l.car ? l.car.split(':')[0] : null; return l && { ...l, car: id && (id === l.car || nameOf(id) === l.car) ? id : null }; }, // did somebody come by ship? -> null, or once {from, car, load: {look}, why}. An imported car has to be known here as well
     earn(why, n) { account.earn(why || 'other', n, EACH[why] ? Math.max(1, Math.round(n / EACH[why])) : 1); }, // 'saved' with 40 scrap: two people
     pay(o, id, had) { // the workshop has sold something: o as in offers(), had: what the car had before
       const k = o.move || o.k, price = o.cost; if (o.move) return o.n ? account.move(k, { lv: o.n, from: 'store', at: id, price }) : account.move(k, { lv: had[k], from: id, at: 'store' });

@@ -80,6 +80,15 @@ account.start();                                                  // once, when 
 
 The account's screen: `const sheet = new Sheet(account, { theme: { bg: '#101418', hot: '#e0b020' }, cars: id => nameOf(id) })`, then `sheet.open()` from the game's own button, the player closes it with its cross or by pulling it down, `sheet.label()` for the words on it, `sheet.back()` for the phone's back button and `sheet.refresh()` from `changed`.
 
+When a ship from DriverLand brings somebody, and when they go home:
+
+```js
+const l = await account.landing(); // when the game can take a car in, for example on its first page. null, or once { from: 'driverland', car: 'leon', load: { look: {...} }, why: '' }. car is null when none came along
+await account.sail('driverland', 'leon'); // just before DriverLand is opened. { ok, car, why }, within six seconds and without an error in any case. Open DriverLand whatever it says
+```
+
+ScrapLand's own cars need no line anywhere. For cars that come by ship, `cars` in its line in `server/catalogue.sql` says which ones it has room for and what they are called there: `'{"leon": "leon", "sprinter": "van", "own": ["estate", "suv"]}'`. Until then the answer is `no_place`, and the player arrives without a car.
+
 ## 4. Without these two files
 
 For a game made with another tool the API is enough. These rules keep it safe; `account.js` does the same.

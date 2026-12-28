@@ -16,7 +16,8 @@ One address for all games: `https://<project>.supabase.co/functions/v1/games/v1`
 | 401 | `signed_out` | keep everything, ask the player to sign in again |
 | 401 | `wrong_login`, `wrong_password`, `wrong_code`, `ticket_used` | show the message |
 | 403 | `game_not_open` | the game's status is still `planned` in the catalogue |
-| 404 | `not_found`, `no_save`, `no_such_game`, `no_such_session` | nothing there |
+| 403, 409, 410 | `other_player`, `other_game`, `landed`, `too_late` | this ticket is no good here, forget it |
+| 404 | `not_found`, `no_save`, `no_such_game`, `no_such_session`, `no_journey` | nothing there |
 | 409 | `name_taken` | another name |
 | 409 | `unknown_book`, `book_taken` | link with a new book |
 | 409 | `newer_save` | fetch the newer save, merge, send again with its `rev` |
@@ -42,6 +43,17 @@ One address for all games: `https://<project>.supabase.co/functions/v1/games/v1`
 | `GET /me/history?limit=30&before=<id>` | | `history`: every change of the scrap, the newest first |
 
 Names have 3 to 16 letters or numbers; capitals, spaces and dots make no difference when somebody signs in. There is no email behind an account: the recovery code is the only way back after a lost password, and it is shown once.
+
+## By ship to another game
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /journeys` | `to` (the other game), `car` (its name in the account, or none), `load` (what the other game may want to know about it, at most 4,000 characters) | `ticket`, `until`, and `car`: what it is called over there, or `why` it stays at home: `not_yours`, `no_place` |
+| `POST /journeys/land` | `ticket` | `from`, `load`, and `car` or `why` |
+
+The car stays in its garage in DriverLand and nothing is written into the other game: a journey only says which of the player's cars comes along. `not_yours` means that it does not stand in the garage DriverLand saved last, `no_place` that the other game has nothing like it. Both are looked at again on arrival.
+
+A ticket holds for 30 minutes and is worth nothing without a sign-in to the same account in the game it was made for. One device can open it. That device may ask again and gets the same answer, because an answer can get lost. A player has one journey at a time: a new one ends the one before.
 
 ## The state
 
