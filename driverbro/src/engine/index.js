@@ -12,6 +12,7 @@ export { Haptics } from './haptics.js';
 export { Touch, manyFingers } from './touch.js';
 export { Pads } from './pads.js';
 export { Cruise } from './cruise.js';
+export { Nitro, NITRO } from './nitro.js';
 export { Ignition, IgnitionButtons } from './ignition.js';
 export { LOCKS, lockArt, lockParts } from './locks.js';
 export { Save, parse } from './save.js';

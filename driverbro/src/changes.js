@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.22.0', '28 Dec 2026', [
+    'New name: DriverBro is now Driver Base. Your cars, km and settings stay as they are',
+    'Nitro for petrol cars, in the workshop: press the gas twice quickly for about a second of extra power. With one finger: tap, then press and hold',
+    'A small blue light above the coolant gauge shows that the nitro is full. Gas stations fill it again',
+    'Nitro heats the engine. Shot after shot, or a shot with a hot engine, and it blows: the hood flies off and the car goes to the repair shop',
+    'SEAT Leon: SU ROLEE number plates, front and back. The workshop can take them off',
+  ]],
   ['5.21.0', '25 Dec 2026', [
     'The 8x8 trucks are now earned: 50 km in the Yugo unlocks the one with the crane, 50 km in the SEAT Leon the one without. Their km, tuning and look stay saved',
     'The zombie game has a new name: Zombiland',

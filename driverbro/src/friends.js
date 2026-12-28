@@ -47,7 +47,7 @@ export class Friends {
     this.room = new Room({ ...net, max: 4, info: () => { const m = g.me(); return { name: m.name, car: m.car, own: m.own, open: this.public }; }, on: {
       state: (s, why) => { this.why = why; if (s === 'off') this.placed = this.public = false; if (s === 'again' && this.was === 'on') g.toast('Connection lost. Trying again', 1800); this.was = s; this.lead(); g.changed(); },
       join: p => { this.add(p); this.heed(p); g.toast(p.car.name + ' is here', 1800); }, info: p => { this.heed(p); const f = p.car; if (!f) return; const n = nice(p.info.name); if (n !== f.name) { f.name = n; f.tag.firstChild.textContent = n; g.changed(); } const id = known(p.info.car, p.info.own); if (id && id !== f.id) this.wear(f, id, null); },
-      leave: p => { if (!p.car) return; if (this.room.on) g.toast(p.car.name + ' left', 1800); this.remove(p); }, data: (p, k, d, way) => this.data(p, k, d, way), event: (k, x) => { if (k === 'dry') g.toast('Backup connection used up for this month', 3000); if (k === 'version') this.why = x ? 'Your friend has a newer DriverBro. Update yours first.' : 'Your friend has an older DriverBro and needs to update.'; g.changed(); } } });
+      leave: p => { if (!p.car) return; if (this.room.on) g.toast(p.car.name + ' left', 1800); this.remove(p); }, data: (p, k, d, way) => this.data(p, k, d, way), event: (k, x) => { if (k === 'dry') g.toast('Backup connection used up for this month', 3000); if (k === 'version') this.why = x ? 'Your friend has a newer version. Update yours first.' : 'Your friend has an older version and needs to update.'; g.changed(); } } });
     setInterval(() => this.send(), 66);
   }
   get on() { return this.room.on; }
