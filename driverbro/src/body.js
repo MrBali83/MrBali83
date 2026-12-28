@@ -47,6 +47,7 @@ const hashN = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7
 const ROUND = `float on=smoothstep(.72,1.3,diffuse.r)*(q.x*n<n-1.?uHi:1.), bowl=1.-smoothstep(.80,.90,d), rays=.5+.5*sin(c.x*70.), depth=smoothstep(.0,.85,d);
       vec3 off=mix(vec3(.10,.11,.12)+.10*q.y,mix(vec3(.10,.115,.13),sky*.62+.13,depth*(.80+.20*rays)),bowl); off+=vec3(.42)*(1.-smoothstep(.07,.13,d)); off=mix(off,vec3(.34,.36,.38),(1.-smoothstep(.0,.06,abs(d-.86)))*.8);
       outgoingLight=off*(1.-on*.6)+diffuse*on*(.34+1.0*(1.-smoothstep(.0,.95,d)));`; // one or more round reflectors
+export const lensSet = () => ['clear', true, false].map(w => lensMat('#ffffff', 'head', w)); // one of each headlight, so that their effects can be prepared before such a car turns up
 // wide: one rectangular reflector with fluted glass instead of round ones; 'clear': a clear lens over a projector and a high beam
 function lensMat(color, kind, wide) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), hi = m.userData.hi = { value: 1 }; m.onBeforeCompile = sh => { sh.uniforms.uHi = hi;

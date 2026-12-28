@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { box, cyl, prism, taper, rod, merge, paint, at } from './engine/geo.js';
 import { weathered } from './engine/surface.js';
 import { thin, cloth } from './engine/light.js';
-import { U, height, raw, padAt, inland, shore, RD, roadD, inTown, inDist, paved, townK, straight, portK, portNear, HW } from './terrain.js';
+import { U, height, raw, padAt, inland, shore, RD, roadD, inTown, inDist, paved, townK, straight, portK, portNear, HW, yardX } from './terrain.js';
 import { inHouse, wallsOf } from './site.js';
-import { portTypes, portPlan, PORTBRK } from './airport.js';
+import { portTypes, portPlan, yardPlan, PORTBRK } from './airport.js';
 import { districtTypes, districtPlan } from './district.js';
 import { townTypes, townPlan, lonePlan, onRoad, signs, TOWNBRK } from './town.js';
 export const CH = 32;
@@ -186,7 +186,7 @@ export class World {
     const free = (x, z, R) => cols.every(k => Math.hypot(k.x - x, k.z - z) > k.r + R) && ramps.every(k => Math.hypot(k.x + k.cx * 7 - x, k.z + k.cz * 7 - z) > 12 + R);
     const brk = (o, xs) => { const b = BRK[o.t], c = Math.cos(o.ry), s = -Math.sin(o.ry); for (const k of xs || [0]) cols.push({ x: o.x + c * k, z: o.z + s * k, r: b.r * (o.t === 'cactus' ? o.s : 1), h: b.h, J: b.J, soft: b.soft, brk: o }); return o; };
     const last = () => I[I.length - 1], level = (x, z, R) => { const a = [raw(x, z), raw(x + R, z), raw(x - R, z), raw(x, z + R), raw(x, z - R)]; return Math.max(...a) - Math.min(...a); };
-    const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24) && !inDist(mx, mz, 24) && !straight(mx, mz, 30) && !(Math.abs(mx - portNear(mx)) < 125 && mz > HW && mz < HW + 130) && ![-1, 0].some(k => { const p = lonePlan(townK(mx) + k); return p && Math.hypot(p.X - mx, p.z - mz) < 45; });
+    const mx = X + 16, mz = Z + 16, md = inland(mx, mz), roll = r(), wild = Math.abs(md - RD) > 32 && !inTown(mx, mz, 24) && !inDist(mx, mz, 24) && !straight(mx, mz, 30) && !(Math.abs(mx - portNear(mx)) < 125 && mz > HW && mz < HW + 130) && !(Math.abs(mx - yardX(townK(mx))) < 48 && mz > HW && mz < HW + 130) && ![-1, 0].some(k => { const p = lonePlan(townK(mx) + k); return p && Math.hypot(p.X - mx, p.z - mz) < 45; });
     if (md > 26 && !near && wild) {
       if (roll < .10) {
         const a = Math.floor(r() * 8) * Math.PI / 4, cxr = Math.cos(a), czr = Math.sin(a), x = mx - cxr * 7, z = mz - czr * 7, y = raw(x, z) - .05; add('ramp', x, z, { ry: -a, y }); ramps.push({ x, z, y, cx: cxr, cz: czr, brk: last() });
@@ -224,8 +224,8 @@ export class World {
     // the road and the towns: clear what grew there, then set their own things down
     const plan = townPlan(townK(mx)), quarter = districtPlan(townK(mx)), close = Math.abs(mx - plan.X) < 140, box = (x, z) => plan.B.some(b => { const u = x - b.x, v = z - b.z; return Math.abs(u * b.ca + v * b.sa) < b.hx + .4 && Math.abs(-u * b.sa + v * b.ca) < b.hz + .4; });
     const alone = [-1, 0].map(k => lonePlan(townK(mx) + k)).filter(p => p && Math.abs(p.X - mx) < 60 && Math.abs(p.z - mz) < 60);
-    const port = Math.abs(mx - portNear(mx)) < 300 && mz > HW - 40 && mz < HW + 130 ? portPlan(portK(mx)) : null;
-    const keep = (x, z, t, q) => { if (straight(x, z, t === 'grass' || t === 'pebble' || t === 'herb' || t === 'twig' ? .6 : 3) || port && z > HW && z < HW + 112 && Math.abs(x - port.X) < 116 || alone.some(p => Math.abs(p.X - x) < 13 && Math.abs(p.z - z) < 11)) return false; const a = Math.abs(roadD(x, z)); if (inDist(x, z, 2)) return t === 'grass' && q < .25 && !quarter.B.some(b => Math.abs(x - b.x) < b.r + 1 && Math.abs(z - b.z) < b.r + 1) && Math.abs(x - quarter.X) > 25; if (inTown(x, z, 1)) return t === 'grass' && q < .3 && a > 9.5 && !paved(x, z) && !box(x, z); return a > (t === 'grass' || t === 'herb' || t === 'twig' ? 5.4 : t === 'pebble' ? 4.6 : 7.5); };
+    const port = Math.abs(mx - portNear(mx)) < 300 && mz > HW - 40 && mz < HW + 130 ? portPlan(portK(mx)) : null, yard = Math.abs(mx - yardX(townK(mx))) < 60 && mz > HW - 10 && mz < HW + 130 ? yardPlan(townK(mx)) : null;
+    const keep = (x, z, t, q) => { if (straight(x, z, t === 'grass' || t === 'pebble' || t === 'herb' || t === 'twig' ? .6 : 3) || port && z > HW && z < HW + 112 && Math.abs(x - port.X) < 116 || yard && z > HW && z < HW + 106 && Math.abs(x - yard.X) < 20 || alone.some(p => Math.abs(p.X - x) < 13 && Math.abs(p.z - z) < 11)) return false; const a = Math.abs(roadD(x, z)); if (inDist(x, z, 2)) return t === 'grass' && q < .25 && !quarter.B.some(b => Math.abs(x - b.x) < b.r + 1 && Math.abs(z - b.z) < b.r + 1) && Math.abs(x - quarter.X) > 25; if (inTown(x, z, 1)) return t === 'grass' && q < .3 && a > 9.5 && !paved(x, z) && !box(x, z); return a > (t === 'grass' || t === 'herb' || t === 'twig' ? 5.4 : t === 'pebble' ? 4.6 : 7.5); };
     const J = I.filter(o => keep(o.x, o.z, o.t, o.q)), D = cols.filter(k => keep(k.x, k.z, '', 1)), here = (x, z) => x >= X && x < X + CH && z >= Z && z < Z + CH;
     const lay = (o, id) => { const e = { y: raw(o.x, o.z) + (o.dy || 0), sy: 1, rx: 0, q: 0, ...o, id }; J.push(e); const b = BRK[o.t]; if (b) for (const k of o.t === 'rail' ? [-1.5, 0, 1.5] : o.t === 'post2' ? [-1.5, 1.5] : [0]) D.push({ x: e.x + Math.cos(e.ry) * k, z: e.z - Math.sin(e.ry) * k, r: b.r, h: b.h, J: b.J, soft: b.soft, brk: e }); return e; };
     const L = []; for (let k = 0; k < 2; k++) { const x = X + k * 16 + 8, q = onRoad(x, 9.2); L.push({ t: 'pole', x: q.x, z: q.z, ry: -q.a, rx: (hash(cx, k, 41) - .5) * .16, s: 1 }); }
@@ -233,6 +233,7 @@ export class World {
     const all = (l, tag, ok) => { const m = new Map(); l.forEach((o, i) => { if (!here(o.x, o.z) && !(o.of && m.has(o.of)) || !ok(o)) return; const e = lay(o, tag + i); m.set(o, e); if (o.of && m.has(o.of)) (m.get(o.of).pal ||= []).push(e); }); };
     all(L, 'R' + key + ':', o => !inTown(o.x, o.z, 22)); if (close) { all(plan.L, 'T' + townK(mx) + ':', () => true); for (const b of plan.B) if (here(b.x, b.z)) D.push(b); all(quarter.L, 'Q' + townK(mx) + ':', () => true); for (const b of quarter.B) if (here(b.x, b.z)) D.push(b); }
     for (const p of alone) { all(p.L, 'H' + Math.round(p.X) + ':', () => true); for (const b of p.B) if (here(b.x, b.z)) D.push(b); }
+    if (yard) { all(yard.L, 'Y' + Math.round(yard.X) + ':', () => true); for (const b of yard.B) if (here(b.x, b.z)) D.push(b); }
     if (port) { all(port.L, 'A' + Math.round(port.X) + ':', () => true); for (const b of port.B) if (here(b.x, b.z)) D.push(b); }
     if (mill && here(mill.x, mill.z)) { const c = Math.cos(mill.ry), s = Math.sin(mill.ry); lay({ t: 'trough', x: mill.x + c * 3.6 + s * 1.2, z: mill.z - s * 3.6 + c * 1.2, ry: 0, s: 1 }, key + ':m'); }
     c = { I: J, cols: D, ramps }; if (lite) return c; if (this.cache.size > 260) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, c); return c;

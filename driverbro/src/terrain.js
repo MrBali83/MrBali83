@@ -27,7 +27,9 @@ export const linkD = (x, z) => z < HW && inland(x, z) > RD ? Math.abs(x - townNe
 // G: the player's hangar, S: his workshop: how far west of the middle, half the width of the road that leads there. Y: how far inland their doors stand, C: where the forecourt in front of them begins
 export const PORT = { L: 250, W: 13, A: 46, Z: 56, G: [-54, 5.2], S: [-93, 3.8], Y: 42, C: 27 }; const portAt = new Map();
 export const portK = x => { const k = townK(x); return k & 1 ? k : k - 1; }, portX = k => { let v = portAt.get(k); if (v === undefined) { if (portAt.size > 200) portAt.clear(); portAt.set(k, v = (townX(k) + townX(k + 1)) / 2); } return v; }, portNear = x => portX(portK(x));
-export const onDrive = (x, z, m = 0) => { const u = x - portNear(x), q = z - HW; return q > 5 && q < PORT.Y + 1 && (q > PORT.C - m && u > -104 - m && u < -36 + m || [PORT.G, PORT.S].some(r => Math.abs(u - r[0]) < r[1] + m)); }; // the roads to the hangar and the workshop, and the forecourt
+// The car showroom of every town: across the straight road from the end of the side road, so the town's street leads right up to it. Y: how far inland its doors stand, W: half as wide as the ground is level, D: half the width of its drive, C: where the forecourt begins
+export const YARD = { Y: 42, W: 24, D: 5.2, C: 27, F: 17 }, yardX = k => townX(k) + LINK, onYard = (x, z, m = 0) => { const q = z - HW, u = Math.abs(x - townNear(x) - LINK); return q > 5 && q < YARD.Y + 1 && (u < YARD.D + m || q > YARD.C - m && u < YARD.F + m); };
+export const onDrive = (x, z, m = 0) => { if (onYard(x, z, m)) return true; const u = x - portNear(x), q = z - HW; return q > 5 && q < PORT.Y + 1 && (q > PORT.C - m && u > -104 - m && u < -36 + m || [PORT.G, PORT.S].some(r => Math.abs(u - r[0]) < r[1] + m)); }; // the roads to the hangar and the workshop, and the forecourt
 export const onPort = (x, z, m = 0) => { if (onDrive(x, z, m)) return true; const q = z - HW; if (q < -PORT.W - m || q > PORT.Z + m) return false; const u = Math.abs(x - portNear(x)); return u < PORT.L + m && q < PORT.W + m || u < PORT.A + m; }; // runway or apron
 export const straight = (x, z, m = 0) => onPort(x, z, m) || Math.abs(z - HW) < 6.1 + m || linkD(x, z) < 3.2 + m;
 export const inDist = (x, z, m = 0) => z < DIST.Z + m && inland(x, z) > RD + DIST.A - m && Math.abs(x - townNear(x) - LINK) < DIST.W + m;
@@ -43,7 +45,7 @@ export function padAt(x, z) { if (!PAD.on) return 0; const dx = x - PAD.x, dz = 
 export function height(x, z) { const h = raw(x, z), k = padAt(x, z); return k ? h + (PAD.y - h) * k : h; }
 export function raw(x, z) { // the desert alone
   const d = inland(x, z), h = wild(x, z, d), q = Math.abs(d - RD), hq = Math.abs(z - HW), cq = linkD(x, z); let f = 0;
-  if (z > HW - 70 && z < HW + 160) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 108), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); }
+  if (z > HW - 70 && z < HW + 160) { const u = Math.max(0, Math.abs(x - portNear(x)) - PORT.L - 8), v = Math.max(0, HW - 16 - z, z - HW - 108), e = Math.sqrt(u * u + v * v); if (e < 50) f = 1 - ss(0, 50, e); const w = Math.max(0, Math.abs(x - townNear(x) - LINK) - YARD.W), g = Math.sqrt(w * w + v * v); if (g < 40) f = Math.max(f, 1 - ss(0, 40, g)); }
   if (q <= 92) { const w = 6 + 38 * (1 - ss(82, 112, Math.abs(x - townNear(x)))); f = Math.max(f, 1 - ss(w, w + (d > RD ? 46 : 28), q)); }
   if (hq < 57) f = Math.max(f, 1 - ss(7, 57, hq)); if (cq < 76) { const w = 4 + 38 * (1 - ss(HW - 42, HW - 12, z)); f = Math.max(f, 1 - ss(w, w + 34, cq)); } return h + (RH - h) * f;
 }
@@ -73,7 +75,7 @@ float wildL(vec2 p,float d){
   return 1.7*(1.-exp(-d/24.))+m*(a+b)+smoothstep(6.,25.,d)*c;
 }
 float heightL(vec2 p){ float d=inlandL(p), h=wildL(p,d), q=abs(d-74.), zz=p.y+uOz, f=1.-smoothstep(7.,57.,abs(zz-340.));
-  { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-448.))); f=max(f,1.-smoothstep(0.,50.,length(e))); }
+  { vec2 e=vec2(max(0.,abs(p.x-uPort)-258.),max(0.,max(324.-zz,zz-448.))); f=max(f,1.-smoothstep(0.,50.,length(e))); e.x=max(0.,abs(p.x-uTown-36.)-24.); f=max(f,1.-smoothstep(0.,40.,length(e))); }
   if(q<92.){ float w=6.+38.*(1.-smoothstep(82.,112.,abs(p.x-uTown))); f=max(f,1.-smoothstep(w,w+(d>74.?46.:28.),q)); }
   if(d>74.&&zz<340.){ float w=4.+38.*(1.-smoothstep(298.,328.,zz)); f=max(f,1.-smoothstep(w,w+34.,abs(p.x-uTown-36.))); } return padG(p,mix(h,1.62,f)); }`;
 Object.assign(U, { uP: { value: new Float32Array(9) }, uTown: { value: 1e5 }, uPort: { value: 1e5 }, uOz: { value: 0 }, uPad: { value: new Vector4() }, uPadR: { value: new Vector4(1, 0, 0, 0) }, uPadH: { value: 0 } });
@@ -125,6 +127,11 @@ export const SHAPE = {
         float mk=max(lineAt(hr-12.1,.16)*(1.-step(pa,46.)*step(0.,pz)),lineAt(hr,.2)*step(fract(pa/18.),.55)*step(pa,206.)); mk=max(mk,step(abs(pa-234.),9.)*step(abs(hr-6.1),4.8)*smoothstep(.22,.27,abs(fract(hr/2.4+.04)-.5))); mk=max(mk,step(abs(pa-168.),8.)*step(abs(hr-4.6),1.)); as=mix(as,vec3(.84,.82,.76),mk*rw*(.62+.3*gr.g));
         float yl=max(lineAt(px-9.,.09)*step(pz,27.),lineAt(pz-27.,.09)*step(9.,px)*step(px,28.)); yl=max(yl,lineAt(px-28.,.09)*step(pz,27.)); as=mix(as,vec3(.80,.56,.10),yl*ap*.85);
         float drift=smoothstep(.62,.86,n2.a*.7+n1.r*.4)*.36*(1.-uWet*.6); sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),gRoad); gRoad*=1.-drift*.6; }
+      else if(cx<19.&&pz>5.8&&pz<43.&&(cx<9.||pz>25.)){ // the drive and the forecourt of the car showroom
+        float rag=.30*(n2.r-.5)+.2*(gr.r-.5); vec2 q1=vec2(cx,abs(pz-20.))-vec2(5.2,16.), q3=vec2(cx,abs(pz-35.))-vec2(17.,8.); float r1=max(q1.x,q1.y), r3=max(q3.x,q3.y), r4=pz-6., h1=max(5.-abs(r1-r3),0.)/5., dv=min(r1,r3)-h1*h1*1.25, h2=max(3.-abs(dv-r4),0.)/3.; dv=min(dv,r4)-h2*h2*.75;
+        float on=1.-smoothstep(-.12,.16,dv+rag*.5); vec3 as=vec3(.105,.102,.101)*(.82+.40*gr.b+.22*(n3.g-.5)); as*=1.-.4*uWet; float mk=lineAt(dv+.34,.07)*step(7.4,pz)*step(pz,41.6); mk=max(mk,lineAt(cx,.07)*step(fract(pz/3.),.5)*step(9.,pz)*step(pz,26.)); as=mix(as,vec3(.84,.82,.76),mk*(.62+.3*gr.g));
+        float ar=max(step(cx,.16)*step(30.,pz)*step(pz,34.),step(cx,(37.-pz)*.45)*step(34.,pz)*step(pz,37.)), hz=step(.5,fract((px+pz)*.6))*step(39.6,pz)*step(pz,41.4)*step(cx,13.); as=mix(as,vec3(.86,.58,.10),max(ar,hz)*(.7+.25*gr.g));
+        float drift=smoothstep(.66,.90,n2.a*.7+n1.r*.4)*.30*(1.-uWet*.6); gRoad=on; sand=mix(sand,mix(as,sand,drift*(1.-mk*.4)),on); gRoad*=1.-drift*.6; }
       else if(hr<9.||(cx<6.6&&zz<340.&&d>74.)){ // the straight desert road and the side roads to it
         float rag=.45*(n2.r-.5)+.3*(gr.r-.5), link=(1.-smoothstep(3.1,3.4,cx+rag*.5))*step(zz,340.), H=1.-smoothstep(5.85,6.2,hr+rag*.6); gRoad=max(H,link);
         float walk=(1.-gRoad)*(1.-smoothstep(6.1,6.4,cx))*step(zz,302.); if(walk>.01){ vec2 tl=abs(fract(vec2(w.y,cx)*.8)-.5); vec3 pav=vec3(.50,.43,.34)*(.88+.2*gr.b)*(1.-.28*smoothstep(.46,.49,max(tl.x,tl.y))*uDetail); sand=mix(sand,pav*(1.-.35*uWet),walk); sand*=1.-.30*walk*smoothstep(3.75,3.45,cx); } // pavements of the new quarter

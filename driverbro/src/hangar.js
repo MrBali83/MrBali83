@@ -56,7 +56,7 @@ export class Hangar { // h: { env, build(id) -> { key, make() -> [model, damage]
     hold.push(...turned(WALLS[0](), X1 - .1, 0, -PI / 2), ...turned(WALLS[1](), 21.5, -Z + .1, 0), ...turned(WALLS[2](), 21.5, Z - .1, PI)); for (const [x, s] of [[-17.7, -1], [-2.5, -1], [-17.7, 1], [-2.5, 1], [-10.1, 1], [-10.1, -1], [5.1, -1], [5.1, 1]]) hold.push(...turned(cabinet(x), x, s * (Z - .1), s < 0 ? 0 : PI));
     l.push(box(.10, 2.0, 1.1, '#f1ede2', X0 + .1, 2.6, -DOOR - 2.4), box(.12, 1.7, .9, RED, X0 + .1, 2.6, -DOOR - 2.4)); put(l, solid, false); /* the light comes through the roof: only what stands inside throws a shadow */ put(hold);
     put(lamp, glow, false); put(pane.map(q => paint(q, '#ffffff')), this.win = new THREE.MeshBasicMaterial({ color: '#cfe6f5', side: THREE.DoubleSide, fog: false }), false);
-    { const a = sign(__GAME__.toUpperCase() + ' GARAGE', 9, 1.6, '#ffb13b'); a.position.set(X1 - .15, 6.2, 0); a.rotation.y = -PI / 2; g.add(a); }
+    { const a = sign(__GAME__.toUpperCase() + (this.h.sale ? ' SHOWROOM' : ' GARAGE'), 9, 1.6, '#ffb13b'); a.position.set(X1 - .15, 6.2, 0); a.rotation.y = -PI / 2; g.add(a); }
     // painted on the floor: a bay for every place, its number, the lane
     { const y = .012, c = '#e2b52c', q = []; for (let n = 1; n <= MOST; n++) { const p = spot(n), w = STEP - .9; for (const k of [-1, 1]) q.push(flat(.12, 9.4, c, p.x + k * w / 2, y, p.z + p.s * .6)); q.push(flat(w, .12, c, p.x, y, p.z + p.s * 5.3)); } for (const s of [-1, 1]) q.push(flat(L - 3, .10, '#e8e3d6', xm, y, s * 4.3)); for (let i = 0; i < 9; i++) q.push(flat(2.2, .14, '#e8e3d6', X0 + 5 + i * 6.4, y, 0)); put(q, solid, false);
       const m = new THREE.MeshStandardMaterial({ map: numbers(), transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }), num = []; for (let n = 1; n <= MOST; n++) { const p = spot(n), o = new THREE.PlaneGeometry(1.5, 1.5), u = o.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, (((n - 1) % 4) + u.getX(i)) / 4, 1 - (((n - 1) >> 2) + 1 - u.getY(i)) / 4); num.push(at(o, p.x - p.s * 2.4, .02, p.z - p.s * 5.5, -PI / 2, 0, p.s > 0 ? PI : 0)); } const o = new THREE.Mesh(mergeGeometries(num), m); o.receiveShadow = true; g.add(o); }
@@ -81,7 +81,7 @@ export class Hangar { // h: { env, build(id) -> { key, make() -> [model, damage]
   empty() { for (const id of [...this.cars.keys()]) this.drop(id); } // gives the memory back before a drive
   refresh() { // what has changed since the last look: cars come, go, move or have new paint
     if (!this.scene) return; const l = this.h.list(); this.todo = []; this.ids = l; l.forEach((id, i) => { if (!id || !this.h.here(id)) return; const b = this.h.build(id), c = this.cars.get(id); if (!c || c.key !== b.key) this.todo.push([id, i + 1, b]); else if (c.n !== i + 1) this.place(c, i + 1); }); for (const id of [...this.cars.keys()]) if (!l.includes(id) || !this.h.here(id)) this.drop(id);
-    const n = this.h.places(); for (let i = 1; i <= MOST; i++) this.shut[i].visible = i > n && !l[i - 1]; this.shop.visible = l.slice(MOST).every(id => !id); this.dirty = 2; if (this.sel) this.sel.id = l[this.sel.n - 1] || ''; this.walls();
+    const n = this.h.places(); for (let i = 1; i <= MOST; i++) this.shut[i].visible = i > n && !l[i - 1]; this.shop.visible = !this.h.sale && l.slice(MOST).every(id => !id); this.dirty = 2; if (this.sel) this.sel.id = l[this.sel.n - 1] || ''; this.walls();
   }
   place(c, n) { const p = spot(n); c.n = n; c.G.position.set(p.x, -c.G.userData.low, p.z); c.G.rotation.y = p.a; const u = c.G.userData, mid = (u.x0 + u.x1) / 2; c.G.position.z += Math.sin(p.a) * mid; /* its middle stands in the middle of the place */ this.dirty = 2; }
   bring([id, n, b]) { this.drop(id); const [m, D] = b.make(), G = still(m, D, this.h.cell()), c = { G, key: b.key, n: 0 }; G.traverse(o => { if (o.isMesh && !o.userData.keep && !o.material.isMeshBasicMaterial && !o.material.userData.own) o.material.userData.own = o.material.color.clone(); }); this.cars.set(id, c); this.place(c, n); this.g.add(G); this.cast(G); this.walls(); this.fresh = true; }
@@ -98,20 +98,24 @@ export class Hangar { // h: { env, build(id) -> { key, make() -> [model, damage]
   walls() { // what a car bumps into in there
     this.cols = []; const S = this.site; if (!S) return; const add = (x, z, hx, hz, h) => this.cols.push({ x: S.x - z, z: S.z + x, hx: hz, hz: hx, ca: 1, sa: 0, r: Math.hypot(hx, hz), pr: Math.min(.4, hx * .9, hz * .9), h, y: S.y });
     (this.ids || []).forEach((id, i) => { const c = this.cars.get(id); if (!c || id === this.away) return; const u = c.G.userData, p = spot(i + 1); add(p.x, p.z, u.hw, (u.x1 - u.x0) / 2, 3); }); const n = this.h.places(); for (let i = Math.max(1, n + 1); i <= MOST; i++) if (!this.ids[i - 1]) { const p = spot(i); add(p.x, p.z, 2.6, 3.9, 2); }
-    for (const [x, z, a, b] of [[20, -9.6, 1.6, 2.2], [20.5, 9.4, 2.9, 1.7], [25.6, 7, 1.6, 1], [25.4, -6.4, 1, .6]]) add(x, z, a, b, 3); add(30, 0, 1, 16, 4);
+    if (!this.h.sale) for (const [x, z, a, b] of [[20, -9.6, 1.6, 2.2], [20.5, 9.4, 2.9, 1.7], [25.6, 7, 1.6, 1], [25.4, -6.4, 1, .6]]) add(x, z, a, b, 3); add(30, 0, 1, 16, 4);
   }
   // S: { x, y, z } where the middle of its floor is. car: who drives up. ox, oz: the origin of the game's picture. Returns how much the doors have just started to move: 1 open, -1 shut
   stand(home, S, o) {
-    if (this.on) return 0; const { car, ox, oz, cam, dt } = o, far = !S || Math.hypot(car.x - S.x, car.z - S.z) > 420; if (far) { if (this.near) { this.near = false; this.site = null; this.cols = []; this.g.removeFromParent(); } return 0; }
+    if (this.on) return 0; const { car, ox, oz, cam, dt } = o, far = !S || Math.hypot(car.x - S.x, car.z - S.z) > (this.h.reach || 420); if (far) { if (this.near) { this.near = false; this.site = null; this.cols = []; this.g.removeFromParent(); } return 0; }
     if (!this.scene) this.build(); const g = this.g; if (!this.near || !this.out || this.site.x !== S.x) { this.near = true; this.site = S; this.home(true); this.slide(Math.abs(car.x - S.x) < Z && Math.abs(car.z - S.z) < X1 ? 1 : 0); this.refresh(); } if (g.parent !== home) { home.add(g); this.fresh = true; }
     if (this.away !== car.id) { this.away = car.id; this.refresh(); this.walls(); } g.position.set(S.x - ox, S.y, S.z - oz); g.rotation.y = -PI / 2; g.visible = true;
     const dz = S.z + X0 - car.z, dx = Math.abs(car.x - S.x), here = dz < 0 && car.z < S.z + X1 && dx < Z, want = here || dz >= 0 && dx < 26 && Math.hypot(Math.max(0, dx - 9), dz) < 44, was = this.gate; if (want && was < 1) this.slide(Math.min(1, was + dt / 2.4)); else if (!want && was > 0) this.slide(Math.max(0, was - dt / 2.4));
     const ez = cam.position.z + oz - S.z, ex = Math.abs(cam.position.x + ox - S.x), seen = this.gate > .01 && (ez < X0 + 1 || ex < Z && ez < X1); this.inside(seen); this.here = here;
     // one waiting car now and then, sooner while the player stands still
     if (this.todo.length && (this.wait -= dt) < 0 && (car.v < 1 || o.menu || Math.hypot(car.x - S.x, car.z - S.z) < 130)) { this.wait = o.menu ? 1 : car.v < 1 ? .2 : .6; this.bring(this.todo.shift()); }
-    if (seen) { const n = this.h.places(), l = this.ids; for (let i = 1; i <= MOST; i++) this.shut[i].visible = i > n && !l[i - 1]; this.shop.visible = l.slice(MOST).every(id => !id); for (const [id, c] of this.cars) c.G.visible = id !== car.id; const c = lamplight(o.hemi, 1.55); this.shine(c.r, c.g, c.b); this.win.color.set('#d4e9f7').multiplyScalar(.10 + 1.15 * (1 - o.night)); }
+    if (seen) { const n = this.h.places(), l = this.ids; for (let i = 1; i <= MOST; i++) this.shut[i].visible = i > n && !l[i - 1]; this.shop.visible = !this.h.sale && l.slice(MOST).every(id => !id); for (const [id, c] of this.cars) c.G.visible = id !== car.id; const c = lamplight(o.hemi, 1.55); this.shine(c.r, c.g, c.b); this.win.color.set('#d4e9f7').multiplyScalar(.10 + 1.15 * (1 - o.night)); }
     return want && was === 0 ? 1 : !want && was === 1 ? -1 : 0;
   }
+  at(x, z, r = 2.6, lane = 5.2) { // which place is under or next to this point of the world? -> its number or 0. Both halves of a place count: from the lane to the wall
+    const S = this.site; if (!S) return 0; const u = z - S.z, v = -(x - S.x); let best = 0, d = r; for (let n = 1, m = Math.max(MOST, this.ids.length); n <= m; n++) { const p = spot(n), q = Math.abs(u - p.x); if (q < d && v * p.s > lane) { d = q; best = n; } } return best;
+  }
+  stood(n) { const S = this.site, p = spot(n); return { x: S.x - p.z, z: S.z + p.x, a: p.s > 0 ? 0 : PI }; } // where place n is in the world, nose to the lane
   tick(dt) { // builds one waiting car per picture, so that the hall is there at once
     if (!this.on) return false; const t = this.todo.shift(); if (t) this.bring(t);
     const e = this.eye; if (this.to) { const k = 1 - Math.exp(-dt * 4.2), T = this.to; for (const n of ['x', 'y', 'z', 'pitch', 'dist', 'fov']) e[n] += (T[n] - e[n]) * k; e.yaw += wrap(T.yaw - e.yaw) * k; if (Math.abs(T.dist - e.dist) + Math.abs(T.x - e.x) + Math.abs(T.z - e.z) + Math.abs(wrap(T.yaw - e.yaw)) < .02) this.to = null; } return !!t;

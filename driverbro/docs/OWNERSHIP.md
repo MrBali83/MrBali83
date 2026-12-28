@@ -69,3 +69,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.40 | Garage and workshop at the airport to drive into, with own cars inside and a road to both |
 | 5.41 | Low and high beam, emergency vehicles, smoother crashes |
 | 5.42 | Way to any place, train station, business and rental trips, difficulty |
+| 5.43 | Used cars with a price, car showroom in every town, parking places that stay |

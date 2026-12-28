@@ -1,5 +1,11 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.43.0', '28 Dec 2026', [
+    'A car showroom in every town, at the end of the street with the hotel and the train station. Roll up, the doors open, and the cars you do not own stand inside. Stop next to one to see its price, touch the button to buy it',
+    'The main screen shows only your own cars. All others are used cars in the showroom, for 300 to 2,000 scrap. The Yugo is free, and cancelling an order pays everything back',
+    'Park a car on a numbered place in your garage, and it stays on that place. Every car starts from its own place',
+    'Show me the way also leads to the showroom',
+  ]],
   ['5.42.0', '28 Dec 2026', [
     'Show me the way: open Settings, touch a place, and the arrows on the road lead you there. Airport, garage, workshop, gas station, hotel, clinic, the next town and more',
     'Every town has a train station with a clock tower. People want to go there, or arrive there and need a ride',
