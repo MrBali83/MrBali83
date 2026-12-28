@@ -1,7 +1,7 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.22.1', '28 Dec 2026', ['The game is now called DriverLand, and the zombie game ZombieLand. Your cars, km and settings stay as they are']],
   ['5.22.0', '28 Dec 2026', [
-    'New name: DriverBro is now Driver Base. Your cars, km and settings stay as they are',
     'Nitro for petrol cars, in the workshop: press the gas twice quickly for about a second of extra power. With one finger: tap, then press and hold',
     'A small blue light above the coolant gauge shows that the nitro is full. Gas stations fill it again',
     'Nitro heats the engine. Shot after shot, or a shot with a hot engine, and it blows: the hood flies off and the car goes to the repair shop',

@@ -103,7 +103,7 @@ final class Updater {
     /** Checks a downloaded APK, then switches the page or installs. Returns what it did. */
     String accept(File f, boolean install) throws IOException {
         PackageInfo me = self(), it = c.getPackageManager().getPackageArchiveInfo(f.getPath(), flags());
-        if (it == null || !c.getPackageName().equals(it.packageName)) throw new IOException("Not a Driver Base file");
+        if (it == null || !c.getPackageName().equals(it.packageName)) throw new IOException("Not a file of this game");
         if (!signers(me).equals(signers(it)) || signers(me).isEmpty()) throw new IOException("Signature does not match");
         long code = code(it);
         if (code <= code(me)) throw new IOException("Not newer than this app");
