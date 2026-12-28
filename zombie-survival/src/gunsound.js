@@ -9,13 +9,13 @@ export const GUN = {
 };
 export const MINI = { rate: 68.5, v: [.08, .61, 1.12, 1.33, 1.07, 1.16, .94], whine: [[34, .10], [146, .10], [294, .16], [588, .55], [939, .75], [1215, .14], [1878, .16], [2273, .10]] };
 
-const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; };
+export const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; };
 function band(x, sr, lo, hi) { // keeps lo..hi, two poles on each side
   const f = Math.sqrt(lo * hi), Q = f / (hi - lo), out = Float32Array.from(x); for (let pass = 0; pass < 2; pass++) { const w = 2 * Math.PI * Math.min(f, sr * .45) / sr, al = Math.sin(w) / (2 * Q * 1.3), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < out.length; i++) { const q = out[i], y = b0 * (q - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = q; y2 = y1; y1 = y; out[i] = y; } } return out;
 }
 const beds = new Map(); // one second of noise for each band, all of them equally loud
-function bed(sr) { if (!beds.has(sr)) { const r = rng(7), n = Float32Array.from({ length: sr }, r); beds.set(sr, BANDS.map(([lo, hi]) => { const b = band(n, sr, lo, hi); let s = 0; for (const v of b) s += v * v; const k = .30 / Math.sqrt(s / b.length); for (let i = 0; i < b.length; i++) b[i] *= k; return b; })); } return beds.get(sr); }
-const level = (x, peak) => { let m = 1e-6; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= peak / m; return x; };
+export function bed(sr) { if (!beds.has(sr)) { const r = rng(7), n = Float32Array.from({ length: sr }, r); beds.set(sr, BANDS.map(([lo, hi]) => { const b = band(n, sr, lo, hi); let s = 0; for (const v of b) s += v * v; const k = .30 / Math.sqrt(s / b.length); for (let i = 0; i < b.length; i++) b[i] *= k; return b; })); } return beds.get(sr); }
+export const level = (x, peak) => { let m = 1e-6; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= peak / m; return x; };
 
 export function shot(kind, sr, seed) { // one shot with its echo
   const G = GUN[kind], n = Math.round(G.len * sr), x = new Float32Array(n), R = rng(seed * 977 + 5), B = bed(sr), rise = .0004 * sr;

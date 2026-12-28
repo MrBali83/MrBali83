@@ -1,6 +1,7 @@
 // The sounds this game adds to the engine's: guns, the dead, a frightened heart. All drawn by hand, no recordings.
 import { sound } from 'engine';
 import * as guns from './gunsound.js';
+import * as crashes from './crashsound.js';
 let C, out, vol, nb, on = true, loud = 1, heart = 0, wait = 0;
 function ready() { const g = sound.graph(); if (!g.C) return false; if (!out) { C = g.C; out = C.createGain(); out.gain.value = on ? .75 : 0; const k = C.createDynamicsCompressor(); k.threshold.value = -16; vol = C.createGain(); vol.gain.value = loud; out.connect(k).connect(vol).connect(C.destination); nb = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return C.state === 'running'; }
 export function setLoud(v) { sound.setVolume(v); loud = .5 * (v / .6) ** 1.5; /* the level of DriverBro 4.2.1 */ if (vol) vol.gain.value = loud; } // the same slider as the engine's sounds
@@ -8,7 +9,8 @@ export function setOn(v) { on = v; sound.setSound(v); if (out) out.gain.value = 
 const hiss = (type, f0, f1, v, len, q = .7, w = 0, pan = 0) => { const n = C.currentTime + w, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(), p = C.createStereoPanner(); s.buffer = nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, n); b.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); p.pan.value = pan; s.connect(b).connect(g).connect(p).connect(out); s.start(n, Math.random() * .6); s.stop(n + len + .02); };
 const tone = (type, f0, f1, v, len, w = 0) => { const n = C.currentTime + w, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, n + len); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + len); o.connect(g).connect(out); o.start(n); o.stop(n + len + .02); };
 const VOL = { ak: .40, mg: .34, turret: .22, pistol: .38, gat: .36, whine: .10 }, bank = {}, buf = (k, f) => bank[k] || (bank[k] = (x => { const b = C.createBuffer(1, x.length, C.sampleRate); b.getChannelData(0).set(x); return b; })(f(C.sampleRate)));
-const JOBS = [...['ak', 'mg', 'pistol'].flatMap(k => [1, 2, 3].map(i => () => buf(k + i, sr => guns.shot(k, sr, i)))), () => buf('roar', guns.roar), () => buf('whine', guns.whine)]; let job = 0;
+const crashBuf = (k, i) => buf('crash' + k + i, sr => crashes.crash(k, sr, i, i === 3)); // 1 and 2 are small, 3 is big
+const JOBS = [...['ak', 'mg', 'pistol'].flatMap(k => [1, 2, 3].map(i => () => buf(k + i, sr => guns.shot(k, sr, i)))), () => buf('roar', guns.roar), () => buf('whine', guns.whine), ...['wood', 'stone', 'metal'].flatMap(k => [1, 2, 3].map(i => () => crashBuf(k, i))), () => buf('creak', sr => crashes.creak(sr, 1))]; let job = 0;
 export function prepare() { const g = sound.graph(); if (job < JOBS.length && g.C && ready()) JOBS[job++](); } // one after the other while the garage is open, so that the first shot is not late
 const play = (b, v, rate, from = 0, len = 0) => { const n = C.currentTime, s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; if (len) { g.gain.setValueAtTime(v, n + len * .6); g.gain.exponentialRampToValueAtTime(.0008, n + len); } s.connect(g).connect(out); s.start(n, from); if (len) s.stop(n + len + .01); };
 export function shot(kind, far = 1) { // ak, mg, turret, pistol, or a short burst of a gatling (gat)
@@ -50,6 +52,11 @@ export const humming = v => { if (ready() && v > .03) { tone('sawtooth', 62, 128
 export const charged = () => { if (ready()) { tone('sine', 520, 780, .12, .12); tone('sine', 780, 1040, .12, .16, .11); } };
 export const stab = () => { if (ready()) { hiss('lowpass', 1300, 260, .34, .12); hiss('bandpass', 3200, 1500, .14, .07, 4); } };
 export const tear = off => { if (!ready()) return; if (off) { hiss('bandpass', 2600, 500, .5, .35, 3); hiss('lowpass', 1500, 140, .6, .3); tone('sawtooth', 210, 60, .16, .4); hiss('bandpass', 1900, 900, .18, .5, 9, .22); } else { hiss('bandpass', 900 + Math.random() * 500, 1500, .13, .4, 11); tone('sawtooth', 70, 95, .05, .35); } }; // metal that gives way
+const HARD = { wood: ['wood', .8, 1], brick: ['stone', .85, 1.12], clay: ['stone', .7, 1], concrete: ['stone', .9, .9], metal: ['metal', .8, 1] };
+export function broke(what, v = 1, big = false) { // what: see made() in breaks.js. big: a building or something heavy
+  const h = HARD[what]; if (!ready() || v < .03) return; if (!h) { hiss('lowpass', 900, 140, .5 * v, big ? .6 : .2); return; } play(crashBuf(h[0], big ? 3 : 1 + Math.random() * 2 | 0), h[1] * v * (big ? 1 : .75), h[2] * (.92 + Math.random() * .16));
+}
+export const creak = v => { if (ready()) play(buf('creak', sr => crashes.creak(sr, 1)), .5 * v, .9 + Math.random() * .2); }; // it is about to come down
 export const crush = () => { if (!ready()) return; hiss('lowpass', 1800, 120, 1.0, .5, .7); for (let i = 0; i < 9; i++) hiss('bandpass', 500 + Math.random() * 1500, 260, .38 * (1 - i * .07), .07 + Math.random() * .1, 2.5, i * .06 + Math.random() * .07); tone('sine', 90, 34, .6, .5); hiss('lowpass', 700, 90, .5, .9, .7, .45); }; // boards that break, and the roof that follows
 export const hatch = up => { if (!ready()) return; if (up) { tone('sawtooth', 92, 150, .07, .8); hiss('bandpass', 700, 1500, .12, .7, 7); hiss('lowpass', 1000, 200, .25, .1); } else { tone('sawtooth', 150, 90, .06, .7); hiss('lowpass', 900, 110, .5, .18, .7, .95); tone('sine', 120, 48, .3, .25, .95); } }; // steel on hinges
 export const tap = v => { if (ready()) { hiss('bandpass', 3000, 2200, .10 * v, .05, 5); tone('triangle', 760 + Math.random() * 90, 640, .07 * v, .09); } };
