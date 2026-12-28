@@ -104,7 +104,7 @@ export class Account {
   soon(ms = 0) { if (this.on) this.later(ms, () => this.sync()); }
 
   async sync({ short } = {}) { // -> true when the server has heard everything
-    if (!this.on) return false; if (this.busyNet) return this.busyNet.then(() => this.waiting ? this.sync({ short }) : true, () => false);
+    if (!this.on) return false; if (this.busyNet) return this.busyNet.then(() => this.waiting || short ? this.sync({ short }) : true, () => false); // short = now, with the save: the one under way may have left the save out
     this.busyNet = this.exchange(short); this.host.changed(); try { await this.busyNet; this.fails = 0; this.error = this.code = ''; this.next = this.now() + EVERY; return !this.waiting; }
     catch (e) { this.error = e.message; this.code = e.code || 'bug'; this.next = this.now() + Math.min(10 * MIN, e.info && e.info.wait ? e.info.wait * 1000 : 15e3 * 2 ** this.fails++); return false; } finally { this.busyNet = null; this.host.changed(); }
   }
@@ -114,11 +114,11 @@ export class Account {
     let r; try { r = await this.call('POST', '/sync', { book: a.book, n, ops, ...all ? { all } : {}, ...news ? { top } : {} }, { short }); } catch (e) { if (e.code !== 'unknown_book' || this.my !== a || again) throw e; await this.newBook(true); return this.exchange(short, true); }
     if (this.my !== a) return; /* signed out meanwhile */ this.seen = true; if (news) a.top = copy(top); this.take(r, ops); const old = Object.keys(obj(r.n)).some(k => r.n[k][0] > (a.n[k] ? a.n[k][0] : 0)); // the server knows more than this save: it is an old copy
     if ((old || a.claim) && !again) { await this.newBook(!old); return this.exchange(short, true); } if (a.ops.length && r.done.length) return this.exchange(short, again);
-    await this.cloud(short); if (this.my === a) await this.pass();
+    await this.cloud(short); if (this.my === a) await this.yard(); if (this.my === a) await this.pass();
   }
   take(r, sent = []) { // the server's answer into the save
     const a = this.my, { host } = this, no = new Map((r.no || []).map(x => [x.id, x])), done = new Set(r.done || []), back = a.ops.filter(o => no.has(o.id)); a.ops = a.ops.filter(o => !done.has(o.id) && !no.has(o.id)); for (const k in obj(r.n)) a.ok[k] = r.n[k];
-    Object.assign(a, { name: r.name, avatar: r.avatar, since: r.since, v: r.v, scrap: r.scrap, things: r.things, known: r.known, m: r.km, sum: { km: r.cars, own: r.own, stats: r.stats }, goals: r.goals, held: r.held || 0, at: this.now(), skew: (r.now || this.now()) - this.now() }); if (r.save) a.cloud = { ...r.save }; this.show(); host.persist();
+    Object.assign(a, { name: r.name, avatar: r.avatar, since: r.since, v: r.v, scrap: r.scrap, things: r.things, known: r.known, m: r.km, sum: { km: r.cars, own: r.own, stats: r.stats }, goals: r.goals, held: r.held || 0, at: this.now(), skew: (r.now || this.now()) - this.now() }); if (r.save) a.cloud = { ...r.save }; a.there = whole(r.garage); this.show(); host.persist();
     if (back.length) { if (host.back) host.back(back.map(o => ({ ...o, why: no.get(o.id).why }))); host.say(this.sorry(no.get(back[0].id).why, back.length)); } for (const g of (r.new || []).slice(0, 1)) host.say(`Achievement: ${g.title}`); host.changed();
   }
   sorry(why, n) { return ({ short: 'Taken back: the scrap was already spent on another device.', owned: 'You already have this on another device. Your scrap is back.', price: 'The price has changed. Your scrap is back.', not_there: 'This was already done on another device.' }[why] || 'This purchase could not be booked. Your scrap is back.') + (n > 1 ? ` The same for ${n - 1} more.` : ''); }
@@ -131,11 +131,12 @@ export class Account {
   stamp(ours) { // 0: from before the account. ours: what the account itself has just changed is no news from the player and keeps its time
     const a = this.my, first = !Object.keys(a.t).length, o = obj(this.host.pack()), at = Math.round(this.now() + (a.skew || 0)); for (const k of new Set([...Object.keys(o), ...Object.keys(a.t)])) { const h = hash(o[k]), m = a.t[k]; if (!m || m[0] !== h) a.t[k] = [h, ours ? m ? m[1] : 0 : first ? 0 : at]; } return o;
   }
+  parcel() { const a = this.my, o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; return [data, hash(data)]; } // all pieces as they go up, and a short sign that tells whether anything has changed
   async cloud(short) {
     const a = this.my, { host } = this, c = a.cloud, now = this.now(); let there = null; if (c && c.rev > (a.rev || 0)) {
       if (host.busy()) return; const s = await this.call('GET', '/save'); if (this.my !== a || host.busy()) return; there = obj(s.data); const news = this.merge(there); a.rev = s.rev; a.sent = ''; host.persist(); host.changed(); if (news && s.device && Math.abs(now - this.told) > MIN) { this.told = now; host.say(`Your progress from ${s.device} is here.`); }
     }
-    const o = this.stamp(), data = { era: a.era || 0, d: {} }; for (const k in a.t) data.d[k] = [a.t[k][1], o[k] === undefined ? null : o[k]]; const key = hash(data); if (there && !this.more(data, there)) a.sent = key; if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
+    const [data, key] = this.parcel(); if (there && !this.more(data, there)) a.sent = key; if (key === a.sent || JSON.stringify(data).length > 390000 || !short && a.sent && Math.abs(now - (a.sentAt || 0)) < CLOUD) return;
     try { const r = await this.call('PUT', '/save', { base: a.rev || 0, data }, { short }); if (this.my !== a) return; Object.assign(a, { rev: r.rev, sent: key, sentAt: now, cloud: null }); host.persist(); }
     catch (e) { if (e.code !== 'newer_save' || this.my !== a) throw e; a.cloud = e.info.save; if (!short && !host.busy()) return this.cloud(short); } // another device was faster: first take that in, then send both together
   }
@@ -157,6 +158,10 @@ export class Account {
   }
 
   /* ---------- another of our games on this phone ---------- */
+  async yard() { // the player's cars stand in DriverLand. Every other game hears with each answer whether something changed there, and fetches it only then. It also stays for the time without internet
+    const a = this.my; if (!(a.there > whole(obj(a.garage).rev))) return; const r = await this.call('GET', '/garage'); if (this.my !== a) return; a.garage = { rev: whole(r.rev), d: obj(r.d) }; this.host.persist(); this.host.changed();
+  }
+  get garage() { const a = this.my; return a && a.garage && Object.keys(obj(a.garage.d)).length ? a.garage.d : null; } // {'gar:leon': [time, 1], 'order:bmw': [time, {from, to}], 'look:leon': [time, {...}], own1: [time, {...}]}, null for what is gone. null: the account knows of no garage
   async pass() { // a ticket in the save: the other game finds it there and can sign in with one tap. Backups leave it out
     const a = this.my; if (this.mate() || a.pass && a.pass.until > this.now() + 3 * DAY) return; const r = await this.call('POST', '/sessions/ticket', {}); if (this.my !== a) return; a.pass = { t: r.ticket, until: Date.parse(r.expires) }; this.host.persist();
   }
@@ -166,7 +171,7 @@ export class Account {
   async sail(to, car = null, load = {}) { // just before the other game opens -> {ok, car: what it is called over there or null, why}. It never throws and answers within some seconds, because the ship leaves in any case
     const a = this.my, no = why => ({ ok: false, car: null, why }); if (a && a.trip) { a.trip = null; this.host.persist(); } if (!this.on) return no(a ? 'signed_out' : 'guest'); let t;
     const go = async () => {
-      await this.sync({ short: 4000 }); const r = await this.call('POST', '/journeys', { to, car, load: JSON.stringify(load).length < 3900 ? load : {} }, { short: 4000 }); // first the garage as it is now, because the server looks into it
+      const ask = () => this.call('POST', '/journeys', { to, car, load: JSON.stringify(load).length < 3900 ? load : {} }, { short: 6000 }), up = this.sync({ short: 4000 }); let r = await ask(); if (r.why === 'not_yours') { await up; r = await ask(); } // one question is quick, also on a slow line. Only a car that is newer than the save on the server has to wait for the save
       if (this.my === a) { a.trip = { t: r.ticket, from: this.host.game, to, until: Date.parse(r.until) }; this.host.persist(); } return { ok: true, car: r.car || null, why: r.why || '' }; // the other game finds the ticket in this save. Without its own sign-in to the same account it is worth nothing
     };
     try { return await Promise.race([go(), new Promise(f => { t = setTimeout(f, 6000, no('offline')); })]); } catch (e) { return no(e.code || 'server'); } finally { clearTimeout(t); }
@@ -231,7 +236,7 @@ export class Account {
       if (this.on && t >= this.next && (this.waiting || this.seconds > 120 || Math.abs(t - (this.my.at || 0)) > 12 * EVERY)) this.sync();
     };
     this.timer = setInterval(tick, 5000); window.addEventListener('online', () => { this.next = 0; this.soon(1000); });
-    D.addEventListener('visibilitychange', () => { if (!this.on) return; if (D.hidden) { if (this.waiting || this.seconds > 20) this.sync({ short: 8000 }); } else { this.show(); this.arrive(); if (Math.abs(this.now() - (this.my.at || 0)) > MIN) this.soon(1500); } });
+    D.addEventListener('visibilitychange', () => { if (!this.on) return; if (D.hidden) { if (this.waiting || this.seconds > 20 || this.parcel()[1] !== this.my.sent) this.sync({ short: 8000 }); } else { this.show(); this.arrive(); if (Math.abs(this.now() - (this.my.at || 0)) > MIN) this.soon(1500); } });
     if (this.on) { this.soon(2500); this.arrive(); } else tick();
   }
 }

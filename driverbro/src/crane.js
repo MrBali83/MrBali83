@@ -3,7 +3,7 @@ import { merge, box, paint, at } from './engine/geo.js';
 import { lensUV } from './body.js';
 import { DECK } from './hx.js';
 import { CARSET } from './life.js';
-import { height, inland } from './terrain.js';
+import { height, inland, townK } from './terrain.js';
 // The crane of the HX2: lifts a car or an SUV of the traffic onto the flat bed, carries it, and sets it down again. All places are counted from the truck.
 const AXIS = .30, PV = [.55, 2.98], T0 = [-5.01, -.56], DIR = new THREE.Vector2(-3.65, -.26).normalize(), CYL = [.05, 2.40], ROD0 = [-1.10, 2.62]; // turret axis, hinge of the boom, its tip and its direction at rest (seen from the hinge), foot and head of the lifting cylinder
 const L0 = Math.hypot(...T0), LMAX = 10.6, R0 = 5.01 - (PV[0] - AXIS); // R0: how far from the turret the hook hangs at rest
@@ -34,7 +34,7 @@ export class Crane {
   local(M, c) { M.body.updateWorldMatrix(true, false); I.copy(M.body.matrixWorld).invert(); P.set(c.x - this.world.ox, c.y, c.z - this.world.oz).applyMatrix4(I); return { x: P.x, y: P.y, z: P.z }; }
   // the car the crane can take now: upright, standing or stopped, near enough. far: also one that still drives, which then stops for the truck
   find(M) { let best = null, d0 = REACH; for (const c of this.life.cars) { if (c.crane || c.em || Math.cos(c.roll) < .9 || c.hop > .05 || Math.hypot(c.vx, c.vz) > 1) continue; const p = this.local(M, c), d = Math.hypot(p.x - AXIS, p.z); if (d < REACH && c === this.want && Math.abs(p.y) < 1.6) return c; if (d < d0 && Math.abs(p.y) < 1.6) { d0 = d; best = c; } } return best; } // want: the car of a delivery goes first, also when another one stands nearer
-  call(M) { let best = null, d0 = 1e9; for (const c of this.life.cars) { if (c.crane || c.em || c.hit || c.v < 1) continue; for (let u = c.v * c.v / 12 + 3; u < 70; u += 1.5) { const s = c.sx + u * c.dir * .97, p = this.life.lane(c, s), q = this.local(M, { x: p.x, y: height(p.x, p.z), z: p.z }), d = Math.hypot(q.x - AXIS, q.z); if (d < 7.6 && u < d0) { d0 = u; best = [c, s]; } } } if (best) best[0].wave = best[1]; return best && best[0]; }
+  call(M) { let best = null, d0 = 1e9; for (const c of this.life.cars) { if (c.crane || c.em || c.hit || c.tr || c.v < 1) continue; for (let u = c.v * c.v / 12 + 3; u < 70; u += 1.5) { const s = c.sx + u * c.dir * .97, p = this.life.lane(c, s), q = this.local(M, { x: p.x, y: height(p.x, p.z), z: p.z }), d = Math.hypot(q.x - AXIS, q.z); if (d < 7.6 && u < d0) { d0 = u; best = [c, s]; } } } if (best) { const q = best[0]; delete q.turn; q.jk = townK(q.sx + q.dir * 60); q.pass = null; } /* it comes to him now, wherever it wanted to go */ if (best) best[0].wave = best[1]; return best && best[0]; }
   press(M, truck) {
     if (this.busy) return; if (Math.hypot(truck.vx, truck.vz) > .6) { this.say.toast('Stop the truck first'); return; }
     if (this.st === 'on') { const p = this.room(M); if (!p) { this.say.toast('No room to set it down here'); return; } this.to = p; this.go('down'); return; }

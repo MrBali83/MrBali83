@@ -1,5 +1,21 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.47.0', '28 Dec 2026', [
+    'New navigation button at the top, left of R: it opens all places in big, with the distance. Touch one, the list closes and the small sign at the top leads you there',
+    'The ML 550 is now called Mercedes ML550',
+    'The other drivers think for themselves: they turn off at the junctions with their indicator on, take the side road through the new quarter and drive along the straight road to the next town',
+    'They keep their distance, pull out round whatever stands in their lane when the other side is free, and wait at a junction until they can go',
+    'Careful, normal, fast and impatient drivers. Your horn makes the car in front of you move over',
+    'People cross the road at the zebra crossings: at the junction when the light is red for the cars, at the other one when the cars have stopped for them',
+    'People breathe, shift their weight, look at their hand, and walk with hips and shoulders. After a crash they stop, turn round and stare',
+  ]],
+  ['5.46.0', '28 Dec 2026', [
+    'The other cars drive like real cars: the wheels roll as far as the car goes, the front wheels steer into the bend, and the inner one turns further than the outer one',
+    'The body leans in bends, dives when braking and rises when pulling away. All four wheels follow the ground',
+    'Every kind has its own engine, brakes and springs: the police car is quick, the van is slow and soft, the fire engine needs more room to stop',
+    'Smooth pedals and gear changes. Brake lights work, and a wrecked car blinks on both sides',
+    'Faster picture at the coast with Water caustics switched on, with the same look',
+  ]],
   ['5.45.0', '28 Dec 2026', [
     'Your car travels with you: sail to ZombieLand and drive the same car there, if that game has a place for it. You need to be signed in to your account',
     'It also stays safe in your garage. No car gets lost and none is doubled',
