@@ -9,7 +9,7 @@ export function earn(save, kind, amount, carId = '') { const n = readScrap(amoun
   ['src/backup.js', `if (s.gar && typeof s.gar === 'object') o.gar = s.gar;`, `if (s.gar && typeof s.gar === 'object') o.gar = s.gar; o.sync = readSync(s.sync, Date.now()); if (s.was && typeof s.was === 'object') o.was = s.was;`], // sync: only for the account, the phone keeps its own
   ['src/licence.js', `row('Licence no.', p.id)`, `row('Licence no.', esc(save.acct ? save.acct.id : p.id))`],
   ['src/licence.js', `row('Registered', day(p.since))`, `row('Registered', day(save.acct && save.acct.since || p.since))`],
-  ['src/index.html', `<h3>Driving</h3><div class="seg"><button data-h="1">`, `<h3>Account</h3><p id="acT" role="status"></p><button class="sec" id="acB"></button>\n<h3>Driving</h3><div class="seg"><button data-h="1">`],
+  ['src/index.html', `<h3>Driving</h3><div class="seg"><button data-h="1">`, `<h3>Account</h3><p id="acT" role="status"></p><button class="sec" id="acB"></button>\n<h3>Driving</h3><div class="seg"><button data-h="1">`, /id="acB"/],
   ['src/index.html', `<p>Tap the card to turn it over.</p>`, `<p>Tap the card to turn it over.</p><button class="sec" id="acL"></button>`],
   ['src/main.js', `import { Deals, WHY,`, `import { connect } from './cloud.js';\nimport { Deals, WHY,`],
   ['src/main.js', `own: {}, sync: readSync(), air: {}, airAt: {} };`, `own: {}, sync: readSync(), air: {}, airAt: {}, acct: null, was: null };`],
