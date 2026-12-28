@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.50.0', '28 Dec 2026', [
+    'New mountain beside the straight road: a road winds round it three times, up to a wide place with a hut and a mast. Choose Mountain in the navigation to get there',
+    'Three viewpoints on the way with benches and a telescope. The higher you are, the further you see: the towns, the harbour and the industrial area come out of the haze',
+    'Drivers brake sooner for people who step onto a zebra crossing, also when they turn off',
+  ]],
   ['5.49.0', '28 Dec 2026', [
     'Settings are tidy now: short groups to open, one for everything about graphics, and the credits at the very bottom',
     'Show me the way has moved out of Settings. Use the navigation button at the top while driving',

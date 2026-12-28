@@ -959,11 +959,21 @@
    "version": "5.49.0",
    "build": 105,
    "id": "DL-105-399b82ec174e",
-   "date": "2026-12-28T21:17:24.047Z",
-   "commit": null,
+   "date": "2026-12-28T21:17:43+00:00",
+   "commit": "4267448f3849f76e582b8b885bbc2c99252cc04c",
    "file": "DriverBro_v5.49.0.apk",
    "size": 1065605,
    "sha256": "da27768b20bdc274a6fa012191b3e54eb9d4d978be112965f443a594120873da"
+  },
+  {
+   "version": "5.50.0",
+   "build": 106,
+   "id": "DL-106-c83816d58846",
+   "date": "2026-12-28T21:39:00.536Z",
+   "commit": null,
+   "file": "DriverBro_v5.50.0.apk",
+   "size": 1069701,
+   "sha256": "097e030ac4e0d8fb25bc59134f9109b91306a1ac31eca647dceb2402e94689f9"
   }
  ]
 }

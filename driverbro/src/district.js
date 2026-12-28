@@ -49,14 +49,14 @@ function station() { // the hall of the train station: a round glass front, a cl
   l.push(...planter(-9.3, 9), ...planter(6.5, 9)); return merge(l);
 }
 // the names on the buildings, drawn on one sheet. They light up at night
-const NAMES = [['BALI BAY HOTEL', '#1d2a33', '#f4d58a'], ['MRBALI MOTORS', '#1d2a33', '#ffffff'], ['BALI BAY CLINIC', '#f4f2ec', '#b8322a'], ['DRIVERLAND OFFICE', '#1d2a33', '#7fe0d2'], ['BALI BAY STATION', '#1d2a33', '#ffffff'], ['BALI BAY WORKS', '#1d2a33', '#ffb648'], ['DRIVERLAND STORAGE', '#1d2a33', '#ffffff']], ROWS = 8;
+const NAMES = [['BALI BAY HOTEL', '#1d2a33', '#f4d58a'], ['MRBALI MOTORS', '#1d2a33', '#ffffff'], ['BALI BAY CLINIC', '#f4f2ec', '#b8322a'], ['DRIVERLAND OFFICE', '#1d2a33', '#7fe0d2'], ['BALI BAY STATION', '#1d2a33', '#ffffff'], ['BALI BAY WORKS', '#1d2a33', '#ffb648'], ['DRIVERLAND STORAGE', '#1d2a33', '#ffffff'], ['MOUNTAIN ROAD', '#1f4a35', '#ffffff']], ROWS = 8;
 function sheet() { const c = document.createElement('canvas'); c.width = 512; c.height = ROWS * 64; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; NAMES.forEach(([t, b, f], i) => { g.fillStyle = b; g.fillRect(0, i * 64, 512, 64); g.fillStyle = f; g.font = '700 50px Saira, sans-serif'; g.fillText(t, 256, i * 64 + 34, 490); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const plate = (i, w, h, y, z) => { const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv; for (let q = 0; q < a.count; q++) a.setXY(q, a.getX(q), 1 - (i + 1 - a.getY(q)) / ROWS); g.translate(0, y, z); return g.toNonIndexed(); };
 function nameMat(U) { const m = new THREE.MeshLambertMaterial({ map: sheet() }); m.onBeforeCompile = sh => { sh.uniforms.uNight = U.uNight; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*smoothstep(.12,.6,uNight)*.8;'); }; return m; }
 export function districtTypes(T, U) {
   const m = glowMat(), b = glowMat({}, true), n = nameMat(U); T('hotel', hotel(), b, 3); T('motors', motors(), m, 3); T('clinic', clinic(), m, 3); T('office', office(), m, 3); T('flats', flats(), b, 14); T('garden', garden(), m, 3); T('station', station(), m, 3); CARSET.forEach((c, i) => T('sale' + i, c.g(), m, 14));
   T('nHotel', plate(0, 6.6, 1.1, 17.7, 4.87), n, 3, false); T('nMotors', plate(1, 7.6, 1, 5.4, 4.77), n, 3, false); T('nClinic', plate(2, 7, .9, 6.35, 4.62), n, 3, false); T('nOffice', plate(3, 6, .8, 3.75, 5.72), n, 3, false); T('nStation', plate(4, 7.8, .95, 5.6, 4.99).translate(-2.4, 0, 0), n, 3, false);
-  T('nWorks', plate(5, 6.6, 1.35, 7.2, 12.42).rotateY(Math.PI).translate(9, 0, 0), n, 2, false); T('nStore', plate(6, 8.4, 1.2, 6.4, 10.32).rotateY(Math.PI).translate(-11, 0, 0), n, 2, false);
+  T('nMont', plate(7, 6.4, 1.2, 3.1, .13).rotateY(Math.PI), n, 2, false); T('nWorks', plate(5, 6.6, 1.35, 7.2, 12.42).rotateY(Math.PI).translate(9, 0, 0), n, 2, false); T('nStore', plate(6, 8.4, 1.2, 6.4, 10.32).rotateY(Math.PI).translate(-11, 0, 0), n, 2, false);
 }
 
 /* ---------- the plan ---------- */

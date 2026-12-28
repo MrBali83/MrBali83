@@ -186,6 +186,12 @@ export function vistaGeometry(half, n) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = 1; return g;
 }
+// The land beyond the square of groundGeometry, coarse, with a hole in the middle. Only for a view from high up. half: how far it reaches, hole: half the width of the hole, s: size of a cell
+export function skirtGeometry(half, hole, s) {
+  const n = Math.ceil(half / s), h = Math.floor(hole / s), P = [], I = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) P.push(i * s, 0, j * s);
+  for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) { if (i >= -h && i < h && j >= -h && j < h) continue; const a = (j + n) * (2 * n + 1) + i + n, b = a + 2 * n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(I); g.userData.step = s; return g;
+}
 export function groundGeometry(size, seg) {
   const h = Math.round(seg / 4) * 2, s = size / (h * 2), f = Math.round(h / 4) * 2, id = new Map(), P = [], I = []; // f: half width of the fine part, in cells
   const at = (i, j) => { const k = i * 4096 + j; let v = id.get(k); if (v === undefined) { v = P.length / 3; P.push(i * s, 0, j * s); id.set(k, v); } return v; };
