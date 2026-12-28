@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.34.0', '28 Dec 2026', [
+    'Trips pay Scrap Metal instead of euros: more than 1,000 for an airport transfer. Your euros were changed into scrap, 20 for each',
+    'A fill-up costs scrap: 7 for cars, 14 for the SUV, 35 for trucks',
+    'A blown or overheated engine now limps on at 25 km/h. One more hit and the car is dead',
+    'A dead car goes home with the tow truck. It costs 100 scrap, also when you call it with R',
+    'With too little scrap you pay what you have, so you are never stuck',
+  ]],
   ['5.33.0', '28 Dec 2026', [
     'Drive with friends now also lists the open rooms of ZombieLand and says which game each room plays. Tap one and that game opens and joins',
     'ZombieLand can send you straight into a DriverLand room',

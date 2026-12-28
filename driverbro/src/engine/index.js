@@ -6,7 +6,7 @@ export { Weather, KINDS, fromReal, fetchReal, wmo } from './weather.js';
 export { Post } from './post.js';
 export { adopt, numbers } from './save.js';
 export { Steps } from './steps.js';
-export { Vehicle, SURF, ROUGH, LOOSE, G, freshMech } from './vehicle.js';
+export { Vehicle, SURF, ROUGH, LOOSE, G, LIMP, freshMech } from './vehicle.js';
 export { Dust, MIST, Tracks, Drips, Debris } from './particles.js';
 export { Haptics } from './haptics.js';
 export { Touch, manyFingers } from './touch.js';

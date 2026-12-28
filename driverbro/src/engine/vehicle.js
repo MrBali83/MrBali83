@@ -24,7 +24,8 @@ const tyre = s => Math.sin(1.42 * Math.atan(1.95 * s)); // rises to 1 near s=1, 
 const T = Array.from({ length: 12 }, () => new V3()), Q1 = new Quaternion();
 const on0 = c => c.on > 1 ? 1 : 0;
 export const turnOf = (axle, axles) => axle === 0 ? 1 : axle === 1 && axles > 3 ? .62 : 0; // how much an axle follows the steering wheel: with four axles the second one steers too
-export const freshMech = () => ({ engine: 0, rad: 0, trans: 0, brake: 0, steer: 0, align: 0, susp: Array(8).fill(0), tyre: Array(8).fill(0), gone: Array(8).fill(0), rub: Array(8).fill(0) }); // gone: this wheel was torn off, the car stands on the stub of its axle
+export const LIMP = 25 / 5.04; // m/s: all that a blown engine still gives (mech.blown = 1), 25 km/h on the speedometer. A game with another scale sets car.limp
+export const freshMech = () => ({ blown: 0, engine: 0, rad: 0, trans: 0, brake: 0, steer: 0, align: 0, susp: Array(8).fill(0), tyre: Array(8).fill(0), gone: Array(8).fill(0), rub: Array(8).fill(0) }); // gone: this wheel was torn off, the car stands on the stub of its axle
 
 export class Vehicle {
   constructor(world) { // world: { ground(x,z,yRef,out), cols(), walls() }, hooks: onHit, onLand
@@ -122,6 +123,7 @@ export class Vehicle {
     this.boost += ((s.turbo ? thr * clamp((r - .25) * 3, 0, 1) : 1) - this.boost) * Math.min(1, dt * 3.5); const tur = s.turbo ? .72 + .42 * this.boost : 1;
     let Fe = this.shift > 0 ? 0 : this.Fmax * S[1] / S[gi] * this.curve(Math.max(r, .22)) * thr * tur * (1 - .72 * mech.engine * clamp(.3 + sp / 9, 0, 1)) * miss * this.power * (this.nos ?? 1) * (rev ? m > 5 ? -1.05 : -.75 : 1); // reverse is a low gear: strong enough to climb out of a hollow backwards
     if (limp) { Fe *= clamp((11 - sp) / 4, 0, 1); if (!dead && thr > .2 && sp < 5) Fe = Math.sign(Fe || (rev ? -1 : 1)) * Math.max(Math.abs(Fe), m * 6.5 * thr * (rev ? .6 : 1)); } // on three wheels about 50 km/h is all there is
+    if (mech.blown) { const top = this.limp ?? LIMP; Fe *= clamp((top - sp) / .8, 0, 1); if (sp > top + .4 && this.ground) Fe = -Math.sign(vf) * m * Math.min(4, (sp - top) * 2); }
     this.rpm += (clamp(Math.max(r, .16 + gas * .10 + (gas - thr) * .34) + (this.shift > 0 ? -.08 : 0), 0, 1.08) - this.rpm) * Math.min(1, dt * 14); if (dead) this.rpm = this.off && this.rpm < .05 ? 0 : this.rpm * Math.exp(-dt * (this.off ? 40 : 4));
     /* cooling: a holed radiator overheats, overheating wears the engine */
     let sea = 0; for (const w of this.wheels) if (w.on && w.surf === 'water') sea += 1 / this.wheels.length; // wheels in the sea: the water carries the heat away, also with a holed radiator

@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { HW, LINK, townK, townX, portX, portK, shore, roadD, height, inTown, inDist, linkD } from './terrain.js';
 import { onRoad, lonePlan } from './town.js';
 import { districtSpot } from './district.js';
+import { earn } from './garage.js';
 // Transfers: a call comes in, people wait at the roadside, walk to the car and get in, the way is shown along the real roads, and at the end they pay by how good the ride was.
-//   save.job = { euro: money earned and kept, sum: earned in all, xp, done: rides, people: passengers carried, last: the latest rides [{ at, k, n, km, stars, euro }], off: true when no calls are wanted }
+//   save.job = { won: Scrap Metal earned in all, xp, done: rides, people: passengers carried, last: the latest rides [{ at, k, n, km, stars, pay }], off: true when no calls are wanted }. Up to 5.33 the pay was in euros
 export const KM = 1.4 / 1000 * 8; // metres of the world to the kilometres the game shows (see KM_SCALE in main.js)
 const num = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi ? v : 0, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), int = Math.floor;
 export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15], hotel: ['Hotel transfer', 1.1], multi: ['Shared ride, two stops', 1.35], car: ['Car delivery', 1.9], sos: ['Emergency trip', 2.2] };
+const EURO = 20, BASE = 1100, SHORT = 500, price = (kind, v) => Math.round(((kind === 'taxi' ? SHORT : BASE) + 8 * v * KINDS[kind][1]) / 10) * 10; // Scrap Metal of a trip: with five stars an airport transfer pays well over 1,000. The account believes 5,000 for one trip
 export function readJobs(j) { // from a file, so nothing in it is trusted
-  const q = j && typeof j === 'object' ? j : {}, o = { euro: int(num(q.euro, 1e9)), sum: int(num(q.sum, 1e9)), xp: int(num(q.xp, 1e9)), done: int(num(q.done, 1e7)), people: int(num(q.people, 1e8)), last: [], off: q.off === true };
-  if (Array.isArray(q.last)) for (const l of q.last.slice(-20)) if (l && Object.hasOwn(KINDS, l.k)) o.last.push({ at: num(l.at, 1e14), k: l.k, n: clamp(int(num(l.n, 20)), 1, 20), km: num(l.km, 1e4), stars: clamp(num(l.stars, 5), 1, 5), euro: int(num(l.euro, 1e6)) }); return o;
+  const q = j && typeof j === 'object' ? j : {}, o = { won: int(num(q.won, 1e9)) || int(num(q.sum, 5e7)) * EURO, xp: int(num(q.xp, 1e9)), done: int(num(q.done, 1e7)), people: int(num(q.people, 1e8)), last: [], off: q.off === true };
+  if (Array.isArray(q.last)) for (const l of q.last.slice(-20)) if (l && Object.hasOwn(KINDS, l.k)) o.last.push({ at: num(l.at, 1e14), k: l.k, n: clamp(int(num(l.n, 20)), 1, 20), km: num(l.km, 1e4), stars: clamp(num(l.stars, 5), 1, 5), pay: int(num(l.pay, 1e6)) || int(num(l.euro, 5e4)) * EURO }); return o;
 }
+export function takeJobs(save) { const e = int(num(save.job && save.job.euro, 5e7)); save.job = readJobs(save.job); if (e) earn(save, 'euros', e * EURO); return e * EURO; } // money of older versions becomes Scrap Metal, once: the field is gone in the same step
 export const SEATS = { nomad: 3, astra: 4, zafira: 6, leon: 4, mazda: 3, bmw: 4, scorpion: 1, atlas: 4, hauler: 1, hxcrane: 3, hxcargo: 3, own1: 3, own2: 3 }; // free places beside the driver
 
 /* ---------- places ---------- */
@@ -19,17 +22,17 @@ export function townSpot(k, rnd = Math.random) { const u = [-56, -30, -14, 14, 3
 export const portSpot = k => ({ x: portX(k) + 20, z: HW + 47, road: 'S', name: 'the airport', k });
 export const stopSpot = k => { const p = lonePlan(k); return p && { x: p.X - 9.500, z: HW + 9.500, road: 'S', name: 'the gas station', k }; };
 export function carOffer(x, rnd = Math.random) { // for the truck with the crane: a car that broke down beside the coast road goes to the car dealer, the gas station or the airport
-  const k = townK(x), s = rnd() < .5 ? -1 : 1, p = onRoad(townX(k) + s * (130 + rnd() * 120), 6.400), from = { x: p.x, z: p.z, road: 'C', name: 'the broken-down car', k }, q = rnd(), to = q < .4 ? districtSpot(k, rnd, 'motors') : q < .7 && stopSpot(k & 1 ? k - 1 : k) || portSpot(portK(x)), m = length(route(from.x, from.z, to)), km = m * KM; return { kind: 'car', from, to, via: null, first: 0, n: 0, m, km, time: Math.round(70 + m / 8), euro: Math.round((14 + km * 4) * KINDS.car[1]) };
+  const k = townK(x), s = rnd() < .5 ? -1 : 1, p = onRoad(townX(k) + s * (130 + rnd() * 120), 6.400), from = { x: p.x, z: p.z, road: 'C', name: 'the broken-down car', k }, q = rnd(), to = q < .4 ? districtSpot(k, rnd, 'motors') : q < .7 && stopSpot(k & 1 ? k - 1 : k) || portSpot(portK(x)), m = length(route(from.x, from.z, to)), km = m * KM; return { kind: 'car', from, to, via: null, first: 0, n: 0, m, km, time: Math.round(70 + m / 8), pay: price('car', 14 + km * 4) };
 }
 export function sosOffer(x, seats, rnd = Math.random) { // somebody feels unwell and has to get to the clinic of the nearest town fast. No speed limit here, but knocks, hard braking and red lights still cost, and being late costs more
   const k = townK(x), q = rnd(), port = portSpot(portK(x)), stop = stopSpot(k & 1 ? k - 1 : k), from = q < .35 ? port : q < .55 && stop || townSpot(k + (rnd() < .5 ? -1 : 1), rnd), to = districtSpot(townK(from.x), rnd, 'clinic'), m = length(route(from.x, from.z, to)), km = m * KM, n = 1 + int(rnd() * Math.min(2, seats));
-  return { kind: 'sos', from, to, via: null, first: 0, n, m, km, time: Math.round(20 + m / 20), euro: Math.round((14 + km * 4) * KINDS.sos[1]) };
+  return { kind: 'sos', from, to, via: null, first: 0, n, m, km, time: Math.round(20 + m / 20), pay: price('sos', 14 + km * 4) };
 }
 export function offer(x, seats, night, rnd = Math.random) { // a call for somebody who is at x
   const k = townK(x), spot = k => rnd() < .5 ? districtSpot(k, rnd) : townSpot(k, rnd), a = spot(k), p = portSpot(portK(x)), q = rnd(); let kind = 'air', from, to;
   if (q < .30) [from, to] = [a, p]; else if (q < .55) [from, to] = [p, a]; else if (q < .72) { kind = 'taxi'; [from, to] = [a, rnd() < .4 && stopSpot(k & 1 ? k - 1 : k) || spot(k + (rnd() < .5 ? -1 : 1))]; } else if (q < .86) { kind = 'vip'; [from, to] = rnd() < .5 ? [a, p] : [p, a]; } else { kind = 'far'; [from, to] = [a, portSpot(portK(x) + (rnd() < .5 ? -2 : 2))]; }
   if (kind === 'air' && rnd() < .3) { kind = 'hotel'; const o = districtSpot(k, rnd, 'hotel'); if (from === a) from = o; else to = o; } let via = null; if (seats > 1 && kind === 'far' && rnd() < .55) { kind = 'multi'; via = p; to.name = 'the next airport'; } if (kind === 'taxi' && seats > 1 && to.road === 'C' && rnd() < .4) { kind = 'multi'; via = stopSpot(k & 1 ? k - 1 : k) || p; via = Math.abs(via.x - from.x) < 1500 ? via : p; }
-  if (night && kind === 'air') kind = 'night'; const n = kind === 'multi' ? 2 + int(rnd() * (seats - 1)) : kind === 'vip' ? 1 + int(rnd() * Math.min(2, seats)) : 1 + int(rnd() * seats), m = via ? length(route(from.x, from.z, via)) + length(route(via.x, via.z, to)) : length(route(from.x, from.z, to)), km = m * KM; return { kind, from, to, via, first: via ? int(n / 2) : 0, n, m, km, time: Math.round((via ? 80 : 55) + m / 10), euro: Math.round((8 + km * 4) * (1 + .2 * (n - 1)) * KINDS[kind][1]) };
+  if (night && kind === 'air') kind = 'night'; const n = kind === 'multi' ? 2 + int(rnd() * (seats - 1)) : kind === 'vip' ? 1 + int(rnd() * Math.min(2, seats)) : 1 + int(rnd() * seats), m = via ? length(route(from.x, from.z, via)) + length(route(via.x, via.z, to)) : length(route(from.x, from.z, to)), km = m * KM; return { kind, from, to, via, first: via ? int(n / 2) : 0, n, m, km, time: Math.round((via ? 80 : 55) + m / 10), pay: price(kind, (8 + km * 4) * (1 + .2 * (n - 1))) };
 }
 
 /* ---------- the way along the roads ---------- */
@@ -59,7 +62,7 @@ export function feel(r, dt, v, kmh, town, rush = false) { // v: m/s along the gr
   r.over = !rush && kmh > (town ? 80 : 150) ? r.over + dt : Math.max(0, r.over - dt); if (r.over > 4) { r.over = 0; r.fast++; return 'fast'; } return '';
 }
 export const starsOf = (r, time, rush = false) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.reds || 0) * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0) * (rush ? 1.5 : 1)) * 2) / 2, 1, 5);
-export const payOf = (o, stars) => Math.round(o.euro * (.4 + .12 * stars)), xpOf = (o, stars) => Math.max(1, Math.round(o.km * stars * .4));
+export const payOf = (o, stars) => Math.round(o.pay * (.7 + .06 * stars)), xpOf = (o, stars) => Math.max(1, Math.round(o.km * stars * .4));
 
 /* ---------- what is drawn ---------- */
 function chevron() { const s = new THREE.Shape([[-.9, -1.1], [.5, 0], [-.9, 1.1], [0, 1.1], [1.4, 0], [0, -1.1]].map(p => new THREE.Vector2(...p))); const g = new THREE.ShapeGeometry(s); g.rotateX(Math.PI / 2); return g; }
@@ -124,7 +127,7 @@ export class Jobs {
     if (this.gate) h.door(this.gate, 0); this.gate = ''; if (o.via && !this.half) { this.half = true; this.st = 'ride'; this.P = null; this.tick = 0; h.say(`Next stop: ${o.to.name}`); return; } this.pay();
   }
   pay() {
-    const { h, o } = this, stars = starsOf(this.r, o.time, o.kind === 'sos'), euro = payOf(o, stars), xp = xpOf(o, stars), J = h.save.job; J.euro += euro; J.sum += euro; J.xp += xp; J.done++; J.people += o.n; J.last.push({ at: h.now(), k: o.kind, n: o.n || 1, km: +o.km.toFixed(1), stars, euro }); if (J.last.length > 20) J.last.shift(); this.st = ''; this.o = null; this.P = null; this.wait = LATER * .6; this.hide(); h.persist(); h.done({ stars, euro, xp, n: o.n, kind: o.kind, late: this.r.t > o.time });
+    const { h, o } = this, stars = starsOf(this.r, o.time, o.kind === 'sos'), pay = payOf(o, stars), xp = xpOf(o, stars), J = h.save.job; earn(h.save, 'trip', pay, o.kind); J.won += pay; J.xp += xp; J.done++; J.people += o.n; J.last.push({ at: h.now(), k: o.kind, n: o.n || 1, km: +o.km.toFixed(1), stars, pay }); if (J.last.length > 20) J.last.shift(); this.st = ''; this.o = null; this.P = null; this.wait = LATER * .6; this.hide(); h.persist(); h.done({ stars, pay, xp, n: o.n, kind: o.kind, late: this.r.t > o.time });
   }
   way(dt, c, ox, oz, d) { // the arrows on the road and the light over the goal
     const g = this.goal; if ((this.tick -= dt) <= 0 || !this.P) { this.tick = .4; this.P = route(c.x, c.z, g); this.off = Math.hypot(this.P[0][0] - c.x, this.P[0][1] - c.z); this.m = length(this.P) + this.off; this.turn = nextTurn(this.P); this.ahead = this.off > 14 ? { x: this.P[0][0], z: this.P[0][1] } : pointAt(this.P, 24) || g; if (d < 30) this.ahead = g; }

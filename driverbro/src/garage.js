@@ -27,6 +27,9 @@ export const PLACES = 5;
 export const WAIT = [5 * MIN, 20 * MIN, 30 * MIN, 40 * MIN, 300 * MIN]; // delivery of the first, second ... fifth car
 export const SHOW_WAIT = 10 * MIN;                                      // delivery from the showroom, one order a day
 export const KIND = { nomad: ['Small car', 100], astra: ['Compact car', 150], zafira: ['Family car', 200], leon: ['Sports car', 350], mazda: ['Coupe', 250], bmw: ['Saloon', 250], scorpion: ['Dune buggy', 300], atlas: ['SUV', 500], hauler: ['6x6 truck', 800], hxcrane: ['8x8 truck', 1000], hxcargo: ['8x8 truck', 900], own1: ['Imported car', 200], own2: ['Imported car', 300] }; // what it is, and its Scrap Metal
+export const TOW = 100; // Scrap Metal for one trip of the tow truck
+export const fuelCost = id => ['hauler', 'hxcrane', 'hxcargo'].includes(id) ? 35 : id === 'atlas' || id === 'sprinter' ? 14 : 7; // Scrap Metal for one fill-up: trucks, SUVs and vans, all other cars
+export const pay = (save, item, price, carId) => { const n = Math.min(readScrap(save.scrap), price); return n && spend(save, item, n, carId) ? n : 0; }; // who has less pays what is there, so nobody is ever stuck. What was paid
 export const AGAIN = .1; // a car that was ordered again pays this part, so nobody gets rich by ordering and scrapping
 const own = id => id === 'own1' || id === 'own2', real = (save, id) => Object.hasOwn(KIND, id) && (!own(id) || !!(save.own && save.own[id]));
 export const inGarage = (save, id) => save.gar.cars.includes(id);
