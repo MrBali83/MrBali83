@@ -18,8 +18,10 @@ export const GLSL = `
     float a=distance(h,k), b=distance(k,f), l=max(length(F-H),1e-3), L=clamp(l,abs(a-b)+.02,(a+b)*.999), x=(a*a-b*b+L*L)/(2.*L); vec2 d=(F-H)/l, E=H+d*L, K=H+d*x+vec2(-d.y,d.x)*bend*sqrt(max(a*a-x*x,0.));
     vec2 o=seg<.5?h:seg<1.5?k:f, O=seg<.5?H:seg<1.5?K:E, r=seg<.5?k-h:f-k, R=seg<.5?K-H:E-K; float t=seg>1.5?toe:atan(R.y,R.x)-atan(r.y,r.x); q=O+rot2(q-o,t); n=rot2(n,t); }`;
 const NORMAL = 'vec3 pP=position; vec3 objectNormal=normal; move(pP,objectNormal);';
+const ILL = `float ill=floor(instanceColor.r*.5); vec3 ic=instanceColor.rgb; ic.r-=ill*2.; ic=tint?ic:k; float lum=dot(ic,vec3(.3,.55,.15)); vColor.rgb=mix(ic,vec3(.20,.37,.17)*(.18+1.9*lum),ill*.043);`; // how ill an animal is travels in the red of its colour, in steps of two
+export const illRed = (r, ill) => ill ? r + 2 * Math.round(ill * 20) : r;
 function material(key, code, base) { // DriverBro's material, bent by our own code, and shadows that walk along
-  const m = glowMat(), was = m.onBeforeCompile, head = '#include <common>\nattribute vec4 aStep,aLife;\n' + GLSL + code; m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', 'vec3 transformed=pP;'); }; m.customProgramCacheKey = () => 'step' + key;
+  const m = glowMat(), was = m.onBeforeCompile, head = '#include <common>\nattribute vec4 aStep,aLife;\n' + GLSL + code; m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', 'vec3 transformed=pP;'); if (key === '4') sh.vertexShader = sh.vertexShader.replace('vColor.rgb=tint?instanceColor.rgb:k;', ILL); }; m.customProgramCacheKey = () => 'step' + key;
   const d = new THREE.MeshDepthMaterial(); d.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', head).replace('#include <begin_vertex>', 'vec3 transformed=position; { vec3 dn=vec3(0.,1.,0.); move(transformed,dn); }'); }; d.customProgramCacheKey = () => 'stepD' + key; return [m, d];
 }
 export function herdMesh(scene, geometry, [mat, depth], n) {
