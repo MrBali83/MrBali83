@@ -22,4 +22,13 @@ test('the value of the old car may pay for the new one', async () => { await r.e
 test('the same car exchanged on two phones without internet: paid in full once', async () => {
   await later(); await both(); const had = me().scrap; one.online = two.online = false; assert.equal(await swap(p, 'bmw', 'astra'), true); assert.equal(await swap(q, 'bmw', 'astra'), true); one.online = two.online = true; await both(); await both(); assert.equal(me().scrap, had + 250 + 25, 'and a tenth for the second time, as for every car that was scrapped before'); const a = await G(p), b = await G(q); assert.deepEqual(a, b); assert(!a[2].includes('bmw') && a[3] === 'astra', a.join(' '));
 });
+test('the open hangar follows the other phone: a scrapped car leaves, a new one stands in its place', async () => {
+  const hall = x => x.evaluate(() => { const H = DB.hall; for (let i = 0; i < 40 && H.todo.length; i++) H.tick(.05); return [H.on, [...H.cars.keys()].sort().join()]; }), stand = async x => (await G(x))[2], count = async (x, n) => { await x.evaluate(() => DB.hallLook(0)); assert.equal((await x.textContent('#hN')).split('/')[0], String(n)); }; await p.evaluate(() => DB.hallOpen(true)); assert.deepEqual(await hall(p), [true, await stand(p)]);
+  await q.evaluate(() => { const D = DB.deals; D.act('ask', 'mazda'); D.asked = 0; D.act('scrap', 'mazda'); }); await both(); const l = await stand(p); assert(!l.includes('mazda') && l === await stand(q), l); assert.deepEqual(await hall(p), [true, l]); await count(p, l.split(',').length);
+  await later(); await both(); const m = await stand(p); assert(m.includes('astra'), m); assert.deepEqual(await hall(p), [true, m]); await count(p, m.split(',').length); await p.evaluate(() => DB.hallOpen(false));
+});
+test('the look of a car comes along whole, also what this version of the game does not know', async () => {
+  const look = x => x.evaluate(() => { const { x, ...l } = DB.save.look.nomad || {}; return l; }), put = (x, l) => x.evaluate(l => { DB.save.look.nomad = l; }, l); await put(p, { c: '#1748a8', d: 2, f: 'dragon' }); await both(); assert.deepEqual(await look(q), { c: '#1748a8', d: 2, f: 'dragon' }); await put(q, { c: '#1748a8', d: 3, f: 'at' }); await both(); assert.deepEqual(await look(p), { c: '#1748a8', d: 3, f: 'at' });
+  await put(p, { c: '#1748a8' }); await both(); assert.deepEqual(await look(q), { c: '#1748a8' }, 'taken off again');
+});
 test('no errors in the game, and the books are right', () => { assert.deepEqual([...one.errors, ...two.errors, ...three.errors], []); for (const n of ['Bali', 'Short']) assert.equal(me(n).scrap, me(n).booked); assert.equal(S.sql('select count(*) from games.audit()').trim(), '0'); });
