@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.31.0', '28 Dec 2026', [
+    'A small crane in the workshop lifts every new part from its pallet and fits it to the car in 10 seconds',
+    'Taking a part off runs the other way round, and the hood stands open for work on the engine',
+  ]],
   ['5.30.0', '28 Dec 2026', [
     'The round MrBali83 logo for both front doors, small or big. In the workshop under Logo on the doors',
     'It follows the shape of the door, opens with it, and friends see it too',

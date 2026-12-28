@@ -32,6 +32,7 @@ import { Gulls } from './fx.js';
 import { AT, BY, DREAM, NEED_EACH, PLACES, SHOW, KIND, total as sumKm, unlocked as isOpen, inGarage, loan, ordered, offer, arrive, newGar, readGar, readScrap } from './garage.js';
 import { Deals, WHY, span, wait as waitFor, priceOf } from './deals.js';
 import { ServerClock } from './clock.js';
+import { under as inBay } from './lift.js';
 import { HOMES, STEP_MS, steps as fitSteps, fitted, progress, stepName, readFit } from './fitting.js';
 import { crash, landing, dress, swing, fresh, mechList, PARTS, MECH, WINS, wheelName } from './engine/damage.js';
 
@@ -95,11 +96,12 @@ const burnt = p => .035 + .965 * Math.min(1, p / .35); // soot is cleaned off fi
 // Changes to a car: `want` is what the player is looking at in the customising panel, save.look what is on the car, save.fit what is being fitted.
 let want = null, bench = null; const worn = id => lookOf(id, save.look[id]), shown = id => want && want.id === id ? want.l : worn(id);
 function fitLeft(id) { const f = save.fit[id]; if (!f) return 0; const s = progress(f, Date.now()); if (s.done) { for (const e of f.q.splice(0, s.done)) { save.look[id] = fitted(worn(id), e); if (e[0] === 'x') delete save.nos[id]; } if (!f.q.length) delete save.fit[id]; persist(); } return s.left; }
-function remount() { const id = car.spec.id, open = { ...model.open }, sw = { ...model.sw }; job = null; offBench(); setCar(id, false); Object.assign(model.open, open); Object.assign(model.sw, sw); if (clean) before(true); }
-function offBench() { if (!bench) return; bench.m.wheels.forEach((w, i) => { w.spin.geometry = bench.own[i]; }); scrap(bench.next); bench = null; }
+function remount() { offBench(); const id = car.spec.id, open = { ...model.open }, sw = { ...model.sw }; job = null; setCar(id, false); Object.assign(model.open, open); Object.assign(model.sw, sw); if (clean) before(true); }
+function offBench() { if (!bench) return; bench.m.wheels.forEach((w, i) => { w.spin.geometry = bench.own[i]; }); if (bench.hood !== undefined) bench.m.open.hood = bench.hood; scrap(bench.next); bench = null; }
 function fitTick(dt) { // the work on the car in the garage: panels are painted one by one, wheels swapped one by one, sparks and mist where it happens
   const id = car.spec.id; if (mode !== 'menu' || testing || rep.on) { offBench(); return; } const left = fitLeft(id); if (model.look !== lookKey(id, shown(id))) { remount(); if (tuning) tuner(); garage(true); return; } if (!left) { offBench(); return; }
   const f = save.fit[id], e = f.q[0], p = progress(f, Date.now()).p, k = e[0], key = JSON.stringify(e); if (!bench || bench.m !== model || bench.key !== key) { offBench(); const next = buildCar(id, env, fitted(worn(id), e)); bench = { m: model, key, next, own: model.wheels.map(w => w.spin.geometry), n: 0, list: Object.keys(model.parts).filter(n => model.parts[n].kind !== 'inner' && model.parts[n].kind !== 'glass' && next.parts[n]).sort((a, b) => model.parts[b].c.x - model.parts[a].c.x) }; }
+  if (inBay(k) && bench.hood === undefined && model.groups.hood && tuning) { bench.hood = model.open.hood || 0; model.open.hood = 1; } // the hood stands open for work on the engine
   const n = k === 'c' ? bench.list.length : k === 'w' ? model.wheels.length : 0, at = Math.min(n, Math.floor(p * n)); let spot = null;
   for (; bench.n < at; bench.n++) if (k === 'c') { const a = model.parts[bench.list[bench.n]].mesh.geometry.attributes.color, b = bench.next.parts[bench.list[bench.n]].mesh.geometry.attributes.color; if (a && b && a.array.length === b.array.length) { a.array.set(b.array); a.needsUpdate = true; } } else model.wheels[bench.n].spin.geometry = bench.next.wheels[bench.n].spin.geometry;
   if (Math.random() > dt * 9) return; const g = car.geo, r = Math.random; if (k === 'c') spot = X.copy(model.parts[bench.list[Math.min(at, n - 1)]].c); else if (k === 'w') { const w = model.wheels[Math.min(at, n - 1)]; spot = X.set(w.steer.position.x, w.steer.position.y, w.steer.position.z); } else if (k === 'g') spot = X.set(-r() * 1.2, model.top, (r() - .5) * g.hw); else spot = k === 'b2' ? X.set(g.x0 + .1, .35, 0) : X.set(g.x1 * .72, model.top * .55, (r() - .5) * g.hw);
@@ -700,7 +702,8 @@ let ox0 = 0, oz0 = 0, focus = 8, open = 0;
 function draw(dt = 1 / 60) { // the finished picture, with the extra passes when they are on
   R.info.reset(); if (tuning && mode === 'menu' && shop.scene) drawShop(); else { shop.stand(scene, world.ox, world.oz, cam); paintIt(scene, dt); }
 }
-const drawShop = () => shop.draw({ home: scene, root: model.root, wheels: model.wheels.map((w, i) => ({ spin: w.spin, steer: w.steer, turn: car.wheels[i].turn, r: (model.geo.wheels[i >> 1] || model.geo.wheels[0])[3] })), axles: [model.geo.wheels[0][0], model.geo.wheels[model.geo.wheels.length - 1][0]], base: model.geo.wheels[0][0] - model.geo.wheels[model.geo.wheels.length - 1][0], ox: world.ox, oz: world.oz, sun, hemi, dust: dust.mesh, cam, night: U.uNight.value }, (s, inside) => { // the way to the house goes through the desert: what is drawn there follows the camera of this shot, and the lights on the ground follow the car
+const craneJob = () => { const id = car.spec.id, f = save.fit[id]; if (!f || !f.q.length) return null; const [k, v] = f.q[0]; return { id, k, v, s: progress(f, Date.now()).p * STEP_MS / 1000, len: STEP_MS / 1000, geo: model.geo, top: model.top, truck: isTruck(id) }; };
+const drawShop = () => shop.draw({ home: scene, root: model.root, wheels: model.wheels.map((w, i) => ({ spin: w.spin, steer: w.steer, turn: car.wheels[i].turn, r: (model.geo.wheels[i >> 1] || model.geo.wheels[0])[3] })), axles: [model.geo.wheels[0][0], model.geo.wheels[model.geo.wheels.length - 1][0]], base: model.geo.wheels[0][0] - model.geo.wheels[model.geo.wheels.length - 1][0], ox: world.ox, oz: world.oz, sun, hemi, dust: dust.mesh, cam, night: U.uNight.value, fit: craneJob() }, (s, inside) => { // the way to the house goes through the desert: what is drawn there follows the camera of this shot, and the lights on the ground follow the car
   if (inside) { paintIt(s); return; } const a = U.uCar.value, h = U.uHead.value, r = U.uRear.value, p = a.clone(), hx = h.x, hy = h.y, m = model.root; world.cull(cam, sunDir, 1 / 60); X.set(1, 0, 0).applyQuaternion(m.quaternion); const l = Math.hypot(X.x, X.z) || 1; a.copy(m.position); h.x = r.x = X.x / l; h.y = r.y = X.z / l; try { paintIt(s); } finally { a.copy(p); h.x = r.x = hx; h.y = r.y = hy; }
 });
 function paintIt(scene, dt = 1 / 60) {
