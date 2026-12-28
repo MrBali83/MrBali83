@@ -1,5 +1,12 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.24.0', '28 Dec 2026', [
+    'Your own driver licence: open My garage and tap Licence. Tap the card and it turns over',
+    'Front: your name and picture, licence number, class, level, km, star rating and the MrBali83 logo',
+    'Back: cars, time at the wheel, hard hits, total losses, best run without a hit and achievements. Only numbers the game has really counted',
+    'Six pictures to choose from, and ten achievements to collect',
+    'Every version now carries its own build number, shown in Settings',
+  ]],
   ['5.23.0', '28 Dec 2026', [
     'My garage: five places. Cars you unlock are ordered into a free place. The first takes 5 minutes, then 20, 30 and 40 minutes, the fifth 5 hours',
     'Deliveries go on while the game is closed. You get a message when a car arrives',

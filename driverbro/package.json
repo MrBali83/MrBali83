@@ -7,8 +7,9 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "MrBali83, mrbali83.eu",
+  "license": "UNLICENSED",
+  "private": true,
   "dependencies": {
     "@fontsource/saira-condensed": "^5.3.1",
     "esbuild": "^0.28.2",

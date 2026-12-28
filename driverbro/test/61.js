@@ -1,0 +1,20 @@
+// the driver licence: real numbers only, turning, name and picture, counting while driving, damaged files, backup of the numbers, build number
+const T = require('./shots.js'), assert = require('assert'); const base = { q: 'low', test: { q: 'low', fps: 60 }, seen: { hint: 1 }, weather: 'clear', time: 'day', hands: 2 };
+const gar = { cars: ['nomad', 'leon'], orders: [], paid: {}, day: '' };
+(async () => {
+  await T(async ({ p, shot }) => { // a player from before 5.24
+    const st = await p.evaluate(() => ({ ...DB.save.pro })); assert(/^DL-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(st.id)); assert.deepEqual([st.km, st.sec, st.hits, st.wrecks, st.best], [0, 0, 0, 0, 0], 'nothing is made up');
+    await p.click('#garB'); await p.click('#gTabs button[data-v="2"]'); let f = await p.innerText('#dlf'); assert(/Driver\b/.test(f) && f.includes(st.id) && /1,310 km/.test(f) && /After 20 km/.test(f) && /DriverLand/i.test(f), f); assert(!await p.isVisible('#gL') && !await p.isVisible('#gScrap'));
+    assert(await p.evaluate(async () => { const i = document.querySelector('#dlf img'); await i.decode(); return i.naturalWidth > 200; }), 'the logo');
+    const turn = () => p.evaluate(() => getComputedStyle(document.querySelector('#dl>span')).transform); const a = await turn(); await p.click('#dl'); await p.waitForTimeout(900); const b = await turn(); assert(a !== b && b.includes('-1'), 'it turns: ' + b); await shot('61back'); await p.waitForTimeout(1200); assert.equal(await turn(), b, 'the clock of the garage leaves the card alone');
+    const fit = await p.evaluate(() => { const c = document.getElementById('dlb'), d = c.querySelector('dl'); return c.clientHeight - d.offsetTop - d.offsetHeight; }); assert(fit > 2, 'the back fits: ' + fit);
+    await p.fill('#dlName', 'Bali <83>'); assert.equal(await p.evaluate(() => DB.save.nick), 'Bali 83'); await p.click('#dlW button[data-v="3"]'); assert.equal(await p.evaluate(() => JSON.parse(localStorage.driverbro1).pro.face), 3); await p.click('#dl'); await p.waitForTimeout(900); await shot('61front');
+    await p.click('#gTabs button[data-v="0"]'); assert(await p.isVisible('#gL') && !await p.isVisible('#dl')); await p.click('#gClose');
+    const r = await p.evaluate(() => { DB.life.update = () => {}; DB.pick('nomad'); DB.setMode('drive'); const c = DB.car, P = DB.save.pro, o = {}; c.stop(); c.x = 1500; c.z = DB.shore(1500) + 60; for (let i = 0; i < 60; i++) DB.step(1 / 60); o.idle = P.sec; const k0 = DB.save.km.nomad; for (let i = 0; i < 600; i++) { DB.pads.gas = 1; DB.world.cols.length = 0; DB.step(1 / 60); } o.sec = P.sec; o.km = P.km; o.odo = DB.save.km.nomad - k0; o.best = P.best; DB.pads.gas = 0; return o; }); console.log(JSON.stringify(r)); assert(r.idle < .3 && r.sec > 8 && r.sec < 10.5 && Math.abs(r.km - r.odo) < .01 && r.km > 0 && r.best >= r.km - 1e-6);
+  }, { places: true, store: { ...base, km: { nomad: 850, leon: 460 }, gar } });
+  await T(async ({ p }) => { // a damaged file, and one with numbers
+    const q = await p.evaluate(() => DB.save.pro); assert.equal(q.hits, 0); assert.equal(q.face, 5); assert.equal(q.km, 0); assert.notEqual(q.id, '<b>'); assert(q.since > 1e12);
+  }, { places: true, store: { ...base, km: { nomad: 5 }, gar, pro: { id: '<b>', since: 'x', face: 77, km: -4, hits: 'x' } } });
+  await T(async ({ p }) => { await p.click('#garB'); await p.click('#gTabs button[data-v="2"]'); assert.equal(await p.getAttribute('#dlf .dlS', 'aria-label'), '3.5 of 5 stars'); const b = await p.textContent('#dlb'); assert(/1 h 30 min/.test(b) && /DL-7K3F-92QX/.test(await p.textContent('#dlf')), b); await p.click('#gClose'); await p.click('#gear'); assert(/^\d+, DL-\d+-[0-9a-f]{12}$/.test(await p.textContent('#bld'))); }, { w: 360, h: 740, places: true, store: { ...base, km: { nomad: 850 }, gar, pro: { id: 'DL-7K3F-92QX', since: 1798400000000, face: 3, km: 310, sec: 5400, hits: 9, wrecks: 1, clean: 12, best: 71 } } });
+  console.log('61 ok');
+})().catch(e => { console.error(e); process.exit(1); });

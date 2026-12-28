@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.driverbro" android:versionCode="79" android:versionName="5.23.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.driverbro" android:versionCode="80" android:versionName="5.24.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -12,6 +12,9 @@
   <!-- the button that opens our other game, and its kilometres and fuel -->
   <queries><package android:name="eu.mrbali83.zombiedrive"/></queries>
   <application android:label="DriverLand" android:icon="@mipmap/icon" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game">
+    <!-- who made it and which build this is: build.sh writes the number of the page into it -->
+    <meta-data android:name="author" android:value="MrBali83, mrbali83.eu"/>
+    <meta-data android:name="build" android:value="{BUILDID}"/>
     <!-- raise this when the Java code or this manifest changes: phones then install the APK instead of only swapping the game page -->
     <meta-data android:name="driverbro.shell" android:value="9"/>
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">

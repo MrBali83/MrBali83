@@ -1,0 +1,729 @@
+{
+ "app": "eu.mrbali83.driverbro",
+ "author": "MrBali83, mrbali83.eu",
+ "signer": "10d3b37777d12006ef380b8c8bc36fc3d19be7032edf9a29ca84a1b6816f4bd2",
+ "note": "signer: the SHA-256 of the signing certificate. commit: the first commit with this version.",
+ "releases": [
+  {
+   "version": "1.0.0",
+   "build": 1,
+   "date": "2026-12-22T17:21:47+00:00",
+   "commit": "0c1caa0729ce1d5d73e182bcbbffcf21f833bfd5",
+   "file": "DriverBro_v1.0.0.apk",
+   "size": 451205,
+   "sha256": "33abddf16cf15814ffe1a94dec687492ee6be1d78f80264562c3168c25c5be7f"
+  },
+  {
+   "version": "1.1.0",
+   "build": 2,
+   "date": "2026-12-22T17:33:01+00:00",
+   "commit": "fc903c91ba0be1fa4aae4959ee120c5976299298",
+   "file": "DriverBro_v1.1.0.apk",
+   "size": 451205,
+   "sha256": "162ba21eac6de2aef51fbf075bb32794cd642605fbde09b9060cf173d8d5c769"
+  },
+  {
+   "version": "1.2.0",
+   "build": 3,
+   "date": "2026-12-22T17:47:56+00:00",
+   "commit": "25a57def13e4501112f4ffac0fd6cf193c2ff508",
+   "file": "DriverBro_v1.2.0.apk",
+   "size": 463493,
+   "sha256": "48b95ce9a467b5666466c08958d5d23e265355b8e7d5c8390546d4c11006c64c"
+  },
+  {
+   "version": "1.3.0",
+   "build": 4,
+   "date": "2026-12-22T17:53:36+00:00",
+   "commit": "562c76ecdc1ccd686cd58b65e1d9c0bc2b006e82",
+   "file": "DriverBro_v1.3.0.apk",
+   "size": 463493,
+   "sha256": "c430f6fe05c02b2566cd5ec7e7427b56d9884b709080bc6e0f868a3ec909ffdb"
+  },
+  {
+   "version": "1.3.1",
+   "build": 5,
+   "date": "2026-12-22T18:23:16+00:00",
+   "commit": "39f3a3d755355cadfee2c2ce6ff3fe5f36770b88",
+   "file": "DriverBro_v1.3.1.apk",
+   "size": 467589,
+   "sha256": "ecba51c26bf77403c7f93ff4e7d724796c6150e97afc25d8be2bc9f10e67bd99"
+  },
+  {
+   "version": "1.4.0",
+   "build": 6,
+   "date": "2026-12-22T19:02:39+00:00",
+   "commit": "4ff7469d727faab4950299017568491b9f7f7e2d",
+   "file": "DriverBro_v1.4.0.apk",
+   "size": 492165,
+   "sha256": "3f0a807bd3156cee2f464d9722107abc20fef65462b32f790cf0b30598d1d14a"
+  },
+  {
+   "version": "1.4.1",
+   "build": 7,
+   "date": "2026-12-22T19:10:46+00:00",
+   "commit": "b4e1ff1ab2885ffd85bc88df80a6eefd5686a0b2",
+   "file": "DriverBro_v1.4.1.apk",
+   "size": 492165,
+   "sha256": "01659e120794779472744390aa49668dc71e20ab4cb9461fc4d518c39651f222"
+  },
+  {
+   "version": "1.4.2",
+   "build": 8,
+   "date": "2026-12-22T19:16:00+00:00",
+   "commit": "81218f6e1fd819d59d2ff73f975903c2a8242d93",
+   "file": "DriverBro_v1.4.2.apk",
+   "size": 496261,
+   "sha256": "f1977812b7900ec195ff1031b012de294eebddf01d98bffc2b782f43b5ba265e"
+  },
+  {
+   "version": "1.4.3",
+   "build": 9,
+   "date": "2026-12-22T20:13:10+00:00",
+   "commit": "0220dbdb0f2a17cc3c2af14e84598f9b3f3d8d17",
+   "file": "DriverBro_v1.4.3.apk",
+   "size": 500357,
+   "sha256": "0c21a8ccae45e2e9271513003200a8c8afe2bd53cb66f8c44d4709e98d30ad27"
+  },
+  {
+   "version": "1.4.4",
+   "build": 10,
+   "date": "2026-12-22T20:25:47+00:00",
+   "commit": "8be7e244d8435010117fb879f811df7937167c32",
+   "file": "DriverBro_v1.4.4.apk",
+   "size": 504453,
+   "sha256": "a22282a9ad52299cfde660148239b28732c903f18f4459d2d52e2c7a3eefa418"
+  },
+  {
+   "version": "1.4.5",
+   "build": 11,
+   "date": "2026-12-22T20:57:34+00:00",
+   "commit": "471a5cf09c912685a242c281fb2ea49209991142",
+   "file": "DriverBro_v1.4.5.apk",
+   "size": 508549,
+   "sha256": "2811ef2ba044b5d64762d3cd01ce03c7a08144579d21ed7a928ee52ee12f5ce0"
+  },
+  {
+   "version": "1.5.0",
+   "build": 12,
+   "date": "2026-12-22T21:16:56+00:00",
+   "commit": "bfbf80965998099749a14d6138e504c744f8b85f",
+   "file": "DriverBro_v1.5.0.apk",
+   "size": 516741,
+   "sha256": "74cdfbc80ff6fb3a5b55c1da6e174d4ce5f08d3edd30f2ac45956a27c8421925"
+  },
+  {
+   "version": "1.5.1",
+   "build": 13,
+   "date": "2026-12-22T21:35:22+00:00",
+   "commit": "edcf31c20f89389cf93fb102a5093076e02b6ab5",
+   "file": "DriverBro_v1.5.1.apk",
+   "size": 529029,
+   "sha256": "4f8b64a0c0a26db9c0a9841c42ef8b91578f8002147407e2e5440cdaf5fbc729"
+  },
+  {
+   "version": "1.6.0",
+   "build": 14,
+   "date": "2026-12-22T21:56:39+00:00",
+   "commit": "bd2f8aacafa0a629d9336c8ce6e8eda56f8a3202",
+   "file": "DriverBro_v1.6.0.apk",
+   "size": 537221,
+   "sha256": "825da4073ea21f574afdb8c6524e176bd9652e51ddf2910e6fe76e99bf18ede2"
+  },
+  {
+   "version": "1.7.0",
+   "build": 15,
+   "date": "2026-12-22T22:20:00+00:00",
+   "commit": "e921f5260ee2b9f647e6de8dd3ea9100eee8ad7b",
+   "file": "DriverBro_v1.7.0.apk",
+   "size": 549509,
+   "sha256": "779eafb2a44795d31a15e6c34731611f44b11417912e91f2059f85edf05325f3"
+  },
+  {
+   "version": "1.8.0",
+   "build": 16,
+   "date": "2026-12-23T03:05:45+00:00",
+   "commit": "49c444838c58e80100e4df3ec714cb24c7b878e1",
+   "file": "DriverBro_v1.8.0.apk",
+   "size": 553605,
+   "sha256": "629c64be0e69c7ebbbd4f7740d9d7f61221dd465adac39660cf904cff0d3685a"
+  },
+  {
+   "version": "1.9.0",
+   "build": 17,
+   "date": "2026-12-23T03:26:07+00:00",
+   "commit": "1c6aab10f89158fd33353f2ea0f188b26d763da7",
+   "file": "DriverBro_v1.9.0.apk",
+   "size": 557701,
+   "sha256": "f9ffae3ede4006108983e37f5ff986221c954db5450cca8b99b0781dd01fce83"
+  },
+  {
+   "version": "2.0.0",
+   "build": 18,
+   "date": "2026-12-23T03:46:07+00:00",
+   "commit": "820267e071f1e3161f4fc8a35df81b30a86fd0e4",
+   "file": "DriverBro_v2.0.0.apk",
+   "size": 569989,
+   "sha256": "206b3c18195461b11d142d71f73c374a39a87595cd9f8955e0cab1d014fdb40d"
+  },
+  {
+   "version": "2.1.0",
+   "build": 19,
+   "date": "2026-12-23T03:57:24+00:00",
+   "commit": "f6136499207a2028a620a9391f959f69bd4abf03",
+   "file": "DriverBro_v2.1.0.apk",
+   "size": 569989,
+   "sha256": "29ea96c6d06b0ca3121619abf266777b202effbf38b7e03f2a41133d6eae2110"
+  },
+  {
+   "version": "2.2.0",
+   "build": 20,
+   "date": "2026-12-23T04:20:20+00:00",
+   "commit": "569c7bbb0c0945c16d47474460c9ae6ae88fbb43",
+   "file": "DriverBro_v2.2.0.apk",
+   "size": 574085,
+   "sha256": "40f8bf78aa12959749f51ec45c52e9adcc847bee514095ecfef3164d20d3ccc5"
+  },
+  {
+   "version": "2.2.1",
+   "build": 21,
+   "date": "2026-12-23T04:34:59+00:00",
+   "commit": "94124e46ec4a68480d0802b1cbf78398e2cdc742",
+   "file": "DriverBro_v2.2.1.apk",
+   "size": 574085,
+   "sha256": "bd9df9a9e9c34e3219d6d9d3563854791c1c5ad2d859483d84ca077a9dbafedd"
+  },
+  {
+   "version": "2.3.0",
+   "build": 22,
+   "date": "2026-12-23T04:42:09+00:00",
+   "commit": "b3663b675f3c5f606613c1d33f67342afb793888",
+   "file": "DriverBro_v2.3.0.apk",
+   "size": 578181,
+   "sha256": "b2d5c93f25dff5780276e21999385752febf2ef98972fb8ddcfc53a86413a3a2"
+  },
+  {
+   "version": "3.0.0",
+   "build": 23,
+   "date": "2026-12-23T05:30:30+00:00",
+   "commit": "39355aea49ac40ffd18d6e691de600315353fcb9",
+   "file": "DriverBro_v3.0.0.apk",
+   "size": 582277,
+   "sha256": "a370b5d51475620edb7c04369f9c45bcaddd6ea59f8c82919965b2611b771277"
+  },
+  {
+   "version": "3.1.0",
+   "build": 24,
+   "date": "2026-12-23T05:51:13+00:00",
+   "commit": "595ad81eb3a54ef55f7cc9726523d9e3e706cff7",
+   "file": "DriverBro_v3.1.0.apk",
+   "size": 586373,
+   "sha256": "efea2e99f975e734f0128b6b08af8c5a3c8f53eeb18b5cabb224bd7a7b36340d"
+  },
+  {
+   "version": "3.2.0",
+   "build": 25,
+   "date": "2026-12-23T06:32:59+00:00",
+   "commit": "2a4e140ef12db71ff26a7d43ab07024c67d0a7be",
+   "file": "DriverBro_v3.2.0.apk",
+   "size": 594565,
+   "sha256": "de0c187525d4c131e18ce73115c429725cd894f0b1f6919f566596118a323239"
+  },
+  {
+   "version": "3.3.0",
+   "build": 26,
+   "date": "2026-12-23T06:49:46+00:00",
+   "commit": "515743797e6ab4b2538d07a9cb21e6958652001b",
+   "file": "DriverBro_v3.3.0.apk",
+   "size": 594565,
+   "sha256": "9d3bcf4bc6f79d3b7792bd088c90e707dac48a35ba5133485a8c80d7b770b4b2"
+  },
+  {
+   "version": "3.4.0",
+   "build": 27,
+   "date": "2026-12-23T07:21:34+00:00",
+   "commit": "b9c799846152875967fe73dd7ca7cbcce61904a9",
+   "file": "DriverBro_v3.4.0.apk",
+   "size": 602757,
+   "sha256": "50efff231da2dd41e8c92077d225be72480127c3ea74286bf15bc2a3799b949f"
+  },
+  {
+   "version": "3.4.1",
+   "build": 28,
+   "date": "2026-12-23T08:02:02+00:00",
+   "commit": "d257dda085d14ce885e67225a608312f64bef15e",
+   "file": "DriverBro_v3.4.1.apk",
+   "size": 602757,
+   "sha256": "6af5bb83a9b8c803ef3eeffbbcf0f7e15724bbf7cd5ae57db51bf711e723a901"
+  },
+  {
+   "version": "3.5.0",
+   "build": 29,
+   "date": "2026-12-23T08:36:47+00:00",
+   "commit": "0003e690c236445aa4c927d8000b211fd69418bc",
+   "file": "DriverBro_v3.5.0.apk",
+   "size": 606853,
+   "sha256": "bc17c4e98ecf6cf68a6c53ee5d4643ae2374488d541cc043b4c74509223358dd"
+  },
+  {
+   "version": "3.6.0",
+   "build": 30,
+   "date": "2026-12-23T09:18:15+00:00",
+   "commit": "7ab5a39594644c6d0ad4f90ae48f19f9a970afe9",
+   "file": "DriverBro_v3.6.0.apk",
+   "size": 606853,
+   "sha256": "e4d439fd00e03c0459ab572e058c0acd60ec858e80b210e4e727f47731a5c5ee"
+  },
+  {
+   "version": "3.7.0",
+   "build": 31,
+   "date": "2026-12-23T09:55:51+00:00",
+   "commit": "20afbfd76be3c767d119acfc86986ddac10960e9",
+   "file": "DriverBro_v3.7.0.apk",
+   "size": 684677,
+   "sha256": "568f3a9ee87058a9ce4225e1a1eea1b612d92359d4f2074d920cecb8ae679473"
+  },
+  {
+   "version": "3.8.0",
+   "build": 32,
+   "date": "2026-12-23T10:10:48+00:00",
+   "commit": "a593b750225b4fe312a3f2136e79520beba474d1",
+   "file": "DriverBro_v3.8.0.apk",
+   "size": 684677,
+   "sha256": "5e36780d79fbbcac10e5a6a530d5704ab8185b7291e021152c78baaafdfcc955"
+  },
+  {
+   "version": "3.9.0",
+   "build": 33,
+   "date": "2026-12-23T10:34:24+00:00",
+   "commit": "8408015aac057b541fdd7471080153613278c7a0",
+   "file": "DriverBro_v3.9.0.apk",
+   "size": 705157,
+   "sha256": "fec2862ffcc4ab5fcc1fdc58fdf26b13884914c08e9bcf6163936ce0be1d6164"
+  },
+  {
+   "version": "3.9.1",
+   "build": 34,
+   "date": "2026-12-23T10:56:44+00:00",
+   "commit": "a0d92d7ad90dc3546cdc4423e633bff264afea59",
+   "file": "DriverBro_v3.9.1.apk",
+   "size": 717445,
+   "sha256": "fbc4c1f27cda826cfcf61d7fcf9b9935a85c286d468b867e04467c54091c913c"
+  },
+  {
+   "version": "3.9.2",
+   "build": 35,
+   "date": "2026-12-23T11:11:09+00:00",
+   "commit": "7cb94d6e28c904dc82609df52410b4934410f121",
+   "file": "DriverBro_v3.9.2.apk",
+   "size": 717445,
+   "sha256": "e60ac387ef4da5b7f523153561fc1f7c149a926cfd140e58550e99ebe5fa24b3"
+  },
+  {
+   "version": "3.9.3",
+   "build": 36,
+   "date": "2026-12-23T11:35:15+00:00",
+   "commit": "e8a70fa303ff4c2b1057cd5ba506183141be6c9f",
+   "file": "DriverBro_v3.9.3.apk",
+   "size": 742021,
+   "sha256": "ca547a09694324c084a49704f8e1ed1b0036db4893d9d308e0e667ebf00465df"
+  },
+  {
+   "version": "4.0.0",
+   "build": 37,
+   "date": "2026-12-23T11:48:30+00:00",
+   "commit": "9d364ec6164f240316cbe2561bb78d83a9d023fd",
+   "file": "DriverBro_v4.0.0.apk",
+   "size": 746117,
+   "sha256": "47ac1c52f4e80b87181acdc7594408da9fb3947d81f85fce559ad39f88fe3cf8"
+  },
+  {
+   "version": "4.0.1",
+   "build": 38,
+   "date": "2026-12-23T12:21:25+00:00",
+   "commit": "5cdf1abf11b857e5417bbaf2bf25da371abfc662",
+   "file": "DriverBro_v4.0.1.apk",
+   "size": 746117,
+   "sha256": "64343ac03bd1bd943bbd422d65d835067ad1e1a041cabbcbc7a2491de1bcf9fe"
+  },
+  {
+   "version": "4.1.0",
+   "build": 39,
+   "date": "2026-12-23T12:52:34+00:00",
+   "commit": "22a38646e6dc63fd47e453461f1e37fb6a1ebe87",
+   "file": "DriverBro_v4.1.0.apk",
+   "size": 746117,
+   "sha256": "62f41459ee212359c24dbaa80591d0c2adb391f62500936776eda467b401da01"
+  },
+  {
+   "version": "4.2.0",
+   "build": 40,
+   "date": "2026-12-23T13:12:04+00:00",
+   "commit": "d6d3bc6cec56408a7a2d159405da7b1611238e95",
+   "file": "DriverBro_v4.2.0.apk",
+   "size": 758405,
+   "sha256": "3ebbfa00a645af21dfc0807dae70af2cdddefd03aa28c91e86b6c0617b2ebade"
+  },
+  {
+   "version": "4.2.1",
+   "build": 41,
+   "date": "2026-12-23T14:03:30+00:00",
+   "commit": "ba5de9e8c909ff80c7cda6485b8ad72ac32d01ad",
+   "file": "DriverBro_v4.2.1.apk",
+   "size": 762501,
+   "sha256": "b497d7aea46200f5ac772340c65838e05673f68f02518646d79d33b653e45abb"
+  },
+  {
+   "version": "4.3.0",
+   "build": 42,
+   "date": "2026-12-23T14:08:55+00:00",
+   "commit": "b8c8f94ac93b7ebd8757aa028e7176852e8e0396",
+   "file": "DriverBro_v4.3.0.apk",
+   "size": 762501,
+   "sha256": "e954508b7ca77c2b722b1ac9f2a948851dd610f3543261849891a17702a84a98"
+  },
+  {
+   "version": "4.4.0",
+   "build": 43,
+   "date": "2026-12-23T17:42:05+00:00",
+   "commit": "d4047a00c995be059114150261487c58975ce7df",
+   "file": "DriverBro_v4.4.0.apk",
+   "size": 762501,
+   "sha256": "e2b463548fb942c64702f5bd539cf09c85a4abaaf6d545d270ca11951266ca4d"
+  },
+  {
+   "version": "4.4.1",
+   "build": 44,
+   "date": "2026-12-23T17:55:41+00:00",
+   "commit": "bd0de6cd66eebd669119c3e4b52804882c9eb03d",
+   "file": "DriverBro_v4.4.1.apk",
+   "size": 762501,
+   "sha256": "76593a533bbd0c4eb15919cd41497baba62f1be996c7c588c170ac6136094801"
+  },
+  {
+   "version": "4.5.0",
+   "build": 45,
+   "date": "2026-12-23T18:57:57+00:00",
+   "commit": "adc635d3f8589e0d8d7134e2a072c20604edfe47",
+   "file": "DriverBro_v4.5.0.apk",
+   "size": 766597,
+   "sha256": "4d8657ccc3ab048783b5890113d15cd44393c48d660bd61c8667299edacd701a"
+  },
+  {
+   "version": "4.6.0",
+   "build": 46,
+   "date": "2026-12-24T06:07:13+00:00",
+   "commit": "a9fddcd937cf9b886e01a2daa84966664de55b0c",
+   "file": "DriverBro_v4.6.0.apk",
+   "size": 766597,
+   "sha256": "79aaaab7f7109bb37e9c70d0f2da92b0e1813bef066f49f9ba4f6a0fc3d2dbce"
+  },
+  {
+   "version": "4.7.0",
+   "build": 47,
+   "date": "2026-12-24T06:41:16+00:00",
+   "commit": "c70cb656706f986ca66068844c1d3b68eeda62b7",
+   "file": "DriverBro_v4.7.0.apk",
+   "size": 774789,
+   "sha256": "0c5dccf512dbd5fa6904b7b79ec8a3d135c123b077dda2894c531765fdf0d67e"
+  },
+  {
+   "version": "4.8.0",
+   "build": 48,
+   "date": "2026-12-24T07:11:18+00:00",
+   "commit": "f18ff464a43dc69971f45e4128b30daef9ee7b8d",
+   "file": "DriverBro_v4.8.0.apk",
+   "size": 791173,
+   "sha256": "51b6f1eafde23b5316c4775b905744bbcbe29b8eb50098bd5324df28a638139f"
+  },
+  {
+   "version": "4.9.0",
+   "build": 49,
+   "date": "2026-12-24T07:21:30+00:00",
+   "commit": "7cd7005234e962327191fbea4f5d7c706c0dbd47",
+   "file": "DriverBro_v4.9.0.apk",
+   "size": 795269,
+   "sha256": "7b2ea9539f92aca334e0dcbe09a16d825720325351787b019b2854948491ddd2"
+  },
+  {
+   "version": "4.10.0",
+   "build": 50,
+   "date": "2026-12-24T07:29:23+00:00",
+   "commit": "3dabd78cff8248816be0184d8ff035790bbd467f",
+   "file": "DriverBro_v4.10.0.apk",
+   "size": 795269,
+   "sha256": "30397fd5c3d6c9b146cbb4de60beb9ed97885ea085883afbe23066251fdc3551"
+  },
+  {
+   "version": "4.11.0",
+   "build": 51,
+   "date": "2026-12-24T07:45:37+00:00",
+   "commit": "07f8f624b12e1315a4b0db748bebad7434556032",
+   "file": "DriverBro_v4.11.0.apk",
+   "size": 799365,
+   "sha256": "738d8658bede3a125c3724a4170ff73eac3b84539a803f96f8eea0fd5beaf3ca"
+  },
+  {
+   "version": "4.12.0",
+   "build": 52,
+   "date": "2026-12-24T08:11:58+00:00",
+   "commit": "78f6ad50a1ea7c00f37504fdb642b61dd190f9ff",
+   "file": "DriverBro_v4.12.0.apk",
+   "size": 799365,
+   "sha256": "d11b8c2742c4f77a4b5aa02c545fbc97b04476710c4fa3ed69af06b56bc7c04a"
+  },
+  {
+   "version": "5.0.0",
+   "build": 53,
+   "date": "2026-12-24T10:58:35+00:00",
+   "commit": "e8d5469766b462f338a0133cc663b6f5d08614b6",
+   "file": "DriverBro_v5.0.0.apk",
+   "size": 807557,
+   "sha256": "3f6e84cb750ac61cd3df75723c605e4f07f79ed2de3d573c269035c4817d31fd"
+  },
+  {
+   "version": "5.1.0",
+   "build": 54,
+   "date": "2026-12-24T11:51:49+00:00",
+   "commit": "cee35819992998ab338322412de0d0d3f18c71c4",
+   "file": "DriverBro_v5.1.0.apk",
+   "size": 815749,
+   "sha256": "bef51e36d033033d3c5d06248371495f80c276cb04c297137ca0178d653c0380"
+  },
+  {
+   "version": "5.1.1",
+   "build": 55,
+   "date": "2026-12-24T12:17:27+00:00",
+   "commit": "42162e39693ec5b553285b7d7f45b7170b054120",
+   "file": "DriverBro_v5.1.1.apk",
+   "size": 815749,
+   "sha256": "ea2eb10b70c443edfb18ce34bc5e2337f9b2121055372df3d899b3194c41b8b8"
+  },
+  {
+   "version": "5.2.0",
+   "build": 56,
+   "date": "2026-12-24T12:31:14+00:00",
+   "commit": "d710666022141442b224c037fa8aa849042b32d4",
+   "file": "DriverBro_v5.2.0.apk",
+   "size": 819845,
+   "sha256": "c0988f2d2dea75a14d5a53845b35d9c70927c8c864153cf0ecb006d806ce4072"
+  },
+  {
+   "version": "5.3.0",
+   "build": 57,
+   "date": "2026-12-24T12:49:37+00:00",
+   "commit": "8fbb69a788b6943a2ef48527f261678c99ef935d",
+   "file": "DriverBro_v5.3.0.apk",
+   "size": 823941,
+   "sha256": "5d48118c5a3f23929bd3de839f8f5014a26a3f31892c9a110cfdb408a65345d7"
+  },
+  {
+   "version": "5.4.0",
+   "build": 58,
+   "date": "2026-12-24T15:21:51+00:00",
+   "commit": "cd5cb5b71f603d6f073a7415fea60b15e00a797d",
+   "file": "DriverBro_v5.4.0.apk",
+   "size": 823941,
+   "sha256": "ebd2bfc66d4f0f26740afae0e41e88002ec2aad1611807c7dafa0edacd2a0f97"
+  },
+  {
+   "version": "5.5.0",
+   "build": 59,
+   "date": "2026-12-24T15:38:37+00:00",
+   "commit": "40c56a7b78098323d0cdd6bbbf4c1d19e69314bd",
+   "file": "DriverBro_v5.5.0.apk",
+   "size": 828037,
+   "sha256": "ea2ab96271c098dcebbe3f3ec2b308139a24b88952036e2464332a76de53604d"
+  },
+  {
+   "version": "5.6.0",
+   "build": 60,
+   "date": "2026-12-24T16:04:30+00:00",
+   "commit": "bfa67f78e48e212490938f24393d55e51a6b5572",
+   "file": "DriverBro_v5.6.0.apk",
+   "size": 828037,
+   "sha256": "ff0178a53728222253cf489d317e35040cf3b9087764be4813a76172aa81e543"
+  },
+  {
+   "version": "5.6.1",
+   "build": 61,
+   "date": "2026-12-24T16:08:46+00:00",
+   "commit": "444e2d1f9f2b2db815f99dba1f0fa64bce0836cc",
+   "file": "DriverBro_v5.6.1.apk",
+   "size": 828037,
+   "sha256": "460e3396849b2676e982583210273c0726ec203aa7f3f1bbf6e1ae5d39bff996"
+  },
+  {
+   "version": "5.7.0",
+   "build": 62,
+   "date": "2026-12-24T16:20:22+00:00",
+   "commit": "d459bacab82cd7ed5edbbd7e516bab20a6d70fea",
+   "file": "DriverBro_v5.7.0.apk",
+   "size": 832133,
+   "sha256": "12abce5a3459844410e957dc582b7b50300968f562b4a534dff6cf9be5a17514"
+  },
+  {
+   "version": "5.8.0",
+   "build": 63,
+   "date": "2026-12-24T16:30:56+00:00",
+   "commit": "34eb55fcb6dba0c111a67d5e68456af1c07db882",
+   "file": "DriverBro_v5.8.0.apk",
+   "size": 836229,
+   "sha256": "cb40ad5d87c1d964499f7a0646e33d3c2c3e63217d4f23a68455f1c2fc75a4f6"
+  },
+  {
+   "version": "5.9.0",
+   "build": 64,
+   "date": "2026-12-24T17:08:12+00:00",
+   "commit": "60d052a2cf7098c1fe0872b3ac72c05cc5e913ac",
+   "file": "DriverBro_v5.9.0.apk",
+   "size": 840325,
+   "sha256": "0a3ed7cb7b2974727b610fd441e076f3ead95fa30b78461f8698a71d52e09f2b"
+  },
+  {
+   "version": "5.10.0",
+   "build": 65,
+   "date": "2026-12-24T17:19:00+00:00",
+   "commit": "b584fb51540f8f6dd8020e1acebb30f2326c0ae5",
+   "file": "DriverBro_v5.10.0.apk",
+   "size": 840325,
+   "sha256": "2a0d0a1f5708aa64185675de5d7c44a9a6fb2a7a0922d5a6b1b54cbb0be04626"
+  },
+  {
+   "version": "5.11.0",
+   "build": 66,
+   "date": "2026-12-24T17:45:16+00:00",
+   "commit": "48522f747c690caf3ce33c5d10e747d4f4c86349",
+   "file": "DriverBro_v5.11.0.apk",
+   "size": 844421,
+   "sha256": "cd4460c61f109dd42138d536e48e6f8bf229f8d28de04c41182bd7f01ac9baa5"
+  },
+  {
+   "version": "5.12.0",
+   "build": 67,
+   "date": "2026-12-24T17:58:09+00:00",
+   "commit": "c7c3175598dfc9dc0abd4e3c4caad9afbeb59cf9",
+   "file": "DriverBro_v5.12.0.apk",
+   "size": 844421,
+   "sha256": "5dde77d9238575fe0bb60a800de64f699107f4fc304982c225a69e97cbcea0d9"
+  },
+  {
+   "version": "5.13.0",
+   "build": 68,
+   "date": "2026-12-24T18:14:46+00:00",
+   "commit": "7b0ef6a2ac914fc9f89c74a669bc84bab9c27bf3",
+   "file": "DriverBro_v5.13.0.apk",
+   "size": 844421,
+   "sha256": "ef1623fe066f63dd61469e5764f6239893f3bf4c9379c46587ed09f53d60ffba"
+  },
+  {
+   "version": "5.14.0",
+   "build": 69,
+   "date": "2026-12-24T20:49:58+00:00",
+   "commit": "e94811401bad53e52791367c9ac57d94db000104",
+   "file": "DriverBro_v5.14.0.apk",
+   "size": 848517,
+   "sha256": "7233ab13bca01df6b8e99c9b2572e7074133cb22cd910e992886e6742916c73b"
+  },
+  {
+   "version": "5.15.0",
+   "build": 70,
+   "date": "2026-12-24T21:00:20+00:00",
+   "commit": "2df5c974ba753ba5b8da34dca97bfeb5e335979f",
+   "file": "DriverBro_v5.15.0.apk",
+   "size": 852613,
+   "sha256": "9a958776c9deff2a06001ac1857339127eef845d33151d8545e42d308e3c4d25"
+  },
+  {
+   "version": "5.16.0",
+   "build": 71,
+   "date": "2026-12-24T21:14:47+00:00",
+   "commit": "827d015d3867892d18b0cf28fd37032ca66e478d",
+   "file": "DriverBro_v5.16.0.apk",
+   "size": 852613,
+   "sha256": "d65f347f5d9bb385601bc5166902b9bdda04492fdc62367a9a2f3011db761512"
+  },
+  {
+   "version": "5.17.0",
+   "build": 72,
+   "date": "2026-12-24T21:28:23+00:00",
+   "commit": "3a19dd9cca1c1be5bbc88db1617df6699b676e42",
+   "file": "DriverBro_v5.17.0.apk",
+   "size": 856709,
+   "sha256": "2d9420f4468929705521df1bed9dac895d4b34b6290709ddf8f9c738b7c9874f"
+  },
+  {
+   "version": "5.18.0",
+   "build": 73,
+   "date": "2026-12-24T22:11:20+00:00",
+   "commit": "3e019eb4c6558662238dff82d3de3a34dd10f2f4",
+   "file": "DriverBro_v5.18.0.apk",
+   "size": 864901,
+   "sha256": "71611aab0355f96c0f34859f362716fdf9362d1a0d018bc6a6279e0915c63c79"
+  },
+  {
+   "version": "5.19.0",
+   "build": 74,
+   "date": "2026-12-25T05:25:01+00:00",
+   "commit": "afd0d0efe4b3b4261027e4fbd4088287b1c4efc9",
+   "file": "DriverBro_v5.19.0.apk",
+   "size": 864901,
+   "sha256": "7f54f92d8b82fb31bb6c819e5d76b4c7d91028255e02dcc682c3a3c113f48688"
+  },
+  {
+   "version": "5.20.0",
+   "build": 75,
+   "date": "2026-12-25T06:10:19+00:00",
+   "commit": "396e216f34a6c23ad27092a06cd67174cb7002b7",
+   "file": "DriverBro_v5.20.0.apk",
+   "size": 868997,
+   "sha256": "f36523acb14602d909fe10abecb656415ab541967eba34efd95ef77176f0fb51"
+  },
+  {
+   "version": "5.21.0",
+   "build": 76,
+   "date": "2026-12-25T13:27:47+00:00",
+   "commit": "a7a85616aa63990868233ecdb9cfdd3e14efe75f",
+   "file": "DriverBro_v5.21.0.apk",
+   "size": 868997,
+   "sha256": "1eb3f76c3ee19b9f5bab334c64b1ed2c30d04d2e499e46244b8e07fb3de6ef41"
+  },
+  {
+   "version": "5.22.0",
+   "build": 77,
+   "date": "2026-12-28T01:46:18+00:00",
+   "commit": "2384c0b206895e110bec122ca5bd6c7280fbea52",
+   "file": "DriverBro_v5.22.0.apk",
+   "size": 873093,
+   "sha256": "835b015875e2bbf77e55d23d7fbd8cd8d24bcbed41054018823421a334f2da64"
+  },
+  {
+   "version": "5.22.1",
+   "build": 78,
+   "date": "2026-12-28T01:48:52+00:00",
+   "commit": "70867a9282e1fa937936005e7842899decb68d95",
+   "file": "DriverBro_v5.22.1.apk",
+   "size": 873093,
+   "sha256": "8e219b0400051950396108343ddf842615ec61755036705ac203b600b1a2a0e4"
+  },
+  {
+   "version": "5.23.0",
+   "build": 79,
+   "date": "2026-12-28T02:21:52+00:00",
+   "commit": "b3eed93f9ddba2577971d5ef98a333cd38242305",
+   "file": "DriverBro_v5.23.0.apk",
+   "size": 877189,
+   "sha256": "0f44a8097c85501e08c7de44488070adb97818095538d977f028f0b212b053e2"
+  },
+  {
+   "version": "5.24.0",
+   "build": 80,
+   "id": "DL-80-873009402877",
+   "date": "2026-12-28T02:33:30.110Z",
+   "commit": null,
+   "file": "DriverBro_v5.24.0.apk",
+   "size": 918149,
+   "sha256": "abd4dc5800694f319573c0df3706592b587850370af676b253e0fc581dc812f4"
+  }
+ ]
+}

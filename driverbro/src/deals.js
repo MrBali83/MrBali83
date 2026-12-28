@@ -10,7 +10,7 @@ export class Deals {
   constructor(h) { this.h = h; this.tab = 0; this.sure = ''; this.keep = null; const { $ } = h; $('gL').onclick = e => { const b = e.target.closest('button'); if (b) this.act(b.dataset.a, b.dataset.id); }; for (const b of $('gTabs').children) b.onclick = () => { h.click(); this.tab = +b.dataset.v; this.sure = ''; this.show(); $('gar').scrollTop = 0; }; }
   get on() { return this.h.$('gar').classList.contains('on'); }
   name(id) { return esc(this.h.cars.find(c => c.id === id).name); }
-  open(tab = 0) { this.tab = tab; this.sure = ''; this.h.$('gar').classList.add('on'); this.h.$('gar').scrollTop = 0; this.show(); }
+  open(tab = 0) { this.tab = tab; this.shown = -1; this.sure = ''; this.h.$('gar').classList.add('on'); this.h.$('gar').scrollTop = 0; this.show(); }
   act(a, id) {
     const { h } = this, S = h.save; h.click();
     if (a === 'keep') { const i = this.keep.indexOf(id); i < 0 ? this.keep.push(id) : this.keep.splice(i, 1); this.sure = ''; }
@@ -26,7 +26,8 @@ export class Deals {
   way(o, now) { return `Arrives in ${span(o.to - now)}`; }
   about(id) { const S = this.h.save; return `${KIND[id][0]}, ${f0(S.km[id] || 0)} km, condition ${Math.round(S.hp[id] ?? 100)}%`; }
   show() {
-    const { h } = this, { $, save: S } = h, G = S.gar, now = h.now(); $('gTabs').hidden = !!G.pick; for (const b of $('gTabs').children) b.classList.toggle('on', +b.dataset.v === this.tab); $('gScrap').innerHTML = `Scrap Metal <b>${f0(S.scrap)}</b>`; $('gNote').textContent = G.pick || h.real() ? '' : 'No internet right now. Deliveries only move on while the game is open, and catch up when you are online again.'; let t = '';
+    const { h } = this, { $, save: S } = h, G = S.gar, now = h.now(), lic = this.tab === 2 && !G.pick; $('gP').hidden = !lic; $('gL').hidden = $('gScrap').hidden = $('gNote').hidden = lic; $('gTabs').hidden = !!G.pick; for (const b of $('gTabs').children) b.classList.toggle('on', +b.dataset.v === this.tab); $('gScrap').innerHTML = `Scrap Metal <b>${f0(S.scrap)}</b>`; $('gNote').textContent = G.pick || h.real() ? '' : 'No internet right now. Deliveries only move on while the game is open, and catch up when you are online again.'; let t = '';
+    if (lic) { $('gT').textContent = 'Licence'; if (this.shown !== 2) h.licence.show(); this.shown = 2; return; } this.shown = this.tab;
     if (G.pick) {
       if (!this.keep) this.keep = [...G.cars].sort((a, b) => (S.km[b] || 0) - (S.km[a] || 0)).slice(0, PLACES); const gone = G.cars.filter(c => !this.keep.includes(c)), sum = gone.reduce((a, c) => a + worth(S, c), 0), ok = this.keep.length <= PLACES && this.keep.length > 0;
       $('gT').textContent = 'Choose five cars'; t = `<p>New: your garage has ${PLACES} places, and you have ${G.cars.length} cars. Choose the ones you keep. The others are turned into Scrap Metal. Their km, paint and upgrades stay saved, and you can order them again later.</p>`;
