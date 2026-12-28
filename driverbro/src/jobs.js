@@ -6,7 +6,7 @@ import { districtSpot } from './district.js';
 //   save.job = { euro: money earned and kept, sum: earned in all, xp, done: rides, people: passengers carried, last: the latest rides [{ at, k, n, km, stars, euro }], off: true when no calls are wanted }
 export const KM = 1.4 / 1000 * 8; // metres of the world to the kilometres the game shows (see KM_SCALE in main.js)
 const num = (v, hi) => typeof v === 'number' && v >= 0 && v <= hi ? v : 0, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), int = Math.floor;
-export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15], hotel: ['Hotel transfer', 1.1], multi: ['Shared ride, two stops', 1.35], car: ['Car delivery', 1.9] };
+export const KINDS = { air: ['Airport transfer', 1], night: ['Night airport transfer', 1.3], vip: ['VIP transfer', 1.8], taxi: ['City taxi', .9], far: ['Long-distance transfer', 1.15], hotel: ['Hotel transfer', 1.1], multi: ['Shared ride, two stops', 1.35], car: ['Car delivery', 1.9], sos: ['Emergency trip', 2.2] };
 export function readJobs(j) { // from a file, so nothing in it is trusted
   const q = j && typeof j === 'object' ? j : {}, o = { euro: int(num(q.euro, 1e9)), sum: int(num(q.sum, 1e9)), xp: int(num(q.xp, 1e9)), done: int(num(q.done, 1e7)), people: int(num(q.people, 1e8)), last: [], off: q.off === true };
   if (Array.isArray(q.last)) for (const l of q.last.slice(-20)) if (l && Object.hasOwn(KINDS, l.k)) o.last.push({ at: num(l.at, 1e14), k: l.k, n: clamp(int(num(l.n, 20)), 1, 20), km: num(l.km, 1e4), stars: clamp(num(l.stars, 5), 1, 5), euro: int(num(l.euro, 1e6)) }); return o;
@@ -20,6 +20,10 @@ export const portSpot = k => ({ x: portX(k) + 20, z: HW + 47, road: 'S', name: '
 export const stopSpot = k => { const p = lonePlan(k); return p && { x: p.X - 9.500, z: HW + 9.500, road: 'S', name: 'the gas station', k }; };
 export function carOffer(x, rnd = Math.random) { // for the truck with the crane: a car that broke down beside the coast road goes to the car dealer, the gas station or the airport
   const k = townK(x), s = rnd() < .5 ? -1 : 1, p = onRoad(townX(k) + s * (130 + rnd() * 120), 6.400), from = { x: p.x, z: p.z, road: 'C', name: 'the broken-down car', k }, q = rnd(), to = q < .4 ? districtSpot(k, rnd, 'motors') : q < .7 && stopSpot(k & 1 ? k - 1 : k) || portSpot(portK(x)), m = length(route(from.x, from.z, to)), km = m * KM; return { kind: 'car', from, to, via: null, first: 0, n: 0, m, km, time: Math.round(70 + m / 8), euro: Math.round((14 + km * 4) * KINDS.car[1]) };
+}
+export function sosOffer(x, seats, rnd = Math.random) { // somebody feels unwell and has to get to the clinic of the nearest town fast. No speed limit here, but knocks, hard braking and red lights still cost, and being late costs more
+  const k = townK(x), q = rnd(), port = portSpot(portK(x)), stop = stopSpot(k & 1 ? k - 1 : k), from = q < .35 ? port : q < .55 && stop || townSpot(k + (rnd() < .5 ? -1 : 1), rnd), to = districtSpot(townK(from.x), rnd, 'clinic'), m = length(route(from.x, from.z, to)), km = m * KM, n = 1 + int(rnd() * Math.min(2, seats));
+  return { kind: 'sos', from, to, via: null, first: 0, n, m, km, time: Math.round(20 + m / 20), euro: Math.round((14 + km * 4) * KINDS.sos[1]) };
 }
 export function offer(x, seats, night, rnd = Math.random) { // a call for somebody who is at x
   const k = townK(x), spot = k => rnd() < .5 ? districtSpot(k, rnd) : townSpot(k, rnd), a = spot(k), p = portSpot(portK(x)), q = rnd(); let kind = 'air', from, to;
@@ -50,11 +54,11 @@ export function nextTurn(P) { // { d: metres to it, side: 'left' or 'right' }
 
 /* ---------- how good the ride was ---------- */
 export const newRide = () => ({ t: 0, hits: 0, brakes: 0, fast: 0, reds: 0, v: 0, hard: 0, over: 0, rest: 0 });
-export function feel(r, dt, v, kmh, town) { // v: m/s along the ground
+export function feel(r, dt, v, kmh, town, rush = false) { // v: m/s along the ground. rush: the speed does not count
   r.t += dt; r.rest -= dt; const a = (r.v - v) / Math.max(dt, 1e-3); r.v = v; r.hard = a > 9 ? r.hard + dt : 0; if (r.hard > .8 && r.rest <= 0) { r.brakes++; r.rest = 3; r.hard = 0; return 'brake'; }
-  r.over = kmh > (town ? 80 : 150) ? r.over + dt : Math.max(0, r.over - dt); if (r.over > 4) { r.over = 0; r.fast++; return 'fast'; } return '';
+  r.over = !rush && kmh > (town ? 80 : 150) ? r.over + dt : Math.max(0, r.over - dt); if (r.over > 4) { r.over = 0; r.fast++; return 'fast'; } return '';
 }
-export const starsOf = (r, time) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.reds || 0) * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0)) * 2) / 2, 1, 5);
+export const starsOf = (r, time, rush = false) => clamp(Math.round((5 - r.hits - r.brakes * .34 - r.fast * .5 - (r.reds || 0) * .5 - (r.t > time * 1.7 ? 2 : r.t > time ? 1 : 0) * (rush ? 1.5 : 1)) * 2) / 2, 1, 5);
 export const payOf = (o, stars) => Math.round(o.euro * (.4 + .12 * stars)), xpOf = (o, stars) => Math.max(1, Math.round(o.km * stars * .4));
 
 /* ---------- what is drawn ---------- */
@@ -76,7 +80,7 @@ export class Jobs {
   get goal() { return this.st === 'to' || this.st === 'in' ? this.o.from : this.st === 'ride' || this.st === 'out' ? this.o.via && !this.half ? this.o.via : this.o.to : null; } // via: some get out there. half: that is done
   propose(o) { this.o = o; this.st = 'call'; this.half = this.told = this.told2 = false; this.load = null; this.i = 0; this.left = 14; this.h.beep(); this.h.call(o); }
   no() { if (this.st !== 'call') return; this.st = ''; this.o = null; this.wait = NOT_NOW; this.h.call(null); }
-  yes() { if (this.st !== 'call') return; this.h.call(null); this.st = 'to'; this.P = null; this.tick = 0; this.h.say(`Drive to ${this.o.from.name}. The arrows on the road show the way`); this.people(this.o.from); }
+  yes() { if (this.st !== 'call') return; this.h.call(null); this.st = 'to'; this.P = null; this.tick = 0; this.h.say(this.o.kind === 'sos' ? `Hurry to ${this.o.from.name}. Somebody feels unwell` : `Drive to ${this.o.from.name}. The arrows on the road show the way`); this.people(this.o.from); }
   people(at) { // they stand in a row beside the road and look at it
     const { life } = this.h; this.men = Array.from({ length: this.o.n }, (_, i) => { const u = (i - (this.o.n - 1) / 2) * 1.1, v = (i % 2) * .5, L = at.road === 'L', x = at.x + (L ? v * at.side : u), z = at.z + (L ? u : v); return { k: 'man', x, z, hx: x, hz: z, tx: x, tz: z, a: -Math.PI / 2, v: 0, ph: i, amp: 0, wait: 3, fear: 0, cell: 'job', tint: tintOf(this.o, i), s: .96 + (i * 37 % 10) / 100, roam: 0 }; }); life.herd = [...this.men, ...life.herd.filter(q => q.cell !== 'job')];
   }
@@ -91,14 +95,14 @@ export class Jobs {
     return { n, x: c.x + fx * u - fz * v, z: c.z + fz * u + fx * v };
   }
   update(dt, ox, oz) {
-    const { h } = this, c = h.car(); this.t += dt; const free = h.free(); if (!this.st) { if (free && !h.save.job.off && !window.DB_ALL && (this.wait -= dt) <= 0) this.propose(h.crane().has && Math.random() < .55 ? carOffer(c.x) : offer(c.x, SEATS[c.spec.id] || 3, h.night())); return; }
+    const { h } = this, c = h.car(); this.t += dt; const free = h.free(); if (!this.st) { if (free && !h.save.job.off && !window.DB_ALL && (this.wait -= dt) <= 0) this.propose(h.crane().has && Math.random() < .55 ? carOffer(c.x) : Math.random() < .14 ? sosOffer(c.x, SEATS[c.spec.id] || 3) : offer(c.x, SEATS[c.spec.id] || 3, h.night())); return; }
     if (!free) { if (this.st === 'call') { this.no(); this.wait = 60; } else if (h.lost()) this.stop('Your passengers take another car'); this.hide(); return; }
     if (this.st === 'call') { if ((this.left -= dt) <= 0) { this.no(); this.wait = LATER; } return; }
     const g = this.goal, sp = Math.hypot(c.vx, c.vz), d = Math.hypot(g.x - c.x, g.z - c.z), stands = sp < .7, near = NEARBY + c.geo.hw + Math.max(0, (c.x1 - c.x0) / 2 - 2);
     for (const m of this.men) if (!h.life.herd.includes(m)) h.life.herd.unshift(m); // a new part of the world was filled
     if (this.o.kind === 'car') { this.haul(dt, c, sp, d); if (this.on) this.way(dt, c, ox, oz, d); return; }
     if (this.st === 'to') { if (stands && d < near) { this.st = 'in'; h.beep(); } else if (d < 45) for (const m of this.men) m.wait = Math.max(m.wait, .5); }
-    if (this.st === 'in') this.board(dt, stands, d, near); else if (this.st === 'ride') { const f = feel(this.r, dt, sp, h.kmh(), inTown(c.x, c.z) || inDist(c.x, c.z)); if (f) h.say(f === 'brake' ? 'Gently! Hard braking costs stars' : 'Too fast for your passengers'); if (stands && d < near + 3) { this.st = 'out'; this.gap = .4; } }
+    if (this.st === 'in') this.board(dt, stands, d, near); else if (this.st === 'ride') { const f = feel(this.r, dt, sp, h.kmh(), inTown(c.x, c.z) || inDist(c.x, c.z), this.o.kind === 'sos'); if (f) h.say(f === 'brake' ? 'Gently! Hard braking costs stars' : 'Too fast for your passengers'); if (stands && d < near + 3) { this.st = 'out'; this.gap = .4; } }
     if (this.st === 'out') this.leave(dt, sp); if (!this.on) return; this.way(dt, c, ox, oz, d);
   }
   haul(dt, c, sp, d) { // a car on the bed instead of people in the seats. The player works the crane
@@ -112,7 +116,7 @@ export class Jobs {
     const { h } = this; if (!stands || d > near + 4) { for (const m of this.men) { m.tx = m.hx; m.tz = m.hz; } if (this.gate) { h.door(this.gate, 0); this.gate = ''; } if (d > near + 4) this.st = 'to'; return; }
     const first = this.men[0]; if (!first) return; const w = this.gateOf(first); for (const [i, m] of this.men.entries()) { const a = i ? 1 + i * .9 : 0, l = Math.hypot(m.hx - w.x, m.hz - w.z) || 1; m.tx = w.x + (m.hx - w.x) / l * a; m.tz = w.z + (m.hz - w.z) / l * a; m.wait = 0; m.lost = 0; }
     const e = Math.hypot(first.x - w.x, first.z - w.z); if (e < 3 && w.n && this.gate !== w.n) { if (this.gate) h.door(this.gate, 0); this.gate = w.n; h.door(w.n, 1); } this.slow = (this.slow || 0) + dt; // somebody who is held up by a wall gets in all the same
-    if (e < .75 || this.slow > 14) { this.men.shift(); this.slow = 0; h.life.herd = h.life.herd.filter(q => q !== first); h.thud(); if (!this.men.length) { if (this.gate) h.door(this.gate, 0); this.gate = ''; this.st = 'ride'; this.i = 0; this.r = newRide(); this.P = null; this.tick = 0; h.say(`${this.o.n > 1 ? this.o.n + ' passengers' : 'Your passenger'} to ${this.goal.name}. Drive gently`); } }
+    if (e < .75 || this.slow > 14) { this.men.shift(); this.slow = 0; h.life.herd = h.life.herd.filter(q => q !== first); h.thud(); if (!this.men.length) { if (this.gate) h.door(this.gate, 0); this.gate = ''; this.st = 'ride'; this.i = 0; this.r = newRide(); this.P = null; this.tick = 0; h.say(`${this.o.n > 1 ? this.o.n + ' passengers' : 'Your passenger'} to ${this.goal.name}. ${this.o.kind === 'sos' ? 'Be quick, but no knocks' : 'Drive gently'}`); } }
   }
   leave(dt, sp) {
     const { h, o } = this, c = h.car(); if (sp > 2.500) { this.st = 'ride'; if (this.gate) h.door(this.gate, 0); this.gate = ''; return; } if ((this.gap -= dt) > 0) return; const g = this.goal, to = o.via && !this.half ? o.first : o.n, w = this.gateOf(g); if (w.n && this.gate !== w.n) { this.gate = w.n; h.door(w.n, 1); this.gap = .7; return; }
@@ -120,7 +124,7 @@ export class Jobs {
     if (this.gate) h.door(this.gate, 0); this.gate = ''; if (o.via && !this.half) { this.half = true; this.st = 'ride'; this.P = null; this.tick = 0; h.say(`Next stop: ${o.to.name}`); return; } this.pay();
   }
   pay() {
-    const { h, o } = this, stars = starsOf(this.r, o.time), euro = payOf(o, stars), xp = xpOf(o, stars), J = h.save.job; J.euro += euro; J.sum += euro; J.xp += xp; J.done++; J.people += o.n; J.last.push({ at: h.now(), k: o.kind, n: o.n || 1, km: +o.km.toFixed(1), stars, euro }); if (J.last.length > 20) J.last.shift(); this.st = ''; this.o = null; this.P = null; this.wait = LATER * .6; this.hide(); h.persist(); h.done({ stars, euro, xp, n: o.n, kind: o.kind, late: this.r.t > o.time });
+    const { h, o } = this, stars = starsOf(this.r, o.time, o.kind === 'sos'), euro = payOf(o, stars), xp = xpOf(o, stars), J = h.save.job; J.euro += euro; J.sum += euro; J.xp += xp; J.done++; J.people += o.n; J.last.push({ at: h.now(), k: o.kind, n: o.n || 1, km: +o.km.toFixed(1), stars, euro }); if (J.last.length > 20) J.last.shift(); this.st = ''; this.o = null; this.P = null; this.wait = LATER * .6; this.hide(); h.persist(); h.done({ stars, euro, xp, n: o.n, kind: o.kind, late: this.r.t > o.time });
   }
   way(dt, c, ox, oz, d) { // the arrows on the road and the light over the goal
     const g = this.goal; if ((this.tick -= dt) <= 0 || !this.P) { this.tick = .4; this.P = route(c.x, c.z, g); this.off = Math.hypot(this.P[0][0] - c.x, this.P[0][1] - c.z); this.m = length(this.P) + this.off; this.turn = nextTurn(this.P); this.ahead = this.off > 14 ? { x: this.P[0][0], z: this.P[0][1] } : pointAt(this.P, 24) || g; if (d < 30) this.ahead = g; }

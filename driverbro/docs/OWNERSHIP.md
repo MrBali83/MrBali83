@@ -58,3 +58,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.29 | a new quarter with hotel, car dealer, clinic, offices, flats and park in every town |
 | 5.30 | MrBali83 logo on the doors, computed crash sounds |
 | 5.31 | a small workshop crane that brings the parts and fits them |
+| 5.32 | emergency trips to the clinic |

@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.32.0', '28 Dec 2026', [
+    'Emergency trips: somebody feels unwell and has to get to the clinic fast. The clock is short, there is no speed limit, and it pays more',
+  ]],
   ['5.31.0', '28 Dec 2026', [
     'A small crane in the workshop lifts every new part from its pallet and fits it to the car in 10 seconds',
     'Taking a part off runs the other way round, and the hood stands open for work on the engine',
