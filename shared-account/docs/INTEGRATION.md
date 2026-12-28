@@ -78,7 +78,7 @@ account.start();                                                  // once, when 
 
 `save.scrap` stays the number the game shows. It is right with and without an account, with and without internet.
 
-The account's screen: `const sheet = new Sheet(account, { theme: { bg: '#101418', hot: '#e0b020' }, cars: id => nameOf(id) })`, then `sheet.open()` from the game's own button, `sheet.label()` for the words on it, `sheet.back()` for the phone's back button and `sheet.refresh()` from `changed`.
+The account's screen: `const sheet = new Sheet(account, { theme: { bg: '#101418', hot: '#e0b020' }, cars: id => nameOf(id) })`, then `sheet.open()` from the game's own button, the player closes it with its cross or by pulling it down, `sheet.label()` for the words on it, `sheet.back()` for the phone's back button and `sheet.refresh()` from `changed`.
 
 ## 4. Without these two files
 

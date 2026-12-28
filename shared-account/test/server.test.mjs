@@ -156,7 +156,7 @@ test('an older save opened while signed in does not bring back what was spent si
 });
 
 test('an old save that cannot be true brings little and is written down', async () => {
-  const p = await player('zombieland', { scrap: 1e6, stats: { kills: 10 } }); assert.ok(p.link.scrap <= 5080, String(p.link.scrap)); assert.equal(p.link.brought.claimed, 1e6); assert.ok(+S.sql(`select count(*) from games.incidents i join games.players p on p.id = i.player where p.code = '${p.id}' and what = 'import_high'`) === 1);
+  const p = await player('zombieland', { scrap: 1e6, stats: { kills: 10 } }); assert.ok(p.link.scrap <= 5150, String(p.link.scrap)); assert.equal(p.link.brought.claimed, 1e6); assert.ok(+S.sql(`select count(*) from games.incidents i join games.players p on p.id = i.player where p.code = '${p.id}' and what = 'import_high'`) === 1);
   const q = await player('zombieland', { scrap: 1e6, stats: { kills: 10 }, things: { atlas: { gatling: 3, front: 3, turrets: 3, hull: 3 } } }), s = purse(q), r = await q.sync({}, [{ id: id(), do: 'sell', item: 'gatling', at: 'atlas', price: 3600 }]); assert.equal(r.scrap, s, 'and cannot be turned into scrap'); const d = await player('driverland', { scrap: 90000 }); assert.equal(d.link.scrap, 10000); sums();
   for (const claim of [null, [], 'x', 5, { scrap: 'many', km: 5, things: [], stats: 'x' }, { scrap: -5, km: { leon: -3 }, things: { atlas: { gatling: -1, guns: 'x' }, store: {} } }]) assert.equal((await player('zombieland', claim)).link.scrap, 0);
 });

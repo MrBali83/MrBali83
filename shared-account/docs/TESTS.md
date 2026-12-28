@@ -1,6 +1,6 @@
 # What was tested, and what is still open
 
-As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. **Nothing was tried on a real phone yet**: the games get the account with their next releases.
+As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. Both games have the account since that day, DriverLand from 5.36.0 and ZombieLand from 0.62.1, and the first account from a real phone brought its old scrap, kilometres and nitro along complete.
 
 ## Results
 
@@ -8,16 +8,17 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 |---|---|---|
 | `test/server.test.mjs` | 33 of 33 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests |
 | `test/sdk.test.mjs` | 23 of 23 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, and 200 random events over a terrible connection |
-| `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
+| `test/sheet.test.mjs` | 6 of 6 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.35.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.61.0 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap, and the rocket launcher that is still to come |
-| `test/showroom.test.mjs` | 6 of 6 | the same DriverLand with a car in the showroom that costs 3,000, as it comes in 5.36: ordered, taken back, delivered and scrapped on two phones |
+| `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.36.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.62.1 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
+| `test/showroom.test.mjs` | 6 of 6 | the same DriverLand and its Sprinter for 3,000 scrap: ordered, taken back, delivered and scrapped on two phones |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
+| `test/rich.test.mjs` | 3 of 3 | two full saves from before the account come together: the scrap of both games is added up and every part is kept, whichever game signs in first |
 | `test/live.mjs` | 14 of 14 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.56 s, and right after a pause about twice as long |
-| `test/live-games.mjs` | 8 of 8 steps **on the live server** | both real games on one phone and ZombieLand on a tablet with one test account, which is deleted again |
+| `test/live-games.mjs` | 8 of 8 steps **on the live server** | the pages out of both store versions on one phone and ZombieLand on a tablet, with one test account, which is deleted again |
 
-ZombieLand's own tests on the version with the account: on 0.57.0 flags, hoist, keep, garage and moves, before that on 0.55.0 also unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. DriverLand's own tests on the version with the account are still to be run by its thread, with the release that has it.
+ZombieLand's own tests on the version with the account: on 0.57.0 flags, hoist, keep, garage and moves, before that on 0.55.0 also unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. ZombieLand's own full test run was made again on the released 0.62.1. DriverLand's own tests belong to its releases and were not repeated here.
 
 Both apps were packed separately from these versions, each with its own package name (`eu.mrbali83.driverbro`, `eu.mrbali83.zombiedrive`), signed with a throwaway key and checked. The page inside is the tested one, and there is no secret key in either.
 
@@ -33,11 +34,11 @@ Both apps were packed separately from these versions, each with its own package 
 | Each game's progress is its own | yes |
 | Play without internet harms nothing | yes |
 | Old saves survive | yes, with saves from before the account |
-| Each app builds by itself | yes. Not run on a real device |
+| Each app builds by itself | yes, and both are released |
 
 ## Open
 
-1. **A real phone.** The account was tried in a browser that pretends to be one. The first release of each game with it shows the rest.
+1. **Real phones.** The tests use a browser that pretends to be one. One real phone has signed in to DriverLand so far, ZombieLand and a second device are still to come.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
 3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.
