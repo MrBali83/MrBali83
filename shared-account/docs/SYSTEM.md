@@ -140,4 +140,4 @@ Backup files from any version still open. One that belongs to an account brings 
 
 **Backups**: the history, a snapshot of every changed account for each of the last 14 days, and the last saves of every game are in the same database. Supabase's free plan makes no backups of its own. If the database were lost, every phone still has its complete save, and a new account takes it over. A copy outside of it does not exist yet; `supabase db dump --data-only --schema games` would make one, which has not been tried.
 
-**Limits of the free plan**: 500 MB of database, 5 GB of traffic a month, 500,000 calls of the function a month. A project nobody uses for a week is paused and has to be woken by hand; the games go on without it.
+**Limits of the free plan**: 500 MB of database, 5 GB of traffic a month, 500,000 calls of the function a month. By its own clock a game makes about 30 calls in an hour of play (worked out, not measured), so that is room for some 500 people who play an hour every day. A project nobody uses for a week is paused and has to be woken by hand; the games go on without it.

@@ -24,7 +24,7 @@ test('making an account inside the game brings everything along', async () => {
   assert.deepEqual([s.scrap, s.kills, s.gear.atlas.guns, s.store, s.tips, s.load, s.base.mg, s.first.atlas, s.peak.level], [1311, 5203, 1, OLD.store, { ap: 1 }, 'ap', 2, 1, 12], 'nothing changed on the phone');
 });
 test('the account screen shows it in this game’s own look', async () => {
-  await p.evaluate(() => { GAME.cloud.sheet.close(); GAME.cloud.sheet.open(); }); await p.locator('.mb h3', { hasText: 'ZombieLand' }).waitFor(); await shot(p, 'zl4-account'); const t = await p.innerText('.mb main'); for (const x of ['Bali', '1,311', '150 km', '5,203', 'Saved in your account']) assert(t.includes(x), `${x} in ${t}`);
+  await p.locator('.mb button', { hasText: 'I have saved it' }).click(); await p.locator('.mb h3', { hasText: 'ZombieLand' }).waitFor(); await shot(p, 'zl4-account'); const t = await p.innerText('.mb main'); for (const x of ['Bali', '1,311', '150 km', '5,203', 'Saved in your account']) assert(t.includes(x), `${x} in ${t}`);
   await p.locator('.mb .menu button', { hasText: 'Equipment' }).click(); await p.locator('.mb h3', { hasText: 'ML 550' }).waitFor(); await shot(p, 'zl5-gear'); assert(await p.evaluate(() => __back() && __back()), 'the back button goes back and then closes it'); assert(await p.locator('.mb').isHidden()); assert(/Signed in as Bali\. Everything is saved/.test(await p.textContent('#acT'))); await p.evaluate(() => __back());
 });
 test('a whole run: every kill, level and rescue is checked and booked once', async () => {

@@ -14,10 +14,11 @@ const canon = v => v && typeof v === 'object' ? Array.isArray(v) ? `[${v.map(can
 const hash = v => { const t = canon(v); let h = 7; for (let i = 0; i < t.length; i++) h = Math.imul(h, 31) + t.charCodeAt(i) | 0; return t.length + '.' + (h >>> 0).toString(36); };
 const phoneName = () => { const n = typeof navigator === 'undefined' ? '' : navigator.userAgent || '', m = /Android [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(n); return m && m[1] !== 'K' ? m[1].trim() : /Android/.test(n) ? 'Android phone' : 'Browser'; }; // as the list of signed-in devices shows it
 const costOf = o => o.do === 'sell' ? -o.price : o.price;
+const isId = v => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
 function clean(a) { // save.acct comes out of a file, so nothing in it is trusted: a damaged part must not stop the game
-  a = obj(a); if (typeof a.id !== 'string' || typeof a.book !== 'string') return null;
+  a = obj(a); if (typeof a.id !== 'string' || !isId(a.book)) return null; if (!isId(a.next)) a.next = null;
   for (const f of ['n', 'ok']) { const q = {}; for (const [k, v] of Object.entries(obj(a[f]))) if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) q[k] = v; a[f] = q; }
-  for (const f of ['top', 'km0', 't', 'things', 'sum']) a[f] = obj(a[f]); a.ops = (Array.isArray(a.ops) ? a.ops : []).filter(o => obj(o).id && Number.isFinite(o.price)); a.known = Array.isArray(a.known) ? a.known : []; a.scrap = whole(a.scrap); a.v = whole(a.v); return a;
+  for (const f of ['top', 'km0', 't', 'things', 'sum']) a[f] = obj(a[f]); a.ops = (Array.isArray(a.ops) ? a.ops : []).filter(o => isId(obj(o).id) && Number.isFinite(o.price)); a.known = Array.isArray(a.known) ? a.known : []; a.scrap = whole(a.scrap); a.v = whole(a.v); return a;
 }
 
 /* ---------- things: {"atlas": {"gatling": 2}, "*": {"diamond": 1}, "store": [["guns", 1]]} ---------- */

@@ -69,7 +69,7 @@ async function door(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   try {
     const url = new URL(req.url), path = url.pathname.replace(/^.*?\/games\/v1\/?/, '').replace(/\/$/, ''), last = path.split('/'); let go = WAYS[`${req.method} ${path}`], id = '';
-    if (!go && last.length > 1) { id = decodeURIComponent(last.pop()!).slice(0, 60); go = WAYS[`${req.method} ${last.join('/')}/*`]; } if (!go || !url.pathname.includes('/games/v1')) throw new No(404, 'not_found');
+    if (!go && last.length > 1) { id = last.pop()!.slice(0, 60); go = WAYS[`${req.method} ${last.join('/')}/*`]; } if (!go || !url.pathname.includes('/games/v1')) throw new No(404, 'not_found');
     let body: Any = {}; if (req.method !== 'GET' && req.method !== 'DELETE') { if (Number(req.headers.get('content-length')) > MOST) throw new No(413, 'bad_request'); const t = await req.text(); if (t.length > MOST) throw new No(413, 'bad_request'); try { body = JSON.parse(t || '{}'); } catch { throw new No(400, 'bad_request'); } if (!body || typeof body !== 'object' || Array.isArray(body)) throw new No(400, 'bad_request'); }
     const who = async () => { const t = (req.headers.get('authorization') ?? '').replace(/^Bearer /i, ''); if (!/^[\w-]{43}$/.test(t)) throw new No(401, 'signed_out'); return { token: await sha(t) }; };
     return reply(req.method === 'POST' && path === 'accounts' ? 201 : 200, await go({ body, q: url.searchParams, id, who, ip: (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() }));

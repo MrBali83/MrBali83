@@ -7,8 +7,8 @@ As of 28 December 2026. Everything here ran on a copy of the server on one compu
 | Test | Result | |
 |---|---|---|
 | `test/server.test.mjs` | 30 of 30 | the server alone: accounts, limits, duplicates, cheating, hostile requests |
-| `test/sdk.test.mjs` | 21 of 21 | `account.js` with small model games: two devices, lost answers, no internet, old copies of a save, and 200 random events over a terrible connection |
-| `test/sheet.test.mjs` | 4 of 4 | the account's screen on a phone-sized page |
+| `test/sdk.test.mjs` | 22 of 22 | `account.js` with small model games: two devices, lost answers, no internet, old and damaged copies of a save, and 200 random events over a terrible connection |
+| `test/sheet.test.mjs` | 5 of 5 | the account's screen on a phone-sized page |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
 | `test/driverland.test.mjs` | 13 of 13 | the real DriverLand 5.26.0 on two pretend phones |
 | `test/zombieland.test.mjs` | 15 of 15 | the real ZombieLand 0.55.0 on two pretend phones |

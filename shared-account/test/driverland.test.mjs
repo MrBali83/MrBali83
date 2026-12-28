@@ -19,7 +19,7 @@ test('making an account inside the game brings everything along', async () => {
   const s = await S_(p); assert.deepEqual([s.scrap, s.km.nomad, s.km.leon, s.cars, s.look.leon.x, s.look.leon.c, s.top.leon], [175, 850, 460, ['nomad', 'leon'], true, '#1748a8', 231.4], 'nothing changed on the phone');
 });
 test('the account screen and the licence show it', async () => {
-  await p.evaluate(() => { DB.cloud.sheet.close(); DB.cloud.sheet.open(); }); await p.locator('.mb h3', { hasText: 'DriverLand' }).waitFor(); await shot(p, 'dl4-account'); const t = await p.innerText('.mb main'); for (const x of ['Bali', '175', '1,290 km', '231 km/h', 'SEAT Leon', 'Saved in your account']) assert(t.includes(x), `${x} in ${t}`);
+  await p.locator('.mb button', { hasText: 'I have saved it' }).click(); await p.locator('.mb h3', { hasText: 'DriverLand' }).waitFor(); await shot(p, 'dl4-account'); const t = await p.innerText('.mb main'); for (const x of ['Bali', '175', '1,290 km', '231 km/h', 'SEAT Leon', 'Saved in your account']) assert(t.includes(x), `${x} in ${t}`);
   assert(await p.evaluate(() => __back()), 'the back button closes it'); assert(await p.locator('.mb').isHidden()); assert.equal(await p.textContent('#acB'), 'My account'); assert(/Signed in as Bali\. Everything is saved/.test(await p.textContent('#acT'))); await p.evaluate(() => __back()); await p.click('#garB'); await p.click('#gTabs button[data-v="2"]'); const l = await p.innerText('#dlf'), id = await p.evaluate(() => DB.save.acct.id); assert(l.includes(id) && /Bali/.test(l), l); await shot(p, 'dl5-licence'); await p.click('#gClose');
 });
 test('scrap from the garage is checked and booked once', async () => {
