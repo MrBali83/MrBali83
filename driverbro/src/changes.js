@@ -1,5 +1,17 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.23.0', '28 Dec 2026', [
+    'My garage: five places. Cars you unlock are ordered into a free place. The first takes 5 minutes, then 20, 30 and 40 minutes, the fifth 5 hours',
+    'Deliveries go on while the game is closed. You get a message when a car arrives',
+    'More than five cars? You choose the five you keep and confirm. The others become Scrap Metal, and their km, paint and upgrades stay saved',
+    'Scrap a car to make room. You see what it pays and confirm first',
+    'Showroom with the Scorpion: one order a day, delivered in 10 minutes, no km needed',
+    'An empty garage lends you a Yugo, so you can always drive',
+    'Opel Astra and Zafira are 2.0 turbo diesels now, with a diesel sound, their real speed and no nitro',
+    'One shot of nitro lasts two seconds instead of one, without more heat',
+    'Nitro only fires on a very fast double press of the gas, so it no longer goes off by accident. It has a new sound, a thump and a bright hiss',
+    'Backups now also keep tuning, snorkel, nitro and rim size',
+  ]],
   ['5.22.1', '28 Dec 2026', ['The game is now called DriverLand, and the zombie game ZombieLand. Your cars, km and settings stay as they are']],
   ['5.22.0', '28 Dec 2026', [
     'Nitro for petrol cars, in the workshop: press the gas twice quickly for about a second of extra power. With one finger: tap, then press and hold',

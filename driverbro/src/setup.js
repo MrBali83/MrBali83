@@ -15,12 +15,14 @@ export const SETUP = {
   hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2, on: LORRY },
   hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3, on: LORRY },
 };
+export const DIESEL = ['astra', 'zafira']; // small cars with a diesel engine: no nitro
 export const isTruck = id => id === 'hauler' || id === 'hxcrane' || id === 'hxcargo'; // big trucks: air brakes, a high cab, the reversing beep
 export const ENG = {
   // small worn four, thin and raspy: a real one sends most of its full throttle sound out between 1 and 3 kHz
   nomad: { cyl: 4, squeal: 1.12, idle: 880, red: 6000, res: [118, 400, 1350], g: [1, .86, .95, .8], grit: .8, vol: .8, body: [1700, 7], open: 900, air: 1.6, tone: [-3, 1, -5, -1, -1, 5, 5] },
-  astra: { cyl: 4, squeal: 1.04, idle: 800, red: 6300, res: [92, 240, 640], g: [1, .94, .98, .92], grit: .24, vol: .92 },
-  zafira: { cyl: 4, idle: 780, red: 6200, res: [84, 250, 680], g: [1, .92, .97, .9], grit: .28, vol: .8, body: [170, 3] },
+  // the two Opels have the 2.0 DTI: low revs, a dull knock at idle, hardly any whistle
+  astra: { cyl: 4, squeal: 1.04, idle: 800, red: 4700, res: [84, 205, 560], g: [1, .92, .97, .9], grit: .36, clat: .85, knock: 900, vol: .82, open: 700, body: [480, 5], tone: [-5, -1, -1, 0, 1, 2, 3] },
+  zafira: { cyl: 4, idle: 780, red: 4600, res: [80, 196, 530], g: [1, .9, .97, .88], grit: .38, clat: .9, knock: 860, vol: .80, open: 640, body: [430, 5], tone: [-4, 0, -1, 0, 1, 1, 2] },
   // two litre turbo with a sports exhaust, matched to a recording by measurement: full between 300 and 900 Hz, little above, so it growls and does not hiss
   leon: { cyl: 4, squeal: 1.0, idle: 850, red: 6500, res: [76, 325, 620], g: [1, .93, .98, .9], grit: .45, vol: .78, sat: 1.6, open: 800, body: [540, 4], pop: .7, tone: [2, -2, 5, 3, 2, 0, -3] },
   // straight six: even, silky, singing towards the red line

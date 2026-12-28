@@ -1,7 +1,7 @@
 // The workshop fits every change of a car one after the other, a minute each. save.fit[id] = { at: when the last one is done, q: what is still
 // to do }. The times are clock times, so work goes on while the game is closed. A step is [key, value]: c paint, g overland gear (the HX2: mobile home), a the LED lamps of a truck, n the snorkel, x nitro, p the car's own plate, b paint of the living box (HX2), w [rims, size],
 // b1 b2 b4 b8 b16 b32 a tuning part (value 1 = put in, 0 = take out).
-import { lookOf, PAINTS, PLATES, RIMS, TUNE } from './cars.js';
+import { lookOf, PAINTS, PLATES, RIMS, TUNE, petrol } from './cars.js';
 export const HOMES = ['hxcrane', 'hxcargo']; // the trucks that can become a mobile home
 export const STEP_MS = 60000;
 export function steps(from, to) {
@@ -21,6 +21,6 @@ export function stepName([k, v], id) {
 }
 export function readFit(s, ids, now) { // from a save file, which may be damaged or made by hand
   const o = {}; if (!s || typeof s !== 'object') return o; for (const id of ids) { const f = Object.hasOwn(s, id) && s[id]; if (!f || !Number.isFinite(f.at) || !Array.isArray(f.q)) continue;
-    const q = f.q.slice(0, 16).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' || k === 'b' ? { [k]: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'b' ? 'b' in l && l.b === v : k === 'g' || k === 'n' || k === 'x' || k === 'p' && PLATES[id] ? typeof v === 'boolean' : k === 'a' ? typeof v === 'boolean' && 'a' in l : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b(1|2|4|8|16|32)$/.test(k) && (v === 0 || v === 1); });
+    const q = f.q.slice(0, 16).filter(e => { if (!Array.isArray(e)) return false; const [k, v] = e, l = lookOf(id, k === 'c' || k === 'b' ? { [k]: v } : k === 'w' && Array.isArray(v) ? { r: v[0], s: v[1] } : {}); return k === 'c' ? l.c === v : k === 'b' ? 'b' in l && l.b === v : k === 'g' || k === 'n' || k === 'x' && (id.startsWith('own') || petrol(id)) || k === 'p' && PLATES[id] ? typeof v === 'boolean' : k === 'a' ? typeof v === 'boolean' && 'a' in l : k === 'w' ? Array.isArray(v) && l.r === v[0] && l.s === v[1] : /^b(1|2|4|8|16|32)$/.test(k) && (v === 0 || v === 1); });
     if (q.length) o[id] = { at: Math.min(f.at, now + q.length * STEP_MS), q }; } return o;
 }

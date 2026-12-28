@@ -6,12 +6,12 @@ import { assemble, SILL } from './body.js';
 import { snorkel, hasSnorkel, SNORK, reach } from './snorkel.js';
 import { rig } from './crane.js';
 import { legs } from './legs.js';
-import { isTruck, SETUP, ENG, HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned } from './setup.js';
+import { isTruck, DIESEL, SETUP, ENG, HORN, CRUISE, startOf, lockOf, TUNE, STAGES, tuned } from './setup.js';
 const BLK = '#15151a', CHR = '#c9ccd0', RUB = '#242327';
 export const CARS = [
   { id: 'nomad', name: 'Red Yugo', tag: '55 hp Yugo 55A. Small, stubborn, unbeatable', vmax: 29.2, acc: 13.76, first: 0.0815, grip: 2.7, turn: 2.9, len: 2.1, armor: 1, stats: [.57, .28, .55] },
-  { id: 'astra', name: 'Opel Astra', tag: '100 hp 1.6 from 2002, quick and neat', vmax: 37.3, acc: 10.72, first: 0.079, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.72, .46, .63] },
-  { id: 'zafira', name: 'Opel Zafira', tag: '125 hp 1.8. Seven seats, one desert', vmax: 36.9, acc: 10.4, first: 0.083, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.71, .46, .67] },
+  { id: 'astra', name: 'Opel Astra', tag: '101 hp 2.0 turbo diesel from 2002', vmax: 38.8, acc: 9.9, first: 0.079, grip: 3.1, turn: 2.8, len: 2.3, armor: .95, stats: [.72, .44, .63] },
+  { id: 'zafira', name: 'Opel Zafira', tag: '101 hp 2.0 turbo diesel. Seven seats', vmax: 36.1, acc: 8.8, first: 0.083, grip: 3.3, turn: 2.6, len: 2.4, armor: .85, stats: [.67, .37, .67] },
   { id: 'leon', hp: 300, name: 'SEAT Leon Cupra', tag: '300 hp three-door from 2017, front-wheel drive', vmax: 46.9, acc: 17.3, first: 0.07, grip: 3.0, turn: 3.0, len: 2.4, armor: .95, stats: [.97, .86, .60] },
   { id: 'bmw', name: 'BMW 320', tag: '170 hp straight six that likes to slide', vmax: 44.8, acc: 11.6, first: 0.088, grip: 2.3, turn: 3.0, len: 2.5, armor: .95, stats: [.87, .66, .48] },
   { id: 'mazda', hp: 200, name: 'Mazda 626', tag: 'Tuned petrol coupe, spits flames', vmax: 43.2, acc: 17.66, first: 0.06, grip: 2.7, turn: 3.0, len: 2.5, armor: 1, stats: [.89, .73, .55] },
@@ -444,7 +444,7 @@ function decal() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export const PLATES = { leon: 'SU ROLEE' }; // cars that come with a plate of their own; the workshop can take it off. A new text only needs its letters in LET
-export const petrol = id => { if (isTruck(id)) return false; const c = CARS.find(q => q.id === id); return !(c && c.own) || c.own.f === 'petrol' && !['bus', 'digger'].includes(c.own.b); }; // nitro is for these only
+export const petrol = id => { if (isTruck(id) || DIESEL.includes(id)) return false; const c = CARS.find(q => q.id === id); return !(c && c.own) || c.own.f === 'petrol' && !['bus', 'digger'].includes(c.own.b); }; // nitro is for these only
 // how a car can be changed: x nitro (petrol cars), p its own plate (see PLATES), c paint, g overland gear on the roof, r rims (0 = its own), s their size 0..2, t tuning parts (the sum of the bits in TUNE), n a snorkel, a (trucks only) four LED lamps around it. On the HX2 g is the mobile home instead
 export const STOCK = { nomad: ['#c4120f', 1], astra: ['#1748a8', 0], zafira: ['#8f999f', 0], leon: ['#eef0ee', 0], bmw: ['#eef0ee', 0], mazda: ['#1583d8', 0], scorpion: ['#f0641e', 0], atlas: ['#59646b', 1], hauler: ['#c9b98f', 1], hxcrane: [HX.hxcrane, 0], hxcargo: [HX.hxcargo, 0] };
 // the black paint is saved as #17181b and built a touch warmer: near-black with a hint of blue is drawn as plastic, see damageMat
