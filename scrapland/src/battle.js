@@ -18,26 +18,33 @@ export class Battle {
     const ring = this.ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); ring.visible = false; G.scene.add(ring); }
   start(kind) { this.kind = kind; const M = this.M = MODES[kind]; this.on = true; this.left = M.time; this.goal = M.goal; this.t = 0; this.done = false; this.lead = null; this.first = false; this.log = []; this.pay = { car: 0, rival: 0, flag: 0, win: 0 };
     this.flags = kind === 'flag' ? BASES.map((b, i) => this.G.fighters.some(f => f.i === i) ? { i, home: b, x: b.x, z: b.z, y: over(b.x, b.z), state: 'home', by: null, t: 0, turn: 0 } : null) : null; for (let i = 0; i < 4; i++) { const g = this.poles[i], q = this.flags && this.flags[i]; g.visible = !!q; if (q) this.G.dressFlag(g.cloth, i); } for (const f of this.G.fighters) { f.score = f.kills = f.smashed = f.flags = f.deaths = 0; f.carry = null; } }
+  get leads() { return !this.G.net || this.G.net.leads; } // with friends one phone keeps the points, the flags and the clock
   stop() { this.on = false; for (const g of this.poles) g.visible = false; this.ring.visible = false; this.flags = null; for (const f of this.G.fighters) f.carry = null; }
-  add(f, n) { f.score += n; const l = this.table(); if (l[0].score > 0 && (l.length < 2 || l[1].score < l[0].score) && this.lead !== l[0]) { const was = this.lead; this.lead = l[0]; if (was || l[0].human) this.G.led(l[0]); } if (f.score >= this.goal && !this.done) this.finish(); }
+  add(f, n) { f.score += n; this.ahead(); if (f.score >= this.goal && !this.done) this.finish(); }
+  ahead() { const l = this.table(); if (l[0].score > 0 && (l.length < 2 || l[1].score < l[0].score) && this.lead !== l[0]) { const was = this.lead; this.lead = l[0]; if (was || l[0].human) this.G.led(l[0]); } }
   table() { return [...this.G.fighters].sort((a, b) => b.score - a.score || (this.kind === 'flag' ? b.kills * 3 + b.smashed - a.kills * 3 - a.smashed : b.kills - a.kills) || a.deaths - b.deaths || a.i - b.i); }
   fell(f, by, how) { // one of the four is a wreck
-    if (!this.on) return; if (f.carry !== null) this.drop(f); if (by && by.score !== undefined && by !== f) { by.kills++; if (this.kind === 'scrap') this.add(by, POINTS.rival); if (by.human) this.pay.rival++; } else if (this.kind === 'scrap' && f.score > 0) f.score--; }
-  smashed(by) { if (!this.on || !by) return; by.smashed++; if (this.kind === 'scrap') this.add(by, POINTS.car); if (by.human) this.pay.car++; }
+    if (!this.on) return; const k = by && by.score !== undefined && by !== f ? by : null; if (k && k.human) this.pay.rival++; if (!this.leads) return; if (f.carry !== null) this.drop(f); if (k) { k.kills++; if (this.kind === 'scrap') this.add(k, POINTS.rival); } else if (this.kind === 'scrap' && f.score > 0) f.score--; }
+  smashed(by) { if (!this.on || !by) return; if (by.human) this.pay.car++; if (!this.leads) return; by.smashed++; if (this.kind === 'scrap') this.add(by, POINTS.car); }
+  join(i) { const b = BASES[i], g = this.poles[i]; if (!this.flags) return; this.flags[i] ||= { i, home: b, x: b.x, z: b.z, y: over(b.x, b.z), state: 'home', by: null, t: 0, turn: 0 }; g.visible = true; this.G.dressFlag(g.cloth, i); } // somebody new sits here
 
   /* ---- flags ---- */
-  drop(f) { const q = this.flags && this.flags[f.carry]; f.carry = null; if (!q) return; q.state = 'down'; q.by = null; q.t = BACK; q.x = f.x; q.z = f.z; q.y = over(f.x, f.z); this.G.flagSaid('down', q, f); }
+  take(q, f) { q.state = 'taken'; q.by = f; f.carry = q.i; f.shield = Math.min(f.shield, .2); }
+  lay(q, f, x, z) { if (f) f.carry = null; q.state = 'down'; q.by = null; q.t = BACK; q.x = x; q.z = z; q.y = over(x, z); }
+  won(q, f) { f.carry = null; this.home(q); if (f.human) this.pay.flag++; }
+  drop(f) { const q = this.flags && this.flags[f.carry]; f.carry = null; if (!q) return; this.lay(q, f, f.x, f.z); this.G.flagSaid('down', q, f); }
   home(q) { q.state = 'home'; q.by = null; q.x = q.home.x; q.z = q.home.z; q.y = over(q.x, q.z); }
   touch(f, q) { const c = f.car.col, dx = q.x - c.x, dz = q.z - c.z; return Math.abs(dx * c.ca + dz * c.sa) < c.hx + .7 && Math.abs(dz * c.ca - dx * c.sa) < c.hz + .9 && Math.abs(f.y - q.y) < 2.2; }
   capture(dt) {
     const G = this.G; for (const q of this.flags) { if (!q) continue; if (q.state === 'down' && (q.t -= dt) < 0) { this.home(q); G.flagSaid('back', q, null); continue; } if (q.state === 'taken') { q.x = q.by.x; q.z = q.by.z; q.y = q.by.y; continue; }
-      for (const f of G.fighters) { if (!f.alive || !this.touch(f, q)) continue; if (f.i === q.i) { if (q.state === 'down') { this.home(q); G.flagSaid('saved', q, f); } } else if (f.carry === null) { q.state = 'taken'; q.by = f; f.carry = q.i; f.shield = Math.min(f.shield, .2); G.flagSaid('taken', q, f); } break; } }
-    for (const f of G.fighters) { if (!f.alive || f.carry === null) continue; const b = BASES[f.i]; if ((f.x - b.x) ** 2 + (f.z - b.z) ** 2 < HOME * HOME * 1.6 && f.home.inside(f.x, f.z)) { const q = this.flags[f.carry]; f.carry = null; this.home(q); f.flags++; if (f.human) this.pay.flag++; G.flagSaid('won', q, f); this.add(f, 1); if (this.done) return; } }
+      for (const f of G.fighters) { if (!f.alive || !this.touch(f, q)) continue; if (f.i === q.i) { if (q.state === 'down') { this.home(q); G.flagSaid('saved', q, f); } } else if (f.carry === null) { this.take(q, f); G.flagSaid('taken', q, f); } break; } }
+    for (const f of G.fighters) { if (!f.alive || f.carry === null) continue; const b = BASES[f.i]; if ((f.x - b.x) ** 2 + (f.z - b.z) ** 2 < HOME * HOME * 1.6 && f.home.inside(f.x, f.z)) { const q = this.flags[f.carry]; f.flags++; this.won(q, f); G.flagSaid('won', q, f); this.add(f, 1); if (this.done) return; } }
   }
-  finish() { if (this.done) return; this.done = true; const l = this.table(), a = l[0], b = l[1]; this.winner = !b || a.score > b.score || a.kills !== b.kills || a.smashed !== b.smashed ? a : null; if (this.winner && this.winner.human) this.pay.win = 1; this.G.over(this.winner); }
+  finish() { const l = this.table(), a = l[0], b = l[1]; this.close(!b || a.score > b.score || a.kills !== b.kills || a.smashed !== b.smashed ? a : null); }
+  close(w) { if (this.done) return; this.done = true; this.winner = w; if (w && w.human) this.pay.win = 1; if (this.G.net && this.G.net.leads) this.G.net.ended(w); this.G.over(w); }
   step(dt) {
-    if (!this.on || this.done) return; const G = this.G; this.t += dt; const was = this.left; this.left = Math.max(0, this.left - dt); if (was > 60 && this.left <= 60) G.said('One minute left', '', 2.2); if (this.left < 10.05 && Math.ceil(was) !== Math.ceil(this.left) && this.left > .01) noise.tap(.7); if (this.flags) this.capture(dt); if (this.done) return; if (this.left <= 0) { this.finish(); return; }
-    for (const f of G.fighters) if (!f.alive && !f.far && (f.back -= dt) <= 0) G.again(f);
+    if (!this.on || this.done) return; const G = this.G; this.t += dt; const was = this.left; this.left = Math.max(0, this.left - dt); if (was > 60 && this.left <= 60) G.said('One minute left', '', 2.2); if (this.left < 10.05 && Math.ceil(was) !== Math.ceil(this.left) && this.left > .01) noise.tap(.7); const leads = this.leads; if (this.flags) if (leads) this.capture(dt); else for (const q of this.flags) if (q && q.state === 'taken') { q.x = q.by.x; q.z = q.by.z; q.y = q.by.y; } if (this.done) return; if (this.left <= 0 && leads) { this.finish(); return; }
+    for (const f of G.fighters) if (f.on && !f.alive && !f.far && (f.back -= dt) <= 0) G.again(f);
   }
   show(dt, t) { // the flags as they stand, ride and lie
     if (!this.flags) return; let mark = null; for (const q of this.flags) { if (!q) continue; const g = this.poles[q.i]; if (q.state === 'taken') { const f = q.by, c = f.car; g.position.set(c.geo.x0 * .62, c.s.h * .55, 0).applyQuaternion(c.q).add(c.ref(P)); g.quaternion.copy(c.q); g.scale.setScalar(.92); } else { q.turn += dt * .7; g.position.set(q.x, q.y + (q.state === 'down' ? .1 + .08 * Math.sin(t * 4) : .02), q.z); g.rotation.set(q.state === 'down' ? .16 : 0, q.turn, 0); g.scale.setScalar(1.15); } if (q.state === 'down') mark = q; }

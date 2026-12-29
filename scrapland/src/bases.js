@@ -33,7 +33,7 @@ const H90 = Math.PI / 2;
 let slatGeo = null, footGeo = null, tornGeo = null;
 export class Base {
   constructor(scene, i, on) { // on: { sound(what, base), sparks(x, y, z) }
-    const B = BASES[i], g = this.g = new THREE.Group(); Object.assign(this, { i, x: B.x, z: B.z, a: B.a, ca: Math.cos(B.a), sa: Math.sin(B.a), y: height(B.x, B.z), on, open: [1, 1], want: false, life: [SHELL, SHELL], hit: [0, 0], shutT: 0, restT: 0, held: [false, false], t: 0, flag: null }); g.position.set(this.x, this.y, this.z); g.rotation.y = -this.a; scene.add(g);
+    const B = BASES[i], g = this.g = new THREE.Group(); Object.assign(this, { i, x: B.x, z: B.z, a: B.a, ca: Math.cos(B.a), sa: Math.sin(B.a), y: height(B.x, B.z), on, open: [1, 1], want: false, life: [SHELL, SHELL], hit: [0, 0], shutT: 0, restT: 0, held: [false, false], t: 0, flag: null, far: null }); g.position.set(this.x, this.y, this.z); g.rotation.y = -this.a; scene.add(g);
     const { s, m, g: gl } = shellOf(TEAM[i]); for (const [l, mat] of [[s, stone], [m, metal], [gl, glow]]) { const q = new THREE.Mesh(mat === glow ? merge(l.map(o => o.index ? o.toNonIndexed() : o)) : finish(l), mat); q.castShadow = mat !== glow; q.receiveShadow = mat !== glow; g.add(q); }
     /* what stops a car, a bullet and a rocket */
     const W = (u, v, hu, hv, h = HIGH) => add(block(...this.world(u, v), hu, hv, this.a, h, 'rock', { base: this })); for (const q of [-1, 1]) { W(0, q * (WIDE - .15), DEEP, .2); for (const e of [-1, 1]) W(e * (DEEP - .18), q * (DOOR + (WIDE - DOOR) / 2), .24, (WIDE - DOOR) / 2); W(0, q * 4.72, 4.4, .4, 1.4); }
@@ -56,7 +56,9 @@ export class Base {
   get sealed() { return this.shut(0) && this.shut(1); }
   get state() { if (this.life[0] <= 0 || this.life[1] <= 0) return 'broken'; if (this.want) return this.held[0] || this.held[1] ? 'blocked' : 'shut'; return this.restT > 0 ? 'rest' : 'open'; }
   press() { if (this.want) { this.want = false; this.restT = REST; return 'open'; } if (this.restT > 0) return 'rest'; if (this.life[0] <= 0 || this.life[1] <= 0) return 'broken'; this.want = true; this.shutT = SHUT; return 'shut'; } // the button of the remote control
-  hurt(k, n) { if (this.life[k] <= 0) return; this.life[k] = Math.max(0, this.life[k] - n); this.hit[k] = 1; if (this.life[k] <= 0) { this.doors[k].o.visible = false; this.doors[k].torn.visible = true; this.on.sound('fell', this, k); this.want = false; this.restT = REST; this.sync(); } }
+  hurt(k, n) { if (this.life[k] <= 0) return; if (this.far) { this.hit[k] = 1; this.far.hurt(k, n); return; } this.life[k] = Math.max(0, this.life[k] - n); this.hit[k] = 1; if (this.life[k] <= 0) { this.doors[k].o.visible = false; this.doors[k].torn.visible = true; this.on.sound('fell', this, k); this.want = false; this.restT = REST; this.sync(); } }
+  get told() { return [this.i, this.want ? 1 : 0, Math.ceil(this.life[0]), Math.ceil(this.life[1]), Math.round(this.shutT * 10) / 10, Math.round(this.restT * 10) / 10]; }
+  tell([, want, a, b, shutT, restT]) { this.want = !!want; this.shutT = shutT; this.restT = restT; [a, b].forEach((l, k) => { const was = this.life[k]; if (l === Math.ceil(was)) return; if (l < was) this.hit[k] = 1; this.life[k] = l; if (l <= 0 !== was <= 0) { const D = this.doors[k]; D.o.visible = l > 0; D.torn.visible = l <= 0; this.open[k] = 1; if (l <= 0) this.on.sound('fell', this, k); this.sync(); this.slats(); } }); } // another phone looks after this one
   mend() { this.life = [SHELL, SHELL]; this.open = [1, 1]; this.want = false; this.shutT = this.restT = 0; this.held = [false, false]; for (const D of this.doors) { D.o.visible = true; D.torn.visible = false; } this.sync(); this.slats(true); }
   sync() { for (const k of [0, 1]) if (this.shut(k)) add(this.gate[k]); else remove(this.gate[k]); }
   update(dt, cars) { // cars: what may stand in the way, { x, z, a, geo }

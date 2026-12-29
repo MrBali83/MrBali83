@@ -1,4 +1,5 @@
-// One of the four in the battle: a car with its driver, its damage, its weapons and its points. You, the computer and later a friend are all the same here.
+// One of the four in the battle: a car with its driver, its damage, its weapons and its points. You, the computer and a friend are all the same here.
+// far: another phone drives this car. Then it only shows here what that phone says, and what happens to it is told to that phone (see party.js).
 import * as THREE from 'three';
 import { crash, dress, fresh, swing, sound, Nitro } from 'engine';
 import { petrol } from 'driverbro/cars.js';
@@ -11,11 +12,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (
 export const TOP = 27, BACK = 4, SAFE = 3; // metres a second at the most, seconds until a wreck is replaced, seconds nobody can hurt a new car
 const STAYS = n => n === 'hood' || n.startsWith('wheel'); // the hood carries the guns, and nobody fights on three wheels
 export class Fighter {
-  constructor(G, i) { Object.assign(this, { G, i, name: '', human: false, far: null, brain: null, life: 100, most: 100, alive: false, on: false, back: 0, shield: 0, score: 0, kills: 0, smashed: 0, flags: 0, deaths: 0, carry: null, by: null, byT: 9, aim: null, special: { k: '', n: 0 }, hot: 0, jam: false, cool: 0, side: 0, fireT: 0, want: { x: 0, z: 0, go: false, gas: 0, brake: 0, steer: 0, hands: 1 }, smokeT: 0, wreckT: 0, tell: 0, sore: 0, nos: 0 }); this.car = body(this); this.D = fresh(); this.nitro = null; }
+  constructor(G, i) { Object.assign(this, { G, i, name: '', human: false, far: null, friend: null, brain: null, seat: '', lives: 0, life: 100, most: 100, alive: false, on: false, back: 0, shield: 0, score: 0, kills: 0, smashed: 0, flags: 0, deaths: 0, carry: null, by: null, byT: 9, aim: null, special: { k: '', n: 0 }, hot: 0, jam: false, cool: 0, side: 0, fireT: 0, want: { x: 0, z: 0, go: false, gas: 0, brake: 0, steer: 0, hands: 1 }, smokeT: 0, wreckT: 0, tell: 0, sore: 0, nos: 0 }); this.car = body(this); this.D = fresh(); this.nitro = null; }
   get x() { return this.car.x; } get y() { return this.car.y; } get z() { return this.car.z; }
+  get person() { return !this.brain; } // you or a friend
   get speed() { return Math.sqrt(this.car.vx ** 2 + this.car.vz ** 2); }
   suit(spec, look, gear, env) { // the car this driver sits in
-    const m = carModel(spec.id, look, env, 'f' + this.i); this.model = m; this.spec = spec; this.look = look; this.gearWant = gear; this.G.scene.add(m.root); this.gear = arm(m, this.i, gear, env); m.root.traverse(o => { o.userData.ly ??= o.layers.mask; if (this.i) o.layers.mask = o.userData.ly; else o.layers.set(CAR); }); // see CAR in stage.js
+    const m = carModel(spec.id, look, env, 'f' + this.i); this.model = m; this.spec = spec; this.look = look; this.gearWant = gear; this.G.scene.add(m.root); this.gear = arm(m, this.i, gear, env); m.root.traverse(o => { o.userData.ly ??= o.layers.mask; if (!this.human) o.layers.mask = o.userData.ly; else o.layers.set(CAR); }); // see CAR in stage.js
     const vmax = Math.min(TOP, spec.vmax); this.car.setup({ ...spec, vmax }, m.geo); this.car.power = 1; this.most = lifeOf(spec.phys.m); this.plate = [1, .85, .72, .62][gear && gear.armour || 0]; this.nitro = null; this.car.nos = 1; if (look && look.x && petrol(spec.id)) this.nitro = new Nitro(this.car);
     this.clean(); return this;
   }
@@ -33,14 +35,14 @@ export class Fighter {
     { const m = D.mech; m.blown = 0; m.gone.fill(0); for (const [k, v] of [['engine', .22], ['rad', .2], ['trans', .1], ['brake', .15], ['steer', .15]]) m[k] = Math.min(m[k], v); m.align = clamp(m.align, -.12, .12); for (const [l, v] of [[m.susp, .2], [m.tyre, .08], [m.rub, 0]]) for (let i = 0; i < l.length; i++) l[i] = Math.min(l[i], v); } // it gets worse, but it always drives
     const S = Math.min(1, r.S); if (near > .06) { sound.crash(S * near); if (r.glass) sound.glass(); } if (this.human) { G.haptics.buzz(18 + S * 90); G.quake(S * .9); } G.debris.sparks(4 + S * 18 | 0, P.x, P.y, P.z, c.vx * .4, c.vz * .4, 6 + S * 6); if (r.glass) G.debris.burst('glass', 14, P.x, P.y + .3, P.z, c.vx * .5, c.vz * .5, 5, .9);
     for (const n of r.off) if (this.model.parts[n] && !n.startsWith('win')) G.debris.part(this.model, this.model.parts[n], c, 3 + S * 5); dress(this.model, D);
-    const front = h.p.x > c.geo.x1 * .62; let loss = r.loss * .16; if (other) { const w = other.who, v = Math.max(0, h.v - 4); loss = v * 1.5 * Math.sqrt(clamp(other.m / c.m, .4, 2.5)) * (front ? .4 : 1) * (w && w.gear && w.gear.want.armour > 2 && !front ? 1.35 : 1); if (loss > 0) this.hurt(loss * this.plate, w && w.hurt && w.alive !== undefined ? w : null, 'ram'); } else this.hurt(Math.min(12, loss * this.plate), null, 'wall');
+    if (this.far || other && G.net && !G.net.first(this, other.who, h.v)) return; const front = h.p.x > c.geo.x1 * .62; let loss = r.loss * .16; if (other) { const w = other.who, v = Math.max(0, h.v - 4); loss = v * 1.5 * Math.sqrt(clamp(other.m / c.m, .4, 2.5)) * (front ? .4 : 1) * (w && w.gear && w.gear.want.armour > 2 && !front ? 1.35 : 1); if (loss > 0) this.hurt(loss * this.plate, w && w.hurt && w.alive !== undefined ? w : null, 'ram'); } else this.hurt(Math.min(12, loss * this.plate), null, 'wall');
   }
   hurt(n, by, how) { // by: the fighter who did it
     if (!this.alive || !(n > 0) || this.G.calm) return 0; if (this.shield > 0 && how !== 'void') return 0; if (this.far) { this.far.hurt(n, by, how); return n; } if (by && by !== this) { this.by = by; this.byT = 0; if (by.dmg !== undefined) n *= by.dmg; } this.life = Math.max(0, this.life - n); this.tell = 1; this.sore = Math.min(1, this.sore + n / 30); if (this.human && how !== 'wall') this.G.felt(n, by, how); if (this.life <= 0) this.explode(by && by !== this ? by : this.byT < 6 ? this.by : null, how); return n;
   }
   heal(n) { const was = this.life; this.life = Math.min(this.most, this.life + n); return this.life - was; }
   explode(by, how) { // everything that can come off flies, the rest burns where it stands
-    const G = this.G, c = this.car, m = this.model, D = this.D; this.alive = false; this.life = 0; this.back = BACK; this.deaths++; this.wreckT = 0; this.burnt = true; c.brake = 0; if (this.nitro) this.nitro.rest(); G.blast(c.x, c.y + .7, c.z, { power: 0, R: 4, by: this, big: 1 });
+    const G = this.G, c = this.car, m = this.model, D = this.D; this.alive = false; this.life = 0; this.back = BACK; this.deaths++; this.lives++; if (G.net && !this.far) G.net.died(this, by, how); this.wreckT = 0; this.burnt = true; c.brake = 0; if (this.nitro) this.nitro.rest(); G.blast(c.x, c.y + .7, c.z, { power: 0, R: 4, by: this, big: 1 });
     for (const n of ['doorL', 'doorR', 'doorBL', 'doorBR', 'boot', 'bumperF', 'bumperR', 'mirrorL', 'mirrorR']) if (m.parts[n] && !D.off.includes(n) && R01() < .75) { D.off.push(n); G.debris.part(m, m.parts[n], c, 7); } for (const i of [R01() * 2 | 0, m.wheels.length - 1 - (R01() * 2 | 0)]) { D.mech.gone[i] = 1; G.debris.wheel(m, i, c, 8); } dress(m, D); for (const q of m.mats) q.color.setScalar(.085); if (m.pod) m.pod.visible = false;
     c.impulse(J.set(span(-1.2, 1.2), 5.2, span(-1.2, 1.2)).multiplyScalar(c.m), P2.set(span(-.6, .6), 0, span(-.5, .5))); G.fell(this, by, how);
   }
@@ -50,7 +52,7 @@ export class Fighter {
     const c = this.car, w = this.want; if (!this.alive) { step(c, h, true); return; } if (this.nitro && this.human) this.G.boost(this, h); if (w.hands === 2) c.manual(h, { gas: w.gas, brake: w.brake, steer: w.steer, hand: 0, lever: 0 }); else c.pilot(h, w.x, w.z, w.go); step(c, h, false);
   }
   after(dt) { // once a picture, after the steps
-    const c = this.car, G = this.G; this.shield = Math.max(0, this.shield - dt); this.byT += dt; this.tell = Math.max(0, this.tell - dt * .4); this.sore = Math.max(0, this.sore - dt * 1.6); if (this.model) this.model.settle(2); if (this.alive) rescue(c, dt, !!this.brain); else this.wreckT += dt;
+    const c = this.car, G = this.G; this.shield = Math.max(0, this.shield - dt); this.byT += dt; this.tell = Math.max(0, this.tell - dt * .4); this.sore = Math.max(0, this.sore - dt * 1.6); if (this.model) this.model.settle(2); if (this.alive) this.far || rescue(c, dt, !!this.brain); else this.wreckT += dt;
     const k = this.life / this.most, near = G.near(c.x, c.z); if (near < .02) return; const g = c.geo, fx = c.F.x, fz = c.F.z, x = c.x + fx * g.x1 * .62, z = c.z + fz * g.x1 * .62, y = c.y + c.s.h * .62;
     if (!this.alive) { if (this.wreckT < 14) { const f = clamp(1.4 - this.wreckT / 9, .15, 1); if (R01() < dt * 20 * f) G.dust.emit(c.x + span(-1.4, 1.4) * fx + span(-.5, .5), c.y + span(.4, 1.1), c.z + span(-1.4, 1.4) * fz + span(-.5, .5), span(-.4, .4), span(1.2, 2.4), span(-.4, .4), .35, 1.1, span(.35, .7), .9 * f, 3); if (R01() < dt * 11 * f) G.dust.emit(c.x + span(-.8, .8), c.y + 1.2, c.z + span(-.8, .8), .3, 2.1, .1, .6, 3.2, 2.6, .42 * f, 2, .10); } }
     else if (k < .5) { if (R01() < dt * (k < .25 ? 13 : 6)) G.dust.emit(x + span(-.25, .25), y, z + span(-.25, .25), c.vx * .3, 1.5, c.vz * .3, .3, 1.6, 1.5, k < .25 ? .45 : .28, 2, k < .25 ? .12 : .5); if (k < .25 && R01() < dt * 12) G.dust.emit(x + span(-.3, .3), y - .1, z + span(-.3, .3), c.vx * .55, 1.3, c.vz * .55, .22, .5, .4, .85, 3); }

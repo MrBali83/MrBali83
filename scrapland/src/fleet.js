@@ -45,14 +45,19 @@ export const mayDrive = id => can().includes(id) && (owned(id) || garage.all /* 
 export const rides = () => { const l = can(); return [...new Set(garage.cars.filter(id => l.includes(id))), ...l.filter(id => !owned(id))]; };
 export const howTo = id => { const p = rules.priceFor(id); return garage.due.includes(id) ? 'On its way to your garage in DriverLand' : !rules.unlocked({ km: garage.km, own: garage.own }, id) ? 'Not open in DriverLand yet' : `Order it in DriverLand${p ? `, ${p.toLocaleString('en')} scrap` : ', free'}`; };
 export const lookFor = id => lookOf(id, garage.look[id]);
+export const myCar = id => SLOTS.includes(id) ? [id, lookFor(id), garage.own[id]] : [id, lookFor(id)]; // as friends get told
+export function friendCar(c) { // the car of a friend: { spec, look }, or null when that makes no sense. An imported one comes with its figures
+  if (!Array.isArray(c) || typeof c[0] !== 'string') return null; let e; try { if (SLOTS.includes(c[0])) { const d = valid(c[2]); e = d && guest(d); } else e = CARS.find(q => q.id === c[0]); if (!e) return null; const l = lookOf(e.id, c[1]); return { spec: loaded(tuned(e, l.t), l.g), look: l }; } catch (x) { return null; }
+}
 export const rideOf = id => { const c = CARS.find(q => q.id === id), l = lookFor(id); return loaded(tuned(c, l.t), l.g); };
 
 /* ---------- on the road, with guns ---------- */
-const models = new Map(), MOST = 10; // by car and look. A car that was built is kept for the next battle, the ones not used for longest go first
+const models = new Map(), MOST = 12; // by car and look. A car that was built is kept for the next battle, the ones not used for longest go first
 export function carModel(id, look, env, who) { // who: the seat it is for. Two players in the same car get two of them
   const k = lookKey(id, look); let m = null, key = k; for (let n = 1; (m = models.get(key)) && m.who && m.who !== who; n++) key = k + '#' + n; for (const o of models.values()) if (o.who === who && o !== m) { o.who = ''; o.root.visible = false; }
   if (!m) { m = buildCar(id, env, look); m.key = key; m.root.visible = false; } m.who = who; models.delete(key); models.set(key, m); if (models.size > MOST) for (const [q, o] of models) if (!o.who && o !== m) { models.delete(q); o.root.removeFromParent(); o.root.traverse(x => { if (x.geometry) x.geometry.dispose(); }); break; } return m;
 }
+export const release = () => { for (const o of models.values()) { o.who = ''; o.root.visible = false; } }; // everybody gets out
 export const lifeOf = kg => Math.round(clamp(70 + 36 * kg, 95, 230)); // tonnes: a heavy car stands more
 export const heavy = m => !!m.cab || !!m.tall;
 let podGeo = null; const pods = {};

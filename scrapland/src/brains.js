@@ -24,7 +24,7 @@ export class Brain extends Driver {
     const s = f.special; if (!s.n || s.n < 2 && R01() < .3) { const p = this.near(pads.filter(p => KIT[p.kind]), p => p.best ? -14 : 0); if (p && (p.d < 34 || !s.n && p.d < 70)) return this.set('arm', p.o.x, p.o.z); }
     if (k < .7 || !f.shield) { const p = this.near(pads.filter(p => p.kind === 'shield' || p.kind === 'fix' && k < .72)); if (p && p.d < 20) return this.set('fix', p.o.x, p.o.z); }
     if ((this.markT -= .25) <= 0 || !this.mark || !this.mark.alive) { // somebody new to go for. Not everybody after you at the same time
-      this.markT = span(5, 12); const pack = G.fighters.filter(o => o !== f && o.brain && o.brain.mark && o.brain.mark.human && o.alive).length, n = this.near(rivals, o => (o.human ? pack >= L.pack ? 90 : 4 : 0) - (o === f.by && f.byT < 5 ? 25 : 0) - (1 - o.life / o.most) * 22 - (o.carry !== null ? 26 : 0) + span(0, 14)); this.mark = n ? n.o : null;
+      this.markT = span(5, 12); const pack = G.fighters.filter(o => o !== f && o.brain && o.brain.mark && o.brain.mark.person && o.alive).length, n = this.near(rivals, o => (o.person ? pack >= L.pack ? 90 : 4 : 0) - (o === f.by && f.byT < 5 ? 25 : 0) - (1 - o.life / o.most) * 22 - (o.carry !== null ? 26 : 0) + span(0, 14)); this.mark = n ? n.o : null;
       const cars = G.traffic.l.filter(r => r.alive), c = this.near(cars); if (c && c.d < 38 && (!n || c.d < n.d * (1.15 - .5 * S.brave))) { this.mark = c.o; this.markT = 7; } }
     if (this.mark) return this.set('hunt', this.mark.car.x, this.mark.car.z); if (!this.goal || this.kind !== 'roam') { const p = this.near(pads, () => span(0, 60)); if (p) this.set('roam', p.o.x, p.o.z); else this.set('roam', span(-40, 40), span(-40, 40)); }
   }
