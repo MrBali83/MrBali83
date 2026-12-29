@@ -1,4 +1,4 @@
-// The shared account inside a game. DriverLand, ZombieLand and later ScrapLand all carry this same file. It needs no other library and draws nothing.
+// The shared account inside a game. DriverLand, ZombieLand and ScrapLand all carry this same file. It needs no other library and draws nothing.
 // The game goes on as before: save.scrap is the number it shows and spends, with and without an account, with and without internet.
 // With an account this file also notes what happened (in save.acct), tells the server when it can, and puts the server's answer into the save:
 //
