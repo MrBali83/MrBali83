@@ -31,7 +31,7 @@ export class Guns {
   look(f) { // the best thing in front of this car
     const c = f.car, a = c.a, wide = MG.cone * (f.wide || 1); let best = null, w = 1e9; for (const o of this.G.foes(f)) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.sqrt(dx * dx + dz * dz); if (d > MG.far || d < .5) continue; const e = Math.abs(wrap(Math.atan2(dz, dx) - a)), lim = Math.max(wide, Math.atan2(o.r, d)); if (e > lim) continue; const v = d * (o.soft ? 1.35 : 1) + e * 26 - (f.aim && f.aim.o === o.o ? 5 : 0); if (v < w) { f.muzzle(A, 0); if (!this.sees(A.x, A.y, A.z, o)) continue; w = v; best = o; } } return best;
   }
-  sees(x, y, z, o) { const t = ray(x, y, z, o.x, o.y + .8, o.z, c => c.base && o.door !== undefined && c.base === o.base || !!c.toy); return t > .97; }
+  sees(x, y, z, o) { const t = ray(x, y, z, o.x, o.y + .8, o.z, c => o.door !== undefined && c.base === o.base && c.door === o.door || !!c.toy); return t > .97; }
   shoot(f, dt) {
     f.cool -= dt; f.lookT = (f.lookT || 0) - dt; if (f.lookT <= 0) { f.lookT = .1; const o = f.mute ? null : this.look(f); f.aim = o ? f.aim && f.aim.o === o.o ? Object.assign(f.aim, { q: o }) : { o: o.o, q: o, t: 0, yaw: 0, up: 0 } : null; }
     const a = f.aim, c = f.car; if (a) { const o = a.o, x = o.car ? o.car.x : a.q.x, z = o.car ? o.car.z : a.q.z, y = (o.car ? o.car.y : a.q.y) + .75; f.muzzle(A, 0); a.t += dt; a.yaw = wrap(Math.atan2(z - c.z, x - c.x) - c.a); a.up = Math.atan2(y - A.y, Math.sqrt((x - A.x) ** 2 + (z - A.z) ** 2)) - Math.asin(clamp(c.F.y, -1, 1)); }

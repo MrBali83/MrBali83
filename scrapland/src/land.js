@@ -1,10 +1,10 @@
 // The ground of the scrapyard, once for the wheels (JavaScript) and once for the picture (GLSL). Both must stay the same.
 const S = Math.sin; export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const HALF = 88, ROUND = 14; // the fence runs 88 m from the middle, with round corners
-export const PIT = { r: 18, R: 30, deep: 4.2 }, RING = { r: 40.5, w: 5 }; // the hole in the middle, and the road round it
+export const PIT = { r: 14, R: 33, deep: 3.4 }, RING = { r: 40.5, w: 5 }; // the hole in the middle, and the road round it
 export const BASES = [[-60, -60], [60, -60], [60, 60], [-60, 60]].map(([x, z], i) => ({ i, x, z, a: Math.atan2(-z, -x) })); // one garage in each corner, its front door looks to the middle
 export const TEAM = ['#ffb21e', '#2f8fff', '#ff3b2f', '#35c04a'], TEAMS = ['Yellow', 'Blue', 'Red', 'Green'];
-export const MOUNDS = [[66, -13, 16, 13, 3.3], [67, 20, 14, 11, 2.3]]; // gravel hills in the east: middle, half sizes, height
+export const MOUNDS = [[66, -13, 16, 13, 2.6], [67, 20, 14, 11, 1.9]]; // gravel hills in the east: middle, half sizes, height
 export const NORTH = { x: 0, z: -66, hx: 43, hz: 17 }, SOUTH = { x: 0, z: 67, hx: 31, hz: 17 }; // concrete: the container yard and the press hall
 export const edge = (x, z) => { const a = Math.max(0, Math.abs(x) - HALF + ROUND), b = Math.max(0, Math.abs(z) - HALF + ROUND); return ROUND - Math.sqrt(a * a + b * b); }; // metres to the fence near it, 14 anywhere inside
 const mound = (x, z, [a, b, p, q, h]) => { const u = (x - a) / p, v = (z - b) / q, d = u * u + v * v; return h * (1 - smooth(.08, 1, d)); };

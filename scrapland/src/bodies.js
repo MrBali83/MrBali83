@@ -28,9 +28,9 @@ export function gather() { // once a picture: what stands or drives near each of
   turn ^= 1; for (const v of bodies) shape(v); const n = bodies.length; for (let i = 0; i < n; i++) { const v = bodies[i], R = 8 + v.col.hx; near(v.p.x, v.p.z, R, v.near); for (let k = 0; k < n; k++) { if (k === i || (k > i) === !turn) continue; const c = bodies[k].col, d = R + c.r; if (bodies[k].ghost || v.ghost) continue; if (Math.abs(c.x - v.p.x) < d && Math.abs(c.z - v.p.z) < d) v.near.push(c); } }
 }
 export function step(v, h, dead) { moving = v; met = null; for (const c of v.near) if (c.body) shape(c.body); v.step(h, dead); moving = null; }
-// lying on its roof, or wedged: back on its wheels at the nearest free place
-export function rescue(v, dt) {
-  if (v.U.y < .35 && v.v.lengthSq() < 9) v.lying += dt; else v.lying = Math.max(0, v.lying - dt * 2); if (v.lying < 1.3 && v.pin.t < 3.2 && v.p.y > -30) return false; v.lying = 0; v.pin.t = 0;
+// lying on its roof, or wedged: back on its wheels at the nearest free place. auto: the computer drives and frees itself, see wheel.js
+export function rescue(v, dt, auto) {
+  if (v.U.y < .35 && v.v.lengthSq() < 9) v.lying += dt; else v.lying = Math.max(0, v.lying - dt * 2); if (v.lying < 1.3 && (auto || v.pin.t < 3.2) && v.p.y > -30) return false; v.lying = 0; v.pin.t = 0;
   const r = v.col.r * .8, s = spot(v.p.x, v.p.z, r); v.upright(s || undefined); return true;
 }
 export function spot(x, z, r, from = 0, to = 26) { // free ground near a place

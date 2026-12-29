@@ -11,7 +11,7 @@ import { shade, tyreGeo, HAZ, CONC } from './props.js';
 import { seeThrough } from './peek.js';
 const { box, cyl, rod, merge, at } = geo, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DEEP = 6.6, WIDE = 5.5, DOOR = 4.1, HIGH = 4.5; // half its length, half its width, half a door, and how high it is
-export const SHELL = 160, SHUT = 14, REST = 18, TIME = .8; // what a door stands, how long it stays shut, how long until it can shut again, how long it takes
+export const SHELL = 110, SHUT = 14, REST = 18, TIME = .8; // what a door stands, how long it stays shut, how long until it can shut again, how long it takes
 const N = 8, SLAT = 3.7 / N, BEND = .36, STRAIGHT = 3.62, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), DARK = new THREE.Matrix4().makeScale(0, 0, 0);
 const FLAG = [2.9, 1.63, 4.4];
 export function flagGeo([w, h, top] = FLAG) { const p = []; for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) for (const [a, b] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) p.push((i + a) / 12 * w + .03, top - (j + b) / 6 * h, 0); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 2 ? 1 : 0), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((x, i) => i % 3 ? [] : [(x - .03) / w, 1 - (top - p[i + 1]) / h]), 2)); return g; }
