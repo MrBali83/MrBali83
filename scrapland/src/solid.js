@@ -35,4 +35,4 @@ export function cut(c, ax, az, dx, dz) { // where a line enters this thing seen 
 }
 /* ---------- free ground ---------- */
 const list = [];
-export function free(x, z, r) { for (const c of near(x, z, r + 1, list)) { if (c.pr < 0) continue; const u = x - c.x, v = z - c.z; if (!c.hx) { if (u * u + v * v < (r + c.r) ** 2) return false; continue; } const p = Math.max(0, Math.abs(u * c.ca + v * c.sa) - c.hx), q = Math.max(0, Math.abs(v * c.ca - u * c.sa) - c.hz); if (p * p + q * q < r * r) return false; } return true; } // nothing within r of this place
+export function free(x, z, r, skip) { for (const c of near(x, z, r + 1, list)) { if (c.pr < 0 || skip && skip(c)) continue; const u = x - c.x, v = z - c.z; if (!c.hx) { if (u * u + v * v < (r + c.r) ** 2) return false; continue; } const p = Math.max(0, Math.abs(u * c.ca + v * c.sa) - c.hx), q = Math.max(0, Math.abs(v * c.ca - u * c.sa) - c.hz); if (p * p + q * q < r * r) return false; } return true; } // nothing within r of this place
