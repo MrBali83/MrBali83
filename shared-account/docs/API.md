@@ -31,7 +31,7 @@ One address for all games: `https://<project>.supabase.co/functions/v1/games/v1`
 | `POST /accounts` open | `name`, `password`, `avatar` 0 to 99, `game`, `device` | 201, a state with `token` and `recovery` |
 | `POST /sessions` open | `name`, `password`, `game`, `device` | a state with `token` |
 | `POST /sessions/recover` open | `name`, `code`, `password` (the new one), `game`, `device` | a state with `token` and a new `recovery`. Every other device is signed out |
-| `POST /sessions/ticket` | `{}` | `ticket`, `expires`: lets another of our games on the same phone sign in once, for 7 days |
+| `POST /sessions/ticket` | `{}` | `ticket`, `expires`: lets each of our other games on the same phone sign in once, for 7 days |
 | `POST /sessions/redeem` open | `ticket`, `game`, `device` | a state with `token` |
 | `GET /sessions` | | `sessions`: `id`, `game`, `device`, `since`, `seen`, `this` |
 | `DELETE /sessions/this`, `/all`, `/<id>` | | signs out this game, everything, or one device |
@@ -57,7 +57,7 @@ All cars of a player stand in DriverLand's garage. `d` has them in pieces, each 
 | Call | Body | Answer |
 |---|---|---|
 | `POST /journeys` | `to` (the other game), `car` (its name in the account, or none), `load` (what the other game may want to know about it, at most 4,000 characters) | `ticket`, `until`, and `car`: what it is called over there, or `why` it stays at home: `not_yours`, `no_place`. The server looks into the newest save, so a car that came a moment ago needs `PUT /save` first |
-| `POST /journeys/land` | `ticket` | `from`, `load`, and `car` or `why` |
+| `POST /journeys/land` | `ticket`, or nothing: is somebody on the way to this game, from another one on this same device? | `from`, `load`, and `car` or `why` |
 
 The car stays in its garage in DriverLand and nothing is written into the other game: a journey only says which of the player's cars comes along. `not_yours` means that it does not stand in the garage DriverLand saved last, `no_place` that the other game has nothing like it. Both are looked at again on arrival.
 

@@ -1,14 +1,14 @@
 # What was tested, and what is still open
 
-As of 28 December 2026. **The server is live since that day.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of both games in a browser, and the last two again on the live server. Both games have the account since that day, DriverLand from 5.36.0 and ZombieLand from 0.62.1, and on the same day a real phone and a real tablet signed in with both. The scrap of the two games was added up, the better of the two ZombieLand saves counted, all equipment came along and nothing was refused.
+As of 29 December 2026. **The server is live since 28 December.** The tests below ran on a copy of it on one computer (PostgreSQL 17, PostgREST, the real Edge Function in Deno), with the real source of all three games in a browser, and the last two again on the live server. DriverLand and ZombieLand have the account since the first day, DriverLand from 5.36.0 and ZombieLand from 0.62.1, and on the same day a real phone and a real tablet signed in with both. The scrap of the two games was added up, the better of the two ZombieLand saves counted, all equipment came along and nothing was refused.
 
 ## Results
 
 | Test | Result | |
 |---|---|---|
-| `test/server.test.mjs` | 39 of 39 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests, cars that travel by ship, and which cars the other games may see |
-| `test/sdk.test.mjs` | 31 of 31 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, the cars of DriverLand on a device without it, and 200 random events over a terrible connection |
-| `test/sheet.test.mjs` | 6 of 6 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger |
+| `test/server.test.mjs` | 41 of 41 | the server alone: accounts, limits, prices, duplicates, cheating, hostile requests, cars that travel by ship, which cars the other games may see, and what ScrapLand pays |
+| `test/sdk.test.mjs` | 33 of 33 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a third game on the same phone, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, the cars of DriverLand on a device without it, and 200 random events over a terrible connection |
+| `test/sheet.test.mjs` | 7 of 7 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger, and in ScrapLand |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
 | `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.47.0 on two pretend phones |
 | `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.67.1 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
@@ -18,9 +18,11 @@ As of 28 December 2026. **The server is live since that day.** The tests below r
 | `test/ship.test.mjs` | 10 of 10 | both games on one phone, with the buttons a player taps: a car goes to ZombieLand by ship and home again, in the middle of a run, without internet, with 4.5 and 9 seconds for every answer, as a guest, with an imported car, with one that has no place there and with one that is scrapped on the way |
 | `test/cars.test.mjs` | 7 of 7 | both games on a phone and ZombieLand alone on a tablet: ordered, delivered, painted and scrapped cars are known there, the list of cars says the same on both, also after a restart without internet, with another player in DriverLand and with half a save |
 | `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
+| `test/scrapland.test.mjs` | 11 of 11 | the real ScrapLand 0.1.0 (its source on the day before the first release) next to both other games on one phone, and alone on a tablet: old scrap of a guest, one tap to sign in, a battle that pays into all three games, no internet, kilometres, garage, nitro and flag on the tablet, the ship there and home, signing out |
+| ScrapLand's own `test/account.mjs` | 8 of 8 | ScrapLand alone: a guest, a new account, a whole battle, two phones, a restart without internet, a backup, starting over |
 | `test/rich.test.mjs` | 3 of 3 | two full saves from before the account come together: the scrap of both games is added up and every part is kept, whichever game signs in first |
-| `test/live.mjs` | 16 of 16 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, the ship, the cars, what is closed to strangers. Half of the calls took under 0.25 s, the slowest 0.63 s, and right after a pause about twice as long |
-| `test/live-games.mjs` | 11 of 11 steps **on the live server** | both real games on one phone and ZombieLand on a tablet, with a used car and a journey by ship as a player makes it, with one test account, which is deleted again |
+| `test/live.mjs` | 17 of 17 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, the ship, the cars, ScrapLand, what is closed to strangers. Half of the calls took under 0.21 s, the slowest 0.66 s, and right after a pause about twice as long |
+| `test/live-games.mjs` | 14 of 14 steps **on the live server** | all three real games on one phone and ZombieLand on a tablet, with a used car, a battle and both journeys by ship as a player makes them, with one test account, which is deleted again |
 
 ZombieLand's own tests on the version with the account: on 0.57.0 flags, hoist, keep, garage and moves, before that on 0.55.0 also unlocks, over, nitro, arms, perks, vehicles, waves, sync, bullets, start, friends, friendboss and coop, no failure. ZombieLand's own full test run was made again on the released 0.62.1. DriverLand's own tests belong to its releases and were not repeated here.
 

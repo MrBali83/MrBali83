@@ -72,9 +72,9 @@ create table games.sessions (                                     -- one signed-
 );
 create index on games.sessions (player) where ended_at is null;
 
-create table games.tickets (                                      -- lets the other game on the same phone sign in once without the password
+create table games.tickets (                                      -- lets each of the other games on the same phone sign in once without the password
   token bytea primary key, player uuid not null references games.players on delete cascade, session uuid not null references games.sessions on delete cascade,
-  expires_at timestamptz not null default now() + interval '7 days', used_at timestamptz
+  expires_at timestamptz not null default now() + interval '7 days', used_at timestamptz, used text[] not null default '{}' -- when it was used last, and which games came in with it
 );
 create index on games.tickets (session);
 
@@ -260,7 +260,7 @@ declare t games.tickets;
 begin
   if not games.live(a ->> 'game') then return games.no(403, 'game_not_open'); end if;
   if not games.pass('in:' || games.ip(a), 30, 3) then return games.no(429, 'too_many', '{"wait": 60}'); end if;
-  update games.tickets k set used_at = now() where token = decode(a ->> 'ticket', 'hex') and used_at is null and expires_at > now() and exists (select 1 from games.sessions s where s.id = k.session and s.ended_at is null and s.expires_at > now()) returning * into t;
+  update games.tickets k set used_at = now(), used = used || (a ->> 'game') where token = decode(a ->> 'ticket', 'hex') and not (a ->> 'game') = any (used) and expires_at > now() and exists (select 1 from games.sessions s where s.id = k.session and s.ended_at is null and s.expires_at > now()) returning * into t;
   if not found then return games.no(401, 'ticket_used'); end if;
   perform games.open(t.player, a ->> 'game', a ->> 'token', a ->> 'device'); return games.state(t.player, a ->> 'game');
 end $$;
@@ -516,9 +516,9 @@ begin
   return b || jsonb_build_object('until', j.until);
 end $$;
 create function games.api_land(s games.sessions, a jsonb) returns jsonb language plpgsql as $$ -- and arrives. A ticket is good for one device, which may ask again: an answer can get lost
-declare j games.journeys; b jsonb := '{}';
+declare j games.journeys; b jsonb := '{}'; t bytea := decode(a ->> 'ticket', 'hex');
 begin
-  select * into j from games.journeys where token = decode(a ->> 'ticket', 'hex') for update;
+  select * into j from games.journeys y where y.token = t or t = sha256('') and y.player = s.player and y.goal = s.game and y.landed is null and y.until > now() and exists (select 1 from games.sessions o where o.id = y.session and o.device = s.device and o.device <> '') for update; -- an empty ticket: a game that cannot read the other one's save asks if somebody is on the way, on this same phone
   if not found or not exists (select 1 from games.sessions where id = j.session and ended_at is null and expires_at > now()) then return games.no(404, 'no_journey'); -- there never was one, a newer one took its place, or its player has signed out over there
   elsif j.player <> s.player then return games.no(403, 'other_player'); elsif j.goal <> s.game then return games.no(409, 'other_game'); elsif j.landed <> s.id then return games.no(410, 'landed'); elsif j.landed is null and j.until < now() then return games.no(410, 'too_late'); end if;
   update games.journeys set landed = s.id where player = j.player; if j.car is not null then b := games.berth(j.player, j.car, j.goal); end if; -- it may have been scrapped since
