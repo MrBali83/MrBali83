@@ -12,7 +12,8 @@ import { View } from './view.js';
 import { BASES, height, TEAMS, HALF } from './land.js';
 import { yard, moving, glow } from './yard.js';
 import { Base } from './bases.js';
-import { cut, over, free, near as nearby, ray } from './solid.js';
+import * as solid from './solid.js';
+const { cut, over, free, near: nearby, ray } = solid;
 import { bodies, gather, spot } from './bodies.js';
 import { Fighter, TOP } from './fighter.js';
 import { Guns, KIT } from './guns.js';
@@ -42,7 +43,7 @@ const all = [0, 1, 2, 3].map(i => { const f = new Fighter(G, i); f.home = G.base
 const hero = () => { const c = me.car, g = c.geo; return { x: c.x, y: c.y, z: c.z, a: c.a, len: (g.x1 - g.x0) / 2, hw: g.hw, lamp: me.alive && stage.dark > .15 }; };
 G.near = (x, z) => { const d = Math.sqrt((x - me.x) ** 2 + (z - me.z) ** 2), k = clamp(1 - d / 85, 0, 1); return k * Math.sqrt(k); }; // how loud and how clear something is over there
 G.quake = v => view.quake(v); G.quakeAt = (x, z, v) => { const d = Math.sqrt((x - me.x) ** 2 + (z - me.z) ** 2); if (d < 34) view.quake(v * (1 - d / 34) ** 1.3); }; G.blast = (x, y, z, o) => guns.blast(x, y, z, o);
-G.foes = (who, bare) => { const l = []; for (const f of G.fighters) if (f !== who && f.alive && f.on) l.push({ o: f, x: f.car.x, y: f.car.y, z: f.car.z, r: 1.5 }); for (const r of traffic.l) if (r.alive) l.push({ o: r, x: r.car.x, y: r.car.y, z: r.car.z, r: 1.4, soft: true }); if (!bare) for (const b of G.bases) if (b !== who.home) for (const k of [0, 1]) if (b.shut(k)) { const [x, z] = b.world(b.doors[k].x, 0); if ((x - who.x) ** 2 + (z - who.z) ** 2 < 420) l.push({ o: { base: b, door: k, hurt() { } }, x, y: b.y ?? height(x, z), z, r: 2, soft: true, door: k }); } return l; };
+G.foes = (who, bare) => { const l = []; for (const f of G.fighters) if (f !== who && f.alive && f.on) l.push({ o: f, x: f.car.x, y: f.car.y, z: f.car.z, r: 1.5 }); for (const r of traffic.l) if (r.alive) l.push({ o: r, x: r.car.x, y: r.car.y, z: r.car.z, r: 1.4, soft: true }); if (!bare) for (const b of G.bases) if (b !== who.home) for (const k of [0, 1]) if (b.shut(k)) { const [x, z] = b.world(b.doors[k].x, 0); if ((x - who.x) ** 2 + (z - who.z) ** 2 < 420) l.push({ o: (b.marks ||= [0, 1].map(door => ({ base: b, door, hurt() { } })))[k], x, y: b.y ?? height(x, z), z, r: 2, soft: true, door: k }); } return l; };
 G.hittable = () => { const l = []; for (const f of G.fighters) if (f.on) l.push(f); for (const r of traffic.l) if (r.on) l.push(r); return l; };
 G.seen = (x, z) => { const dx = x - cam.position.x, dz = z - cam.position.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 34) return true; const e = cam.matrixWorld.elements, k = Math.sqrt(e[8] * e[8] + e[10] * e[10]) || 1; return d < 90 && (-dx * e[8] - dz * e[10]) / d / k > .55; };
 const say = (a, b, s, huge) => hud.say(a, b, s, huge), who = f => f.human ? 'You' : f.name;
@@ -123,5 +124,5 @@ pullDown($('cars'), () => cars(false)); pullDown($('flagsS'), () => flags(false)
 window.__back = () => { for (const [id, f] of [['cars', () => cars(false)], ['flagsS', () => flags(false)], ['tally', () => tally(false)], ['help', () => { $('help').hidden = true; }]]) if (!$(id).hidden) { f(); return true; } if (mode === 'title') return false; if (mode === 'play') rest(); else if (mode === 'rest') resume(); else title(); return true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { rest(); sound.pauseAudio(true); persist(); } else if (mode !== 'rest') sound.pauseAudio(false); });
 noise.setOn(save.sound); noise.setLoud(save.loud / 10); G.haptics.on = save.hap; if (!save.peakQ) { save.peakQ = save.autoQ = stage.firstGuess(); } stage.graphics(); stage.rate(); title();
-window.GAME = { G, stage, view, hud, battle, traffic, guns, all, me, save, step, draw, start, title, rest, resume, finish, fire, scene, cam, THREE, input, touch, pads, bodies, spot, persist, show, garage, readGarage, useGarage, get mode() { return mode; }, get count() { return count; }, set count(v) { count = v; }, over, free, nearby, RIVALS, LEVELS, KIT, SORTS, ride, park, env };
+window.GAME = { G, stage, view, hud, battle, traffic, guns, all, me, save, step, draw, start, title, rest, resume, finish, fire, scene, cam, THREE, input, touch, pads, bodies, spot, persist, show, garage, readGarage, useGarage, get mode() { return mode; }, get count() { return count; }, set count(v) { count = v; }, over, free, nearby, solid, RIVALS, LEVELS, KIT, SORTS, ride, park, env };
 if (!window.MANUAL) stage.run();
