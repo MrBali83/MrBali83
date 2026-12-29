@@ -48,8 +48,11 @@ export const lookFor = id => lookOf(id, garage.look[id]);
 export const rideOf = id => { const c = CARS.find(q => q.id === id), l = lookFor(id); return loaded(tuned(c, l.t), l.g); };
 
 /* ---------- on the road, with guns ---------- */
-const models = new Map(); // a car that was built is kept: the same one is not needed twice at a time
-export function carModel(id, look, env, who) { const k = who + lookKey(id, look); let m = models.get(k); if (!m) { for (const [q, o] of models) if (q.startsWith(who)) { models.delete(q); o.root.removeFromParent(); } models.set(k, m = buildCar(id, env, look)); m.key = k; } return m; }
+const models = new Map(), MOST = 10; // by car and look. A car that was built is kept for the next battle, the ones not used for longest go first
+export function carModel(id, look, env, who) { // who: the seat it is for. Two players in the same car get two of them
+  const k = lookKey(id, look); let m = null, key = k; for (let n = 1; (m = models.get(key)) && m.who && m.who !== who; n++) key = k + '#' + n; for (const o of models.values()) if (o.who === who && o !== m) { o.who = ''; o.root.visible = false; }
+  if (!m) { m = buildCar(id, env, look); m.key = key; m.root.visible = false; } m.who = who; models.delete(key); models.set(key, m); if (models.size > MOST) for (const [q, o] of models) if (!o.who && o !== m) { models.delete(q); o.root.removeFromParent(); o.root.traverse(x => { if (x.geometry) x.geometry.dispose(); }); break; } return m;
+}
 export const lifeOf = kg => Math.round(clamp(70 + 36 * kg, 95, 230)); // tonnes: a heavy car stands more
 export const heavy = m => !!m.cab || !!m.tall;
 let podGeo = null; const pods = {};

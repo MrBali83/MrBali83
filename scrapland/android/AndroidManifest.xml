@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="eu.mrbali83.scrapland" android:versionCode="1" android:versionName="0.1.0">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <!-- only for the "real weather where I am" option, asked when it is switched on -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-feature android:name="android.hardware.location" android:required="false"/>
+  <!-- the other two games on the same phone: the garage with the cars, the common lobby, the ship -->
+  <queries><package android:name="eu.mrbali83.driverbro"/><provider android:authorities="eu.mrbali83.driverbro.progress"/><package android:name="eu.mrbali83.zombiedrive"/><provider android:authorities="eu.mrbali83.zombiedrive.progress"/></queries>
+  <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
+  <application android:label="ScrapLand" android:icon="@mipmap/icon" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game">
+    <!-- raise this when the Java code or this manifest changes (more than the version): phones then install the APK instead of only swapping the game page -->
+    <meta-data android:name="scrapland.shell" android:value="1"/>
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <!-- scrapland://join/CODE from DriverLand and ZombieLand. Not BROWSABLE: no web page may put somebody into a room -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="scrapland" android:host="join"/></intent-filter>
+    </activity>
+    <!-- the other two games may read the progress: read only, same signing key only (checked in Progress.java) -->
+    <provider android:name=".Progress" android:authorities="eu.mrbali83.scrapland.progress" android:exported="true"/>
+  </application>
+</manifest>

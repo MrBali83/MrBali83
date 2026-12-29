@@ -4,6 +4,7 @@ import { crash, dress, fresh, swing, sound, Nitro } from 'engine';
 import { petrol } from 'driverbro/cars.js';
 import { body, join, leave, shape, step, rescue } from './bodies.js';
 import { carModel, arm, lifeOf } from './fleet.js';
+import { CAR } from './stage.js';
 import { over } from './solid.js';
 import * as noise from 'zombie/noise.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, R01 = Math.random, span = (a, b) => a + (b - a) * R01(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), J = new THREE.Vector3();
@@ -14,7 +15,7 @@ export class Fighter {
   get x() { return this.car.x; } get y() { return this.car.y; } get z() { return this.car.z; }
   get speed() { return Math.sqrt(this.car.vx ** 2 + this.car.vz ** 2); }
   suit(spec, look, gear, env) { // the car this driver sits in
-    const m = carModel(spec.id, look, env, 'f' + this.i + ':'); if (this.model && this.model !== m) this.model.root.removeFromParent(); this.model = m; this.spec = spec; this.look = look; this.gearWant = gear; this.G.scene.add(m.root); this.gear = arm(m, this.i, gear, env);
+    const m = carModel(spec.id, look, env, 'f' + this.i); this.model = m; this.spec = spec; this.look = look; this.gearWant = gear; this.G.scene.add(m.root); this.gear = arm(m, this.i, gear, env); m.root.traverse(o => { o.userData.ly ??= o.layers.mask; if (this.i) o.layers.mask = o.userData.ly; else o.layers.set(CAR); }); // see CAR in stage.js
     const vmax = Math.min(TOP, spec.vmax); this.car.setup({ ...spec, vmax }, m.geo); this.car.power = 1; this.most = lifeOf(spec.phys.m); this.plate = [1, .85, .72, .62][gear && gear.armour || 0]; this.nitro = null; this.car.nos = 1; if (look && look.x && petrol(spec.id)) this.nitro = new Nitro(this.car);
     this.clean(); return this;
   }
