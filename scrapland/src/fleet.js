@@ -28,15 +28,16 @@ export const RIVALS = [ // name, flag, plates and spikes, how they like to fight
 export const rivalCar = r => (r.e ||= guest(r.car()));
 
 /* ---------- the garage from DriverLand ---------- */
-export const garage = { at: 0, cars: [], due: [], look: {}, own: {}, km: {} };
+export const garage = { at: 0, cars: [], due: [], look: {}, own: {}, km: {}, keys: {} }; // keys: the names of the imported cars, for the account
 const KNOWN = () => CARS.filter(c => !SLOTS.includes(c.id)).map(c => c.id);
 export function readGarage(text, now = Date.now()) { // DriverLand's save as text, from the phone or from the account. null when it is none
   let s; try { s = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return null; } if (s && s.driverbro && s.save) s = s.save; if (!s || typeof s !== 'object' || !s.km || typeof s.km !== 'object') return null;
-  const g = { at: Number.isFinite(s.at) ? s.at : 0, km: {}, look: {}, own: {}, cars: [], due: [] }; for (const [k, v] of Object.entries(s.km)) if (Number.isFinite(v) && v >= 0) g.km[k] = v; for (const id of SLOTS) { const d = valid(s.own && s.own[id]); if (d) { g.own[id] = d; setOwn(id, d); } }
+  const g = { at: Number.isFinite(s.at) ? s.at : 0, km: {}, look: {}, own: {}, cars: [], due: [], keys: {} }; for (const [k, v] of Object.entries(s.km)) if (Number.isFinite(v) && v >= 0) g.km[k] = v; for (const id of SLOTS) { const d = valid(s.own && s.own[id]); if (d) { g.own[id] = d; setOwn(id, d); const k = s.own[id].key; if (typeof k === 'string' && /^[\w-]{1,40}$/.test(k)) g.keys[id] = k; } }
   const ids = [...KNOWN(), ...SLOTS.filter(id => g.own[id])]; let fit = {}; try { fit = readFit(s.fit, ids, now); } catch (e) { } for (const id of ids) { let l = lookOf(id, s.look && s.look[id]); try { if (fit[id]) for (const e of fit[id].q.slice(0, progress(fit[id], now).done)) l = fitted(l, e); } catch (e) { } g.look[id] = l; }
   try { const q = { km: g.km, own: g.own, gar: null }; q.gar = s.gar && rules.readGar(s.gar, q, now) || rules.newGar(q, true); rules.arrive(q, now); g.cars = rules.slots(q).filter(id => id && rules.inGarage(q, id)); g.due = q.gar.orders.map(o => o.id); } catch (e) { console.error(e); } return g;
 }
-export function useGarage(g) { if (!g || typeof g !== 'object') return; const ids = l => (Array.isArray(l) ? l : []).filter(id => typeof id === 'string').slice(0, 30); garage.at = Number.isFinite(g.at) ? g.at : 0; garage.look = g.look && typeof g.look === 'object' ? g.look : {}; garage.km = g.km && typeof g.km === 'object' ? g.km : {}; garage.own = {}; for (const id of SLOTS) { const d = valid(g.own && g.own[id]); if (d) { garage.own[id] = d; setOwn(id, d); } } garage.cars = ids(g.cars); garage.due = ids(g.due); }
+export function useGarage(g) { if (!g || typeof g !== 'object') return; const ids = l => (Array.isArray(l) ? l : []).filter(id => typeof id === 'string').slice(0, 30); garage.at = Number.isFinite(g.at) ? g.at : 0; garage.look = g.look && typeof g.look === 'object' ? g.look : {}; garage.km = g.km && typeof g.km === 'object' ? g.km : {}; garage.own = {}; for (const id of SLOTS) { const d = valid(g.own && g.own[id]); if (d) { garage.own[id] = d; setOwn(id, d); } } garage.cars = ids(g.cars); garage.due = ids(g.due); garage.keys = {}; for (const id of SLOTS) if (g.keys && typeof g.keys[id] === 'string') garage.keys[id] = g.keys[id]; }
+export const nameOf = id => SLOTS.includes(id) ? garage.keys[id] ? `${id}:${garage.keys[id]}` : null : id; // what the account calls this car
 const can = () => [...KNOWN(), ...SLOTS.filter(id => garage.own[id])];
 export const owned = id => garage.cars.includes(id);
 // All cars come from DriverLand: what stands in the garage there can fight here, the rest has to be ordered there first. An empty garage lends you the Yugo, there and here
