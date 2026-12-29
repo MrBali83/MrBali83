@@ -1,6 +1,6 @@
-# Connecting a game, written for ScrapLand
+# Connecting a game to the account
 
-ScrapLand does not exist yet, and this guide invents nothing about it. It says what its developers do once the game is designed, so that it shares the account, the scrap, the kilometres and the equipment with DriverLand and ZombieLand. Both of those are connected in exactly this way; `games/driverland/cloud.js` and `games/zombieland/cloud.js` are the living examples.
+This guide says what the developers of a game do so that it shares the account, the scrap, the kilometres and the equipment with our other games. It was written for ScrapLand before that game existed, and ScrapLand was then connected with it. All three games are connected in exactly this way; `games/scrapland/cloud.js` is the shortest living example. The code below uses ScrapLand's name, because the test server knows it, but what it pays, counts and sells is made up.
 
 It takes three things: a few lines in the server's catalogue, two shared files in the game, and one small file that knows the game.
 
@@ -11,7 +11,7 @@ sh test/tools.sh        # once: fetches PostgreSQL, PostgREST and Deno into test
 node test/stack.mjs     # a complete copy of the server on this computer, http://127.0.0.1:8787/functions/v1/games/v1
 ```
 
-Everything can be tried there, nothing of it is live, and it is gone when it stops. ScrapLand is already open on the test server. On the live server it answers `game_not_open` until step 5.
+Everything can be tried there, nothing of it is live, and it is gone when it stops. A game without a line in the catalogue, or with the status `planned`, gets the answer `game_not_open` (step 5).
 
 ## 2. Tell the server about the game
 
@@ -112,12 +112,13 @@ For a game made with another tool the API is enough. These rules keep it safe; `
 
 ## 5. Before it goes live
 
-1. Set ScrapLand's status to `live` and its Android package in the first lines of `server/catalogue.sql`, and run that file on the live database. It can be run again at any time.
+1. Give the game its line with the status `live` and its Android package at the top of `server/catalogue.sql`, and run that file on the live database. It can be run again at any time.
 2. Run all tests: `node --test test/`. Add one like `test/zombieland.test.mjs` for the real game.
 3. Check by hand: a guest without internet, one tap after signing in to another game, two devices, a purchase on both without internet, a backup, starting over, signing out.
-4. Raise `purse_start` only if players have scrap from before the account. A game pays at most 150 scrap a minute and 60,000 a day until its `pay` in the same lines says something else.
+4. In the same line, `purse_start` and `purse_per` say how much scrap a guest may bring along at the first sign-in: a fixed amount, and so much for each thing the game has counted. With nothing there a guest loses what was earned before the account. `pay` says how much the game can pay in a minute and in a day.
 5. A fill-up is known to the server already: `account.spend('fuel', 7)`, up to 35 scrap.
+6. When the app can read the saves of several of our games, give all of them with `others()` instead of `other()`: one tap signs in with any of them, and what they earned without internet counts at once. When there is a game whose save the app cannot read, set `blind: true`: then the server is asked who comes by ship. DriverLand does that for ScrapLand.
 
-## What the person has decided for ScrapLand so far
+## What ScrapLand does with it
 
-Same account, same scrap, own app, own progress. A fill-up costs 7 scrap for a car, 14 for an SUV and 35 for a truck, as in the other two games. Nitro works in all three games, two seconds a shot, and is fitted only in DriverLand's workshop. Everything else about its gameplay is open.
+Same account, same scrap, own app (`eu.mrbali83.scrapland`), own progress. It pays 5 scrap for a car without a make, 20 for a rival, 40 for a flag brought home and 100 for a battle won, and counts all of them. A guest may bring along 500 scrap and what those counters explain. Nothing is sold there. All cars come out of DriverLand's garage, nitro works when DriverLand's workshop has fitted it, and the chosen flag follows the player. Its lines in `server/catalogue.sql` are the example to copy.

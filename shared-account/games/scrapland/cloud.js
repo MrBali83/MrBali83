@@ -8,10 +8,10 @@ import { CARS } from 'driverbro/cars.js';
 const LOOK = { bg: '#17110c', ink: '#f8ecd2', dim: '#c4b292', hot: '#ffc21f', on: '#17110c', plain: '#4a3322', field: '#35271c', line: '#5b3a22', round: '10px', font: '600 18px/1.3 "Saira Condensed",sans-serif', head: '"Black Ops One",sans-serif' };
 const SUMS = { runs: 'runs', won: 'won', kills: 'rivals', smashed: 'smashed', flags: 'flags' }, CAR = /^[a-z0-9]{2,20}$/; // the save's name for it, and the account's
 const num = v => Number.isFinite(+v) && v > 0 ? Math.floor(v) : 0, obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-export function connect(h, options) { // h: { save, persist(), busy(), playing(), other() DriverLand's save, again() the garage has changed, restore(s), wipe(), toast(t), changed() }
+export function connect(h, options) { // h: { save, persist(), busy(), playing(), others() the saves of DriverLand and ZombieLand, again() the garage has changed, restore(s), wipe(), toast(t), changed() }
   const { save } = h; let ready = false, had = {}, seen = {};
   const host = {
-    game: 'scrapland', save, persist: h.persist, busy: h.busy, playing: h.playing, other: h.other, say: t => h.toast(t),
+    game: 'scrapland', save, persist: h.persist, busy: h.busy, playing: h.playing, others: h.others, say: t => h.toast(t),
     km() { const o = {}; for (const [n, km] of Object.entries(obj(save.kms))) if (CAR.test(n.replace(/:[a-z0-9]{4,12}$/, ''))) o[n] = Math.floor(km * 1000); return o; },
     top: () => save.best > 0 ? { best: save.best } : {},
     claim(s) { const c = { scrap: num(s.scrap), stats: {}, km: {}, things: {} }; for (const k in SUMS) if (num(s[k])) c.stats[SUMS[k]] = num(s[k]); if (num(s.best)) c.stats.best = num(s.best); for (const [n, km] of Object.entries(obj(s.kms))) if (num(km * 1000)) c.km[n] = num(km * 1000); return c; },

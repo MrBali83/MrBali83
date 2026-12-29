@@ -10,15 +10,15 @@ As of 29 December 2026. **The server is live since 28 December.** The tests belo
 | `test/sdk.test.mjs` | 33 of 33 | `account.js` with small model games: two devices, lost answers, no internet, a server that is closed, old and damaged copies of a save, a device with an older version of a game, two devices that come to rest, a third game on the same phone, a ship with a lost answer, a dead line, a guest, another player or a car that came a moment ago, the cars of DriverLand on a device without it, and 200 random events over a terrible connection |
 | `test/sheet.test.mjs` | 7 of 7 | the account's screen on a phone-sized page, also scrolled and pulled down with a finger, and in ScrapLand |
 | `test/guide.test.mjs` | 3 of 3 | the example of the guide for ScrapLand, word for word, and the API description against the server |
-| `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.47.0 on two pretend phones |
-| `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.67.1 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
+| `test/driverland.test.mjs` | 14 of 14 | the real DriverLand 5.50.0 on two pretend phones |
+| `test/zombieland.test.mjs` | 19 of 19 | the real ZombieLand 0.68.0 on two pretend phones, also with its workshop crane, flags, door logos, fuel for scrap and the rocket launcher |
 | `test/showroom.test.mjs` | 6 of 6 | the same DriverLand and its Sprinter for 3,000 scrap: ordered, taken back, delivered and scrapped on two phones |
 | `test/garage.test.mjs` | 8 of 8 | its garage places for 10,000 scrap each and one car exchanged for another, with two phones, also without internet; the open hangar follows the other phone; the look of a car comes along whole, also fields this version does not know |
-| `test/used.test.mjs` | 7 of 7 | used cars of the showroom on two phones: ordered, cancelled, scrapped, bought again, also without internet, with an older version and as a guest. Run with DriverLand 5.43.0, the first that sells them |
-| `test/ship.test.mjs` | 10 of 10 | both games on one phone, with the buttons a player taps: a car goes to ZombieLand by ship and home again, in the middle of a run, without internet, with 4.5 and 9 seconds for every answer, as a guest, with an imported car, with one that has no place there and with one that is scrapped on the way |
-| `test/cars.test.mjs` | 7 of 7 | both games on a phone and ZombieLand alone on a tablet: ordered, delivered, painted and scrapped cars are known there, the list of cars says the same on both, also after a restart without internet, with another player in DriverLand and with half a save |
-| `test/both.test.mjs` | 9 of 9 | both games on one phone, and a second phone |
-| `test/scrapland.test.mjs` | 11 of 11 | the real ScrapLand 0.1.0 (its source on the day before the first release) next to both other games on one phone, and alone on a tablet: old scrap of a guest, one tap to sign in, a battle that pays into all three games, no internet, kilometres, garage, nitro and flag on the tablet, the ship there and home, signing out |
+| `test/used.test.mjs` | 7 of 7 | used cars of the showroom on two phones: ordered, cancelled, scrapped, bought again, also without internet, with an older version and as a guest. First run with DriverLand 5.43.0, the first that sells them |
+| `test/ship.test.mjs` | 10 of 10 | DriverLand and ZombieLand on one phone, with the buttons a player taps: a car goes to ZombieLand by ship and home again, in the middle of a run, without internet, with 4.5 and 9 seconds for every answer, as a guest, with an imported car, with one that has no place there and with one that is scrapped on the way |
+| `test/cars.test.mjs` | 7 of 7 | DriverLand and ZombieLand on a phone and ZombieLand alone on a tablet: ordered, delivered, painted and scrapped cars are known there, the list of cars says the same on both, also after a restart without internet, with another player in DriverLand and with half a save |
+| `test/both.test.mjs` | 9 of 9 | DriverLand and ZombieLand on one phone, and a second phone |
+| `test/scrapland.test.mjs` | 11 of 11 | the real ScrapLand 0.1.0 next to both other games on one phone, and alone on a tablet, and the same with the three pages out of the released apps: old scrap of a guest, one tap to sign in, a battle that pays into all three games, no internet, kilometres, garage, nitro and flag on the tablet, the ship there and home, signing out |
 | ScrapLand's own `test/account.mjs` | 8 of 8 | ScrapLand alone: a guest, a new account, a whole battle, two phones, a restart without internet, a backup, starting over |
 | `test/rich.test.mjs` | 3 of 3 | two full saves from before the account come together: the scrap of both games is added up and every part is kept, whichever game signs in first |
 | `test/live.mjs` | 17 of 17 steps **on the live server** | accounts, old saves, duplicates, two devices, limits, the ship, the cars, ScrapLand, what is closed to strangers. Half of the calls took under 0.21 s, the slowest 0.66 s, and right after a pause about twice as long |
@@ -32,11 +32,11 @@ Both apps were packed separately from these versions, each with its own package 
 
 | | |
 |---|---|
-| Same account in both games | yes, also with one tap from one to the other |
+| Same account in all games | yes, also with one tap from one to the other |
 | Scrap is in step | yes, at once on the same phone, otherwise with the next exchange |
 | No transaction twice | yes: the same request twice, a lost answer, an old copy of the save, two devices at the same moment |
 | Kilometres are in step | yes, none counts twice, also where both games already shared them on the phone |
-| Things move correctly | yes for nitro, the only thing both games support. Weapons and armour follow the account on every device with ZombieLand |
+| Things move correctly | yes for nitro, the only thing all of them support. Weapons and armour follow the account on every device with ZombieLand |
 | Each game's progress is its own | yes |
 | Play without internet harms nothing | yes |
 | Old saves survive | yes, with saves from before the account |
@@ -46,7 +46,7 @@ Both apps were packed separately from these versions, each with its own package 
 
 1. **More real devices.** The tests use a browser that pretends to be a phone. So far two real players use it on four devices, and all of their first 18 journeys by ship arrived.
 2. **DriverLand has no weapons and no armour.** ZombieLand's can be used there once DriverLand supports them. The system needs one line per thing for that.
-3. **ScrapLand does not exist.** The guide, the test server and its place in the catalogue are ready.
+3. **ScrapLand on a real phone.** Its first version, 0.1.0, is in the store since 29 December 2026 and was tested exactly as released, next to DriverLand 5.50.0 and ZombieLand 0.68.0. DriverLand's ship to ScrapLand opens with one of its next versions, and only then does DriverLand notice who comes home from there.
 4. **A new password works by recovery code, not by email.** An email needs a mail service.
 5. **No copy of the database outside of it**, because the free plan makes none. Every account keeps its own state of the last two weeks inside.
 6. **The free plan's limits**: 500,000 calls and 2 million messages for playing with friends a month, and a pause after a week in which nobody plays. If it is ever closed, the games go on and send everything later.

@@ -1,10 +1,10 @@
 # Shared account
 
-One account, one purse of scrap, shared kilometres and things that move along, for three separate Android games: DriverLand, ZombieLand and, later, ScrapLand.
+One account, one purse of scrap, shared kilometres and things that move along, for three separate Android games: DriverLand, ZombieLand and ScrapLand.
 
 - [How it works](docs/SYSTEM.md): drawing, database, security, old players, running it
 - [The API](docs/API.md)
-- [Connecting a game, written for ScrapLand](docs/INTEGRATION.md)
+- [Connecting a game to the account](docs/INTEGRATION.md)
 - [What was tested, and what is open](docs/TESTS.md)
 
 ```sh

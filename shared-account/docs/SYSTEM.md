@@ -9,11 +9,11 @@ flowchart TB
   subgraph phone[Phone or tablet]
     DL["DriverLand (own app, own save)"] --- C1[account.js + sheet.js + cloud.js]
     ZL["ZombieLand (own app, own save)"] --- C2[account.js + sheet.js + cloud.js]
-    SL["ScrapLand (planned, own app)"] -.- C3[the same two files + its own cloud.js]
+    SL["ScrapLand (own app, own save)"] --- C3[account.js + sheet.js + cloud.js]
     C1 <-. "one tap to sign in, only between our own apps" .-> C2
+    C1 -. "the same" .-> C3
   end
-  C1 & C2 -- "HTTPS, own token" --> F
-  C3 -. later .-> F
+  C1 & C2 & C3 -- "HTTPS, own token" --> F
   subgraph supabase[Supabase, free plan]
     F["Edge Function games: addresses, sizes, tokens, error messages"] -- "secret key, never in an app" --> A["games_api(): the only way in"]
     A --> M1[accounts and sessions]
@@ -33,7 +33,7 @@ flowchart TB
 | `sdk/account.js`, `sdk/sheet.js` | the same in every game: exchange, offline, conflicts, and the account's screen |
 | `games/<game>/` | what differs: `cloud.js` knows the game's save, `edits.mjs` puts it into the game's source |
 | `test/` | all tests, and a complete copy of the server for this computer |
-| `docs/` | [the API](API.md), [the guide for ScrapLand](INTEGRATION.md), [tests and open points](TESTS.md) |
+| `docs/` | [the API](API.md), [how to connect a game](INTEGRATION.md), [tests and open points](TESTS.md) |
 
 ## Four ideas that hold it together
 
@@ -83,7 +83,7 @@ erDiagram
 
 ## What is shared, and what stays with the game
 
-Shared: scrap, kilometres, statistics, achievements and things. Weapons, armour and equipment keep their level and stay on the car they are on. A game sees only things that have a line in `item_games`. Today **nitro** works in both games; DriverLand has no weapons and no armour, so ZombieLand's stay in ZombieLand until DriverLand supports them. One line per thing switches them on.
+Shared: scrap, kilometres, statistics, achievements and things. Weapons, armour and equipment keep their level and stay on the car they are on. A game sees only things that have a line in `item_games`. Today **nitro** works in all three games; DriverLand has no weapons and no armour, so ZombieLand's stay in ZombieLand until DriverLand supports them. One line per thing switches them on.
 
 Not shared: levels, runs, records, colours, garages, settings. Every game keeps its own save. A copy of it goes along in small pieces with the time each piece last changed, so a new paint on the phone and a new level on the tablet both survive.
 
@@ -93,7 +93,9 @@ DriverLand's harbour gets a ship to each of the other games. When it leaves, the
 
 A car never leaves its garage in DriverLand, so it can neither be doubled nor get lost. The server knows three things apart: which cars stand in the garage DriverLand saved last, which of them the other game has room for (`cars` in the table `games`), and what they are called there. DriverLand's Sprinter is ZombieLand's van, open cars stay at home, and an imported car goes by its shape. A car that only ZombieLand has opened does not become one of DriverLand's on the way back.
 
-Paint and rims travel in the ticket, equipment and kilometres are in the account anyway. Without internet the ship leaves too, only without a car. The ship to ScrapLand gets the answer `game_not_open` until that game exists.
+Paint and rims travel in the ticket, equipment and kilometres are in the account anyway. Without internet the ship leaves too, only without a car.
+
+DriverLand's installed app cannot read ScrapLand's save. When it comes to the front it asks the server without a ticket, and the server names only a ship of the same player that left on this same device.
 
 ## Without internet
 
