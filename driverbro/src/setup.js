@@ -16,6 +16,9 @@ export const SETUP = {
   hxcrane: { m: 17, soft: .32, br: .74, rg: 1.1, ff: .5, hc: 1.38, h: 3.5, sag: .21, z: .48, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.2, on: LORRY },
   hxcargo: { m: 14, soft: .32, br: .76, rg: 1.1, ff: .5, hc: 1.34, h: 3.5, sag: .21, z: .47, mu: 1.48, lat: .30, drive: '4', gears: 8, lock: .9, pk: .42, abs: 1, tc: 1, esc: 1, steer: 3.3, on: LORRY },
 };
+// other tyres from the workshop (look.y): the grip on every surface and how much loose ground slows the car down. 0 = what the car comes with
+const SHOES = [null, [{ ...SPORT, road: 1.04, deck: 1.04, wroad: 1.02 }, 1.12], [{ road: .99, wroad: 1, sand: 1.03, gravel: 1.04, mud: 1.10, damp: 1.06, snow: 1.14 }, .78], [{ ...KNOBBY, road: .93, deck: .94, wroad: .94, sand: 1.08, mud: 1.30, snow: 1.30 }, .55]];
+export const shod = (spec, y) => { const s = SHOES[y]; return s ? { ...spec, phys: { ...spec.phys, on: s[0], soft: (spec.phys.soft > .6 || !spec.phys.soft ? 1 : .8) * s[1] } } : spec; };
 export const DIESEL = ['astra', 'zafira', 'sprinter']; // small cars with a diesel engine: no nitro
 export const isTruck = id => id === 'hauler' || id === 'hxcrane' || id === 'hxcargo'; // big trucks: air brakes, a high cab, the reversing beep
 export const ENG = {

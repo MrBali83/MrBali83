@@ -38,7 +38,7 @@ export class Lift {
     this.pallet = this.mesh([...[-.5, -.25, 0, .25, .5].map(z => box(1.5, .04, .18, '#8a6a44', 0, .14, z)), ...[-.65, 0, .65].map(x => box(.10, .12, 1.15, '#6b5033', x, .06, 0))]);
   }
   load(id, k, v, o) { // the part of this step, made once
-    const key = id + k + JSON.stringify(v); if (this.key === key) return; this.key = key; if (this.part) { this.part.removeFromParent(); this.part.geometry.dispose(); } const home = k === 'g' && id.startsWith('hx'), name = home ? 'home' : k, [l, h] = k === 'w' ? [[...tyre(-.38, 0, RIMS[v[0]][1] || STEEL), ...tyre(.38, 0, RIMS[v[0]][1] || STEEL)], .37] : PARTS[name](); this.part = this.mesh(l); this.h = h; this.big = home;
+    const key = id + k + JSON.stringify(v); if (this.key === key) return; this.key = key; if (this.part) { this.part.removeFromParent(); this.part.geometry.dispose(); } const home = k === 'g' && id.startsWith('hx'), name = home ? 'home' : k, [l, h] = k === 'w' ? [[...tyre(-.38, 0, v[2] || RIMS[v[0]][1] || STEEL), ...tyre(.38, 0, v[2] || RIMS[v[0]][1] || STEEL)], .37] : PARTS[name](); this.part = this.mesh(l); this.h = h; this.big = home;
     const g = o.geo, mid = (g.x0 + g.x1) / 2, rear = id === 'scorpion', truck = o.truck, nose = truck ? g.x1 - 1.9 : rear ? g.x0 + .7 : g.x1 - .75;
     this.at = home ? [g.x0 + 3.2, 1.75 + h, 0] : k === 'g' ? [mid - .2, o.top + h - .02, 0] : k === 'a' ? [truck ? g.x1 - .9 : mid, o.top + .1, 0] : k === 'n' ? [g.x1 * .32, Math.max(1.2, o.top - .25), g.hw + .04] : k === 'b2' ? [g.x0 - .15, .32, 0] : k === 'w' ? [mid + .1, .37, g.hw + .55] : [nose, truck ? o.top * .62 : .82 + h * .4, truck ? g.hw + .35 : 0]; // where it goes on the car
   }

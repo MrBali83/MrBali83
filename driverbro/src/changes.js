@@ -1,5 +1,10 @@
 // What changed in each version, newest first. Shown when the version is tapped in Settings.
 export const CHANGES = [
+  ['5.52.0', '29 Dec 2026', [
+    'Ten new rims in the workshop: mesh, turbine, deep dish, twin spoke, three spoke, slim ten, seven split, beadlock, steel and aero disc. Every rim has a small picture',
+    'Rims in 11 colours, also the ones your car came with',
+    'Three kinds of tyres: road tyres hold best on the road, mud tyres in mud, sand and snow, all-terrain tyres are in between. They fit every car',
+  ]],
   ['5.51.0', '29 Dec 2026', [
     'The orange ship in the harbour sails now: drive on board, stop in the yellow box and it takes you to ScrapLand. When you come back you stand on the quay in front of it',
     'No more short stops at night or in fog when the extra graphics switch on or off while you drive',
