@@ -16,7 +16,7 @@ export function connect(h) { // h: { save, cars, persist(), now(), busy(), drivi
   const { save } = h, ids = h.cars.map(c => c.id), each = (s, f) => { for (const id of ids) { const n = nameOf({ own: {}, ...s }, id); if (n) f(id, n); } }, idOf = name => ids.find(id => nameOf(save, id) === name); let asking = false; // claim() only wants to know what the old ride money is worth
   const records = s => { const o = {}; each(s, (id, n) => { if (s.top && s.top[id] >= 1) o['top:' + n] = Math.floor(s.top[id]); if (s.best && s.best[id] > 0) o['sprint:' + n] = Math.round(s.best[id] * 100); }); return o; };
   const host = {
-    game: 'driverland', save, persist: h.persist, busy: h.busy, playing: h.driving, other: h.other, say: t => h.toast(t),
+    game: 'driverland', save, persist: h.persist, busy: h.busy, playing: h.driving, other: h.other, blind: true /* the app reads ZombieLand's save, not ScrapLand's */, say: t => h.toast(t),
     km() { const o = {}; each(save, (id, n) => { o[n] = metres(save.sync.km[n]); }); return o; },
     top: () => records(save),
     claim(s) { // kilometres driven in ZombieLand are its own to claim, and after a reset only those count that the player still has. A backup from before 5.34 still has its ride money in euros

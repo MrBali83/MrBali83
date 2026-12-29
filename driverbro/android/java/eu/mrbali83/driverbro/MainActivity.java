@@ -30,10 +30,10 @@ public class MainActivity extends Activity {
     private Photo photo;
     private volatile String link = "";
 
-    /** The room in the link that opened the game, or nothing. */
+    /** The link that opened the game: a room, or a car in the showroom. Nothing for any other. */
     private static String linkOf(Intent i) {
         String s = i == null || i.getData() == null ? "" : i.getData().toString();
-        return s.matches("driverland://join/[A-Z0-9]{4,12}") ? s : "";
+        return s.matches("driverland://(join/[A-Z0-9]{4,12}|showroom/[a-z0-9]{2,12})") ? s : "";
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -52,8 +52,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int maxHz() { return fastest() == null ? 60 : Math.round(fastest().getRefreshRate()); }
         @JavascriptInterface public void refresh(int hz) { runOnUiThread(() -> rate(hz)); }
         /** Opens our zombie game, which reads the garage by itself. False when it is not installed. */
-        @JavascriptInterface public boolean zombie() {
-            Intent i = getPackageManager().getLaunchIntentForPackage("eu.mrbali83.zombiedrive");
+        @JavascriptInterface public boolean zombie() { return go("eu.mrbali83.zombiedrive"); }
+        /** Opens our car battle game. False when it is not installed. */
+        @JavascriptInterface public boolean scrap() { return go("eu.mrbali83.scrapland"); }
+        private boolean go(String game) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(game);
             if (i == null) return false;
             try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
         }
@@ -61,7 +64,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String zombieSave() {
             return Other.save(MainActivity.this, "eu.mrbali83.zombiedrive");
         }
-        /** The room another of our games sent us to, once. Empty when there is none. */
+        /** The room or the car another of our games sent us to, once. Empty when there is none. */
         @JavascriptInterface public String link() { String l = link; link = ""; return l; }
         /** Opens a room of one of the other two games. False when that game is not installed or does not know the link. */
         @JavascriptInterface public boolean openLink(String url) {

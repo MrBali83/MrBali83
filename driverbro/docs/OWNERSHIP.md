@@ -76,3 +76,4 @@ Car names and brands belong to their makers. The cars are drawn after real ones,
 | 5.48 | Showroom as an exhibition hall in the style of the garage, ordering in the hall |
 | 5.49 | Tidy settings in groups, parked cars, industrial area, extras rest sooner |
 | 5.50 | Mountain with a winding road, viewpoints and a wide view over the towns and the harbour |
+| 5.51 | The second ship opens ScrapLand, a link that opens the showroom at one car |
