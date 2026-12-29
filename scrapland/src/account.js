@@ -48,7 +48,7 @@ export class Account {
        best        for pieces where the better one counts and not the newer one: {level: Math.max}. Also by the word before the colon. It gives undefined when neither is better: then the newer one counts
        swap(save)  replaces the whole progress with another save, or with a fresh start when it is null
        busy()      true while a run or a drive is on: then only the scrap changes.  playing(): true while time counts
-       other()     the save of another of our games on this phone, or null
+       other()     the save of another of our games on this phone, or null.  blind: true when it cannot give the save of every one of them: then the server is asked who comes by ship
        say(text)   a short message.  changed(): something to show has changed */
   constructor(host, { home = HOME, box = window.localStorage, web = (...a) => fetch(...a), now = Date.now } = {}) {
     Object.assign(this, { host, home, web, now, token: '', lost: null, half: null, docking: null, guest: null, late: false, seen: false, busyNet: null, fails: 0, next: 0, told: 0, wake: 0, seconds: 0, error: '', code: '' }); if (host.save.acct) host.save.acct = clean(host.save.acct);
@@ -162,8 +162,8 @@ export class Account {
     const a = this.my; if (!(a.there > whole(obj(a.garage).rev))) return; const r = await this.call('GET', '/garage'); if (this.my !== a) return; a.garage = { rev: whole(r.rev), d: obj(r.d) }; this.host.persist(); this.host.changed();
   }
   get garage() { const a = this.my; return a && a.garage && Object.keys(obj(a.garage.d)).length ? a.garage.d : null; } // {'gar:leon': [time, 1], 'order:bmw': [time, {from, to}], 'look:leon': [time, {...}], own1: [time, {...}]}, null for what is gone. null: the account knows of no garage
-  async pass() { // a ticket in the save: the other game finds it there and can sign in with one tap. Backups leave it out
-    const a = this.my; if (this.mate() || a.pass && a.pass.until > this.now() + 3 * DAY) return; const r = await this.call('POST', '/sessions/ticket', {}); if (this.my !== a) return; a.pass = { t: r.ticket, until: Date.parse(r.expires) }; this.host.persist();
+  async pass() { // a ticket in the save: each of the other games finds it there and can sign in once with one tap. A new one after every start, because they may have used the old one. Backups leave it out
+    const a = this.my; if (this.passed === a && a.pass && a.pass.until > this.now() + 3 * DAY) return; const r = await this.call('POST', '/sessions/ticket', {}); if (this.my !== a) return; a.pass = { t: r.ticket, until: Date.parse(r.expires) }; this.passed = a; this.host.persist();
   }
   offer() { const o = obj(obj(this.host.other && this.host.other()).acct); return !this.on && o.pass && o.pass.until > this.now() && (!this.my || this.my.id === o.id) ? { name: o.name, avatar: o.avatar, id: o.id } : null; } // somebody is signed in over there
 
@@ -178,10 +178,11 @@ export class Account {
   }
   arrive() { return this.docking = this.docking || this.dock().catch(() => {}).then(() => { this.docking = null; }); } // looks for somebody who came by ship. A ticket is short, so this happens as soon as the game is in front, also in the middle of a run. landing() tells the game
   async dock() {
-    const { host, box } = this, k = 'trip.' + host.game, o = obj(obj(host.other && host.other()).acct), { t, from, to, until } = obj(o.trip); if (to !== host.game || typeof t !== 'string' || t === box.get(k)) return;
+    const { host, box } = this, k = 'trip.' + host.game, o = obj(obj(host.other && host.other()).acct); let { t, from, to, until } = obj(o.trip);
+    if (to !== host.game || typeof t !== 'string' || t === box.get(k)) { if (!host.blind || !this.on || Math.abs(this.now() - (this.asked || 0)) < 1e4) return; this.asked = this.now(); t = ''; } // no ticket. Somebody may have come from a game whose save cannot be read from here: the server knows
     if (!this.on) { if (until > this.now() && this.hint !== t) { this.hint = t; this.guest = { from, car: null, load: {}, why: 'guest', at: this.now() }; } return; } // signed in only over there. The ticket waits
     const a = this.my; let r; try { r = await this.call('POST', '/journeys/land', { ticket: t }, { short: 8000 }); } catch (e) { if (['offline', 'server', 'too_many', 'signed_out'].includes(e.code)) return; r = e.code === 'other_player' ? { why: e.code } : null; } // without internet it tries again the next time
-    box.set(k, t); if (!r || this.my !== a) return; a.land = { from, car: r.car || null, load: obj(r.load), why: r.why || '', at: this.now() }; host.persist();
+    if (t) box.set(k, t); if (!r || this.my !== a) return; a.land = { from: r.from || from, car: r.car || null, load: obj(r.load), why: r.why || '', at: this.now() }; host.persist();
   }
   async landing() { // when the game can take somebody in -> null, or once {from, car, load, why}. It may be asked often: without a new ticket nothing is sent
     await this.arrive(); const a = this.my, l = a && a.land || this.guest; this.guest = null; if (a && a.land) { a.land = null; this.host.persist(); } return l && Math.abs(this.now() - l.at) < DAY ? l : null;
