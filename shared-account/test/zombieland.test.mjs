@@ -11,7 +11,7 @@ const go = (x, id) => x.evaluate(id => { const G = GAME; G.title(); G.choose(id)
 const kill = (x, kinds) => x.evaluate(kinds => { const G = GAME; for (const k of kinds) { const z = G.spawn(k, G.car.x + 14, G.car.z + 3); G.hit(z, 1e6, 1, 0, 0); } }, kinds); // as if by a bullet
 const next = x => x.evaluate(() => { GAME.wave(); if (GAME.mode === 'pick') GAME.perkUp('rate'); }); // the next level, with its upgrade
 const buy = (x, k) => x.evaluate(k => { const o = GAME.offers().find(o => o.k === k); if (!o) return 'not offered'; const had = GAME.save.scrap; GAME.buy(o); return had - GAME.save.scrap; }, k), pick = (x, id) => x.evaluate(id => { GAME.title(); GAME.choose(id); }, id);
-before(async () => { S = await start({ scrapland: false }); B = await launch(); }); after(async () => { if (B) await B.close(); if (S) S.stop(); });
+before(async () => { S = await start(); B = await launch(); }); after(async () => { if (B) await B.close(); if (S) S.stop(); });
 
 test('a player from before the account keeps playing as a guest, and nothing is sent', async () => {
   one = phone(B, S.api, { files: { zombieland: JSON.stringify(OLD) } }); p = await one.start('zombieland', DIST); let s = await S_(p); assert.deepEqual([s.scrap, s.kills, s.saved, s.runs, s.best, s.gear.atlas.armour, s.store.length, s.id], [1540, 5200, 160, 30, 12, 2, 2, null]);

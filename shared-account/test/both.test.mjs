@@ -9,7 +9,7 @@ const km = id => d.evaluate(id => { DB.fetchOther && DB.fetchOther(); return Mat
 const fight = (x, kinds, far = 0) => x.evaluate(([kinds, far]) => { const G = GAME; G.title(); G.choose('atlas'); G.start(); if (G.mode === 'pick') G.perkUp('power'); G.dead.length = G.folk.length = 0; G.run.folkT = 1e9; for (const k of kinds) { const o = G.spawn(k, G.car.x + 14, G.car.z + 3); G.hit(o, 1e6, 1, 0, 0); } if (far) G.save.sync.km.atlas = (G.save.sync.km.atlas || 0) + far; G.end(); G.title(); }, [kinds, far]);
 const drive = (id, km) => d.evaluate(([id, km]) => { const s = DB.save; DB.pick(id); DB.setMode('drive'); s.km[id] += km; s.sync.km[id] = (s.sync.km[id] || 0) + km; DB.setMode('menu'); DB.cloud.host.persist(); }, [id, km]);
 const shot = async (x, n, G) => { if (!SHOTS) return; await x.evaluate(G => { if (G === 'GAME') for (let i = 0; i < 3; i++) GAME.step(1 / 60); window[G].draw(); }, G); await x.waitForTimeout(150); await x.screenshot({ path: `${SHOTS}/${n}.png` }); };
-before(async () => { S = await start({ scrapland: false }); B = await launch(); }); after(async () => { if (B) await B.close(); if (S) S.stop(); });
+before(async () => { S = await start(); B = await launch(); }); after(async () => { if (B) await B.close(); if (S) S.stop(); });
 
 test('without an account both games share kilometres on the phone as before', async () => {
   one = phone(B, S.api, { files: { driverland: JSON.stringify(D0), zombieland: JSON.stringify(Z0) } }); d = await one.start('driverland', DRIVER); z = await one.start('zombieland', ZOMBIE); await one.look(); await z.evaluate(() => GAME.fetchGarage()); await fight(z, ['walker'], 5); await one.look();

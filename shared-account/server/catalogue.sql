@@ -8,7 +8,9 @@ insert into games.games (key, title, package, status, purse_start, purse_per, pa
     '{"nomad": "nomad", "astra": "astra", "zafira": "zafira", "leon": "leon", "mazda": "mazda", "bmw": "bmw", "scorpion": "scorpion", "sprinter": "sprinter", "atlas": "atlas", "hauler": "hauler", "hxcrane": "hxcrane", "hxcargo": "hxcargo", "own": true}'),
   ('zombieland', 'ZombieLand', 'eu.mrbali83.zombiedrive', 'live', 5000, '{"kills": 15, "saved": 40, "runs": 400, "won": 1000, "best": 500}', '{"start": 2000, "rate": 150, "burst": 60000, "day": 60000}', 2,
     '{"nomad": "nomad", "astra": "astra", "zafira": "zafira", "leon": "leon", "mazda": "mazda", "bmw": "bmw", "sprinter": "van", "atlas": "atlas", "hauler": "hauler", "hxcrane": "hxcrane", "hxcargo": "hxcargo", "own": ["hatch", "saloon", "estate", "coupe", "super", "suv", "mpv", "pickup", "van", "bus"]}'),
-  ('scrapland', 'ScrapLand', null, 'planned', 0, '{}', default, 3, null)
+  -- it has the account from its first version on. What somebody played there without one comes along as far as their own counters explain it
+  ('scrapland', 'ScrapLand', 'eu.mrbali83.scrapland', 'live', 500, '{"smashed": 5, "rivals": 20, "flags": 40, "won": 100}', '{"start": 1500, "rate": 200, "burst": 40000, "day": 60000}', 3,
+    '{"nomad": "nomad", "astra": "astra", "zafira": "zafira", "leon": "leon", "mazda": "mazda", "bmw": "bmw", "scorpion": "scorpion", "sprinter": "sprinter", "atlas": "atlas", "hauler": "hauler", "hxcrane": "hxcrane", "hxcargo": "hxcargo", "own": true}')
 on conflict (key) do update set title = excluded.title, package = excluded.package, status = excluded.status, purse_start = excluded.purse_start, purse_per = excluded.purse_per, pay = excluded.pay, sort = excluded.sort, cars = excluded.cars;
 
 -- how: sum = a running total, max or min = a record. each: scrap for one, null = the game says how much, up to most. once: for things that pay more the first time, by car.
@@ -39,7 +41,16 @@ insert into games.rules (game, kind, how, stat, each, most, start, rate, burst, 
   ('zombieland', 'break', 'sum', null, null, 30, 1000, 100, 10000, 'something driven to pieces'),
   ('zombieland', 'runs', 'sum', 'runs', 0, 0, 100, 5, 1000, 'runs started'),
   ('zombieland', 'best', 'max', null, null, 60, 0, 0, 0, 'highest level'),
-  ('zombieland', 'other', 'sum', null, null, 50, 20, 1, 200, 'anything this list does not know yet')
+  ('zombieland', 'other', 'sum', null, null, 50, 20, 1, 200, 'anything this list does not know yet'),
+  ('scrapland', 'km', 'sum', null, 0, 0, 500000, 50000, 30000000, 'metres on the odometer, by car: km:leon'),
+  ('scrapland', 'play', 'sum', 'play', 0, 0, 600, 62, 260000, 'seconds played'),
+  ('scrapland', 'car', 'sum', 'smashed', 5, 0, 60, 12, 5000, 'a car without a make destroyed'),
+  ('scrapland', 'rival', 'sum', 'rivals', 20, 0, 20, 5, 2000, 'a rival destroyed, the computer or a friend'),
+  ('scrapland', 'flag', 'sum', 'flags', 40, 0, 9, 2.5, 900, 'a stolen flag brought home'),
+  ('scrapland', 'won', 'sum', 'won', 100, 0, 4, 0.8, 300, 'a battle won'),
+  ('scrapland', 'runs', 'sum', 'runs', 0, 0, 100, 5, 1000, 'battles started'),
+  ('scrapland', 'best', 'max', null, null, 200, 0, 0, 0, 'most points in one battle'),
+  ('scrapland', 'other', 'sum', null, null, 50, 20, 1, 200, 'anything this list does not know yet')
 on conflict (game, kind) do update set how = excluded.how, stat = excluded.stat, each = excluded.each, most = excluded.most, start = excluded.start, rate = excluded.rate, burst = excluded.burst, note = excluded.note;
 insert into games.rules (game, kind, how, stat, once, start, rate, burst, note) values
   ('driverland', 'scrapcar', 'sum', 'scrapped', '{"nomad": [100, 10], "astra": [150, 15], "zafira": [200, 20], "leon": [350, 35], "mazda": [250, 25], "bmw": [250, 25], "scorpion": [300, 30], "atlas": [500, 50], "hauler": [800, 80], "hxcrane": [1000, 100], "hxcargo": [900, 90], "sprinter": [1000, 100], "own1": [200, 20], "own2": [300, 30]}', 15, 0.2, 60, 'a car scrapped, by car: scrapcar:leon. The first time pays in full, then a tenth. A new one takes at least 5 minutes to arrive')
@@ -82,17 +93,18 @@ insert into games.items (key, game, title, kind, per, prices, moves) values
   ('tow', 'driverland', 'Tow truck', 'service', 'once', '[[100]]', false)
 on conflict (key) do update set game = excluded.game, title = excluded.title, kind = excluded.kind, per = excluded.per, prices = excluded.prices, moves = excluded.moves;
 
--- where each thing works. DriverLand and ScrapLand get a line here once they can really use one, not before.
+-- where each thing works. The other two games get a line here once they can really use a thing, not before.
 -- What is new here may have been sold already, by a game that was faster than this list: whoever paid for it gets it now
 select games.adopt(key) from games.items i where not exists (select 1 from games.item_games g where g.item = i.key);
 insert into games.item_games (item, game) select key, game from games.items on conflict do nothing;
-insert into games.item_games (item, game) values ('nitro', 'zombieland'), ('fuel', 'zombieland'), ('tow', 'zombieland') on conflict do nothing; -- nitro is fitted in DriverLand's workshop and works in both
+insert into games.item_games (item, game) values ('nitro', 'zombieland'), ('nitro', 'scrapland'), ('fuel', 'zombieland'), ('fuel', 'scrapland'), ('tow', 'zombieland') on conflict do nothing; -- nitro is fitted in DriverLand's workshop and works in all three
 
 insert into games.goals (key, game, title, stat, least, sort) values
   ('km100', null, 'First 100 km', 'km', 100, 10), ('km1000', null, '1,000 km', 'km', 1000, 11), ('km10000', null, '10,000 km', 'km', 10000, 12),
-  ('two', null, 'At home in two games', 'games', 2, 13), ('scrap10k', null, '10,000 scrap earned', 'earned', 10000, 14), ('scrap100k', null, '100,000 scrap earned', 'earned', 100000, 15),
+  ('two', null, 'At home in two games', 'games', 2, 13), ('three', null, 'At home in all three games', 'games', 3, 16), ('scrap10k', null, '10,000 scrap earned', 'earned', 10000, 14), ('scrap100k', null, '100,000 scrap earned', 'earned', 100000, 15),
   ('dkm500', 'driverland', '500 km in DriverLand', 'km', 500, 20), ('dtop200', 'driverland', 'Faster than 200 km/h', 'top:', 200, 21), ('dtop300', 'driverland', 'Faster than 300 km/h', 'top:', 300, 22),
   ('z100', 'zombieland', '100 zombies', 'kills', 100, 30), ('z1000', 'zombieland', '1,000 zombies', 'kills', 1000, 31), ('z10000', 'zombieland', '10,000 zombies', 'kills', 10000, 32),
   ('zsave50', 'zombieland', '50 survivors brought home', 'saved', 50, 33), ('zsave500', 'zombieland', '500 survivors brought home', 'saved', 500, 34),
-  ('zlevel10', 'zombieland', 'Level 10', 'best', 10, 35), ('zlevel30', 'zombieland', 'Level 30', 'best', 30, 36), ('zwon', 'zombieland', 'The sun is up', 'won', 1, 37)
+  ('zlevel10', 'zombieland', 'Level 10', 'best', 10, 35), ('zlevel30', 'zombieland', 'Level 30', 'best', 30, 36), ('zwon', 'zombieland', 'The sun is up', 'won', 1, 37),
+  ('swon1', 'scrapland', 'First battle won', 'won', 1, 40), ('swon25', 'scrapland', '25 battles won', 'won', 25, 41), ('scar100', 'scrapland', '100 cars destroyed', 'smashed', 100, 42), ('srival50', 'scrapland', '50 rivals destroyed', 'rivals', 50, 43), ('sflag10', 'scrapland', '10 flags brought home', 'flags', 10, 44)
 on conflict (key) do update set game = excluded.game, title = excluded.title, stat = excluded.stat, least = excluded.least, sort = excluded.sort;

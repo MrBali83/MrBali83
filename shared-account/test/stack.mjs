@@ -1,5 +1,5 @@
 // A copy of the live server on this computer, for tests and for trying things out: PostgreSQL, PostgREST and Deno, wired up the way Supabase does it.
-//   node stack.mjs            starts it and stays (the address is printed). ScrapLand is open here, so its developers can try everything
+//   node stack.mjs            starts it and stays (the address is printed)
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createServer, request } from 'node:http';
 import { createHmac, randomBytes } from 'node:crypto';
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; imp
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 
-export async function start({ scrapland = true, port = 0, quiet = true, tools = process.env.STACK || join(HERE, '.tools') } = {}) {
+export async function start({ port = 0, quiet = true, tools = process.env.STACK || join(HERE, '.tools') } = {}) {
   const pg = join(tools, 'node_modules/@embedded-postgres/linux-x64/native'), rest = join(tools, 'postgrest'), deno = join(tools, 'node_modules/.bin/deno');
   for (const f of [pg, rest, deno]) if (!existsSync(f)) throw new Error(`${f} is missing. Run test/tools.sh first`);
   const dir = mkdtempSync(join(tmpdir(), 'games-')), kids = [], base = 20000 + Math.floor(Math.random() * 20000), P = { pg: base, rest: base + 1, fn: base + 2 }, root = process.getuid && process.getuid() === 0, as = root ? { uid: +execFileSync('id', ['-u', 'postgres']), gid: +execFileSync('id', ['-g', 'postgres']) } : {};
@@ -21,7 +21,7 @@ export async function start({ scrapland = true, port = 0, quiet = true, tools = 
   for (let i = 0; ; i++) { try { sql('select 1'); break; } catch (e) { if (i > 80) throw e; await wait(100); } }
   // the roles and the open doors Supabase gives every project, so that a missing "revoke" is noticed here
   sql(`create schema extensions; create extension pgcrypto schema extensions; create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator; grant usage on schema public, extensions to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role; alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
-  sql('', { file: join(ROOT, 'server/schema.sql') }); sql('', { file: join(ROOT, 'server/catalogue.sql') }); if (scrapland) sql(`update games.games set status = 'live' where key = 'scrapland'`);
+  sql('', { file: join(ROOT, 'server/schema.sql') }); sql('', { file: join(ROOT, 'server/catalogue.sql') });
   const secret = randomBytes(32).toString('hex'), jwt = role => { const t = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ role, exp: 4102444800 })}`; return `${t}.${createHmac('sha256', secret).update(t).digest('base64url')}`; }, KEYS = { sb_publishable_test: jwt('anon'), sb_secret_test: jwt('service_role') };
   writeFileSync(join(dir, 'rest.conf'), `db-uri = "postgres://authenticator@127.0.0.1:${P.pg}/postgres"\ndb-schemas = "public"\ndb-anon-role = "anon"\ndb-pool = 20\njwt-secret = "${secret}"\nserver-host = "127.0.0.1"\nserver-port = ${P.rest}\nlog-level = "crit"\n`); chmodSync(join(dir, 'rest.conf'), 0o644);
   run(rest, [join(dir, 'rest.conf')]);
