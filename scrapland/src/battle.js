@@ -48,7 +48,7 @@ export class Battle {
     for (const f of G.fighters) if (f.on && !f.alive && !f.far && (f.back -= dt) <= 0) G.again(f);
   }
   show(dt, t) { // the flags as they stand, ride and lie
-    if (!this.flags) return; let mark = null; for (const q of this.flags) { if (!q) continue; const g = this.poles[q.i]; if (q.state === 'taken') { const f = q.by, c = f.car; g.position.set(c.geo.x0 * .62, c.s.h * .55, 0).applyQuaternion(c.q).add(c.ref(P)); g.quaternion.copy(c.q); g.scale.setScalar(.92); } else { q.turn += dt * .7; g.position.set(q.x, q.y + (q.state === 'down' ? .1 + .08 * Math.sin(t * 4) : .02), q.z); g.rotation.set(q.state === 'down' ? .16 : 0, q.turn, 0); g.scale.setScalar(1.15); } if (q.state === 'down') mark = q; }
+    if (!this.flags) return; let mark = null; for (const q of this.flags) { if (!q) continue; const g = this.poles[q.i]; if (q.state === 'taken') { const f = q.by, c = f.car; g.position.set(c.geo.x0 * .74, c.s.h * .40, -c.geo.hw * .80).applyQuaternion(c.q).add(c.ref(P)); g.quaternion.copy(c.q); g.scale.setScalar(.92); } else { q.turn += dt * .7; g.position.set(q.x, q.y + (q.state === 'down' ? .1 + .08 * Math.sin(t * 4) : .02), q.z); g.rotation.set(q.state === 'down' ? .16 : 0, q.turn, 0); g.scale.setScalar(1.15); } if (q.state === 'down') mark = q; }
     const me = this.G.me(), r = this.ring; if (me && me.carry !== null && me.alive) { r.visible = true; r.position.set(BASES[me.i].x, over(BASES[me.i].x, BASES[me.i].z) + .06, BASES[me.i].z); r.material.color.set(TEAM[me.i]); r.scale.setScalar(1 + .08 * Math.sin(t * 5)); } else if (mark) { r.visible = true; r.position.set(mark.x, mark.y + .06, mark.z); r.material.color.set(TEAM[mark.i]); r.scale.setScalar(.7 + .08 * Math.sin(t * 5)); } else r.visible = false;
   }
 }

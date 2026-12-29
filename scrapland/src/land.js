@@ -18,7 +18,7 @@ export const inland = () => 60; // there is no sea here
 const lane = (x, z) => { const a = Math.abs(x), b = Math.abs(z), u = (a + b) * .70711, v = Math.abs(a - b) * .70711; return u > 38 && u < 104 ? v - (u > 73 ? 10 : 4.2) : 9; }; // the road from the ring to a garage, and the concrete round it
 const rect = (x, z, o) => Math.max(Math.abs(x - o.x) - o.hx, Math.abs(z - o.z) - o.hz);
 export const paved = (x, z) => Math.abs(Math.sqrt(x * x + z * z) - RING.r) < RING.w || lane(x, z) < 0 || rect(x, z, NORTH) < 0 || rect(x, z, SOUTH) < 0;
-export const OIL = [[-14, 6, 3.2], [9, -11, 2.6], [29, 32, 2.2], [-36, -19, 2.4], [-70, 24, 3], [16, 66, 2.6], [-22, -58, 2.2], [48, 50, 2]]; // slippery
+export const OIL = [[-14, 6, 3.2], [9, -11, 2.6], [29, 32, 2.2], [-36, -19, 2.4], [-70, 24, 3], [16, 66, 2.6], [-22, -58, 2.2], [36, 51, 2]]; // slippery
 export const oily = (x, z) => { for (const [a, b, r] of OIL) { const u = x - a, v = z - b; if (u * u + v * v < r * r * .8) return true; } return false; };
 export const soil = (x, z) => oily(x, z) ? 'oil' : paved(x, z) ? 'road' : 'gravel';
 
