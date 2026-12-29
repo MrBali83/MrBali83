@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { geo } from 'engine';
 import { BASES, TEAM } from './land.js';
 import { over } from './solid.js';
+import { rooms } from './ways.js';
 import { flagGeo, flagMat } from './bases.js';
 import * as noise from 'zombie/noise.js';
 import { sound } from 'engine';
@@ -32,7 +33,7 @@ export class Battle {
   take(q, f) { q.state = 'taken'; q.by = f; f.carry = q.i; f.shield = Math.min(f.shield, .2); }
   lay(q, f, x, z) { if (f) f.carry = null; q.state = 'down'; q.by = null; q.t = BACK; q.x = x; q.z = z; q.y = over(x, z); }
   won(q, f) { f.carry = null; this.home(q); if (f.human) this.pay.flag++; }
-  drop(f) { const q = this.flags && this.flags[f.carry]; f.carry = null; if (!q) return; this.lay(q, f, f.x, f.z); this.G.flagSaid('down', q, f); }
+  drop(f) { const q = this.flags && this.flags[f.carry]; f.carry = null; if (!q) return; let x = f.x, z = f.z, n = 196; for (const r of rooms) { const d = (r[0] - f.x) ** 2 + (r[1] - f.z) ** 2; if (d > 10 && d < n) { n = d; x = r[0]; z = r[1]; } } this.lay(q, f, x, z); this.G.flagSaid('down', q, f); } // on open ground beside the wreck, where a car gets to it
   home(q) { q.state = 'home'; q.by = null; q.x = q.home.x; q.z = q.home.z; q.y = over(q.x, q.z); }
   touch(f, q) { const c = f.car.col, dx = q.x - c.x, dz = q.z - c.z; return Math.abs(dx * c.ca + dz * c.sa) < c.hx + .7 && Math.abs(dz * c.ca - dx * c.sa) < c.hz + .9 && Math.abs(f.y - q.y) < 2.2; }
   capture(dt) {
