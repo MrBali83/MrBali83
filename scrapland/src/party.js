@@ -53,7 +53,7 @@ export class Party {
   launch() { // I start a battle for everybody in the room
     const s = this.set, ids = [this.me, ...this.peers.filter(p => !p.fr.away).map(p => p.id)], n = Math.max(1 + s.foes, ids.length), riv = RIVALS.map((_, i) => i); for (let i = riv.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [riv[i], riv[j]] = [riv[j], riv[i]]; }
     this.go = { no: Math.max(this.last, ...this.peers.map(p => p.fr.busy)) + 1, v: 1, k: s.kind, lv: s.level, sky: Math.random() < .75 ? 0 : 1, run: 0, l: ids.map((id, i) => [id, i]), ai: riv.slice(0, n - ids.length).map((r, i) => [ids.length + i, r]) }; this.by = this.me; this.room.send('go', this.go); this.enterBattle(false); }
-  enterBattle(late) { const t = this.now(); this.last = this.go.no; this.on = true; this.done = this.out = false; this.asked = 0; this.hits.clear(); this.bumps.clear(); this.felt.clear(); this.gates = {}; this.beatT = this.hitT = 0; this.saveT = 0; this.lead = ''; for (const p of this.peers) { p.fr.heard = t + 5000; p.fr.gone = false; p.fr.quit = 0; } this.o.begin(late); this.dirty = true; this.tell(); this.o.changed(); } // 5 seconds: building the cars takes a phone a moment
+  enterBattle(late) { const t = this.now(); this.last = this.go.no; this.on = true; this.done = this.out = false; this.asked = this.endN = 0; this.hits.clear(); this.bumps.clear(); this.felt.clear(); this.gates = {}; this.beatT = this.hitT = 0; this.saveT = 0; this.lead = ''; for (const p of this.peers) { p.fr.heard = t + 5000; p.fr.gone = false; p.fr.quit = 0; } this.o.begin(late); this.dirty = true; this.tell(); this.o.changed(); } // 5 seconds: building the cars takes a phone a moment
   heardGo(p, d) {
     const g = plan(d), c = this.go; if (!g) return; if (c && c.no >= g.no && (c.no > g.no || c.v > g.v || c.v === g.v && this.by <= p.id)) return; const mine = g.l.some(q => q[0] === this.me);
     if (!mine) { p.fr.busy = g.no; if (this.on && c.no === g.no) this.ask(); this.o.changed(); return; } // they went on without me: ask to be let in again
@@ -103,7 +103,7 @@ export class Party {
 
   /* ---------- once a picture ---------- */
   step(dt) { // before the physics: everybody else's cars are put where they are now
-    if (!this.on) return; const G = this.G, t = this.now(); for (const p of this.peers) if (!p.fr.gone && t - p.fr.heard > SILENT + 500 && this.go.l.some(q => q[0] === p.id)) this.lost(p); this.roles(); if ((this.askT -= dt) < 0) { this.askT = 1; this.look(); }
+    if (!this.on) return; const G = this.G, t = this.now(); for (const p of this.peers) if (!p.fr.gone && t - p.fr.heard > SILENT + 500 && this.go.l.some(q => q[0] === p.id)) this.lost(p); this.roles(); if ((this.askT -= dt) < 0) { this.askT = 1; this.look(); const l = !this.done && !this.leads && this.room.peers.get(this.lead); this.endN = l && !l.fr.busy && !l.fr.away ? this.endN + 1 : 0; if (this.endN > 2) { this.done = true; G.battle.finish(); this.tell(); this.o.changed(); return; } } /* the lead says that no battle is on, but its last word got lost: it is over */
     for (const f of G.fighters) if (f.far && f.on) this.place(f, dt); for (const r of G.traffic.l) if (r.far && r.on) this.place(r, dt);
   }
   place(o, dt) { const s = this.o_ ||= { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], steer: 0 }, k = o.track.at(this.now(), s); if (!k) return; s.steer = k.steer; pose(o.car, s, dt); }
