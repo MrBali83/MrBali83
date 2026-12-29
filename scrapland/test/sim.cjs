@@ -1,0 +1,11 @@
+// Whole battles without a picture, everybody driven by the computer: node test/sim.cjs [scrap|flag] [level] [battles] [seed]
+const { open } = require('./page.cjs'), [kind = 'scrap', level = 1, n = 2, seed = 1] = process.argv.slice(2);
+(async () => {
+  const { b, p, errors } = await open({ w: 384, h: 832, init: `{let s=${seed}*7919;Math.random=()=>{s=(s*16807)%2147483647;return s/2147483647}}` });
+  for (let i = 0; i < n; i++) { const r = await p.evaluate(([kind, level]) => {
+    const g = GAME, G = g.G, S = { up: 0, dmg: {}, slow: {}, v: {}, fired: {}, got: {}, max: 0 }; g.save.kind = kind; g.save.level = +level; g.start(); const Brain = g.all[1].brain.constructor; g.me.brain = new Brain(G, g.me, { brave: .6, thief: .6 }, +level);
+    if (!G.watched) { G.watched = 1; const got = G.got; G.got = (f, k, p) => { G.S.got[k] = (G.S.got[k] || 0) + 1; got(f, k, p); }; const fs = g.guns.fireSpecial.bind(g.guns); g.guns.fireSpecial = f => { const k = f.special.k, ok = fs(f); if (ok) G.S.fired[k] = (G.S.fired[k] || 0) + 1; return ok; }; for (const f of g.all) { const h = f.hurt.bind(f); f.hurt = (n, by, how) => { const d = h(n, by, how); if (d) G.S.dmg[how] = (G.S.dmg[how] || 0) + d; return d; }; const u = f.car.upright.bind(f.car); f.car.upright = a => { G.S.up++; return u(a); }; } } G.S = S;
+    const t0 = performance.now(); let k = 0; while (g.mode === 'play' && k < 60 * 400) { g.step(1 / 60); k++; if (k > 240) for (const f of G.fighters) if (f.alive) { S.v[f.i] = (S.v[f.i] || 0) + f.speed / 60; S.slow.t = (S.slow.t || 0) + 1 / 60; if (f.speed < 1 && f.brain.kind !== 'mend') { const q = f.brain.kind; S.slow[q] = (S.slow[q] || 0) + 1 / 60; } } }
+    const R = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)])); return { sec: Math.round(g.battle.t), ms: +((performance.now() - t0) / k).toFixed(2), table: g.battle.table().map(f => `${f.name}:${f.score} (${f.kills} rivals, ${f.smashed} cars, ${f.flags} flags, ${f.deaths} lost)`), dmg: R(S.dmg), up: S.up, slow: R(S.slow), way: R(S.v), fired: S.fired, got: S.got, mode: g.mode }; }, [kind, level]); console.log(JSON.stringify(r, null, 0).replace(/,"/g, ', "')); }
+  console.log('errors', errors.length, errors.slice(0, 4)); await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

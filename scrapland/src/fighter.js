@@ -19,6 +19,7 @@ export class Fighter {
     this.clean(); return this;
   }
   clean() { this.D = fresh(); this.car.mech = this.D.mech; this.model.rebuild([]); dress(this.model, this.D); for (const m of this.model.mats) m.color.setScalar(1); for (const k in this.model.open) this.model.open[k] = 0; if (this.model.pod) this.model.pod.visible = true; this.burnt = false; this.life = this.most; this.sore = 0; }
+  fresher() { this.D = fresh(); this.car.mech = this.D.mech; this.model.rebuild([]); dress(this.model, this.D); } // the dents are beaten out
   place(x, z, a) { const c = this.car; c.x = x; c.z = z; c.a = a; c.y = over(x, z) + .12; c.stop(); c.over = 0; c.pin.t = 0; c.lying = 0; shape(c); }
   enter(x, z, a) { this.clean(); this.place(x, z, a); this.alive = this.on = true; this.shield = SAFE; this.back = 0; this.by = null; this.byT = 9; this.hot = 0; this.jam = false; this.nos = 1; if (this.nitro) this.nitro.rest(); join(this.car); this.model.root.visible = true; }
   gone() { this.alive = this.on = false; leave(this.car); if (this.model) this.model.root.visible = false; }

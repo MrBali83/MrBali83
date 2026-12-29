@@ -50,7 +50,8 @@ export class Base {
   world(u, v) { return [this.x + this.ca * u - this.sa * v, this.z + this.sa * u + this.ca * v]; }
   local(x, z, o = this.o ||= [0, 0]) { const a = x - this.x, b = z - this.z; o[0] = a * this.ca + b * this.sa; o[1] = b * this.ca - a * this.sa; return o; }
   inside(x, z, more = 0) { const [u, v] = this.local(x, z); return Math.abs(u) < DEEP + more && Math.abs(v) < WIDE + more; }
-  fly(id) { paint(this.roof.material, id); }
+  fly(id) { this.roof.visible = !!id; if (id) paint(this.roof.material, id); }
+  fix(dt) { for (const k of [0, 1]) { if (this.life[k] >= SHELL) continue; const was = this.life[k]; this.life[k] = Math.min(SHELL, was + dt * 16); if (was <= 0) { this.doors[k].o.visible = true; this.doors[k].torn.visible = false; this.open[k] = 1; this.sync(); this.slats(); } } } // whoever stands in it repairs the doors too
   shut(k) { return this.life[k] > 0 && this.open[k] < .5; }
   get sealed() { return this.shut(0) && this.shut(1); }
   get state() { if (this.life[0] <= 0 || this.life[1] <= 0) return 'broken'; if (this.want) return this.held[0] || this.held[1] ? 'blocked' : 'shut'; return this.restT > 0 ? 'rest' : 'open'; }
