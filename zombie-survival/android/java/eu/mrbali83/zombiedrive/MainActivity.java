@@ -75,9 +75,9 @@ public class MainActivity extends Activity {
         }
         /** The room another of the games sent us to, once. Empty when there is none. */
         @JavascriptInterface public String link() { String l = link; link = ""; return l; }
-        /** Opens a room of one of the other two games. False when that game is not installed or does not know the link. */
+        /** Opens a room of one of the other two games, or DriverLand's showroom at a car. False when that game is not installed or does not know the link. */
         @JavascriptInterface public boolean openLink(String url) {
-            if (url == null || !url.matches("(driverland|scrapland)://join/[A-Z0-9]{4,12}")) return false;
+            if (url == null || !url.matches("(driverland|scrapland)://join/[A-Z0-9]{4,12}|driverland://showroom/[a-z0-9]{2,16}")) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (ActivityNotFoundException e) { return false; }
         }
         @JavascriptInterface public void started() { updater.started(); }
